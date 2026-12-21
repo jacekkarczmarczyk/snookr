@@ -29,8 +29,6 @@ export interface PlayerState {
     framesWon?: number;
 }
 
-export type SnookrScreen = 'welcome' | 'game';
-
 /**
  * Question shown in a dialog over the table, e.g. who plays next after a foul.
  */
@@ -42,7 +40,8 @@ export interface SnookrChoice {
 }
 
 export interface GameState {
-    screen: SnookrScreen;
+    /** Name of the game on the table (e.g. regular), null when no match is played */
+    game: string | null;
     players: [PlayerState, PlayerState];
     spinPower: SpinPower;
     currentGameState: CurrentGameState;
@@ -93,7 +92,7 @@ export class SnookrController {
 
         this.audioPlayer.playBackgroundSilence();
         this.gameState = reactive<GameState>({
-            screen: 'welcome',
+            game: null,
             players: [{
                 name: DEFAULT_PLAYER_NAMES[0]
             }, {
@@ -120,20 +119,6 @@ export class SnookrController {
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
 
         this.initListeners();
-        this.openHashGame();
-    }
-
-    /**
-     * A game named in the address (e.g. #regular) starts right away, without the welcome screen.
-     */
-    private openHashGame(): void {
-        const gameName = window.location.hash.replace(/[^a-z]/g, '');
-        if (gameName) {
-            const [player0, player1] = this.gameState.players;
-            void this.startMatch(gameName, [player0.name, player1.name], this.gameState.raceTo);
-        } else {
-            this.showWelcome();
-        }
     }
 
     async startMatch(gameName: string, playerNames: [string, string], raceTo: number): Promise<void> {
@@ -141,9 +126,12 @@ export class SnookrController {
         this.gameState.players[1].name = playerNames[1];
         this.gameState.raceTo = raceTo;
         await this.resetTable(gameName);
-        this.gameState.screen = 'game';
+        this.gameState.game = gameName;
     }
 
+    /**
+     * Ends the match (back to the welcome screen).
+     */
     showWelcome(): void {
         this.cancelChoice();
         this.snookr = null;
@@ -153,7 +141,7 @@ export class SnookrController {
             settingCueBall: false
         };
         this.gameState.winner = null;
-        this.gameState.screen = 'welcome';
+        this.gameState.game = null;
     }
 
     initListeners(): void {
@@ -183,8 +171,6 @@ export class SnookrController {
                 window.requestAnimationFrame(repaint);
             }
         });
-
-        window.addEventListener('hashchange', () => this.openHashGame());
 
         window.addEventListener('keydown', ({ which, ctrlKey }) => {
             switch (which) {

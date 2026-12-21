@@ -1,0 +1,44 @@
+import { defineComponent, watch } from 'vue';
+import type { PropType } from 'vue';
+import { useRouter } from 'vue-router';
+import type { GameState } from '../classes/SnookrController';
+import { SnookrUiBoard } from './SnookrUiBoard';
+import { SnookrUiChoiceDialog } from './SnookrUiChoiceDialog';
+import { SnookrUiMatchOver } from './SnookrUiMatchOver';
+import { SnookrUiTable } from './SnookrUiTable';
+
+export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number) => Promise<void>;
+
+/**
+ * The match of the game in the address (/game/snooker/regular). Opened directly (e.g. after a refresh) it starts a
+ * new match with the last players' names; the table is shown once the game is loaded.
+ */
+export const SnookrUiGameView = defineComponent({
+    name: 'SnookrUiGameView',
+    props: {
+        gameId: { type: Number, required: true },
+        gameState: { type: Object as PropType<GameState>, required: true },
+        game: { type: String, required: true },
+        onStart: { type: Function as PropType<LoadMatchHandler>, required: true },
+        onChoose: { type: Function as PropType<(index: number) => void>, required: true },
+        onConcede: { type: Function as PropType<() => void>, required: true },
+    },
+    setup(props) {
+        const router = useRouter();
+        const menu = (): void => void router.push({ name: 'welcome' });
+
+        watch(() => props.game, game => {
+            if (props.gameState.game !== game) {
+                const [player0, player1] = props.gameState.players;
+                void props.onStart(game, [player0.name, player1.name], props.gameState.raceTo);
+            }
+        }, { immediate: true });
+
+        return () => props.gameState.game === props.game && [
+            <SnookrUiTable gameId={props.gameId} />,
+            <SnookrUiBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} />,
+            props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} onSelect={props.onChoose} />,
+            props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={menu} />,
+        ];
+    },
+});

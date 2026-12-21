@@ -1,3 +1,5 @@
+import { publicUrl } from '../publicUrl';
+
 export class AudioClip {
     /**
      * Audio elements currently playing (of all clips), so that they can be stopped when the sound is muted.
@@ -18,7 +20,7 @@ export class AudioClip {
     play(volume = 1): Promise<void> {
         let audio: HTMLAudioElement | null = document.createElement('audio');
 
-        audio.src = this.src;
+        audio.src = publicUrl(this.src);
         audio.volume = volume;
         audio.currentTime = this.start;
         AudioClip.playing.add(audio);

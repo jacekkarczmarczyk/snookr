@@ -1,5 +1,6 @@
 import { defineComponent, onMounted, ref } from 'vue';
 import { bus } from '../bus';
+import { publicUrl } from '../publicUrl';
 
 export const SnookrUiTable = defineComponent({
     name: 'SnookrUiTable',
@@ -26,7 +27,7 @@ export const SnookrUiTable = defineComponent({
             <div ref={root} class="snookr-ui-table">
                 <img ref={background} class="snookr-table-background" />
                 <canvas ref={canvas} class="snookr-table-canvas"></canvas>
-                <img ref={cue} style="display: none" class="snookr-table-cue" src="resources/cue.png" />
+                <img ref={cue} style="display: none" class="snookr-table-cue" src={publicUrl('resources/cue.png')} />
             </div>
         );
     },

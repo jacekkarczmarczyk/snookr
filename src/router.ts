@@ -1,0 +1,57 @@
+import { createRouter, createWebHistory } from 'vue-router';
+import type { Router } from 'vue-router';
+import type { SnookrController } from './classes/SnookrController';
+import { gameLocation, isPlayable } from './vue/snookrGames';
+import { SnookrUiGameView } from './vue/SnookrUiGameView';
+import { SnookrUiWelcomeView } from './vue/SnookrUiWelcomeView';
+
+/**
+ * The welcome screen (/) and the games (/game/:discipline/:game); a refresh opens the same game again (as a new
+ * match). Addresses of games that cannot be played lead to the welcome screen.
+ */
+export function createSnookrRouter(controller: SnookrController): Router {
+    const gameState = controller.getGameState();
+    const onStart = controller.startMatch.bind(controller);
+
+    const router = createRouter({
+        history: createWebHistory(import.meta.env.BASE_URL),
+        routes: [
+            {
+                path: '/',
+                name: 'welcome',
+                component: SnookrUiWelcomeView,
+                props: () => ({ gameState, onStart, onMenu: controller.showWelcome.bind(controller) }),
+            },
+            {
+                path: '/game/:discipline/:game',
+                name: 'game',
+                component: SnookrUiGameView,
+                props: route => ({
+                    gameId: controller.getGameId(),
+                    gameState,
+                    game: route.params.game,
+                    onStart,
+                    onChoose: controller.choose.bind(controller),
+                    onConcede: controller.concede.bind(controller),
+                }),
+            },
+            { path: '/:pathMatch(.*)*', redirect: { name: 'welcome' } },
+        ],
+    });
+
+    router.beforeEach(to => {
+        if (to.name === 'game' && !isPlayable(String(to.params.discipline), String(to.params.game))) {
+            return { name: 'welcome' };
+        }
+
+        // the old addresses: /#regular
+        const oldGame = /^#([a-z]+)$/.exec(to.hash)?.[1];
+        if (to.name === 'welcome' && oldGame) {
+            return isPlayable('snooker', oldGame) ? gameLocation('snooker', oldGame) : { name: 'welcome' };
+        }
+
+        return true;
+    });
+
+    return router;
+}

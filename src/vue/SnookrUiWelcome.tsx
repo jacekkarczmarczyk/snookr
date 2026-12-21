@@ -3,43 +3,21 @@ import type { PropType } from 'vue';
 import { DEFAULT_PLAYER_NAMES } from '../classes/SnookrController';
 import type { GameState } from '../classes/SnookrController';
 import { SnookrUiBar } from './SnookrUiBar';
+import { AVAILABLE, GAMES } from './snookrGames';
+import type { Discipline } from './snookrGames';
 import { SnookrUiGameList } from './SnookrUiGameList';
-import type { SnookrUiGame } from './SnookrUiGameList';
 import { SnookrUiGoldButton } from './SnookrUiGoldButton';
 import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
 import { SnookrUiTabs } from './SnookrUiTabs';
 import { SnookrUiWelcomePreview } from './SnookrUiWelcomePreview';
 
-export type StartMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number) => Promise<void>;
-
-type Discipline = 'snooker' | 'pool';
-
-const GAMES: Record<Discipline, SnookrUiGame[]> = {
-    snooker: [
-        { id: 'regular', name: 'Klasyczny', description: '15 czerwonych, standardowe bile' },
-        { id: 'real', name: 'Turniejowy', description: 'Małe bile w proporcjach prawdziwego stołu' },
-        { id: 'arcade', name: 'Arcade', description: '10 czerwonych, duże bile, dłużej się toczą' },
-        { id: 'funky', name: 'Funky', description: 'Ogromne łuzy narożne, 10 czerwonych' },
-        { id: 'black', name: 'Czarna bila', description: 'Tylko biała i czarna, pojedynek na jedną bilę' },
-    ],
-    // not implemented yet: shown as "coming soon"
-    pool: [
-        { id: '8ball', name: '8-ball', description: 'Pełne kontra połówki, na koniec ósemka' },
-        { id: '9ball', name: '9-ball', description: 'Najpierw zawsze najniższa, wygrywa dziewiątka' },
-        { id: '10ball', name: '10-ball', description: 'Jak 9-ball, ale z zapowiadaniem uderzeń' },
-        { id: '10ball-ne', name: 'No early ten', description: '10-ball: wcześnie wbita dziesiątka wraca na stół' },
-        { id: 'onepocket', name: 'One pocket', description: 'Każdy gracz wbija tylko do swojej łuzy' },
-        { id: 'bank', name: 'Bank pool', description: 'Liczą się tylko bile wbite od bandy' },
-        { id: 'straight', name: 'Straight pool', description: '14.1: każda bila to punkt, gra do 100' },
-    ],
-};
+export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number) => Promise<void>;
 
 const DISCIPLINE_TABS: { value: Discipline; label: string }[] = [
     { value: 'snooker', label: 'Snooker' },
     { value: 'pool', label: 'Bilard' },
 ];
 
-const AVAILABLE: Record<Discipline, boolean> = { snooker: true, pool: false };
 const MAX_RACE_TO = 11;
 const POOL_DEFAULT_RACE_TO = 5;
 const PLAYER_NAME_MAX_LENGTH = 18;
@@ -94,7 +72,7 @@ export const SnookrUiWelcome = defineComponent({
                 names[0].trim() || DEFAULT_PLAYER_NAMES[0],
                 names[1].trim() || DEFAULT_PLAYER_NAMES[1],
             ];
-            props.onStart(gameId, playerNames, raceTo[discipline.value]).finally(() => starting.value = false);
+            props.onStart(discipline.value, gameId, playerNames, raceTo[discipline.value]).finally(() => starting.value = false);
         };
 
         const renderPlayer = (index: 0 | 1) => (
