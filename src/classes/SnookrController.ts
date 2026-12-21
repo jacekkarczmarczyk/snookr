@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { reactive, watch } from 'vue';
 import { bus } from '../bus';
 import type { Point } from './Point';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
@@ -32,6 +32,7 @@ export interface GameState {
     currentRule: string;
     currentPlayer: number;
     numberOfFrames?: number;
+    muted: boolean;
 }
 
 export class SnookrController {
@@ -69,8 +70,10 @@ export class SnookrController {
             isSnooker: false,
             isFreeBall: false,
             currentRule: '',
-            currentPlayer: -1
+            currentPlayer: -1,
+            muted: this.audioPlayer.isMuted(),
         }) as GameState;
+        watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
 
         this.initListeners();
         void this.resetTable();

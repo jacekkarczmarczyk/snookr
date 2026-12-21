@@ -1,5 +1,7 @@
 import { AudioClip } from './AudioClip';
 
+const MUTED_STORAGE_KEY = 'snookr.muted';
+
 export class SnookrAudioPlayer {
     private readonly clips = {
         applause: [
@@ -19,28 +21,80 @@ export class SnookrAudioPlayer {
         ballHitsPocket: new AudioClip('audio/ball.mp3', 3300, 300),
     };
 
+    private muted = SnookrAudioPlayer.loadMuted();
+    private backgroundLoop = 0;
+
+    /**
+     * Sound is muted unless the user turned it on (the setting is remembered in localStorage).
+     */
+    private static loadMuted(): boolean {
+        try {
+            return localStorage.getItem(MUTED_STORAGE_KEY) !== 'false';
+        } catch {
+            return true;
+        }
+    }
+
+    isMuted(): boolean {
+        return this.muted;
+    }
+
+    setMuted(muted: boolean): void {
+        if (muted === this.muted) {
+            return;
+        }
+        this.muted = muted;
+        try {
+            localStorage.setItem(MUTED_STORAGE_KEY, String(muted));
+        } catch {
+            // storage not available (e.g. private mode) - the setting is kept only for this page load
+        }
+        if (muted) {
+            this.backgroundLoop++;
+            AudioClip.stopAll();
+        } else {
+            this.playBackgroundSilence();
+        }
+    }
+
     playBackgroundSilence(): void {
-        void this.clips.background.play(0.4).then(() => this.playBackgroundSilence());
+        if (this.muted) {
+            return;
+        }
+        // A new loop id stops the previous loop (it could still resolve after mute + unmute)
+        const loop = ++this.backgroundLoop;
+        const playNext = (): void => {
+            if (loop === this.backgroundLoop && !this.muted) {
+                void this.clips.background.play(0.4).then(playNext);
+            }
+        };
+        playNext();
+    }
+
+    private play(clip: AudioClip, volume?: number): void {
+        if (!this.muted) {
+            void clip.play(volume);
+        }
     }
 
     playApplause(): void {
         const applauseAudioClips = this.clips.applause;
-        void applauseAudioClips[Math.floor(Math.random() * applauseAudioClips.length)].play(0.15);
+        this.play(applauseAudioClips[Math.floor(Math.random() * applauseAudioClips.length)], 0.15);
     }
 
     playDisappointment(): void {
-        void this.clips.disappointment.play(0.1);
+        this.play(this.clips.disappointment, 0.1);
     }
 
     playCueHitsBall(shotPower: number): void {
-        void this.clips.cueHitsBall.play(Math.min(1, shotPower / 2));
+        this.play(this.clips.cueHitsBall, Math.min(1, shotPower / 2));
     }
 
     playBallHitsBall(ballHitsBallPower: number): void {
-        void this.clips.ballHitsBall.play(Math.min(1, ballHitsBallPower / 5));
+        this.play(this.clips.ballHitsBall, Math.min(1, ballHitsBallPower / 5));
     }
 
     playBallHitsPocket(): void {
-        void this.clips.ballHitsPocket.play();
+        this.play(this.clips.ballHitsPocket);
     }
 }

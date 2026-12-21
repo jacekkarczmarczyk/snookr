@@ -178,6 +178,30 @@ html, body {
     box-shadow: 0 6px 16px rgba(0, 0, 0, .6);
 }
 
+.snookr-ui-board__mute {
+    align-self: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: linear-gradient(#45454d, #050506);
+    border: 1px solid #c9a43a;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .6);
+    color: #f2c94c;
+    cursor: pointer;
+}
+
+.snookr-ui-board__mute:hover {
+    background: linear-gradient(#55555e, #15151a);
+}
+
+.snookr-ui-board__mute--muted {
+    color: #8a8a92;
+}
+
 .snookr-ui-spinner-ball__ball {
     position: relative;
     width: 64px;
