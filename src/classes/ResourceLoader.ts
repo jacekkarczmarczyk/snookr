@@ -2,8 +2,6 @@ import type { ResourceNameResolver } from './ResourceNameResolver';
 
 export class ResourceLoader {
     private readonly _cache: Record<string, HTMLImageElement | null> = {};
-    private _loadingCount = 0;
-    private _loadedCount = 0;
 
     constructor(private readonly _resourceNameResolver: ResourceNameResolver) {
     }
@@ -41,49 +39,20 @@ export class ResourceLoader {
             return;
         }
 
+        // Resolved only when the image is really loaded (it used to be resolved after 100 ms anyway, so a slower
+        // image was cached before it was loaded and painted empty)
         const resourceImage = new Image();
-        resourceImage.src = resourceNameResolved;
-        this._loadingCount = this._loadedCount + 1;
-
-        const timeout = window.setTimeout(() => this._resourceLoaded(resourceName, resourceImage, timeout, resolve), 100);
-
-        resourceImage.onload = () => this._resourceLoaded(resourceName, resourceImage, timeout, resolve);
-        resourceImage.onerror = () => this._resourceNotLoaded(isMandatory, timeout, resolve, reject, resourceName);
-    }
-
-    private _resourceLoaded(resourceName: string, resourceImage: HTMLImageElement, timeout: number, resolve: (image: HTMLImageElement) => void): void {
-        window.clearTimeout(timeout);
-
-        this._cache[resourceName] = resourceImage;
-
-        this._loadedCount = this._loadedCount + 1;
-        if (this._loadingCount === this._loadedCount) {
-            this._loadingCount = 0;
-            this._loadedCount = 0;
-        }
-
-        resolve(resourceImage);
-    }
-
-    private _resourceNotLoaded(
-        isMandatory: boolean,
-        timeout: number,
-        resolve: (image: null) => void,
-        reject: (reason: string) => void,
-        resourceName: string,
-    ): void {
-        window.clearTimeout(timeout);
-
-        if (isMandatory) {
-            reject(`Failed to load resource "${resourceName}"`);
-        } else {
-            this._loadingCount = this._loadingCount - 1;
-            if (this._loadingCount === this._loadedCount) {
-                this._loadingCount = 0;
-                this._loadedCount = 0;
+        resourceImage.onload = () => {
+            this._cache[resourceName] = resourceImage;
+            resolve(resourceImage);
+        };
+        resourceImage.onerror = () => {
+            if (isMandatory) {
+                reject(`Failed to load resource "${resourceName}"`);
+            } else {
+                resolve(null);
             }
-
-            resolve(null);
-        }
+        };
+        resourceImage.src = resourceNameResolved;
     }
 }
