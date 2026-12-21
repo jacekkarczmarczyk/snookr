@@ -242,6 +242,7 @@ export class SnookrController {
 
         const rule = this.stateManager.getRuleOrFail();
         const timeFrameData = this.getGame().getPhysics().recalculatePositions(this.getGame().getBallSet(), 1);
+        this.tableRenderer.advanceFrame(this.getGame().getBallSet());
         const alreadyPotted = !!shotData.getBallsPotted().count();
         const alreadyTouched = !!shotData.getFirstTouched();
         shotData.update(timeFrameData);
@@ -291,6 +292,7 @@ export class SnookrController {
         this.audioPlayer.playCueHitsBall(shotPower / physics.getSetting('maxShotPower'));
 
         const cueBall = this.getGame().getCueBall();
+        this.tableRenderer.startShot(this.getGame().getBallSet());
         cueBall.setSpeed(speed);
         cueBall.setForwardSpin(forwardSpin);
         cueBall.setSideSpin(sideSpin);

@@ -1,3 +1,5 @@
+import { apply, randomOrientation, roll, spin } from './BallOrientation';
+import type { Mat3 } from './BallOrientation';
 import { LineArc } from './LineArc';
 import { LineSegment } from './LineSegment';
 import { Point } from './Point';
@@ -11,9 +13,33 @@ const BALL_STROKE_WIDTH = 0.3;
 const BALL_STROKE_OFFSET = 0;
 const BALL_SPRITE_PADDING = 2;
 
+/**
+ * Marks on the ball surface (6 dots on the axes, like a "measles" training ball), so that rolling is visible.
+ */
+const MARK_DIRECTIONS: [number, number, number][] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const MARK_ANGULAR_RADIUS = 0.17;
+
+/**
+ * Sliding ball: the final speed of a ball with spin is v + forwardSpin (forwardSpin is fully transferred to the speed
+ * by SnookrPhysics.slowDown). For a sphere v_final = 5/7·v + 2/7·ωr, so ωr = v + 3.5·forwardSpin.
+ */
+const FORWARD_SPIN_SURFACE_RATIO = 3.5;
+
+/**
+ * Side spin (SnookrBall.sideSpin, max ~0.8 for the hardest shot) to rotation angle per physics frame.
+ */
+const SIDE_SPIN_ANGLE_RATIO = 0.5;
+
+interface BallRenderState {
+    orientation: Mat3;
+    lastPosition: Point;
+    lastPotted: boolean;
+}
+
 export class SnookrRenderer {
     private resourceLoader: ResourceLoader | null = null;
     private scaledResources: Partial<Record<BallType, HTMLCanvasElement>> = {};
+    private readonly ballStates = new Map<SnookrBall, BallRenderState>();
     private table: SnookrTable | null = null;
     private containerElement: HTMLElement | null = null;
     canvasElement: HTMLCanvasElement | null = null;
@@ -23,6 +49,64 @@ export class SnookrRenderer {
 
     isMounted(): boolean {
         return !!this.containerElement;
+    }
+
+    private getBallState(ball: SnookrBall): BallRenderState {
+        let state = this.ballStates.get(ball);
+        if (!state) {
+            state = {
+                orientation: randomOrientation(),
+                lastPosition: ball.getPosition(),
+                lastPotted: ball.isPotted(),
+            };
+            this.ballStates.set(ball, state);
+        }
+        return state;
+    }
+
+    /**
+     * Stores the current positions without rotating the balls (balls may have been moved without rolling:
+     * re-spotted, undo, cue ball in hand).
+     */
+    startShot(ballSet: SnookrBallSet): void {
+        ballSet.forEach((ball) => {
+            const state = this.getBallState(ball);
+            state.lastPosition = ball.getPosition();
+            state.lastPotted = ball.isPotted();
+        });
+    }
+
+    /**
+     * Updates the ball orientations after one physics frame (SnookrPhysics.recalculatePositions).
+     */
+    advanceFrame(ballSet: SnookrBallSet): void {
+        if (!this.isMounted() || !this.table) {
+            return;
+        }
+
+        ballSet.forEach((ball) => {
+            const state = this.getBallState(ball);
+
+            if (!ball.isPotted() && !state.lastPotted) {
+                const radius = this.getScreenSize(ball.getBallRadius());
+                const displacement = this.getScreenVector(state.lastPosition.createVectorTo(ball.getPosition()));
+                const slip = this.getScreenVector(ball.getForwardSpin().clone().scale(FORWARD_SPIN_SURFACE_RATIO));
+                state.orientation = roll(state.orientation, displacement.getX() + slip.getX(), displacement.getY() + slip.getY(), radius);
+                state.orientation = spin(state.orientation, -ball.getSideSpin() * SIDE_SPIN_ANGLE_RATIO);
+            }
+
+            state.lastPosition = ball.getPosition();
+            state.lastPotted = ball.isPotted();
+        });
+    }
+
+    /**
+     * Converts a vector in table coordinates to screen coordinates (see getScreenPosition).
+     */
+    private getScreenVector(tableVector: Vector): Vector {
+        const canvas = this.getCanvas();
+        const table = this.getTable();
+        return Vector.create(tableVector.getY() * canvas.width / table.getTableLength(), -tableVector.getX() * canvas.height / table.getTableWidth());
     }
 
     setTable(table: SnookrTable): void {
@@ -195,14 +279,54 @@ export class SnookrRenderer {
             return;
         }
 
-        const sprite = this.scaledResources[ball.getBallType()] ??= this.getScaledBallImage(ball);
         const screenBallPosition = this.getScreenPosition(ball.getPosition());
-        const screenBallRadius = this.getScreenSize(ball.getBallRadius());
-        this.getContext().drawImage(
-            sprite,
-            screenBallPosition.getX() + screenBallOffset.getX() - screenBallRadius - BALL_SPRITE_PADDING,
-            screenBallPosition.getY() + screenBallOffset.getY() - screenBallRadius - BALL_SPRITE_PADDING,
-        );
+        this.drawBall(ball, screenBallPosition.getX() + screenBallOffset.getX(), screenBallPosition.getY() + screenBallOffset.getY(), this.getScreenSize(ball.getBallRadius()));
+    }
+
+    /**
+     * Draws the ball sprite with the rotation marks, centered at (cx, cy) with radius r (screen units).
+     */
+    private drawBall(ball: SnookrBall, cx: number, cy: number, r: number): void {
+        const context = this.getContext();
+        const sprite = this.scaledResources[ball.getBallType()] ??= this.getScaledBallImage(ball);
+        const scale = r / this.getScreenSize(ball.getBallRadius());
+        const padding = BALL_SPRITE_PADDING * scale;
+        context.drawImage(sprite, cx - r - padding, cy - r - padding, 2 * (r + padding), 2 * (r + padding));
+        this.drawBallMarks(cx, cy, r, this.getBallState(ball).orientation, SnookrRenderer.getMarkColor(ball.getBallType()));
+    }
+
+    private drawBallMarks(cx: number, cy: number, r: number, orientation: Mat3, color: string): void {
+        const context = this.getContext();
+        const sinMark = Math.sin(MARK_ANGULAR_RADIUS);
+        const markRadius = r * sinMark;
+
+        context.save();
+        context.beginPath();
+        context.arc(cx, cy, r, 0, 2 * Math.PI);
+        context.clip();
+        context.fillStyle = color;
+        MARK_DIRECTIONS.forEach(([x, y, z]) => {
+            const [vx, vy, vz] = apply(orientation, x, y, z);
+            if (vz <= -sinMark) {
+                return;
+            }
+            // Orthographic projection from above: the dot gets flattened towards the edge of the ball
+            context.globalAlpha = Math.min(1, Math.max(0, (vz + 0.1) * 4));
+            context.beginPath();
+            context.ellipse(cx + r * vx, cy + r * vy, markRadius * Math.max(0.02, vz), markRadius, Math.atan2(vy, vx), 0, 2 * Math.PI);
+            context.fill();
+        });
+        context.restore();
+    }
+
+    private static getMarkColor(ballType: BallType): string {
+        if (ballType === 'white') {
+            return '#c8102e';
+        }
+        if (ballType === 'yellow' || ballType === 'pink') {
+            return 'rgba(120, 20, 20, 0.35)';
+        }
+        return 'rgba(255, 255, 255, 0.45)';
     }
 
     paintCueBallDragArrows(ball: SnookrBall, screenBallOffset: Vector, isPointerOnCueBall: boolean): void {
