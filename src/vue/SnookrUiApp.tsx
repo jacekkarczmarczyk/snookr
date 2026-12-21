@@ -16,6 +16,7 @@ export const SnookrUiApp = defineComponent({
         onStart: { type: Function as PropType<StartMatchHandler>, required: true },
         onMenu: { type: Function as PropType<() => void>, required: true },
         onChoose: { type: Function as PropType<(index: number) => void>, required: true },
+        onConcede: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
         return () => (
@@ -24,7 +25,7 @@ export const SnookrUiApp = defineComponent({
                     ? <SnookrUiWelcome gameState={props.gameState} onStart={props.onStart} />
                     : [
                         <SnookrUiTable gameId={props.gameId} />,
-                        <SnookrUiBoard gameState={props.gameState} onMenu={props.onMenu} />,
+                        <SnookrUiBoard gameState={props.gameState} onMenu={props.onMenu} onConcede={props.onConcede} />,
                         props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} onSelect={props.onChoose} />,
                         props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={props.onMenu} />,
                     ]}

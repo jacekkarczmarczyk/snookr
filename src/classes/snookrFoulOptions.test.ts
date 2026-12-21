@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { getFoulOptions, MAX_MISSES } from './snookrFoulOptions';
+import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
+import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
+import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
+import { ball, R, shot } from './testing';
+
+/**
+ * The choice after a foul: player 0 committed it, player 1 decides.
+ */
+describe('options after a foul', () => {
+    const rule = new SnookrRuleExpectingRed(0);
+    const nextRule = new SnookrRuleExpectingRed(1);
+
+    it('a miss: the other player plays, the offender plays again, or the balls are put back', () => {
+        const options = getFoulOptions(rule, shot(), nextRule, false, 0);
+
+        expect(options.map(option => option.kind)).toEqual(['incoming', 'offenderAgain', 'restore']);
+
+        const [incoming, offenderAgain, restore] = options;
+        expect(incoming.rule).toBe(nextRule);
+        expect(offenderAgain.rule).toBeInstanceOf(SnookrRuleExpectingRed);
+        expect(offenderAgain.rule.getPlayer()).toBe(0);
+        // the offender plays the same shot again from the position before it
+        expect(restore.rule).toBe(rule);
+        expect(restore.settingCueBall).toBe(false);
+    });
+
+    it('the balls are put back at most MAX_MISSES times in a row', () => {
+        for (let missCount = 0; missCount < MAX_MISSES; missCount++) {
+            expect(getFoulOptions(rule, shot(), nextRule, false, missCount).map(option => option.kind)).toContain('restore');
+        }
+        expect(getFoulOptions(rule, shot(), nextRule, false, MAX_MISSES).map(option => option.kind)).toEqual(['incoming', 'offenderAgain']);
+    });
+
+    it('a foul after hitting the ball on is no miss', () => {
+        const red = ball('red', 10, 0);
+        const white = ball('white');
+        const options = getFoulOptions(rule, shot({ firstTouched: red, potted: [white] }), nextRule, true, 0);
+        expect(options.map(option => option.kind)).toEqual(['incoming', 'offenderAgain']);
+    });
+
+    it('the cue ball in hand goes with both players playing from the position', () => {
+        const options = getFoulOptions(rule, shot({ potted: [ball('white')] }), nextRule, true, 0);
+        expect(options.map(option => option.settingCueBall)).toEqual([true, true, false]);
+    });
+
+    it('a free ball goes with the other player, the offender plays the same ball on', () => {
+        const freeBall = new SnookrRuleFreeBall(1, 'pink');
+        const options = getFoulOptions(new SnookrRuleExpectingColor(0, 'pink'), shot(), freeBall, false, 0);
+        expect(options[0].rule).toBe(freeBall);
+        expect(options[1].rule.toString()).toBe('SnookrRuleFreeBall: pink');
+        expect(options[1].rule.getPlayer()).toBe(0);
+    });
+
+    it('moving a touching ball not on is a miss, moving a touching ball on is not', () => {
+        const blue = ball('blue', 2 * R, 0);
+        const red = ball('red', 2 * R, 0);
+        expect(getFoulOptions(rule, shot({ firstTouched: blue, touching: [blue], pushed: blue }), nextRule, false, 0).map(option => option.kind)).toContain('restore');
+        expect(getFoulOptions(rule, shot({ firstTouched: red, touching: [red], pushed: red }), nextRule, false, 0).map(option => option.kind)).not.toContain('restore');
+    });
+});

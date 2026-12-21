@@ -159,6 +159,20 @@ export class SnookrGame {
         return this;
     }
 
+    /**
+     * Re-spotted black after a tie: the black back on its spot, the cue ball in hand in the D.
+     */
+    respotBlack(): void {
+        const black = this.getBallSet().first('black');
+        const cueBall = this.getCueBall();
+        if (!black || !cueBall) {
+            return;
+        }
+        black.setPotted(false).setPosition(black.getInitialPosition());
+        cueBall.setPotted(true);
+        this.unpotBall(cueBall);
+    }
+
     unpotBalls(ballsToUnpot: SnookrBallSet): void {
         ballsToUnpot.not('white').forEach(ballToUnpot => this.unpotBall(ballToUnpot));
         ballsToUnpot.only('white').forEach(ballToUnpot => this.unpotBall(ballToUnpot));

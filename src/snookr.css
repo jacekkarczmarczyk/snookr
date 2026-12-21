@@ -472,6 +472,14 @@ html, body {
     color: #7cf29a;
 }
 
+.snookr-ui-board__warning {
+    color: #ff9a7a;
+}
+
+.snookr-ui-board__frame-ball {
+    color: var(--snookr-gold-text);
+}
+
 /* Spin selector */
 
 .snookr-ui-spinner-ball {

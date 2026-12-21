@@ -14,8 +14,12 @@ export class SnookrRuleFrameOver extends SnookrRule {
         return new SnookrRuleFrameOver(player);
     }
 
-    isBallOnHitFirst(_shotData: SnookrShotData): boolean {
+    isBallOn(_ball: SnookrBall): boolean {
         return true;
+    }
+
+    getBallOnFoulValue(): number {
+        return 0;
     }
 
     isFoulPot(_ball: SnookrBall, _shotData: SnookrShotData): boolean {

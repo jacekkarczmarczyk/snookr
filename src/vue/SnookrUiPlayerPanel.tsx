@@ -7,7 +7,6 @@ export const SnookrUiPlayerPanel = defineComponent({
     props: {
         player: { type: Object as PropType<PlayerState>, required: true },
         current: Boolean,
-        isSnooker: Boolean,
         right: Boolean,
     },
     setup(props) {
@@ -17,7 +16,7 @@ export const SnookrUiPlayerPanel = defineComponent({
             const score = <span class="snookr-ui-player-panel__score">{props.player.score}</span>;
 
             return (
-                <div class={['snookr-ui-player-panel', { current: props.current, snookered: props.isSnooker, right: props.right }]}>
+                <div class={['snookr-ui-player-panel', { current: props.current, right: props.right }]}>
                     {props.right ? [score, name, arrow] : [arrow, name, score]}
                 </div>
             );

@@ -30,8 +30,12 @@ export class SnookrRuleExpectingColor extends SnookrRule {
         return new SnookrRuleExpectingColor(player, this._expectedColor);
     }
 
-    isBallOnHitFirst(shotData: SnookrShotData): boolean {
-        return shotData.getFirstTouched()?.getBallType() === this._expectedColor;
+    isBallOn(ball: SnookrBall): boolean {
+        return ball.getBallType() === this._expectedColor;
+    }
+
+    getBallOnFoulValue(): number {
+        return SnookrRule.getColorFaulValue(this._expectedColor);
     }
 
     isFoulPot(ball: SnookrBall): boolean {

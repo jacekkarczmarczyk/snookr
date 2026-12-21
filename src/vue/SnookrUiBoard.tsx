@@ -1,5 +1,5 @@
 import { defineComponent } from 'vue';
-import type { PropType } from 'vue';
+import type { PropType, VNode } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiPlayerPanel } from './SnookrUiPlayerPanel';
@@ -11,32 +11,65 @@ export const SnookrUiBoard = defineComponent({
     props: {
         gameState: { type: Object as PropType<GameState>, required: true },
         onMenu: { type: Function as PropType<() => void>, required: true },
+        onConcede: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
+        /**
+         * Notes under the player's panel: the break and the position of the player at the table, the snookers a
+         * player needs.
+         */
+        function tabItems(player: number): VNode[] {
+            const { players, currentPlayer, isSnooker, isFreeBall, touchingBall, isFrameBall, snookersRequired } = props.gameState;
+            const items: VNode[] = [];
+
+            if (player === currentPlayer) {
+                const breakValue = players[player]?.breakValue ?? 0;
+                if (breakValue > 0) {
+                    items.push(<span>Break <b>{breakValue}</b></span>);
+                }
+                if (isFreeBall) {
+                    items.push(<span class="snookr-ui-board__free-ball">Free ball</span>);
+                } else if (isSnooker) {
+                    items.push(<span class="snookr-ui-board__warning">Snooker</span>);
+                }
+                if (touchingBall) {
+                    items.push(<span class="snookr-ui-board__warning">Bila styczna</span>);
+                }
+                if (isFrameBall) {
+                    items.push(<span class="snookr-ui-board__frame-ball">Frame ball</span>);
+                }
+            }
+            if (snookersRequired[player] > 0) {
+                items.push(<span>Potrzebne snookery: <b>{snookersRequired[player]}</b></span>);
+            }
+
+            return items;
+        }
+
         return () => {
-            const { players, currentPlayer, isSnooker, isFreeBall, raceTo, spinPower, muted } = props.gameState;
-            const breakValue = players[currentPlayer]?.breakValue ?? 0;
-            const showTab = breakValue > 0 || isFreeBall;
+            const { players, currentPlayer, raceTo, spinPower, muted, currentGameState, winner } = props.gameState;
 
             return (
                 <div class="snookr-ui-board">
                     <div class="snookr-ui-board__wrap">
                         <SnookrUiBar class="snookr-ui-board__bar">
-                            <SnookrUiPlayerPanel player={players[0]} current={currentPlayer === 0} isSnooker={isSnooker} />
+                            <SnookrUiPlayerPanel player={players[0]} current={currentPlayer === 0} />
                             <div class="snookr-ui-board__frames">
                                 <span>{players[0].framesWon}</span>
                                 {/* best of: the number of frames that decides the match */}
                                 <small>({2 * raceTo - 1})</small>
                                 <span>{players[1].framesWon}</span>
                             </div>
-                            <SnookrUiPlayerPanel player={players[1]} current={currentPlayer === 1} isSnooker={isSnooker} right />
+                            <SnookrUiPlayerPanel player={players[1]} current={currentPlayer === 1} right />
                         </SnookrUiBar>
-                        {showTab && (
-                            <div class={['snookr-ui-board__tab', currentPlayer === 1 ? 'snookr-ui-board__tab--right' : 'snookr-ui-board__tab--left']}>
-                                {breakValue > 0 && <span>Break <b>{breakValue}</b></span>}
-                                {isFreeBall && <span class="snookr-ui-board__free-ball">Free ball</span>}
-                            </div>
-                        )}
+                        {[0, 1].map(player => {
+                            const items = tabItems(player);
+                            return items.length > 0 && (
+                                <div class={['snookr-ui-board__tab', player === 1 ? 'snookr-ui-board__tab--right' : 'snookr-ui-board__tab--left']}>
+                                    {items}
+                                </div>
+                            );
+                        })}
                     </div>
                     <SnookrUiSpinnerBall spinPower={spinPower} />
                     <SnookrUiRoundButton
@@ -49,6 +82,16 @@ export const SnookrUiBoard = defineComponent({
                             {muted
                                 ? <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
                                 : <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />}
+                        </svg>
+                    </SnookrUiRoundButton>
+                    <SnookrUiRoundButton
+                        title="Poddaj frejma"
+                        dimmed={!currentGameState.shooting || winner !== null}
+                        onClick={() => props.onConcede()}
+                    >
+                        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                            <path d="M6 21V4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
+                            <path d="M7 4.5c3-1.6 5.5 1.6 8.5 0s3.5-.5 3.5-.5v8s-.5-1-3.5.5-5.5-1.6-8.5 0z" fill="currentColor" />
                         </svg>
                     </SnookrUiRoundButton>
                     <SnookrUiRoundButton

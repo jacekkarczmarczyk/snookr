@@ -53,6 +53,15 @@ export function describeFoul(rule: SnookrRule, shotData: SnookrShotData): string
         parts.push(`najpierw trafiona: ${ballName(firstTouched)}, grana: ${describeBallOn(rule)}`);
     }
 
+    const pushedBall = shotData.getPushedBall();
+    if (pushedBall) {
+        parts.push(`biała poruszyła styczną bilę (${ballName(pushedBall)})`);
+    }
+
+    if (shotData.isFreeBallSnooker() && firstTouched) {
+        parts.push(`free ball (${ballName(firstTouched)}) zasnookerował przeciwnika`);
+    }
+
     const potted = shotData.getBallsPotted();
     if (potted.first('white')) {
         parts.push('biała wpadła do łuzy');

@@ -7,12 +7,17 @@ import { SnookrGameConfigResolver } from './SnookrGameConfigResolver';
 import { SnookrGameLoader } from './SnookrGameLoader';
 import { SnookrGameStateManager } from './SnookrGameStateManager';
 import { SnookrRenderer } from './SnookrRenderer';
-import type { SnookrRule } from './SnookrRule';
+import { SnookrRule } from './SnookrRule';
+import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
 import { SnookrRuleFrameOver } from './SnookrRuleFrameOver';
 import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
 import { SnookrShotData } from './SnookrShotData';
 import { SnookrTableController } from './SnookrTableController';
 import type { CurrentGameState } from './SnookrTableController';
+import { getFoulOptions, MAX_MISSES } from './snookrFoulOptions';
+import type { FoulOption } from './snookrFoulOptions';
+import { getPointsRemaining, getSnookersRequired, isFrameBall } from './snookrFrameInfo';
+import { applyPlayingAway, getPushedBall, getTouchingBalls } from './snookrTouchingBall';
 import { describeBallOn, describeFoul } from './snookrTexts';
 import { SpinPower } from './SpinPower';
 import type { Vector } from './Vector';
@@ -41,8 +46,15 @@ export interface GameState {
     players: [PlayerState, PlayerState];
     spinPower: SpinPower;
     currentGameState: CurrentGameState;
+    /** The player at the table is snookered */
     isSnooker: boolean;
     isFreeBall: boolean;
+    /** The cue ball is touching a ball */
+    touchingBall: boolean;
+    /** Potting the ball on leaves the opponent needing snookers */
+    isFrameBall: boolean;
+    /** Snookers each player needs to be able to draw level */
+    snookersRequired: [number, number];
     currentRule: string;
     currentPlayer: number;
     /** The match is won by the first player to win this number of frames */
@@ -53,9 +65,6 @@ export interface GameState {
     choice: SnookrChoice | null;
     muted: boolean;
 }
-
-/** After this many misses in a row the balls are no longer put back */
-const MAX_MISSES = 3;
 
 export const DEFAULT_PLAYER_NAMES: [string, string] = ['Gracz 1', 'Gracz 2'];
 export const DEFAULT_RACE_TO = 4;
@@ -98,6 +107,9 @@ export class SnookrController {
             },
             isSnooker: false,
             isFreeBall: false,
+            touchingBall: false,
+            isFrameBall: false,
+            snookersRequired: [0, 0],
             currentRule: '',
             currentPlayer: -1,
             raceTo: DEFAULT_RACE_TO,
@@ -283,10 +295,40 @@ export class SnookrController {
         this.gameState.currentRule = this.stateManager.getRule()?.toString() ?? '';
         this.gameState.isFreeBall = this.stateManager.getRule() instanceof SnookrRuleFreeBall;
 
-        // todo
-        this.gameState.isSnooker = false;
-
         this.gameState.currentGameState = currentGameState;
+        this.updateTableInfo();
+    }
+
+    /**
+     * Indicators of the position: snookered, touching ball, frame ball, snookers required.
+     */
+    private updateTableInfo(): void {
+        const rule = this.stateManager.getRule();
+        const ballSet = this.getGame().getBallSet();
+        const unpotted = ballSet.unpotted();
+        const inHand = this.gameState.currentGameState.settingCueBall;
+        const scores = this.stateManager.getScore();
+
+        if (!rule || rule instanceof SnookrRuleFrameOver) {
+            this.gameState.isSnooker = false;
+            this.gameState.touchingBall = false;
+            this.gameState.isFrameBall = false;
+            this.gameState.snookersRequired = [0, 0];
+            return;
+        }
+
+        const ballsOn = unpotted.filter(ball => ball.getBallType() !== 'white' && rule.isBallOn(ball));
+        // with the cue ball in hand the player chooses the position
+        this.gameState.isSnooker = !inHand && ballsOn.count() > 0 && SnookrRule.isSnookered(unpotted, ballsOn);
+        this.gameState.touchingBall = !inHand && getTouchingBalls(this.getGame().getCueBall(), ballSet).length > 0;
+
+        const pointsRemaining = getPointsRemaining(rule, unpotted);
+        const player = rule.getPlayer();
+        this.gameState.isFrameBall = isFrameBall(rule, scores[player], scores[1 - player], pointsRemaining);
+        this.gameState.snookersRequired = [
+            getSnookersRequired(scores[0], scores[1], pointsRemaining),
+            getSnookersRequired(scores[1], scores[0], pointsRemaining),
+        ];
     }
 
     repaint(): void {
@@ -297,7 +339,12 @@ export class SnookrController {
 
     private startNextShot(nextRule: SnookrRule, settingCueBall: boolean): void {
         if (nextRule instanceof SnookrRuleFrameOver) {
-            this.gameCompleted();
+            const [score0, score1] = this.stateManager.getScore();
+            if (score0 === score1) {
+                this.playRespottedBlack(score0);
+            } else {
+                this.gameCompleted();
+            }
             return;
         }
 
@@ -344,6 +391,7 @@ export class SnookrController {
         }
 
         if (this.getGame().getBallSet().allStopped()) {
+            applyPlayingAway(rule, shotData);
             if (!shotData.getFirstTouched()) {
                 this.audioPlayer.playDisappointment();
             }
@@ -369,6 +417,8 @@ export class SnookrController {
         this.audioPlayer.playCueHitsBall(shotPower / physics.getSetting('maxShotPower'));
 
         const cueBall = this.getGame().getCueBall();
+        const touchingBalls = getTouchingBalls(cueBall, this.getGame().getBallSet());
+        const shotData = new SnookrShotData(touchingBalls, getPushedBall(cueBall, touchingBalls, speed));
         this.tableRenderer.startShot(this.getGame().getBallSet());
         cueBall.setSpeed(speed);
         cueBall.setForwardSpin(forwardSpin);
@@ -376,14 +426,18 @@ export class SnookrController {
         this.gameState.currentGameState.playing = true;
         this.gameState.currentGameState.shooting = false;
         this.gameState.currentGameState.settingCueBall = false;
-        this.nextTimeFrame(new SnookrShotData);
+        this.gameState.touchingBall = false;
+        this.nextTimeFrame(shotData);
     }
 
     shotCompleted(shotData: SnookrShotData): void {
         const rule = this.stateManager.getRuleOrFail();
+        const ballsUnpotted = this.getGame().getBallSet().unpotted();
+        if (rule instanceof SnookrRuleFreeBall) {
+            shotData.setFreeBallSnooker(rule.leavesSnookerBehindNominatedBall(shotData, ballsUnpotted, rule.getFollowingRule(shotData, ballsUnpotted)));
+        }
         const points = rule.getPoints(shotData);
         const ballsToUnpot = rule.getBallsToUnpot(shotData);
-        const ballsUnpotted = this.getGame().getBallSet().unpotted();
         const nextRule = rule.getFollowingRule(shotData, ballsUnpotted);
         const settingCueBall = !!ballsToUnpot.first('white');
 
@@ -409,32 +463,27 @@ export class SnookrController {
         const incoming = 1 - offender;
         const [offenderName, incomingName] = [this.gameState.players[offender].name, this.gameState.players[incoming].name];
         const ballInHand = settingCueBall ? ', bila w ręku' : '';
-
-        const options: { label: string; play: () => void }[] = [{
-            label: `${incomingName} gra: ${describeBallOn(nextRule)}${ballInHand}`,
-            play: () => {
+        const options = getFoulOptions(rule, shotData, nextRule, settingCueBall, this.missCount);
+        const labels = options.map(option => {
+            switch (option.kind) {
+                case 'incoming':
+                    return `${incomingName} gra: ${describeBallOn(option.rule)}${ballInHand}`;
+                case 'offenderAgain':
+                    return `${offenderName} gra ponownie z tej pozycji: ${describeBallOn(option.rule)}${ballInHand}`;
+                case 'restore':
+                    return `Miss ${this.missCount + 1}/${MAX_MISSES}: bile wracają, ${offenderName} gra ponownie`;
+            }
+        });
+        const play = (option: FoulOption): void => {
+            if (option.kind === 'restore') {
+                this.missCount++;
+                this.stateManager.restoreBallsBeforeShot();
+            } else {
                 this.missCount = 0;
-                this.startNextShot(nextRule, settingCueBall);
-            },
-        }, {
-            label: `${offenderName} gra ponownie z tej pozycji: ${describeBallOn(nextRule)}${ballInHand}`,
-            play: () => {
-                this.missCount = 0;
-                this.startNextShot(nextRule.forPlayer(offender), settingCueBall);
-            },
-        }];
-
-        if (!rule.isBallOnHitFirst(shotData) && this.missCount < MAX_MISSES) {
-            options.push({
-                label: `Miss ${this.missCount + 1}/${MAX_MISSES}: bile wracają, ${offenderName} gra ponownie`,
-                play: () => {
-                    this.missCount++;
-                    this.stateManager.restoreBallsBeforeShot();
-                    this.startNextShot(rule, false);
-                    this.repaint();
-                },
-            });
-        }
+            }
+            this.startNextShot(option.rule, option.settingCueBall);
+            this.repaint();
+        };
 
         // nothing can be played until the players answer
         this.gameState.currentGameState = {
@@ -445,15 +494,72 @@ export class SnookrController {
         void this.ask({
             title: `Faul: ${offenderName} · decyduje ${incomingName}`,
             description: `${describeFoul(rule, shotData)}.\n${incomingName}: +${foulPoints} pkt`,
-            options: options.map(option => option.label),
-        }).then(index => options[index].play());
+            options: labels,
+        }).then(index => play(options[index]));
     }
 
-    gameCompleted(): void {
+    /**
+     * A tie at the end of the frame: the black is re-spotted and a drawn player plays it with the cue ball in hand;
+     * the first score or foul decides the frame.
+     */
+    private playRespottedBlack(score: number): void {
+        const rule = new SnookrRuleExpectingColor(Math.floor(Math.random() * 2), 'black');
+        this.missCount = 0;
+        this.getGame().respotBlack();
+        this.stateManager.setRule(rule);
+        // the score of the tie is shown; nothing can be played until the players answer
+        this.updateGameState({
+            playing: false,
+            shooting: false,
+            settingCueBall: false
+        });
+        this.repaint();
+        void this.ask({
+            title: `Remis ${score}:${score} · gra o czarną`,
+            description: `Czarna wraca na swoje miejsce. Losowanie: zaczyna ${this.gameState.players[rule.getPlayer()].name}, z bilą w ręku.\nWbicie albo faul kończy frejma.`,
+            options: ['Graj'],
+        }).then(() => this.startNextShot(rule, true));
+    }
+
+    /**
+     * The player at the table concedes the frame (after confirming in the dialog).
+     */
+    concede(): void {
+        const rule = this.stateManager.getRule();
+        if (!this.snookr || !rule || !this.gameState.currentGameState.shooting || this.gameState.choice) {
+            return;
+        }
+        const player = rule.getPlayer();
+        const [name, opponentName] = [this.gameState.players[player].name, this.gameState.players[1 - player].name];
+        const shotState = this.gameState.currentGameState;
+        // nothing can be played until the players answer
+        this.gameState.currentGameState = {
+            playing: false,
+            shooting: false,
+            settingCueBall: false
+        };
+        void this.ask({
+            title: `${name} poddaje frejma?`,
+            description: `Frejma wygrywa ${opponentName}, bez względu na wynik.`,
+            options: ['Poddaj frejma', 'Graj dalej'],
+        }).then(index => {
+            if (index === 0) {
+                this.gameCompleted(1 - player);
+            } else {
+                this.gameState.currentGameState = shotState;
+                this.repaint();
+            }
+        });
+    }
+
+    /**
+     * @param winner the player who gets the frame regardless of the score (the opponent conceded)
+     */
+    gameCompleted(winner: number | null = null): void {
         const [player0, player1] = this.gameState.players;
         const [score0, score1] = this.stateManager.getScore();
-        player0.framesWon = (player0.framesWon ?? 0) + Number(score0 > score1);
-        player1.framesWon = (player1.framesWon ?? 0) + Number(score1 > score0);
+        player0.framesWon = (player0.framesWon ?? 0) + Number(winner === null ? score0 > score1 : winner === 0);
+        player1.framesWon = (player1.framesWon ?? 0) + Number(winner === null ? score1 > score0 : winner === 1);
 
         if (Math.max(player0.framesWon, player1.framesWon) >= this.gameState.raceTo) {
             // the match result is shown over the table until the player goes back to the menu

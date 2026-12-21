@@ -19,9 +19,15 @@ export class SnookrRuleExpectingAnyColor extends SnookrRule {
         return new SnookrRuleExpectingAnyColor(player);
     }
 
-    isBallOnHitFirst(shotData: SnookrShotData): boolean {
-        const firstTouched = shotData.getFirstTouched();
-        return !!firstTouched && firstTouched.getBallType() !== 'red';
+    isBallOn(ball: SnookrBall): boolean {
+        return ball.getBallType() !== 'red' && ball.getBallType() !== 'white';
+    }
+
+    /**
+     * The colour hit first acts as the nominated ball.
+     */
+    getBallOnFoulValue(shotData: SnookrShotData): number {
+        return this.isBallOnHitFirst(shotData) ? SnookrRule.getColorFaulValue(shotData.getFirstTouched()) : -4;
     }
 
     isFoulPot(ball: SnookrBall, shotData: SnookrShotData): boolean {

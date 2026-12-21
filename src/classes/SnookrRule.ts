@@ -28,9 +28,17 @@ export abstract class SnookrRule {
     abstract forPlayer(player: number): SnookrRule;
 
     /**
+     * Whether the ball may be hit first.
+     */
+    abstract isBallOn(ball: SnookrBall): boolean;
+
+    /**
      * Whether the cue ball hit a ball on first; false means a miss.
      */
-    abstract isBallOnHitFirst(shotData: SnookrShotData): boolean;
+    isBallOnHitFirst(shotData: SnookrShotData): boolean {
+        const firstTouched = shotData.getFirstTouched();
+        return !!firstTouched && this.isBallOn(firstTouched);
+    }
 
     /**
      * Whether potting this ball in this shot is a foul.
@@ -40,11 +48,24 @@ export abstract class SnookrRule {
     abstract getBallsToUnpot(shotData: SnookrShotData): SnookrBallSet;
 
     getPoints(shotData: SnookrShotData): number {
-        const pointsArray = this.getPointsArray(shotData);
+        const pointsArray = [...this.getPointsArray(shotData), ...this.getPushStrokePoints(shotData)];
         return Math.min(0, ...pointsArray.filter(x => x < 0)) || pointsArray.reduce((carry, item) => carry + item, 0);
     }
 
     abstract getPointsArray(shotData: SnookrShotData): number[];
+
+    /**
+     * Penalty of a foul on the ball on (negative), e.g. when the cue ball hits nothing.
+     */
+    abstract getBallOnFoulValue(shotData: SnookrShotData): number;
+
+    /**
+     * Moving the ball touching the cue ball: the value of the ball on or of the touching ball, whichever is higher.
+     */
+    private getPushStrokePoints(shotData: SnookrShotData): number[] {
+        const pushedBall = shotData.getPushedBall();
+        return pushedBall ? [this.getBallOnFoulValue(shotData), SnookrRule.getColorFaulValue(pushedBall)] : [];
+    }
 
     toString(): string {
         return this.ruleName;
@@ -83,34 +104,24 @@ export abstract class SnookrRule {
     }
 
     static isFreeBall(unpottedBalls: SnookrBallSet, expectedColor: BallColor): boolean {
-        const cueBall = unpottedBalls.only('white').first()!;
-        return unpottedBalls.only(expectedColor).reduce<boolean>(function (isFreeBall, objectBall) {
-            if (!isFreeBall) {
-                return false;
-            }
-
-            const hidingBalls = unpottedBalls.not(cueBall).not(objectBall).not(objectBall.getBallType());
-            const fullyTouchable = hidingBalls.reduce<boolean>(function (fullyTouchable, hidingBall) {
-                return fullyTouchable && !objectBall.isPartiallyHiddenBehind(cueBall, hidingBall);
-            }, true);
-
-            return isFreeBall && !fullyTouchable;
-        }, true);
+        return SnookrRule.isSnookered(unpottedBalls, unpottedBalls.only(expectedColor));
     }
 
-    static isSnooker(unpottedBalls: SnookrBallSet, playableBalls: SnookrBallSet): boolean {
-        const cueBall = unpottedBalls.only('white').first()!;
-        return playableBalls.reduce<boolean>(function (isSnooker, objectBall) {
-            if (!isSnooker) {
-                return false;
-            }
-
-            const hidingBalls = unpottedBalls.not(cueBall).not(objectBall);
-            const partiallyTouchable = hidingBalls.reduce<boolean>(function (touchable, hidingBall) {
-                return touchable && !objectBall.isHiddenBehind(cueBall, hidingBall);
-            }, true);
-
-            return isSnooker && !partiallyTouchable;
-        }, true);
+    /**
+     * Snookered: no ball on can be hit full on both its edges in a straight line, because a ball not on is in the
+     * way.
+     *
+     * @param ballsOn the unpotted balls on
+     */
+    static isSnookered(unpottedBalls: SnookrBallSet, ballsOn: SnookrBallSet): boolean {
+        const cueBall = unpottedBalls.only('white').first();
+        if (!cueBall) {
+            return false;
+        }
+        const hidingBalls = unpottedBalls.not(cueBall).filter(ball => !ballsOn.only(ball).count());
+        return ballsOn.reduce<boolean>(
+            (snookered, objectBall) => snookered && hidingBalls.reduce<boolean>((hidden, hidingBall) => hidden || objectBall.isPartiallyHiddenBehind(cueBall, hidingBall), false),
+            true,
+        );
     }
 }

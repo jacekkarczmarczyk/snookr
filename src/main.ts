@@ -11,4 +11,5 @@ createApp(SnookrUiApp, {
     onStart: controller.startMatch.bind(controller),
     onMenu: controller.showWelcome.bind(controller),
     onChoose: controller.choose.bind(controller),
+    onConcede: controller.concede.bind(controller),
 }).mount('#app1');
