@@ -2,19 +2,19 @@ import { defineComponent, onBeforeUnmount, reactive, ref } from 'vue';
 import type { PropType } from 'vue';
 import { DEFAULT_PLAYER_NAMES } from '../classes/SnookrController';
 import type { GameState } from '../classes/SnookrController';
+import { SnookrUiBar } from './SnookrUiBar';
+import { SnookrUiGameList } from './SnookrUiGameList';
+import type { SnookrUiGame } from './SnookrUiGameList';
+import { SnookrUiGoldButton } from './SnookrUiGoldButton';
+import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
+import { SnookrUiTabs } from './SnookrUiTabs';
 import { SnookrUiWelcomePreview } from './SnookrUiWelcomePreview';
 
 export type StartMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number) => Promise<void>;
 
 type Discipline = 'snooker' | 'pool';
 
-interface WelcomeGame {
-    id: string;
-    name: string;
-    description: string;
-}
-
-const GAMES: Record<Discipline, WelcomeGame[]> = {
+const GAMES: Record<Discipline, SnookrUiGame[]> = {
     snooker: [
         { id: 'regular', name: 'Klasyczny', description: '15 czerwonych, standardowe bile' },
         { id: 'real', name: 'Turniejowy', description: 'Małe bile w proporcjach prawdziwego stołu' },
@@ -33,6 +33,11 @@ const GAMES: Record<Discipline, WelcomeGame[]> = {
         { id: 'straight', name: 'Straight pool', description: '14.1: każda bila to punkt, gra do 100' },
     ],
 };
+
+const DISCIPLINE_TABS: { value: Discipline; label: string }[] = [
+    { value: 'snooker', label: 'Snooker' },
+    { value: 'pool', label: 'Bilard' },
+];
 
 const AVAILABLE: Record<Discipline, boolean> = { snooker: true, pool: false };
 const MAX_RACE_TO = 11;
@@ -107,111 +112,64 @@ export const SnookrUiWelcome = defineComponent({
             </label>
         );
 
-        const renderRace = () => {
-            const value = raceTo[discipline.value];
-            return (
-                <div class="snookr-ui-welcome__race">
-                    <span class="snookr-ui-welcome__race-label">Race to</span>
-                    <b class="snookr-ui-welcome__race-number">{value}</b>
-                    <div class="snookr-ui-welcome__dots">
-                        {Array.from({ length: MAX_RACE_TO }, (_, i) => i + 1).map(n => (
-                            <button
-                                type="button"
-                                class={{ 'is-on': n <= value }}
-                                aria-label={`Race to ${n}`}
-                                onClick={() => raceTo[discipline.value] = n}
-                            />
-                        ))}
-                    </div>
-                </div>
-            );
-        };
-
-        const renderRow = (game: WelcomeGame) => {
-            const available = AVAILABLE[discipline.value];
-            return (
-                <div
-                    class={['snookr-ui-welcome__row', {
-                        'is-selected': selected[discipline.value] === game.id,
-                        'is-disabled': !available,
-                    }]}
-                    tabindex={0}
-                    onMouseenter={() => hover(game.id)}
-                    onClick={() => select(game.id)}
-                    onDblclick={() => {
-                        select(game.id);
-                        start();
-                    }}
-                    onKeydown={(event: KeyboardEvent) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            select(game.id);
-                        }
-                    }}
-                >
-                    <div class="snookr-ui-welcome__row-text">
-                        <div class="snookr-ui-welcome__row-name">{game.name}</div>
-                        <div class="snookr-ui-welcome__row-description">{game.description}</div>
-                    </div>
-                    {!available && <span class="snookr-ui-welcome__soon">Wkrótce</span>}
-                </div>
-            );
-        };
-
         return () => {
             const games = GAMES[discipline.value];
+            const available = AVAILABLE[discipline.value];
             const previewId = hovered.value ?? selected[discipline.value] ?? games[0].id;
             const preview = games.find(game => game.id === previewId) ?? games[0];
 
             return (
                 <div class="snookr-ui-welcome">
                     <div class="snookr-ui-welcome__head">
-                        <div class="snookr-ui-welcome__logo snookr-ui-welcome__bar">
-                            <span class="snookr-ui-welcome__logo-gold snookr-ui-welcome__gold">Snookr</span>
+                        <SnookrUiBar class="snookr-ui-welcome__logo">
+                            <span class="snookr-ui-welcome__logo-gold snookr-ui-gold">Snookr</span>
                             <span class="snookr-ui-welcome__logo-text">Snooker · Bilard</span>
-                        </div>
+                        </SnookrUiBar>
                         <div class="snookr-ui-welcome__match">
-                            <div class="snookr-ui-welcome__players snookr-ui-welcome__bar">
+                            <SnookrUiBar class="snookr-ui-welcome__players">
                                 {renderPlayer(0)}
-                                <div class="snookr-ui-welcome__vs snookr-ui-welcome__gold">VS</div>
+                                <div class="snookr-ui-welcome__vs snookr-ui-gold">VS</div>
                                 {renderPlayer(1)}
-                            </div>
-                            {renderRace()}
+                            </SnookrUiBar>
+                            <SnookrUiRaceSelector
+                                value={raceTo[discipline.value]}
+                                max={MAX_RACE_TO}
+                                onSelect={value => raceTo[discipline.value] = value}
+                            />
                         </div>
                     </div>
                     <aside class="snookr-ui-welcome__side">
-                        <div class="snookr-ui-welcome__tabs snookr-ui-welcome__bar">
-                            {(['snooker', 'pool'] as const).map(tab => (
-                                <button
-                                    type="button"
-                                    class={{ 'is-active': discipline.value === tab }}
-                                    onClick={() => {
-                                        hover(null);
-                                        discipline.value = tab;
-                                    }}
-                                >
-                                    {tab === 'snooker' ? 'Snooker' : 'Bilard'}
-                                </button>
-                            ))}
-                        </div>
-                        <div class="snookr-ui-welcome__list" onMouseleave={() => hover(null)}>
-                            {games.map(renderRow)}
-                        </div>
-                        <button
-                            type="button"
-                            class={['snookr-ui-welcome__play snookr-ui-welcome__gold', { 'is-off': !canStart() }]}
-                            disabled={!canStart()}
-                            onClick={start}
-                        >
+                        <SnookrUiTabs
+                            class="snookr-ui-welcome__tabs"
+                            tabs={DISCIPLINE_TABS}
+                            value={discipline.value}
+                            onSelect={value => {
+                                hover(null);
+                                discipline.value = value as Discipline;
+                            }}
+                        />
+                        <SnookrUiGameList
+                            class="snookr-ui-welcome__list"
+                            games={games}
+                            selected={selected[discipline.value]}
+                            available={available}
+                            onHover={hover}
+                            onSelect={select}
+                            onStart={gameId => {
+                                select(gameId);
+                                start();
+                            }}
+                        />
+                        <SnookrUiGoldButton class="snookr-ui-welcome__play" disabled={!canStart()} onClick={start}>
                             Graj
-                        </button>
+                        </SnookrUiGoldButton>
                     </aside>
                     <main class="snookr-ui-welcome__preview">
                         <SnookrUiWelcomePreview game={preview.id} />
                         <div class="snookr-ui-welcome__preview-text">
                             <div class="snookr-ui-welcome__preview-name">
                                 <span>{preview.name}</span>
-                                {!AVAILABLE[discipline.value] && <span class="snookr-ui-welcome__soon">Wkrótce</span>}
+                                {!available && <span class="snookr-ui-soon">Wkrótce</span>}
                             </div>
                             <div class="snookr-ui-welcome__preview-description">{preview.description}</div>
                         </div>

@@ -1,3 +1,20 @@
+/* Shared look of the TV style UI: gold frames, dark bars, gold highlights */
+
+:root {
+    --snookr-font: "Segoe UI", Arial, sans-serif;
+    --snookr-gold: linear-gradient(#fbf08a 0%, #f2c94c 35%, #d69a0c 70%, #b9800a 100%);
+    /* gold of texts and icons on dark background */
+    --snookr-gold-text: #f2c94c;
+    --snookr-frame: #c9a43a;
+    --snookr-frame-light: #fff0b0;
+    --snookr-bar: linear-gradient(#45454d 0%, #1b1b1f 42%, #050506 58%, #1d1a1b 100%);
+    /* bar hanging under another bar (break tab, race to) */
+    --snookr-tab: linear-gradient(#141416, #2a2a30);
+    --snookr-panel: linear-gradient(#2a2a30, #0c0c0e);
+    --snookr-round: linear-gradient(#45454d, #050506);
+    --snookr-shadow: 0 6px 16px rgba(0, 0, 0, .6);
+}
+
 html, body {
     padding: 0;
     margin: 0;
@@ -5,6 +22,13 @@ html, body {
     height: 100%;
     overflow: hidden;
     background: #000;
+}
+
+/* zero specificity, so that any class of a button wins */
+:where(button) {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
 }
 
 .app {
@@ -18,6 +42,289 @@ html, body {
     width: 100%;
     height: 100%;
 }
+
+/* Base components */
+
+/* SnookrUiBar: dark bar with a gold frame; radius and shadow can be changed with the variables */
+.snookr-ui-bar {
+    border: 1px solid var(--snookr-frame);
+    border-radius: var(--snookr-bar-radius, 6px);
+    overflow: hidden;
+    background: var(--snookr-bar);
+    box-shadow: var(--snookr-bar-shadow, var(--snookr-shadow)), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+
+/* gold field inside a bar (logo, VS, title) */
+.snookr-ui-gold {
+    background: var(--snookr-gold);
+    color: #111;
+}
+
+/* SnookrUiGoldButton: main action; size, font size and shadow come from the caller */
+.snookr-ui-gold-button {
+    border: 1px solid var(--snookr-frame-light);
+    border-radius: var(--snookr-gold-button-radius, 6px);
+    background: var(--snookr-gold);
+    color: #111;
+    font-weight: 900;
+    line-height: 1;
+    text-transform: uppercase;
+    box-shadow: var(--snookr-gold-button-shadow, var(--snookr-shadow)), inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+
+.snookr-ui-gold-button:hover {
+    filter: brightness(1.12);
+}
+
+.snookr-ui-gold-button:disabled,
+.snookr-ui-gold-button:disabled:hover {
+    filter: saturate(.2) brightness(.5);
+    cursor: default;
+    box-shadow: none;
+}
+
+/* SnookrUiRoundButton: round icon button */
+.snookr-ui-round-button {
+    align-self: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--snookr-round);
+    border: 1px solid var(--snookr-frame);
+    box-shadow: var(--snookr-shadow);
+    color: var(--snookr-gold-text);
+}
+
+.snookr-ui-round-button:hover {
+    background: linear-gradient(#55555e, #15151a);
+}
+
+.snookr-ui-round-button--dimmed {
+    color: #8a8a92;
+}
+
+/* "coming soon" badge; sized with --u of the welcome screen */
+.snookr-ui-soon {
+    flex: none;
+    padding: calc(.16 * var(--u)) calc(.45 * var(--u)) calc(.14 * var(--u));
+    border: 1px solid var(--snookr-frame);
+    border-radius: calc(.3 * var(--u));
+    background: rgba(0, 0, 0, .35);
+    color: var(--snookr-gold-text);
+    font-size: calc(.66 * var(--u));
+    font-weight: 700;
+    letter-spacing: .14em;
+    line-height: 1.2;
+    text-transform: uppercase;
+}
+
+/* SnookrUiTabs: tabs in a bar, the active one gold; sized with --u of the welcome screen */
+.snookr-ui-tabs {
+    display: flex;
+}
+
+.snookr-ui-tabs button {
+    flex: 1;
+    padding: calc(.7 * var(--u)) 0;
+    border: 0;
+    background: transparent;
+    color: #bdbdc4;
+    font-size: calc(1.05 * var(--u));
+    font-weight: 700;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    transition: background .15s, color .15s;
+}
+
+.snookr-ui-tabs button + button {
+    border-left: 1px solid rgba(201, 164, 58, .5);
+}
+
+.snookr-ui-tabs button:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, .07);
+}
+
+.snookr-ui-tabs button.is-active {
+    background: var(--snookr-gold);
+    color: #111;
+}
+
+/* SnookrUiRaceSelector: race to N with a row of frame dots; sized with --u of the welcome screen */
+
+.snookr-ui-race-selector {
+    display: flex;
+    align-items: center;
+    gap: calc(1 * var(--u));
+    margin-top: -1px;
+    padding: calc(.5 * var(--u)) calc(1.1 * var(--u)) calc(.55 * var(--u));
+    background: var(--snookr-tab);
+    border: 1px solid var(--snookr-frame);
+    border-top: 0;
+    border-radius: 0 0 calc(.5 * var(--u)) calc(.5 * var(--u));
+    box-shadow: 0 calc(.5 * var(--u)) calc(1.2 * var(--u)) rgba(0, 0, 0, .55);
+}
+
+.snookr-ui-race-selector__label {
+    font-size: calc(1.05 * var(--u));
+    font-weight: 800;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: #f4f1e6;
+    white-space: nowrap;
+}
+
+.snookr-ui-race-selector__number {
+    display: inline-block;
+    min-width: 1.3em;
+    text-align: center;
+    font-size: calc(2.3 * var(--u));
+    font-weight: 900;
+    line-height: 1;
+    color: var(--snookr-gold-text);
+    text-shadow: 0 0 calc(.8 * var(--u)) rgba(242, 201, 76, .35);
+}
+
+.snookr-ui-race-selector__dots {
+    display: flex;
+    padding: calc(.25 * var(--u)) calc(.3 * var(--u));
+    border: 1px solid rgba(201, 164, 58, .45);
+    border-radius: calc(2 * var(--u));
+    background: rgba(0, 0, 0, .35);
+}
+
+.snookr-ui-race-selector__dots button {
+    width: calc(2.1 * var(--u));
+    height: calc(2.3 * var(--u));
+    padding: 0;
+    border: 0;
+    background: none;
+    display: grid;
+    place-items: center;
+}
+
+.snookr-ui-race-selector__dots button::before {
+    content: "";
+    width: calc(1.55 * var(--u));
+    height: calc(1.55 * var(--u));
+    border-radius: 50%;
+    border: 1px solid rgba(201, 164, 58, .8);
+    background: #141416;
+    transition: background .1s, border-color .1s, box-shadow .1s;
+}
+
+.snookr-ui-race-selector__dots button.is-on::before {
+    background: radial-gradient(circle at 35% 30%, #fff6b0, #f2c94c 40%, #b9800a 100%);
+    border-color: var(--snookr-frame-light);
+    box-shadow: 0 0 calc(.5 * var(--u)) rgba(242, 201, 76, .45);
+}
+
+/* hover: the dots light up to the one under the mouse */
+.snookr-ui-race-selector__dots:hover button::before {
+    background: radial-gradient(circle at 35% 30%, #fffbe0, #ffe27a 40%, #d69a0c 100%);
+    border-color: #fff;
+    box-shadow: 0 0 calc(.6 * var(--u)) rgba(255, 230, 140, .6);
+}
+
+.snookr-ui-race-selector__dots button:hover ~ button::before {
+    background: #141416;
+    border-color: rgba(201, 164, 58, .8);
+    box-shadow: none;
+}
+
+/* SnookrUiGameList: rows with the name and description of a game; sized with --u of the welcome screen */
+
+.snookr-ui-game-list {
+    display: grid;
+    grid-auto-rows: 1fr;
+    gap: calc(.6 * var(--u));
+}
+
+.snookr-ui-game-list__row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: calc(.8 * var(--u));
+    min-height: 0;
+    padding: 0 calc(1.1 * var(--u)) 0 calc(1.4 * var(--u));
+    overflow: hidden;
+    cursor: pointer;
+    outline: 0;
+    border: 1px solid rgba(201, 164, 58, .3);
+    border-radius: calc(.45 * var(--u));
+    background: linear-gradient(#26262b, #0e0e10);
+    transition: border-color .15s, background .15s, box-shadow .15s;
+}
+
+.snookr-ui-game-list__row::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: calc(.3 * var(--u));
+}
+
+.snookr-ui-game-list__row:hover,
+.snookr-ui-game-list__row:focus-visible {
+    border-color: var(--snookr-frame);
+    background: linear-gradient(#34343a, #151517);
+}
+
+.snookr-ui-game-list__row.is-selected {
+    border-color: var(--snookr-gold-text);
+    box-shadow: 0 0 0 1px var(--snookr-gold-text), 0 0 calc(1.2 * var(--u)) rgba(242, 201, 76, .25);
+}
+
+.snookr-ui-game-list__row.is-selected::before {
+    background: linear-gradient(#fbf08a, #d69a0c);
+}
+
+.snookr-ui-game-list__row-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.snookr-ui-game-list__row-name {
+    font-size: calc(1.15 * var(--u));
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.snookr-ui-game-list__row.is-selected .snookr-ui-game-list__row-name {
+    color: var(--snookr-gold-text);
+}
+
+.snookr-ui-game-list__row-description {
+    margin-top: calc(.15 * var(--u));
+    font-size: calc(.85 * var(--u));
+    color: #a9a9b2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.snookr-ui-game-list__row.is-disabled {
+    cursor: default;
+}
+
+.snookr-ui-game-list__row.is-disabled .snookr-ui-game-list__row-text {
+    opacity: .6;
+}
+
+.snookr-ui-game-list__row.is-disabled:hover .snookr-ui-game-list__row-text {
+    opacity: .85;
+}
+
+/* Table */
 
 .snookr-ui-table {
     position: relative;
@@ -65,15 +372,10 @@ html, body {
 .snookr-ui-board__bar {
     display: flex;
     height: 46px;
-    background: linear-gradient(#45454d 0%, #1b1b1f 42%, #050506 58%, #1d1a1b 100%);
-    border: 1px solid #c9a43a;
-    border-radius: 6px;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .18);
     color: #fff;
-    font: 600 19px/1 "Segoe UI", Arial, sans-serif;
+    font: 600 19px/1 var(--snookr-font);
     text-transform: uppercase;
     letter-spacing: .05em;
-    overflow: hidden;
     position: relative;
     z-index: 1;
 }
@@ -92,7 +394,7 @@ html, body {
 }
 
 .snookr-ui-player-panel.current .snookr-ui-player-panel__arrow {
-    color: #f2c94c;
+    color: var(--snookr-gold-text);
     text-shadow: 0 0 6px rgba(242, 201, 76, .8);
 }
 
@@ -112,7 +414,7 @@ html, body {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(#fbf08a 0%, #f2c94c 35%, #d69a0c 70%, #b9800a 100%);
+    background: var(--snookr-gold);
     color: #111;
     font-size: 23px;
     font-weight: 800;
@@ -127,8 +429,8 @@ html, body {
     justify-content: space-around;
     font-size: 22px;
     font-variant-numeric: tabular-nums;
-    color: #f2c94c;
-    background: linear-gradient(#2a2a30, #0c0c0e);
+    color: var(--snookr-gold-text);
+    background: var(--snookr-panel);
 }
 
 .snookr-ui-board__frames small {
@@ -143,18 +445,18 @@ html, body {
     padding: 5px 14px 4px;
     display: flex;
     gap: 14px;
-    background: linear-gradient(#141416, #2a2a30);
-    border: 1px solid #c9a43a;
+    background: var(--snookr-tab);
+    border: 1px solid var(--snookr-frame);
     border-top: none;
     border-radius: 0 0 6px 6px;
     color: #eee;
-    font: 600 13px/1 "Segoe UI", Arial, sans-serif;
+    font: 600 13px/1 var(--snookr-font);
     text-transform: uppercase;
     letter-spacing: .08em;
 }
 
 .snookr-ui-board__tab b {
-    color: #f2c94c;
+    color: var(--snookr-gold-text);
     font-size: 15px;
 }
 
@@ -170,128 +472,14 @@ html, body {
     color: #7cf29a;
 }
 
+/* Spin selector */
+
 .snookr-ui-spinner-ball {
     padding: 4px;
     border-radius: 50%;
-    background: linear-gradient(#45454d, #050506);
-    border: 1px solid #c9a43a;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, .6);
-}
-
-.snookr-ui-board__mute,
-.snookr-ui-board__menu {
-    align-self: center;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: linear-gradient(#45454d, #050506);
-    border: 1px solid #c9a43a;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, .6);
-    color: #f2c94c;
-    cursor: pointer;
-}
-
-.snookr-ui-board__mute:hover,
-.snookr-ui-board__menu:hover {
-    background: linear-gradient(#55555e, #15151a);
-}
-
-/* Match result over the table */
-
-.snookr-ui-match-over {
-    position: fixed;
-    inset: 0;
-    z-index: 2000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, .55);
-    font: 600 19px/1 "Segoe UI", Arial, sans-serif;
-    color: #fff;
-    text-transform: uppercase;
-    user-select: none;
-}
-
-.snookr-ui-match-over__panel {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-width: 520px;
-    border: 1px solid #c9a43a;
-    border-radius: 8px;
-    overflow: hidden;
-    background: linear-gradient(#45454d 0%, #1b1b1f 42%, #050506 58%, #1d1a1b 100%);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .18);
-}
-
-.snookr-ui-match-over__title {
-    align-self: stretch;
-    padding: 16px 28px;
-    text-align: center;
-    background: linear-gradient(#fbf08a 0%, #f2c94c 35%, #d69a0c 70%, #b9800a 100%);
-    color: #111;
-    font-size: 26px;
-    font-weight: 900;
-    letter-spacing: .1em;
-}
-
-.snookr-ui-match-over__score {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 22px 28px 18px;
-    font-variant-numeric: tabular-nums;
-}
-
-.snookr-ui-match-over__name {
-    width: 170px;
-    letter-spacing: .05em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.snookr-ui-match-over__name--right {
-    text-align: right;
-}
-
-.snookr-ui-match-over__frames {
-    min-width: 44px;
-    text-align: center;
-    font-size: 34px;
-    font-weight: 800;
-    color: #f2c94c;
-}
-
-.snookr-ui-match-over__colon {
-    font-size: 28px;
-    color: #bbb;
-}
-
-.snookr-ui-match-over__menu {
-    margin: 4px 0 22px;
-    padding: 10px 46px;
-    border: 1px solid #fff0b0;
-    border-radius: 6px;
-    background: linear-gradient(#fbf08a 0%, #f2c94c 35%, #d69a0c 70%, #b9800a 100%);
-    color: #111;
-    font: 900 17px/1 "Segoe UI", Arial, sans-serif;
-    letter-spacing: .25em;
-    text-transform: uppercase;
-    cursor: pointer;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .6);
-}
-
-.snookr-ui-match-over__menu:hover {
-    filter: brightness(1.12);
-}
-
-.snookr-ui-board__mute--muted {
-    color: #8a8a92;
+    background: var(--snookr-round);
+    border: 1px solid var(--snookr-frame);
+    box-shadow: var(--snookr-shadow);
 }
 
 .snookr-ui-spinner-ball__ball {
@@ -325,11 +513,99 @@ html, body {
     height: 1px;
 }
 
+.snookr-ui-spinner-ball__indicator {
+    position: absolute;
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #c8102e;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .7);
+    top: 0;
+    left: 0;
+    transform: translate(27px, 27px);
+}
+
+/* Match result over the table */
+
+.snookr-ui-match-over {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, .55);
+    font: 600 19px/1 var(--snookr-font);
+    color: #fff;
+    text-transform: uppercase;
+    user-select: none;
+}
+
+.snookr-ui-match-over__panel {
+    --snookr-bar-radius: 8px;
+    --snookr-bar-shadow: 0 16px 40px rgba(0, 0, 0, .7);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 520px;
+}
+
+.snookr-ui-match-over__title {
+    align-self: stretch;
+    padding: 16px 28px;
+    text-align: center;
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: .1em;
+}
+
+.snookr-ui-match-over__score {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 22px 28px 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+.snookr-ui-match-over__name {
+    width: 170px;
+    letter-spacing: .05em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.snookr-ui-match-over__name--right {
+    text-align: right;
+}
+
+.snookr-ui-match-over__frames {
+    min-width: 44px;
+    text-align: center;
+    font-size: 34px;
+    font-weight: 800;
+    color: var(--snookr-gold-text);
+}
+
+.snookr-ui-match-over__colon {
+    font-size: 28px;
+    color: #bbb;
+}
+
+.snookr-ui-match-over__menu {
+    margin: 4px 0 22px;
+    padding: 10px 46px;
+    font-size: 17px;
+    letter-spacing: .25em;
+}
+
 /* Welcome screen - TV studio (mock W1f); --u scales with the window: 1% of the width, at most 1.75% of the height */
 
 .snookr-ui-welcome {
     --u: min(1vw, 1.75vh);
-    --gold: linear-gradient(#fbf08a 0%, #f2c94c 35%, #d69a0c 70%, #b9800a 100%);
+    --snookr-bar-radius: calc(.45 * var(--u));
+    --snookr-bar-shadow: 0 calc(.5 * var(--u)) calc(1.2 * var(--u)) rgba(0, 0, 0, .6);
     position: relative;
     flex: 1;
     min-height: 0;
@@ -341,7 +617,7 @@ html, body {
     box-sizing: border-box;
     overflow: hidden;
     color: #fff;
-    font-family: "Segoe UI", Arial, sans-serif;
+    font-family: var(--snookr-font);
     -webkit-font-smoothing: antialiased;
     background: radial-gradient(130% 95% at 50% 0%, #17271d 0%, #080b09 55%, #000 100%);
     user-select: none;
@@ -369,25 +645,6 @@ html, body {
 
 .snookr-ui-welcome > * {
     position: relative;
-}
-
-.snookr-ui-welcome button {
-    font: inherit;
-    color: inherit;
-    cursor: pointer;
-}
-
-.snookr-ui-welcome__bar {
-    border: 1px solid #c9a43a;
-    border-radius: calc(.45 * var(--u));
-    overflow: hidden;
-    background: linear-gradient(#45454d 0%, #1b1b1f 42%, #050506 58%, #1d1a1b 100%);
-    box-shadow: 0 calc(.5 * var(--u)) calc(1.2 * var(--u)) rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .18);
-}
-
-.snookr-ui-welcome__gold {
-    background: var(--gold);
-    color: #111;
 }
 
 .snookr-ui-welcome__head {
@@ -449,7 +706,7 @@ html, body {
     flex: none;
     width: calc(2.2 * var(--u));
     text-align: center;
-    color: #f2c94c;
+    color: var(--snookr-gold-text);
     font-size: calc(.85 * var(--u));
     text-shadow: 0 0 calc(.4 * var(--u)) rgba(242, 201, 76, .8);
 }
@@ -494,90 +751,6 @@ html, body {
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25);
 }
 
-/* race to N: label, big number and a row of frame dots */
-
-.snookr-ui-welcome__race {
-    display: flex;
-    align-items: center;
-    gap: calc(1 * var(--u));
-    margin-top: -1px;
-    padding: calc(.5 * var(--u)) calc(1.1 * var(--u)) calc(.55 * var(--u));
-    background: linear-gradient(#141416, #2a2a30);
-    border: 1px solid #c9a43a;
-    border-top: 0;
-    border-radius: 0 0 calc(.5 * var(--u)) calc(.5 * var(--u));
-    box-shadow: 0 calc(.5 * var(--u)) calc(1.2 * var(--u)) rgba(0, 0, 0, .55);
-}
-
-.snookr-ui-welcome__race-label {
-    font-size: calc(1.05 * var(--u));
-    font-weight: 800;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-    color: #f4f1e6;
-    white-space: nowrap;
-}
-
-.snookr-ui-welcome__race-number {
-    display: inline-block;
-    min-width: 1.3em;
-    text-align: center;
-    font-size: calc(2.3 * var(--u));
-    font-weight: 900;
-    line-height: 1;
-    color: #f2c94c;
-    text-shadow: 0 0 calc(.8 * var(--u)) rgba(242, 201, 76, .35);
-}
-
-.snookr-ui-welcome__dots {
-    display: flex;
-    padding: calc(.25 * var(--u)) calc(.3 * var(--u));
-    border: 1px solid rgba(201, 164, 58, .45);
-    border-radius: calc(2 * var(--u));
-    background: rgba(0, 0, 0, .35);
-}
-
-.snookr-ui-welcome__dots button {
-    width: calc(2.1 * var(--u));
-    height: calc(2.3 * var(--u));
-    padding: 0;
-    border: 0;
-    background: none;
-    display: grid;
-    place-items: center;
-}
-
-.snookr-ui-welcome__dots button::before {
-    content: "";
-    width: calc(1.55 * var(--u));
-    height: calc(1.55 * var(--u));
-    border-radius: 50%;
-    border: 1px solid rgba(201, 164, 58, .8);
-    background: #141416;
-    transition: background .1s, border-color .1s, box-shadow .1s;
-}
-
-.snookr-ui-welcome__dots button.is-on::before {
-    background: radial-gradient(circle at 35% 30%, #fff6b0, #f2c94c 40%, #b9800a 100%);
-    border-color: #fff0b0;
-    box-shadow: 0 0 calc(.5 * var(--u)) rgba(242, 201, 76, .45);
-}
-
-/* hover: the dots light up to the one under the mouse */
-.snookr-ui-welcome__dots:hover button::before {
-    background: radial-gradient(circle at 35% 30%, #fffbe0, #ffe27a 40%, #d69a0c 100%);
-    border-color: #fff;
-    box-shadow: 0 0 calc(.6 * var(--u)) rgba(255, 230, 140, .6);
-}
-
-.snookr-ui-welcome__dots button:hover ~ button::before {
-    background: #141416;
-    border-color: rgba(201, 164, 58, .8);
-    box-shadow: none;
-}
-
-/* game list */
-
 .snookr-ui-welcome__side {
     display: flex;
     flex-direction: column;
@@ -585,167 +758,31 @@ html, body {
 }
 
 .snookr-ui-welcome__tabs {
-    display: flex;
     flex: none;
     width: 100%;
-}
-
-.snookr-ui-welcome__tabs button {
-    flex: 1;
-    padding: calc(.7 * var(--u)) 0;
-    border: 0;
-    background: transparent;
-    color: #bdbdc4;
-    font-size: calc(1.05 * var(--u));
-    font-weight: 700;
-    letter-spacing: .16em;
-    text-transform: uppercase;
-    transition: background .15s, color .15s;
-}
-
-.snookr-ui-welcome__tabs button + button {
-    border-left: 1px solid rgba(201, 164, 58, .5);
-}
-
-.snookr-ui-welcome__tabs button:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, .07);
-}
-
-.snookr-ui-welcome__tabs button.is-active {
-    background: var(--gold);
-    color: #111;
 }
 
 .snookr-ui-welcome__list {
     flex: 1;
     min-height: 0;
     margin-top: calc(1.2 * var(--u));
-    display: grid;
-    grid-auto-rows: 1fr;
-    gap: calc(.6 * var(--u));
-}
-
-.snookr-ui-welcome__row {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: calc(.8 * var(--u));
-    min-height: 0;
-    padding: 0 calc(1.1 * var(--u)) 0 calc(1.4 * var(--u));
-    overflow: hidden;
-    cursor: pointer;
-    outline: 0;
-    border: 1px solid rgba(201, 164, 58, .3);
-    border-radius: calc(.45 * var(--u));
-    background: linear-gradient(#26262b, #0e0e10);
-    transition: border-color .15s, background .15s, box-shadow .15s;
-}
-
-.snookr-ui-welcome__row::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: calc(.3 * var(--u));
-}
-
-.snookr-ui-welcome__row:hover,
-.snookr-ui-welcome__row:focus-visible {
-    border-color: #c9a43a;
-    background: linear-gradient(#34343a, #151517);
-}
-
-.snookr-ui-welcome__row.is-selected {
-    border-color: #f2c94c;
-    box-shadow: 0 0 0 1px #f2c94c, 0 0 calc(1.2 * var(--u)) rgba(242, 201, 76, .25);
-}
-
-.snookr-ui-welcome__row.is-selected::before {
-    background: linear-gradient(#fbf08a, #d69a0c);
-}
-
-.snookr-ui-welcome__row-text {
-    flex: 1;
-    min-width: 0;
-}
-
-.snookr-ui-welcome__row-name {
-    font-size: calc(1.15 * var(--u));
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.snookr-ui-welcome__row.is-selected .snookr-ui-welcome__row-name {
-    color: #f2c94c;
-}
-
-.snookr-ui-welcome__row-description {
-    margin-top: calc(.15 * var(--u));
-    font-size: calc(.85 * var(--u));
-    color: #a9a9b2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.snookr-ui-welcome__row.is-disabled {
-    cursor: default;
-}
-
-.snookr-ui-welcome__row.is-disabled .snookr-ui-welcome__row-text {
-    opacity: .6;
-}
-
-.snookr-ui-welcome__row.is-disabled:hover .snookr-ui-welcome__row-text {
-    opacity: .85;
-}
-
-.snookr-ui-welcome__soon {
-    flex: none;
-    padding: calc(.16 * var(--u)) calc(.45 * var(--u)) calc(.14 * var(--u));
-    border: 1px solid #c9a43a;
-    border-radius: calc(.3 * var(--u));
-    background: rgba(0, 0, 0, .35);
-    color: #f2c94c;
-    font-size: calc(.66 * var(--u));
-    font-weight: 700;
-    letter-spacing: .14em;
-    line-height: 1.2;
-    text-transform: uppercase;
 }
 
 .snookr-ui-welcome__play {
+    --snookr-gold-button-radius: calc(.45 * var(--u));
+    --snookr-gold-button-shadow: 0 calc(.6 * var(--u)) calc(1.4 * var(--u)) rgba(0, 0, 0, .6);
     flex: none;
     width: 100%;
     height: calc(3.9 * var(--u));
     margin-top: calc(1.4 * var(--u));
     padding: 0 0 0 .3em;
-    border: 1px solid #fff0b0;
-    border-radius: calc(.45 * var(--u));
     font-size: calc(1.6 * var(--u));
-    font-weight: 900;
     letter-spacing: .3em;
-    text-transform: uppercase;
-    box-shadow: 0 calc(.6 * var(--u)) calc(1.4 * var(--u)) rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .6);
     transition: filter .15s, box-shadow .15s;
 }
 
-.snookr-ui-welcome__play:hover {
-    filter: brightness(1.12);
-    box-shadow: 0 calc(.6 * var(--u)) calc(1.4 * var(--u)) rgba(0, 0, 0, .6), 0 0 calc(2.2 * var(--u)) rgba(242, 201, 76, .5), inset 0 1px 0 rgba(255, 255, 255, .6);
-}
-
-.snookr-ui-welcome__play.is-off,
-.snookr-ui-welcome__play.is-off:hover {
-    filter: saturate(.2) brightness(.5);
-    cursor: default;
-    box-shadow: none;
+.snookr-ui-welcome__play:not(:disabled):hover {
+    box-shadow: var(--snookr-gold-button-shadow), 0 0 calc(2.2 * var(--u)) rgba(242, 201, 76, .5), inset 0 1px 0 rgba(255, 255, 255, .6);
 }
 
 /* preview: the table of the game in real proportions */
@@ -758,7 +795,7 @@ html, body {
     overflow: hidden;
     border: 1px solid rgba(201, 164, 58, .6);
     border-radius: calc(.5 * var(--u));
-    background: linear-gradient(#2a2a30, #0c0c0e);
+    background: var(--snookr-panel);
     box-shadow: 0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(0, 0, 0, .5);
 }
 
@@ -800,7 +837,7 @@ html, body {
     text-transform: uppercase;
 }
 
-.snookr-ui-welcome__preview-name .snookr-ui-welcome__soon {
+.snookr-ui-welcome__preview-name .snookr-ui-soon {
     font-size: calc(.78 * var(--u));
 }
 
@@ -809,17 +846,4 @@ html, body {
     font-size: calc(1.05 * var(--u));
     line-height: 1.35;
     color: #a9a9b2;
-}
-
-.snookr-ui-spinner-ball__indicator {
-    position: absolute;
-    box-sizing: border-box;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: #c8102e;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, .7);
-    top: 0;
-    left: 0;
-    transform: translate(27px, 27px);
 }
