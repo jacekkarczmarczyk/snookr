@@ -11,7 +11,6 @@ export class SnookrResourceNameResolver extends ResourceNameResolver {
             'ball-green': 'resources/ball-green.png',
             'ball-yellow': 'resources/ball-yellow.png',
             'ball-red': 'resources/ball-red.png',
-            'table-canvas': 'resources/canvas.jpg',
             'cue': 'resources/cue.png',
             'funky-table': 'resources/funky-arcade-table.png'
         };

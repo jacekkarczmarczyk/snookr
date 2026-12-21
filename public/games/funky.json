@@ -1,7 +1,6 @@
 {
   "resources": {
     "table-background": "resources/funky-arcade-table.png",
-    "table-canvas": "resources/canvas.jpg",
     "cue": "resources/cue.png",
     "ball-white": "resources/ball-white.png",
     "ball-black": "resources/ball-black.png",

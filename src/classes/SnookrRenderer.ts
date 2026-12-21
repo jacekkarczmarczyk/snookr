@@ -1,12 +1,11 @@
 import { apply, randomOrientation, roll, spin } from './BallOrientation';
 import type { Mat3 } from './BallOrientation';
-import { LineArc } from './LineArc';
-import { LineSegment } from './LineSegment';
 import { Point } from './Point';
 import type { ResourceLoader } from './ResourceLoader';
 import type { BallType, SnookrBall } from './SnookrBall';
 import type { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrTable } from './SnookrTable';
+import { renderTableArtwork, TABLE_ARTWORK_CLOTH_RGB, TABLE_ARTWORK_MARGIN } from './SnookrTableArtwork';
 import type { SnookrTablePot } from './SnookrTablePot';
 import { Vector } from './Vector';
 
@@ -27,9 +26,16 @@ const BALL_COLORS: Record<PaintedBallType, string> = {
 };
 
 /**
- * Color of the cloth reflected at the bottom of the balls (r, g, b) - the current cloth color (#228B22).
+ * Color of the cloth reflected at the bottom of the balls (r, g, b).
  */
-const CLOTH_REFLECTION_RGB = '34, 139, 34';
+const CLOTH_REFLECTION_RGB = TABLE_ARTWORK_CLOTH_RGB.join(', ');
+
+/**
+ * Baulk line spots: green-brown-yellow are on the baulk line; these are blue, pink and black.
+ */
+const SPOTS = [Point.create(4 + 33.867, 4 + 67.981), Point.create(4 + 33.867, 4 + 33.990), Point.create(4 + 33.867, 4 + 12.343)];
+
+const TABLE_ARTWORK_RESIZE_DELAY = 150;
 
 /**
  * Marks on the cue ball surface (6 dots on the axes, like a "measles" training ball), so that rolling is visible.
@@ -88,6 +94,9 @@ export class SnookrRenderer {
     private context: CanvasRenderingContext2D | null = null;
     private backgroundImageElement: HTMLImageElement | null = null;
     private cueElement: HTMLImageElement | null = null;
+    private tableArtworkTimer = 0;
+    private tableArtworkRequest = 0;
+    private tableArtworkUrl: string | null = null;
 
     isMounted(): boolean {
         return !!this.containerElement;
@@ -190,9 +199,8 @@ export class SnookrRenderer {
      * Converts a vector in table coordinates to screen coordinates (see getScreenPosition).
      */
     private getScreenVector(tableVector: Vector): Vector {
-        const canvas = this.getCanvas();
-        const table = this.getTable();
-        return Vector.create(tableVector.getY() * canvas.width / table.getTableLength(), -tableVector.getX() * canvas.height / table.getTableWidth());
+        const scale = this.getScale();
+        return Vector.create(tableVector.getY() * scale, -tableVector.getX() * scale);
     }
 
     setTable(table: SnookrTable): void {
@@ -235,13 +243,36 @@ export class SnookrRenderer {
         return this.context;
     }
 
+    /**
+     * Margin around the table (table units) for the frame of the table artwork. Games with their own background
+     * image draw only the table itself.
+     */
+    private getMargin(): number {
+        return this.getCachedResource('table-background') ? 0 : TABLE_ARTWORK_MARGIN;
+    }
+
+    private getViewLength(): number {
+        return this.getTable().getTableLength() + 2 * this.getMargin();
+    }
+
+    private getViewWidth(): number {
+        return this.getTable().getTableWidth() + 2 * this.getMargin();
+    }
+
+    /**
+     * Screen pixels per table unit.
+     */
+    private getScale(): number {
+        return this.getCanvas().width / this.getViewLength();
+    }
+
     invalidateCanvasSize(): void {
         if (!this.table || !this.containerElement || !this.canvasElement || !this.backgroundImageElement || !this.cueElement) {
             return;
         }
 
         let height = this.containerElement.offsetHeight;
-        let width = height * this.table.getTableLength() / this.table.getTableWidth();
+        let width = height * this.getViewLength() / this.getViewWidth();
 
         if (width > this.containerElement.offsetWidth) {
             height = height * this.containerElement.offsetWidth / width;
@@ -263,9 +294,54 @@ export class SnookrRenderer {
         this.backgroundImageElement.height = height;
 
         const tableBackground = this.getCachedResource('table-background');
-        this.backgroundImageElement.src = tableBackground ? tableBackground.src : this.getBackgroundImageDataUrl();
+        if (tableBackground) {
+            this.backgroundImageElement.src = tableBackground.src;
+        } else {
+            this.scheduleTableArtwork();
+        }
 
         this.cueElement.setAttribute('width', this.getScreenSize(this.table.getTableLength() * 0.4).toFixed(0));
+    }
+
+    /**
+     * The table artwork takes a few hundred ms, so while the window is being resized the old image is only stretched
+     * and the new one is rendered after the size stops changing.
+     */
+    private scheduleTableArtwork(): void {
+        window.clearTimeout(this.tableArtworkTimer);
+        this.tableArtworkTimer = window.setTimeout(() => this.renderTableArtwork(), this.tableArtworkUrl ? TABLE_ARTWORK_RESIZE_DELAY : 0);
+    }
+
+    private renderTableArtwork(): void {
+        if (!this.canvasElement || !this.backgroundImageElement) {
+            return;
+        }
+
+        const table = this.getTable();
+        const pixelRatio = window.devicePixelRatio || 1;
+        const widthPx = Math.round(this.canvasElement.width * pixelRatio);
+        const heightPx = Math.round(this.canvasElement.height * pixelRatio);
+        const artwork = renderTableArtwork({
+            width: table.getTableWidth(),
+            length: table.getTableLength(),
+            boundaryPoints: table.getTableBoundary().getBoundaryPoints(),
+            pots: table.getTablePots().getPots(),
+            dCenter: table.getDCenter(),
+            dRadius: table.getDRadius(),
+            spots: SPOTS,
+        }, widthPx, heightPx, widthPx / this.getViewLength());
+
+        const request = ++this.tableArtworkRequest;
+        artwork.toBlob((blob) => {
+            if (!blob || request !== this.tableArtworkRequest || !this.backgroundImageElement) {
+                return;
+            }
+            if (this.tableArtworkUrl) {
+                URL.revokeObjectURL(this.tableArtworkUrl);
+            }
+            this.tableArtworkUrl = URL.createObjectURL(blob);
+            this.backgroundImageElement.src = this.tableArtworkUrl;
+        });
     }
 
     private getCachedResource(resourceName: string): HTMLImageElement | null {
@@ -609,161 +685,30 @@ export class SnookrRenderer {
         context.stroke();
     }
 
-    getBackgroundImageDataUrl(): string {
-        const table = this.getTable();
-        const canvas = this.getCanvas();
-        const context = this.getContext();
-
-        let p: Point;
-
-        context.fillStyle = 'darkgreen';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-
-        const boundaryElements = table.getTableBoundary().getBoundaryElements();
-        context.strokeStyle = '#030';
-        context.lineWidth = 1;
-        const canvasPattern = this.getCachedResource('table-canvas');
-        if (canvasPattern) {
-            context.fillStyle = context.createPattern(canvasPattern, 'repeat')!;
-        } else {
-            context.fillStyle = '#228B22';
-        }
-        context.beginPath();
-        const firstElement = boundaryElements[0];
-        const firstPoint = this.getScreenPosition(firstElement instanceof LineSegment ? firstElement.getP1() : firstElement.getCenter());
-        context.moveTo(firstPoint.getX(), firstPoint.getY());
-        boundaryElements.forEach((element) => {
-            if (element instanceof LineSegment) {
-                const p2 = this.getScreenPosition(element.getP2());
-                context.lineTo(p2.getX(), p2.getY());
-            } else if (element instanceof LineArc) {
-                const center = this.getScreenPosition(element.getCenter());
-                const radius = this.getScreenSize(element.getRadius());
-                context.arc(center.getX(), center.getY(), radius, element.getAlpha2() - Math.PI / 2, element.getAlpha1() - Math.PI / 2, true);
-            }
-        });
-        context.stroke();
-        context.closePath();
-        context.fill();
-
-        // bulk line
-        context.lineWidth = 2;
-        context.strokeStyle = '#dfd';
-        const bulkLine1 = this.getScreenPosition(Point.create(0, table.getDCenter().getY()));
-        const bulkLine2 = this.getScreenPosition(Point.create(table.getTableWidth(), table.getDCenter().getY()));
-        context.beginPath();
-        context.moveTo(bulkLine1.getX(), bulkLine1.getY());
-        context.lineTo(bulkLine2.getX(), bulkLine2.getY());
-        context.stroke();
-        const bulkCircleCenter = this.getScreenPosition(table.getDCenter());
-        const bulkCircleRadius = this.getScreenSize(table.getDRadius());
-        context.beginPath();
-        context.arc(bulkCircleCenter.getX(), bulkCircleCenter.getY(), bulkCircleRadius, 1.5 * Math.PI, 0.5 * Math.PI);
-        context.stroke();
-
-        // ball points
-        context.fillStyle = '#dfd';
-        [new Point(4 + 33.867, 4 + 67.981), new Point(4 + 33.867, 4 + 33.990), new Point(4 + 33.867, 4 + 12.343)].map(point => this.getScreenPosition(point)).forEach(function (point) {
-            context.beginPath();
-            context.arc(point.getX(), point.getY(), context.canvas.width * 0.002, 0, 2 * Math.PI);
-            context.fill();
-        });
-
-        // brown part
-        //
-        context.fillStyle = '#4A2106';
-        p = this.getScreenPosition(Point.create(4, 4 + -4));
-        context.beginPath();
-        context.moveTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4 + 67.8, 4 + -4));
-        context.lineTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4 + 67.8, 4 + -1.8));
-        context.lineTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4, 4 + -1.8));
-        context.lineTo(p.getX(), p.getY());
-        context.closePath();
-        context.fill();
-        p = this.getScreenPosition(Point.create(4, 4 + 137.8));
-        context.beginPath();
-        context.moveTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4 + 67.8, 4 + 137.8));
-        context.lineTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4 + 67.8, 4 + 140));
-        context.lineTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4, 4 + 140));
-        context.lineTo(p.getX(), p.getY());
-        context.closePath();
-        context.fill();
-        p = this.getScreenPosition(Point.create(4 + -4, 4 + -0.5));
-        context.beginPath();
-        context.moveTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4 + -1.8, 4 + -0.5));
-        context.lineTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4 + -1.8, 4 + 136));
-        context.lineTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4 + -4, 4 + 136));
-        context.lineTo(p.getX(), p.getY());
-        context.closePath();
-        context.fill();
-        p = this.getScreenPosition(Point.create(4 + 71.8, 4 + -0.5));
-        context.beginPath();
-        context.moveTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4 + 69.2, 4 + -0.5));
-        context.lineTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4 + 69.2, 4 + 136));
-        context.lineTo(p.getX(), p.getY());
-        p = this.getScreenPosition(Point.create(4 + 71.8, 4 + 136));
-        context.lineTo(p.getX(), p.getY());
-        context.closePath();
-        context.fill();
-
-        context.fillStyle = 'gold';
-        p = this.getScreenPosition(Point.create(4, 4 + -4));
-        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(4));
-        p = this.getScreenPosition(Point.create(4 + 71.8, 4 + -4));
-        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(4));
-        p = this.getScreenPosition(Point.create(4, 4 + 136));
-        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(4));
-        p = this.getScreenPosition(Point.create(4 + 71.8, 4 + 136));
-        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(4));
-        p = this.getScreenPosition(Point.create(4 + 71.8, 4 + 65.97));
-        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(2.6));
-        p = this.getScreenPosition(Point.create(4 + -1.85, 4 + 65.97));
-        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(2.1));
-
-        table.getTablePots().getPots().forEach((pot) => {
-            const p = this.getScreenPosition(pot.getCenter());
-            const r = this.getScreenSize(pot.getRadius());
-            context.beginPath();
-            context.arc(p.getX(), p.getY(), r - 0.1, 0, 2 * Math.PI, false);
-            context.fillStyle = '#222';
-            context.fill();
-        });
-
-        return canvas.toDataURL();
-    }
-
+    /**
+     * Table x grows up the screen, table y to the right; the table starts getMargin() units from the canvas edges.
+     */
     getScreenPosition(tablePosition: Point): Point {
-        const canvas = this.getCanvas();
-        const table = this.getTable();
-        const screenX = tablePosition.getY() * canvas.width / table.getTableLength();
-        const screenY = canvas.height - tablePosition.getX() * canvas.height / table.getTableWidth();
+        const scale = this.getScale();
+        const margin = this.getMargin();
+        const screenX = (tablePosition.getY() + margin) * scale;
+        const screenY = (this.getTable().getTableWidth() + margin - tablePosition.getX()) * scale;
         return Point.create(screenX, screenY);
     }
 
     getScreenSize(tableSize: number): number {
-        return tableSize * this.getCanvas().width / this.getTable().getTableLength();
+        return tableSize * this.getScale();
     }
 
     getTablePosition(screenPosition: Point): Point {
-        const canvas = this.getCanvas();
-        const table = this.getTable();
-        const tableX = (canvas.height - screenPosition.getY()) * table.getTableWidth() / canvas.height;
-        const tableY = screenPosition.getX() * table.getTableLength() / canvas.width;
+        const scale = this.getScale();
+        const margin = this.getMargin();
+        const tableX = this.getTable().getTableWidth() + margin - screenPosition.getY() / scale;
+        const tableY = screenPosition.getX() / scale - margin;
         return Point.create(tableX, tableY);
     }
 
     getTableSize(screenSize: number): number {
-        return screenSize * this.getTable().getTableLength() / this.getCanvas().width;
+        return screenSize / this.getScale();
     }
 }

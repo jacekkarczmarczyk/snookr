@@ -9,6 +9,7 @@ import { Vector } from './Vector';
 export type BoundaryElement = LineSegment | LineArc;
 
 export class SnookrTableBoundary {
+    private _boundaryPoints: SnookrTableBoundaryPoint[] = [];
     private _boundaryElements: BoundaryElement[] = [];
     private _boundaryArcBalls: (SnookrBall | null)[] = [];
 
@@ -16,7 +17,12 @@ export class SnookrTableBoundary {
         this.setBoundaryPoints(points);
     }
 
+    getBoundaryPoints(): SnookrTableBoundaryPoint[] {
+        return this._boundaryPoints;
+    }
+
     setBoundaryPoints(points: SnookrTableBoundaryPoint[]): void {
+        this._boundaryPoints = points;
         this._boundaryElements = [];
 
         for (let i = 0; i < points.length; i++) {
