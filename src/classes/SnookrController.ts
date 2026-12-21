@@ -2,12 +2,16 @@ import { reactive, watch } from 'vue';
 import { bus } from '../bus';
 import type { Point } from './Point';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
+import type { BallColor } from './SnookrBall';
 import type { SnookrGame } from './SnookrGame';
 import { SnookrGameConfigResolver } from './SnookrGameConfigResolver';
 import { SnookrGameLoader } from './SnookrGameLoader';
 import { SnookrGameStateManager } from './SnookrGameStateManager';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { SnookrRule } from './SnookrRule';
+import { SnookrRuleExpectingAnyColor } from './SnookrRuleExpectingAnyColor';
+import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
+import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
 import { SnookrRuleFrameOver } from './SnookrRuleFrameOver';
 import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
 import { SnookrShotData } from './SnookrShotData';
@@ -25,6 +29,14 @@ export interface PlayerState {
 
 export type SnookrScreen = 'welcome' | 'game';
 
+/**
+ * Question shown in a dialog over the table, e.g. who plays next after a foul.
+ */
+export interface SnookrChoice {
+    title: string;
+    options: string[];
+}
+
 export interface GameState {
     screen: SnookrScreen;
     players: [PlayerState, PlayerState];
@@ -38,8 +50,20 @@ export interface GameState {
     raceTo: number;
     /** Index of the player who won the match, null while the match goes on */
     winner: number | null;
+    /** Dialog waiting for the players' answer, null when there is none */
+    choice: SnookrChoice | null;
     muted: boolean;
 }
+
+const BALL_NAMES: Record<BallColor, string> = {
+    red: 'czerwona',
+    yellow: 'żółta',
+    green: 'zielona',
+    brown: 'brązowa',
+    blue: 'niebieska',
+    pink: 'różowa',
+    black: 'czarna',
+};
 
 export const DEFAULT_PLAYER_NAMES: [string, string] = ['Gracz 1', 'Gracz 2'];
 export const DEFAULT_RACE_TO = 4;
@@ -56,6 +80,7 @@ export class SnookrController {
     private snookr: SnookrGame | null = null;
     private stateManager!: SnookrGameStateManager;
     private breakingPlayer = 0;
+    private choiceResolver: ((index: number) => void) | null = null;
 
     constructor() {
         this.gameId = SnookrController.gameId = SnookrController.gameId + 1;
@@ -83,6 +108,7 @@ export class SnookrController {
             currentPlayer: -1,
             raceTo: DEFAULT_RACE_TO,
             winner: null,
+            choice: null,
             muted: this.audioPlayer.isMuted(),
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
@@ -113,6 +139,7 @@ export class SnookrController {
     }
 
     showWelcome(): void {
+        this.cancelChoice();
         this.snookr = null;
         this.gameState.currentGameState = {
             playing: false,
@@ -178,6 +205,7 @@ export class SnookrController {
                 case 90:
                     if (ctrlKey && this.snookr && this.stateManager.canPopState() && confirm('Undo?')) {
                         this.gameState.currentGameState.playing = false;
+                        this.cancelChoice();
                         this.stateManager.popState();
                         this.resetShot();
                         this.updateGameState({
@@ -237,6 +265,7 @@ export class SnookrController {
 
     async resetTable(gameName: string): Promise<void> {
         const game = await this.gameLoader.load(gameName);
+        this.cancelChoice();
         this.snookr = game;
         this.stateManager = new SnookrGameStateManager(game.getBallSet());
         this.resetMatch();
@@ -271,8 +300,21 @@ export class SnookrController {
     }
 
     nextShot(nextRules: SnookrRule[], settingCueBall: boolean): void {
-        const nextRule = this.selectNextRule(nextRules);
+        if (nextRules.length > 1) {
+            // nothing can be played until the players answer
+            this.gameState.currentGameState = {
+                playing: false,
+                shooting: false,
+                settingCueBall: false
+            };
+            void this.selectNextRule(nextRules).then(nextRule => this.startNextShot(nextRule, settingCueBall));
+            return;
+        }
 
+        this.startNextShot(nextRules[0], settingCueBall);
+    }
+
+    private startNextShot(nextRule: SnookrRule, settingCueBall: boolean): void {
         if (nextRule instanceof SnookrRuleFrameOver) {
             this.gameCompleted();
             return;
@@ -388,24 +430,50 @@ export class SnookrController {
         }
     }
 
-    selectNextRule(nextRules: SnookrRule[]): SnookrRule {
-        let nextRuleIndex = 0;
+    /**
+     * Asks in a dialog which of the rules applies next; the promise is never settled if the question is cancelled
+     * (undo, back to the menu, another game).
+     */
+    private selectNextRule(nextRules: SnookrRule[]): Promise<SnookrRule> {
+        return new Promise(resolve => {
+            this.choiceResolver = index => resolve(nextRules[index]);
+            this.gameState.choice = {
+                title: 'Co dalej?',
+                options: nextRules.map(rule => this.describeRule(rule)),
+            };
+        });
+    }
 
-        if (nextRules.length > 1) {
-            let text = 'What next?';
-            nextRules.forEach(function (rule, index) {
-                text += '\n' + (index + 1) + ': ' + rule.toString();
-            });
+    /**
+     * Answer to the dialog: index of the chosen option.
+     */
+    choose(index: number): void {
+        const resolve = this.choiceResolver;
+        this.choiceResolver = null;
+        this.gameState.choice = null;
+        resolve?.(index);
+    }
 
-            do {
-                try {
-                    nextRuleIndex = Math.max(0, (Number(window.prompt(text)) >>> 0) - 1);
-                } catch {
-                    // ignore
-                }
-            } while (nextRuleIndex < 0 || nextRuleIndex >= nextRules.length);
+    private cancelChoice(): void {
+        this.choiceResolver = null;
+        this.gameState.choice = null;
+    }
+
+    /**
+     * Who plays and which ball is on, e.g. "Gracz 2: czerwona".
+     */
+    private describeRule(rule: SnookrRule): string {
+        const name = this.gameState.players[rule.getPlayer()].name;
+        let ball = rule.toString();
+        if (rule instanceof SnookrRuleExpectingRed) {
+            ball = BALL_NAMES.red;
+        } else if (rule instanceof SnookrRuleExpectingAnyColor) {
+            ball = 'dowolny kolor';
+        } else if (rule instanceof SnookrRuleExpectingColor) {
+            ball = BALL_NAMES[rule.getExpectedColor()];
+        } else if (rule instanceof SnookrRuleFreeBall) {
+            ball = `free ball (${BALL_NAMES[rule.getExpectedColor()]})`;
         }
-
-        return nextRules[nextRuleIndex];
+        return `${name}: ${ball}`;
     }
 }

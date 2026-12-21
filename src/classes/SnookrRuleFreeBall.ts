@@ -15,6 +15,10 @@ export class SnookrRuleFreeBall extends SnookrRule {
         super(player);
     }
 
+    getExpectedColor(): BallColor {
+        return this._expectedColor;
+    }
+
     toString(): string {
         return this.ruleName + ': ' + this._expectedColor;
     }

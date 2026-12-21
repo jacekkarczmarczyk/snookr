@@ -600,6 +600,77 @@ html, body {
     letter-spacing: .25em;
 }
 
+/* Question over the table (e.g. who plays after a foul); light backdrop, so that the position stays visible */
+
+.snookr-ui-choice {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+    font: 600 17px/1 var(--snookr-font);
+    color: #fff;
+    user-select: none;
+}
+
+.snookr-ui-choice::backdrop {
+    background: rgba(0, 0, 0, .3);
+}
+
+.snookr-ui-choice__panel {
+    --snookr-bar-radius: 8px;
+    --snookr-bar-shadow: 0 16px 40px rgba(0, 0, 0, .7);
+    min-width: 420px;
+}
+
+.snookr-ui-choice__title {
+    padding: 14px 28px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+
+.snookr-ui-choice__options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px 22px 22px;
+}
+
+.snookr-ui-choice__option {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 16px 10px 10px;
+    border: 1px solid rgba(201, 164, 58, .3);
+    border-radius: 6px;
+    background: linear-gradient(#26262b, #0e0e10);
+    text-align: left;
+    letter-spacing: .03em;
+    transition: border-color .15s, background .15s;
+}
+
+.snookr-ui-choice__option:hover,
+.snookr-ui-choice__option:focus-visible {
+    outline: 0;
+    border-color: var(--snookr-frame);
+    background: linear-gradient(#34343a, #151517);
+}
+
+.snookr-ui-choice__number {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--snookr-gold);
+    color: #111;
+    font-size: 14px;
+    font-weight: 900;
+}
+
 /* Welcome screen - TV studio (mock W1f); --u scales with the window: 1% of the width, at most 1.75% of the height */
 
 .snookr-ui-welcome {

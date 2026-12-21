@@ -2,6 +2,7 @@ import { defineComponent } from 'vue';
 import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { SnookrUiBoard } from './SnookrUiBoard';
+import { SnookrUiChoiceDialog } from './SnookrUiChoiceDialog';
 import { SnookrUiMatchOver } from './SnookrUiMatchOver';
 import { SnookrUiTable } from './SnookrUiTable';
 import { SnookrUiWelcome } from './SnookrUiWelcome';
@@ -14,6 +15,7 @@ export const SnookrUiApp = defineComponent({
         gameState: { type: Object as PropType<GameState>, required: true },
         onStart: { type: Function as PropType<StartMatchHandler>, required: true },
         onMenu: { type: Function as PropType<() => void>, required: true },
+        onChoose: { type: Function as PropType<(index: number) => void>, required: true },
     },
     setup(props) {
         return () => (
@@ -23,6 +25,7 @@ export const SnookrUiApp = defineComponent({
                     : [
                         <SnookrUiTable gameId={props.gameId} />,
                         <SnookrUiBoard gameState={props.gameState} onMenu={props.onMenu} />,
+                        props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} onSelect={props.onChoose} />,
                         props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={props.onMenu} />,
                     ]}
             </div>
