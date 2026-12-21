@@ -83,6 +83,8 @@ export class SnookrController {
     private choiceResolver: ((index: number) => void) | null = null;
     /** Misses in a row after which the balls were put back */
     private missCount = 0;
+    /** The undo question is open */
+    private askingUndo = false;
 
     constructor() {
         this.gameId = SnookrController.gameId = SnookrController.gameId + 1;
@@ -195,18 +197,8 @@ export class SnookrController {
                     }
                     break;
                 case 90:
-                    if (ctrlKey && this.snookr && this.stateManager.canPopState() && confirm('Undo?')) {
-                        this.gameState.currentGameState.playing = false;
-                        this.cancelChoice();
-                        this.missCount = 0;
-                        this.stateManager.popState();
-                        this.resetShot();
-                        this.updateGameState({
-                            shooting: true,
-                            playing: false,
-                            settingCueBall: false
-                        });
-                        this.repaint();
+                    if (ctrlKey) {
+                        this.askUndo();
                     }
                     break;
             }
@@ -508,6 +500,55 @@ export class SnookrController {
     }
 
     /**
+     * Ctrl+Z: asks in the dialog whether to take the last shot back. Not while the balls are rolling; a question
+     * already open (e.g. after a foul) comes back when the players do not undo.
+     */
+    private askUndo(): void {
+        if (!this.snookr || !this.stateManager.canPopState() || this.gameState.currentGameState.playing || this.askingUndo) {
+            return;
+        }
+        const openChoice = this.gameState.choice;
+        const openChoiceResolver = this.choiceResolver;
+        const shotState = this.gameState.currentGameState;
+        // nothing can be played until the players answer
+        this.gameState.currentGameState = {
+            playing: false,
+            shooting: false,
+            settingCueBall: false
+        };
+        this.askingUndo = true;
+        void this.ask({
+            title: 'Cofnąć uderzenie?',
+            description: 'Bile i wynik wrócą do stanu sprzed ostatniego uderzenia.',
+            options: ['Cofnij', 'Graj dalej'],
+        }).then(index => {
+            this.askingUndo = false;
+            if (index === 0) {
+                this.undo();
+            } else if (openChoice) {
+                this.choiceResolver = openChoiceResolver;
+                this.gameState.choice = openChoice;
+            } else {
+                this.gameState.currentGameState = shotState;
+                this.repaint();
+            }
+        });
+    }
+
+    private undo(): void {
+        this.cancelChoice();
+        this.missCount = 0;
+        this.stateManager.popState();
+        this.resetShot();
+        this.updateGameState({
+            shooting: true,
+            playing: false,
+            settingCueBall: false
+        });
+        this.repaint();
+    }
+
+    /**
      * Asks whether to end the match and go back to the menu; resolves with true when the players agree (at once when
      * the match is over).
      */
@@ -616,6 +657,7 @@ export class SnookrController {
     }
 
     private cancelChoice(): void {
+        this.askingUndo = false;
         this.choiceResolver = null;
         this.gameState.choice = null;
     }
