@@ -508,6 +508,40 @@ export class SnookrController {
     }
 
     /**
+     * Asks whether to end the match and go back to the menu; resolves with true when the players agree (at once when
+     * the match is over).
+     */
+    confirmLeave(): Promise<boolean> {
+        if (this.gameState.winner !== null) {
+            return Promise.resolve(true);
+        }
+        if (this.gameState.choice) {
+            // another question is open: the menu button waits for it
+            return Promise.resolve(false);
+        }
+        const shotState = this.gameState.currentGameState;
+        if (!shotState.playing) {
+            // nothing can be played until the players answer (rolling balls are left to stop)
+            this.gameState.currentGameState = {
+                playing: false,
+                shooting: false,
+                settingCueBall: false
+            };
+        }
+        return this.ask({
+            title: 'Przerwać mecz?',
+            description: 'Mecz się skończy bez wyniku, wrócicie do menu.',
+            options: ['Wróć do menu', 'Graj dalej'],
+        }).then(index => {
+            if (index !== 0 && !shotState.playing) {
+                this.gameState.currentGameState = shotState;
+                this.repaint();
+            }
+            return index === 0;
+        });
+    }
+
+    /**
      * The player at the table concedes the frame (after confirming in the dialog).
      */
     concede(): void {

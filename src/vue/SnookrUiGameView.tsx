@@ -22,10 +22,13 @@ export const SnookrUiGameView = defineComponent({
         onStart: { type: Function as PropType<LoadMatchHandler>, required: true },
         onChoose: { type: Function as PropType<(index: number) => void>, required: true },
         onConcede: { type: Function as PropType<() => void>, required: true },
+        /** Asks in the dialog whether to end the match */
+        onConfirmLeave: { type: Function as PropType<() => Promise<boolean>>, required: true },
     },
     setup(props) {
         const router = useRouter();
-        const menu = (): void => void router.push({ name: 'welcome' });
+        const toMenu = (): void => void router.push({ name: 'welcome' });
+        const menu = (): void => void props.onConfirmLeave().then(leave => leave && toMenu());
 
         watch(() => props.game, game => {
             if (props.gameState.game !== game) {
@@ -38,7 +41,7 @@ export const SnookrUiGameView = defineComponent({
             <SnookrUiTable gameId={props.gameId} />,
             <SnookrUiBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} />,
             props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} onSelect={props.onChoose} />,
-            props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={menu} />,
+            props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={toMenu} />,
         ];
     },
 });

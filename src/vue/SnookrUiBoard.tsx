@@ -96,11 +96,7 @@ export const SnookrUiBoard = defineComponent({
                     </SnookrUiRoundButton>
                     <SnookrUiRoundButton
                         title="Menu"
-                        onClick={() => {
-                            if (props.gameState.winner !== null || confirm('Przerwać mecz i wrócić do menu?')) {
-                                props.onMenu();
-                            }
-                        }}
+                        onClick={() => props.onMenu()}
                     >
                         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                             <path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
