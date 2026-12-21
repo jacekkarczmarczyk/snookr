@@ -1,2 +1,4 @@
 /.idea/
 /todo.txt
+/node_modules/
+/dist/

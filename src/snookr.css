@@ -95,7 +95,7 @@ html, body {
 }
 
 .snookr-ui-player-panel .current .next-rule {
-//    display: block;
+/* display: block; */
 }
 
 .snookr-ui-player-panel .break {
@@ -105,7 +105,7 @@ html, body {
 }
 
 .snookr-ui-player-panel .current .break {
-//    display: block;
+/* display: block; */
 }
 
 .snookr-ui-player-panel > div {

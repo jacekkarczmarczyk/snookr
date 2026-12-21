@@ -1,0 +1,423 @@
+import { LineArc } from './LineArc';
+import { LineSegment } from './LineSegment';
+import { Point } from './Point';
+import type { ResourceLoader } from './ResourceLoader';
+import type { BallType, SnookrBall } from './SnookrBall';
+import type { SnookrBallSet } from './SnookrBallSet';
+import type { SnookrTable } from './SnookrTable';
+import { Vector } from './Vector';
+
+const BALL_STROKE_WIDTH = 0.3;
+const BALL_STROKE_OFFSET = 0;
+const BALL_SPRITE_PADDING = 2;
+
+export class SnookrRenderer {
+    private resourceLoader: ResourceLoader | null = null;
+    private scaledResources: Partial<Record<BallType, HTMLCanvasElement>> = {};
+    private table: SnookrTable | null = null;
+    private containerElement: HTMLElement | null = null;
+    canvasElement: HTMLCanvasElement | null = null;
+    private context: CanvasRenderingContext2D | null = null;
+    private backgroundImageElement: HTMLImageElement | null = null;
+    private cueElement: HTMLImageElement | null = null;
+
+    isMounted(): boolean {
+        return !!this.containerElement;
+    }
+
+    setTable(table: SnookrTable): void {
+        this.table = table;
+    }
+
+    setResourceLoader(resourceLoader: ResourceLoader | null): this {
+        this.resourceLoader = resourceLoader;
+        return this;
+    }
+
+    mount(containerElement: HTMLElement, canvasElement: HTMLCanvasElement, backgroundImageElement: HTMLImageElement, cueElement: HTMLImageElement): this {
+        this.containerElement = containerElement;
+        this.canvasElement = canvasElement;
+        this.context = canvasElement.getContext('2d');
+        this.backgroundImageElement = backgroundImageElement;
+        this.cueElement = cueElement;
+        this.invalidateCanvasSize();
+        return this;
+    }
+
+    private getTable(): SnookrTable {
+        if (!this.table) {
+            throw new Error('Table is not set');
+        }
+        return this.table;
+    }
+
+    private getCanvas(): HTMLCanvasElement {
+        if (!this.canvasElement) {
+            throw new Error('Renderer is not mounted');
+        }
+        return this.canvasElement;
+    }
+
+    private getContext(): CanvasRenderingContext2D {
+        if (!this.context) {
+            throw new Error('Renderer is not mounted');
+        }
+        return this.context;
+    }
+
+    invalidateCanvasSize(): void {
+        if (!this.table || !this.containerElement || !this.canvasElement || !this.backgroundImageElement || !this.cueElement) {
+            return;
+        }
+
+        let height = this.containerElement.offsetHeight;
+        let width = height * this.table.getTableLength() / this.table.getTableWidth();
+
+        if (width > this.containerElement.offsetWidth) {
+            height = height * this.containerElement.offsetWidth / width;
+            width = this.containerElement.offsetWidth;
+        }
+
+        width = Math.round(width);
+        height = Math.round(height);
+
+        if (this.canvasElement.width === width && this.canvasElement.height === height) {
+            return;
+        }
+
+        this.canvasElement.width = width;
+        this.canvasElement.height = height;
+        this.canvasElement.style.width = `${width}px`;
+        this.canvasElement.style.height = `${height}px`;
+        this.backgroundImageElement.width = width;
+        this.backgroundImageElement.height = height;
+
+        const tableBackground = this.getCachedResource('table-background');
+        this.backgroundImageElement.src = tableBackground ? tableBackground.src : this.getBackgroundImageDataUrl();
+
+        this.scaledResources = {};
+
+        this.cueElement.setAttribute('width', this.getScreenSize(this.table.getTableLength() * 0.4).toFixed(0));
+    }
+
+    private getCachedResource(resourceName: string): HTMLImageElement | null {
+        if (!this.resourceLoader) {
+            return null;
+        }
+        try {
+            return this.resourceLoader.getCachedResource(resourceName);
+        } catch {
+            return null;
+        }
+    }
+
+    paintCanvas(ballSet: SnookrBallSet, cueBall: SnookrBall, ghostScreenPosition: Point | null, shooting: boolean, settingCueBall: boolean, screenCueBallOffset: Vector, mouseOnCueBall: boolean): void {
+        if (!this.isMounted()) {
+            return;
+        }
+
+        const canvas = this.getCanvas();
+        this.getContext().clearRect(0, 0, canvas.width, canvas.height);
+
+        ballSet.forEach((ball) => {
+            if (ball.isPotted()) {
+                return;
+            }
+
+            if (ball.getBallType() === 'white') {
+                this.paintBall(ball, screenCueBallOffset);
+                if (settingCueBall) {
+                    this.paintCueBallDragArrows(ball, screenCueBallOffset, mouseOnCueBall);
+                }
+            } else {
+                this.paintBall(ball, Vector.create());
+            }
+        });
+
+        if (ghostScreenPosition && !mouseOnCueBall && shooting) {
+            this.paintGhost(cueBall, ghostScreenPosition);
+        }
+
+        canvas.style.cursor = (settingCueBall && mouseOnCueBall) ? 'move' : 'default';
+    }
+
+    paintCue(cueBall: SnookrBall, shooting: boolean, isDraggingCueBall: boolean, settingCueBall: boolean, mouseOnCueBall: boolean, ghostScreenPosition: Point | null, cueScreenDistance: number): void {
+        if (!this.isMounted() || !this.cueElement) {
+            return;
+        }
+
+        this.cueElement.setAttribute('style', this.computeCueStyle(cueBall, shooting, isDraggingCueBall, settingCueBall, mouseOnCueBall, ghostScreenPosition, cueScreenDistance));
+    }
+
+    computeCueStyle(cueBall: SnookrBall, shooting: boolean, isDraggingCueBall: boolean, settingCueBall: boolean, mouseOnCueBall: boolean, ghostScreenPosition: Point | null, cueScreenDistance: number): string {
+        if (!shooting || isDraggingCueBall || (settingCueBall && mouseOnCueBall) || !ghostScreenPosition || !this.cueElement) {
+            return 'display: none';
+        }
+
+        const cueBallScreenRadius = this.getScreenSize(cueBall.getBallRadius());
+        const cueTipScreenPosition = this.getScreenPosition(cueBall.getPosition());
+        const ghostTablePosition = this.getTablePosition(ghostScreenPosition);
+
+        const top = cueTipScreenPosition.getY() - this.cueElement.offsetHeight / 2;
+        const left = cueTipScreenPosition.getX() + cueScreenDistance + cueBallScreenRadius;
+        const transformOriginX = -(cueBallScreenRadius + cueScreenDistance);
+        const rotateAngle = 90 + cueBall.getPosition().createVectorTo(ghostTablePosition).getAngle() * 180 / Math.PI;
+        return `display: block; top: ${top}px; left: ${left}px; transform-origin: ${transformOriginX}px 50%; transform: rotate(${rotateAngle}deg)`;
+    }
+
+    /**
+     * Ball sprite (canvas, so it can be drawn synchronously - an Image created from a data URL is loaded asynchronously
+     * and was not painted on the first repaint).
+     */
+    getScaledBallImage(ball: SnookrBall): HTMLCanvasElement {
+        const ballImage = this.getCachedResource('ball-' + ball.getBallType());
+        const tmpCanvas = document.createElement('canvas');
+        const ballRadius = this.getScreenSize(ball.getBallRadius());
+
+        tmpCanvas.width = ballRadius * 2 + 2 * BALL_SPRITE_PADDING;
+        tmpCanvas.height = ballRadius * 2 + 2 * BALL_SPRITE_PADDING;
+
+        const tmpContext = tmpCanvas.getContext('2d')!;
+        if (ballImage) {
+            tmpContext.drawImage(ballImage, BALL_SPRITE_PADDING, BALL_SPRITE_PADDING, ballRadius * 2, ballRadius * 2);
+        }
+        tmpContext.beginPath();
+        tmpContext.arc(ballRadius + BALL_SPRITE_PADDING, ballRadius + BALL_SPRITE_PADDING, ballRadius + BALL_STROKE_OFFSET, 0, 2 * Math.PI, false);
+        tmpContext.strokeStyle = '#000';
+        tmpContext.lineWidth = BALL_STROKE_WIDTH;
+        tmpContext.stroke();
+
+        return tmpCanvas;
+    }
+
+    paintBall(ball: SnookrBall, screenBallOffset: Vector): void {
+        if (!this.isMounted()) {
+            return;
+        }
+
+        const sprite = this.scaledResources[ball.getBallType()] ??= this.getScaledBallImage(ball);
+        const screenBallPosition = this.getScreenPosition(ball.getPosition());
+        const screenBallRadius = this.getScreenSize(ball.getBallRadius());
+        this.getContext().drawImage(
+            sprite,
+            screenBallPosition.getX() + screenBallOffset.getX() - screenBallRadius - BALL_SPRITE_PADDING,
+            screenBallPosition.getY() + screenBallOffset.getY() - screenBallRadius - BALL_SPRITE_PADDING,
+        );
+    }
+
+    paintCueBallDragArrows(ball: SnookrBall, screenBallOffset: Vector, isPointerOnCueBall: boolean): void {
+        if (!this.isMounted()) {
+            return;
+        }
+
+        const context = this.getContext();
+        const screenBallPosition = this.getScreenPosition(ball.getPosition()).translate(screenBallOffset);
+        const screenBallRadius = this.getScreenSize(ball.getBallRadius());
+
+        context.beginPath();
+        context.moveTo(screenBallPosition.getX(), screenBallPosition.getY());
+
+        context.lineTo(screenBallPosition.getX(), screenBallPosition.getY() + screenBallRadius * 0.6);
+        context.lineTo(screenBallPosition.getX() + screenBallRadius * 0.2, screenBallPosition.getY() + screenBallRadius * 0.4);
+        context.lineTo(screenBallPosition.getX() - screenBallRadius * 0.2, screenBallPosition.getY() + screenBallRadius * 0.4);
+        context.lineTo(screenBallPosition.getX(), screenBallPosition.getY() + screenBallRadius * 0.6);
+        context.lineTo(screenBallPosition.getX(), screenBallPosition.getY());
+
+        context.lineTo(screenBallPosition.getX(), screenBallPosition.getY() - screenBallRadius * 0.6);
+        context.lineTo(screenBallPosition.getX() + screenBallRadius * 0.2, screenBallPosition.getY() - screenBallRadius * 0.4);
+        context.lineTo(screenBallPosition.getX() - screenBallRadius * 0.2, screenBallPosition.getY() - screenBallRadius * 0.4);
+        context.lineTo(screenBallPosition.getX(), screenBallPosition.getY() - screenBallRadius * 0.6);
+        context.lineTo(screenBallPosition.getX(), screenBallPosition.getY());
+
+        context.lineTo(screenBallPosition.getX() + screenBallRadius * 0.6, screenBallPosition.getY());
+        context.lineTo(screenBallPosition.getX() + screenBallRadius * 0.4, screenBallPosition.getY() + screenBallRadius * 0.2);
+        context.lineTo(screenBallPosition.getX() + screenBallRadius * 0.4, screenBallPosition.getY() - screenBallRadius * 0.2);
+        context.lineTo(screenBallPosition.getX() + screenBallRadius * 0.6, screenBallPosition.getY());
+        context.lineTo(screenBallPosition.getX(), screenBallPosition.getY());
+
+        context.lineTo(screenBallPosition.getX() - screenBallRadius * 0.6, screenBallPosition.getY());
+        context.lineTo(screenBallPosition.getX() - screenBallRadius * 0.4, screenBallPosition.getY() + screenBallRadius * 0.2);
+        context.lineTo(screenBallPosition.getX() - screenBallRadius * 0.4, screenBallPosition.getY() - screenBallRadius * 0.2);
+        context.lineTo(screenBallPosition.getX() - screenBallRadius * 0.6, screenBallPosition.getY());
+        context.lineTo(screenBallPosition.getX(), screenBallPosition.getY());
+
+        context.strokeStyle = isPointerOnCueBall ? '#aaa' : '#666';
+        context.lineWidth = 2;
+        context.stroke();
+    }
+
+    paintGhost(cueBall: SnookrBall, screenGhostPosition: Point): void {
+        if (!this.isMounted()) {
+            return;
+        }
+
+        const context = this.getContext();
+        const screenGhostRadius = this.getScreenSize(cueBall.getBallRadius());
+
+        context.beginPath();
+        context.arc(screenGhostPosition.getX(), screenGhostPosition.getY(), screenGhostRadius + BALL_STROKE_OFFSET, 0, 2 * Math.PI, false);
+        context.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        context.fill();
+        context.strokeStyle = '#000';
+        context.lineWidth = BALL_STROKE_WIDTH;
+        context.stroke();
+    }
+
+    getBackgroundImageDataUrl(): string {
+        const table = this.getTable();
+        const canvas = this.getCanvas();
+        const context = this.getContext();
+
+        let p: Point;
+
+        context.fillStyle = 'darkgreen';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+
+        const boundaryElements = table.getTableBoundary().getBoundaryElements();
+        context.strokeStyle = '#030';
+        context.lineWidth = 1;
+        const canvasPattern = this.getCachedResource('table-canvas');
+        if (canvasPattern) {
+            context.fillStyle = context.createPattern(canvasPattern, 'repeat')!;
+        } else {
+            context.fillStyle = '#228B22';
+        }
+        context.beginPath();
+        const firstElement = boundaryElements[0];
+        const firstPoint = this.getScreenPosition(firstElement instanceof LineSegment ? firstElement.getP1() : firstElement.getCenter());
+        context.moveTo(firstPoint.getX(), firstPoint.getY());
+        boundaryElements.forEach((element) => {
+            if (element instanceof LineSegment) {
+                const p2 = this.getScreenPosition(element.getP2());
+                context.lineTo(p2.getX(), p2.getY());
+            } else if (element instanceof LineArc) {
+                const center = this.getScreenPosition(element.getCenter());
+                const radius = this.getScreenSize(element.getRadius());
+                context.arc(center.getX(), center.getY(), radius, element.getAlpha2() - Math.PI / 2, element.getAlpha1() - Math.PI / 2, true);
+            }
+        });
+        context.stroke();
+        context.closePath();
+        context.fill();
+
+        // bulk line
+        context.lineWidth = 2;
+        context.strokeStyle = '#dfd';
+        const bulkLine1 = this.getScreenPosition(Point.create(0, table.getDCenter().getY()));
+        const bulkLine2 = this.getScreenPosition(Point.create(table.getTableWidth(), table.getDCenter().getY()));
+        context.beginPath();
+        context.moveTo(bulkLine1.getX(), bulkLine1.getY());
+        context.lineTo(bulkLine2.getX(), bulkLine2.getY());
+        context.stroke();
+        const bulkCircleCenter = this.getScreenPosition(table.getDCenter());
+        const bulkCircleRadius = this.getScreenSize(table.getDRadius());
+        context.beginPath();
+        context.arc(bulkCircleCenter.getX(), bulkCircleCenter.getY(), bulkCircleRadius, 1.5 * Math.PI, 0.5 * Math.PI);
+        context.stroke();
+
+        // ball points
+        context.fillStyle = '#dfd';
+        [new Point(4 + 33.867, 4 + 67.981), new Point(4 + 33.867, 4 + 33.990), new Point(4 + 33.867, 4 + 12.343)].map(point => this.getScreenPosition(point)).forEach(function (point) {
+            context.beginPath();
+            context.arc(point.getX(), point.getY(), context.canvas.width * 0.002, 0, 2 * Math.PI);
+            context.fill();
+        });
+
+        // brown part
+        //
+        context.fillStyle = '#4A2106';
+        p = this.getScreenPosition(Point.create(4, 4 + -4));
+        context.beginPath();
+        context.moveTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4 + 67.8, 4 + -4));
+        context.lineTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4 + 67.8, 4 + -1.8));
+        context.lineTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4, 4 + -1.8));
+        context.lineTo(p.getX(), p.getY());
+        context.closePath();
+        context.fill();
+        p = this.getScreenPosition(Point.create(4, 4 + 137.8));
+        context.beginPath();
+        context.moveTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4 + 67.8, 4 + 137.8));
+        context.lineTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4 + 67.8, 4 + 140));
+        context.lineTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4, 4 + 140));
+        context.lineTo(p.getX(), p.getY());
+        context.closePath();
+        context.fill();
+        p = this.getScreenPosition(Point.create(4 + -4, 4 + -0.5));
+        context.beginPath();
+        context.moveTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4 + -1.8, 4 + -0.5));
+        context.lineTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4 + -1.8, 4 + 136));
+        context.lineTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4 + -4, 4 + 136));
+        context.lineTo(p.getX(), p.getY());
+        context.closePath();
+        context.fill();
+        p = this.getScreenPosition(Point.create(4 + 71.8, 4 + -0.5));
+        context.beginPath();
+        context.moveTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4 + 69.2, 4 + -0.5));
+        context.lineTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4 + 69.2, 4 + 136));
+        context.lineTo(p.getX(), p.getY());
+        p = this.getScreenPosition(Point.create(4 + 71.8, 4 + 136));
+        context.lineTo(p.getX(), p.getY());
+        context.closePath();
+        context.fill();
+
+        context.fillStyle = 'gold';
+        p = this.getScreenPosition(Point.create(4, 4 + -4));
+        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(4));
+        p = this.getScreenPosition(Point.create(4 + 71.8, 4 + -4));
+        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(4));
+        p = this.getScreenPosition(Point.create(4, 4 + 136));
+        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(4));
+        p = this.getScreenPosition(Point.create(4 + 71.8, 4 + 136));
+        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(4));
+        p = this.getScreenPosition(Point.create(4 + 71.8, 4 + 65.97));
+        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(2.6));
+        p = this.getScreenPosition(Point.create(4 + -1.85, 4 + 65.97));
+        context.fillRect(p.getX(), p.getY(), this.getScreenSize(4), this.getScreenSize(2.1));
+
+        table.getTablePots().getPots().forEach((pot) => {
+            const p = this.getScreenPosition(pot.getCenter());
+            const r = this.getScreenSize(pot.getRadius());
+            context.beginPath();
+            context.arc(p.getX(), p.getY(), r - 0.1, 0, 2 * Math.PI, false);
+            context.fillStyle = '#222';
+            context.fill();
+        });
+
+        return canvas.toDataURL();
+    }
+
+    getScreenPosition(tablePosition: Point): Point {
+        const canvas = this.getCanvas();
+        const table = this.getTable();
+        const screenX = tablePosition.getY() * canvas.width / table.getTableLength();
+        const screenY = canvas.height - tablePosition.getX() * canvas.height / table.getTableWidth();
+        return Point.create(screenX, screenY);
+    }
+
+    getScreenSize(tableSize: number): number {
+        return tableSize * this.getCanvas().width / this.getTable().getTableLength();
+    }
+
+    getTablePosition(screenPosition: Point): Point {
+        const canvas = this.getCanvas();
+        const table = this.getTable();
+        const tableX = (canvas.height - screenPosition.getY()) * table.getTableWidth() / canvas.height;
+        const tableY = screenPosition.getX() * table.getTableLength() / canvas.width;
+        return Point.create(tableX, tableY);
+    }
+
+    getTableSize(screenSize: number): number {
+        return screenSize * this.getTable().getTableLength() / this.getCanvas().width;
+    }
+}

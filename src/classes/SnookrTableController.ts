@@ -1,0 +1,164 @@
+import { Point } from './Point';
+import type { SnookrBall } from './SnookrBall';
+import type { SnookrBallSet } from './SnookrBallSet';
+import type { SnookrRenderer } from './SnookrRenderer';
+import { Vector } from './Vector';
+
+export interface CurrentGameState {
+    playing: boolean;
+    shooting: boolean;
+    settingCueBall: boolean;
+}
+
+type DragData =
+    | { mode: 'cueBall'; startPosition: Point; dragOffset: Vector; centerOffset: Vector }
+    | { mode: 'cue'; startPosition: Point; dragOffset: Vector };
+
+export class SnookrTableController {
+    private shotFiredCallback: (data: { speed: Vector }) => void = () => null;
+    private cueBallPositionChangedCallback: (data: { position: Point }) => void = () => null;
+    private positionValidator: (position: Point) => boolean = () => true;
+    private ghostScreenPosition: Point | null = null;
+    private dragData: DragData | null = null;
+    private cueScreenDistance: number | null = null;
+    private mouseOnCueBall = false;
+
+    onCueBallPositionChanged(callback: (data: { position: Point }) => void): this {
+        this.cueBallPositionChangedCallback = callback;
+        return this;
+    }
+
+    onShotFired(callback: (data: { speed: Vector }) => void): this {
+        this.shotFiredCallback = callback;
+        return this;
+    }
+
+    setPositionValidator(positionValidator: (position: Point) => boolean): this {
+        this.positionValidator = positionValidator;
+        return this;
+    }
+
+    repaint(tableRenderer: SnookrRenderer, ballSet: SnookrBallSet, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState): void {
+        const screenCueBallOffset = this.getScreenCueBallOffset(settingCueBall);
+        const ghostScreenPosition = this.getScreenGhostPosition(shooting);
+
+        tableRenderer.invalidateCanvasSize();
+        tableRenderer.paintCanvas(ballSet, cueBall, ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall());
+        if (this.cueScreenDistance) {
+            tableRenderer.paintCue(cueBall, shooting, this.isDraggingCueBall(settingCueBall), settingCueBall, this.isPointerOnCueBall(), ghostScreenPosition, this.cueScreenDistance);
+        }
+    }
+
+    getScreenGhostPosition(shooting: boolean): Point | null {
+        return this.isDraggingCue(shooting) ? this.dragData!.startPosition : this.ghostScreenPosition;
+    }
+
+    getScreenCueBallOffset(settingCueBall: boolean): Vector {
+        return this.isDraggingCueBall(settingCueBall) ? this.dragData!.dragOffset : Vector.create();
+    }
+
+    isPointerOnCueBall(): boolean {
+        return this.mouseOnCueBall;
+    }
+
+    handleMouseDown(event: MouseEvent, tableRenderer: SnookrRenderer, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState): void {
+        if (event.target !== tableRenderer.canvasElement) {
+            return;
+        }
+
+        if ((!shooting && !settingCueBall) || !this.ghostScreenPosition) {
+            return;
+        }
+
+        if (settingCueBall && this.mouseOnCueBall) {
+            this.dragData = {
+                mode: 'cueBall',
+                startPosition: this.ghostScreenPosition,
+                dragOffset: Vector.create(),
+                centerOffset: tableRenderer.getTablePosition(this.ghostScreenPosition).createVectorTo(cueBall.getPosition())
+            };
+        } else if (shooting) {
+            this.dragData = {
+                mode: 'cue',
+                startPosition: this.ghostScreenPosition,
+                dragOffset: Vector.create(),
+            };
+        }
+    }
+
+    handleMouseUp(_event: MouseEvent, tableRenderer: SnookrRenderer, cueBall: SnookrBall, { settingCueBall }: CurrentGameState): void {
+        if (this.isDraggingCueBall(settingCueBall)) {
+            this.cueBallPositionChangedCallback({
+                position: tableRenderer.getTablePosition(tableRenderer.getScreenPosition(cueBall.getPosition()).translate(this.dragData!.dragOffset))
+            });
+        }
+        this.dragData = null;
+        this.cueScreenDistance = tableRenderer.getScreenSize(cueBall.getBallRadius());
+    }
+
+    isDraggingCue(shooting: boolean): boolean {
+        return shooting && this.dragData?.mode === 'cue';
+    }
+
+    isDraggingCueBall(settingCueBall: boolean): boolean {
+        return settingCueBall && this.dragData?.mode === 'cueBall';
+    }
+
+    handleMouseMove(event: MouseEvent, tableRenderer: SnookrRenderer, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState): void {
+        this.ghostScreenPosition = Point.create(event.clientX, event.clientY);
+        const cueBallTablePosition = cueBall.getPosition();
+        const mouseTablePosition = tableRenderer.getTablePosition(this.ghostScreenPosition);
+        this.mouseOnCueBall = this.isDraggingCueBall(settingCueBall) || cueBallTablePosition.getDistance(mouseTablePosition) < cueBall.getBallRadius();
+
+        if (this.cueScreenDistance === null) {
+            this.cueScreenDistance = tableRenderer.getScreenSize(cueBall.getBallRadius());
+        }
+
+        if (this.isDraggingCue(shooting)) {
+            this.handleCueDrag(event, tableRenderer, cueBall);
+        } else if (this.isDraggingCueBall(settingCueBall)) {
+            this.handleCueBallDrag(event, tableRenderer, cueBall);
+        }
+    }
+
+    handleCueDrag(event: MouseEvent, tableRenderer: SnookrRenderer, cueBall: SnookrBall): void {
+        const dragData = this.dragData!;
+        const previousOffset = dragData.dragOffset.getY();
+        const initialCueScreenDistance = tableRenderer.getScreenSize(cueBall.getBallRadius());
+        dragData.dragOffset = dragData.startPosition.createVectorTo(Point.create(event.layerX, event.layerY));
+
+        if (dragData.dragOffset.getY() + initialCueScreenDistance < 0) {
+            this.shotFiredCallback({
+                speed: cueBall.getPosition().createVectorTo(tableRenderer.getTablePosition(dragData.startPosition)).normalize(tableRenderer.getTableSize(previousOffset - dragData.dragOffset.getY()))
+            });
+            this.dragData = null;
+            this.cueScreenDistance = initialCueScreenDistance;
+        } else {
+            this.cueScreenDistance = initialCueScreenDistance + dragData.dragOffset.getY();
+        }
+    }
+
+    handleCueBallDrag(event: MouseEvent, tableRenderer: SnookrRenderer, cueBall: SnookrBall): void {
+        const dragData = this.dragData;
+        if (dragData?.mode !== 'cueBall') {
+            return;
+        }
+
+        const tableNewPosition = tableRenderer.getTablePosition(Point.create(event.layerX, event.layerY)).translate(dragData.centerOffset);
+        const screenNewPosition = tableRenderer.getScreenPosition(tableNewPosition);
+        const tableOldPosition = cueBall.getPosition();
+        const screenOldPosition = tableRenderer.getScreenPosition(tableOldPosition);
+        const w = screenOldPosition.createVectorTo(screenNewPosition);
+        let d = w.getLength();
+
+        do {
+            if (this.positionValidator(tableRenderer.getTablePosition(screenOldPosition.translate(w)))) {
+                break;
+            }
+            w.scale((d - 1) / d);
+            d = d - 1;
+        } while (d > 0);
+
+        dragData.dragOffset = w;
+    }
+}
