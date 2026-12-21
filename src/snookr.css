@@ -44,145 +44,180 @@ html, body {
     z-index: 1002;
 }
 
+/* Score board - classic TV bar (mock S1) */
 
 .snookr-ui-board {
-    width: 60%;
-    min-width: 600px;
-    height: 50px;
-    margin: 8px 20%;
-    background: linear-gradient(to bottom, #281c26 0%,#565058 5%,#0f0f0e 30%,#30292b 98%,#231e1f 100%);
-    border-radius: 8px;
-    color: #fff;
-    box-shadow: 0 0 12px #444;
-
-    font-family: "Segoe UI", arial, sans-serif;
-    display: flex;
-    flex-direction: row;
-}
-
-.snookr-ui-board__frame-count-panel {
-    align-self: center;
-}
-
-.snookr-ui-player-panel {
-    flex: 1;
-    font-size: 1.5em;
-    text-transform: uppercase;
-}
-
-.snookr-ui-player-panel .frames-won {
-    padding: 0 0.5em;
-}
-
-.snookr-ui-player-panel .score {
-    background: linear-gradient(to bottom, rgba(247, 240, 80, 0) 0%, #f7f050 4%, #df9909 57%, #df9909 96%, rgba(223, 153, 9, 0) 100%);
-    font-size: 1em;
-    font-weight: bold;
-    width: 2.5em;
-    border-radius: 4px;
-    color: #000;
-}
-
-.snookr-ui-player-panel .player-name {
-    flex: 1;
-}
-
-.snookr-ui-player-panel .next-rule {
-    font-size: 0.7em;
-    padding: 0.1em 0.3em;
-    font-style: italic;
-    display: none;
-}
-
-.snookr-ui-player-panel .current .next-rule {
-/* display: block; */
-}
-
-.snookr-ui-player-panel .break {
-    font-size: 0.5em;
-    padding: 0.3em;
-    display: none;
-}
-
-.snookr-ui-player-panel .current .break {
-/* display: block; */
-}
-
-.snookr-ui-player-panel > div {
-    text-align: center;
-    height: 100%;
+    /* constant height, so that the table does not change its size when the break tab appears */
+    height: 84px;
     box-sizing: border-box;
-}
-
-.snookr-ui-player-panel .score-container {
-    height: 100%;
-}
-
-.snookr-ui-player-panel .current {
-    background: transparent url("current-player-arrow-right.png") 4px 50% no-repeat;
-}
-
-.snookr-ui-player-panel ~ .snookr-ui-player-panel .current {
-    background: transparent url("current-player-arrow-left.png") right 4px top 50% no-repeat;
-}
-
-.snookr-ui-player-panel .current.snookered {
-    border-color: red;
-}
-
-.snookr-ui-player-panel .score-container {
+    padding-top: 6px;
     display: flex;
-    flex-direction: row;
-    align-items: center;
-    padding-left: 50px;
-    padding-right: 0;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 14px;
+    user-select: none;
 }
 
-.snookr-ui-player-panel ~ .snookr-ui-player-panel .score-container {
-    flex-direction: row-reverse;
-    padding-left: 0;
-    padding-right: 50px;
-}
-
-.snookr-ui-spinner-ball {
-    width: 68px;
-    position: absolute;
-    bottom: 0;
-    right: 0;
-}
-
-.snookr-ui-spinner-ball > div {
-    box-sizing: border-box;
-    width: 64px;
-    height: 64px;
-    margin: 2px;
-    border-radius: 50%;
-    border: 1px solid #888;
-    background: #ddd;
+.snookr-ui-board__wrap {
     position: relative;
 }
 
-.snookr-ui-spinner-ball > div > div {
+.snookr-ui-board__bar {
+    display: flex;
+    height: 46px;
+    background: linear-gradient(#45454d 0%, #1b1b1f 42%, #050506 58%, #1d1a1b 100%);
+    border: 1px solid #c9a43a;
+    border-radius: 6px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .18);
+    color: #fff;
+    font: 600 19px/1 "Segoe UI", Arial, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    overflow: hidden;
+    position: relative;
+    z-index: 1;
+}
+
+.snookr-ui-player-panel {
+    display: flex;
+    align-items: center;
+    width: 300px;
+}
+
+.snookr-ui-player-panel__arrow {
+    width: 26px;
+    text-align: center;
+    color: transparent;
+    font-size: 13px;
+}
+
+.snookr-ui-player-panel.current .snookr-ui-player-panel__arrow {
+    color: #f2c94c;
+    text-shadow: 0 0 6px rgba(242, 201, 76, .8);
+}
+
+.snookr-ui-player-panel__name {
+    flex: 1;
+    padding: 0 8px;
+    white-space: nowrap;
+}
+
+.snookr-ui-player-panel.right .snookr-ui-player-panel__name {
+    text-align: right;
+}
+
+.snookr-ui-player-panel__score {
+    width: 62px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(#fbf08a 0%, #f2c94c 35%, #d69a0c 70%, #b9800a 100%);
+    color: #111;
+    font-size: 23px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25);
+}
+
+.snookr-ui-board__frames {
+    width: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+    color: #f2c94c;
+    background: linear-gradient(#2a2a30, #0c0c0e);
+}
+
+.snookr-ui-board__frames small {
+    font-size: 14px;
+    color: #bbb;
+}
+
+.snookr-ui-board__tab {
+    position: absolute;
+    top: 100%;
+    margin-top: -1px;
+    padding: 5px 14px 4px;
+    display: flex;
+    gap: 14px;
+    background: linear-gradient(#141416, #2a2a30);
+    border: 1px solid #c9a43a;
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+    color: #eee;
+    font: 600 13px/1 "Segoe UI", Arial, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+}
+
+.snookr-ui-board__tab b {
+    color: #f2c94c;
+    font-size: 15px;
+}
+
+.snookr-ui-board__tab--left {
+    left: 40px;
+}
+
+.snookr-ui-board__tab--right {
+    right: 40px;
+}
+
+.snookr-ui-board__free-ball {
+    color: #7cf29a;
+}
+
+.snookr-ui-spinner-ball {
+    padding: 4px;
+    border-radius: 50%;
+    background: linear-gradient(#45454d, #050506);
+    border: 1px solid #c9a43a;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .6);
+}
+
+.snookr-ui-spinner-ball__ball {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff 0%, #e8e8e8 40%, #b9b9b9 100%);
+    cursor: pointer;
+}
+
+.snookr-ui-spinner-ball__ball::before,
+.snookr-ui-spinner-ball__ball::after {
+    content: '';
+    position: absolute;
+    background: rgba(0, 0, 0, .15);
+    pointer-events: none;
+}
+
+.snookr-ui-spinner-ball__ball::before {
+    left: 50%;
+    top: 6px;
+    bottom: 6px;
+    width: 1px;
+}
+
+.snookr-ui-spinner-ball__ball::after {
+    top: 50%;
+    left: 6px;
+    right: 6px;
+    height: 1px;
+}
+
+.snookr-ui-spinner-ball__indicator {
     position: absolute;
     box-sizing: border-box;
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: rgba(48, 96, 144, 0.4);
+    background: #c8102e;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .7);
     top: 0;
     left: 0;
-    transform: translate(27px, 27px);;
-}
-
-.snookr-ui-spinner-ball > div > div:after {
-    display: block;
-    content: '';
-    position: absolute;
-    box-sizing: border-box;
-    width: 2px;
-    height: 2px;
-    border-radius: 50%;
-    background: #000;
-    top: 4px;
-    left: 4px;
+    transform: translate(27px, 27px);
 }

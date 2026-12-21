@@ -9,6 +9,7 @@ import { SnookrGameStateManager } from './SnookrGameStateManager';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { SnookrRule } from './SnookrRule';
 import { SnookrRuleFrameOver } from './SnookrRuleFrameOver';
+import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
 import { SnookrShotData } from './SnookrShotData';
 import { SnookrTableController } from './SnookrTableController';
 import type { CurrentGameState } from './SnookrTableController';
@@ -27,6 +28,7 @@ export interface GameState {
     spinPower: SpinPower;
     currentGameState: CurrentGameState;
     isSnooker: boolean;
+    isFreeBall: boolean;
     currentRule: string;
     currentPlayer: number;
     numberOfFrames?: number;
@@ -65,6 +67,7 @@ export class SnookrController {
                 settingCueBall: false
             },
             isSnooker: false,
+            isFreeBall: false,
             currentRule: '',
             currentPlayer: -1
         }) as GameState;
@@ -204,6 +207,7 @@ export class SnookrController {
 
         this.gameState.currentPlayer = this.stateManager.getPlayer();
         this.gameState.currentRule = this.stateManager.getRule()?.toString() ?? '';
+        this.gameState.isFreeBall = this.stateManager.getRule() instanceof SnookrRuleFreeBall;
 
         // todo
         this.gameState.isSnooker = false;
