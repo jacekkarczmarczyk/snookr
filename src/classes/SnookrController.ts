@@ -49,6 +49,7 @@ export class SnookrController {
         this.gameId = SnookrController.gameId = SnookrController.gameId + 1;
         this.tableController.onCueBallPositionChanged(this.setCueBallPosition.bind(this));
         this.tableController.onShotFired(this.shotFired.bind(this));
+        this.tableRenderer.setRepaintCallback(() => this.repaint());
 
         this.audioPlayer.playBackgroundSilence();
         this.gameState = reactive<GameState>({

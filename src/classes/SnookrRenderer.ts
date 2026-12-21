@@ -7,6 +7,7 @@ import type { ResourceLoader } from './ResourceLoader';
 import type { BallType, SnookrBall } from './SnookrBall';
 import type { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrTable } from './SnookrTable';
+import type { SnookrTablePot } from './SnookrTablePot';
 import { Vector } from './Vector';
 
 const BALL_STROKE_WIDTH = 0.3;
@@ -30,16 +31,30 @@ const FORWARD_SPIN_SURFACE_RATIO = 3.5;
  */
 const SIDE_SPIN_ANGLE_RATIO = 0.5;
 
+const POTTING_ANIMATION_DURATION = 380;
+
 interface BallRenderState {
     orientation: Mat3;
     lastPosition: Point;
+    lastSpeed: Vector;
     lastPotted: boolean;
+}
+
+interface PottingAnimation {
+    from: Point;
+    pot: SnookrTablePot;
+    speed: Vector;
+    startTime: number;
+    lastScreenPosition?: Point;
 }
 
 export class SnookrRenderer {
     private resourceLoader: ResourceLoader | null = null;
     private scaledResources: Partial<Record<BallType, HTMLCanvasElement>> = {};
     private readonly ballStates = new Map<SnookrBall, BallRenderState>();
+    private readonly pottingAnimations = new Map<SnookrBall, PottingAnimation>();
+    private animationFrameRequested = false;
+    private repaintCallback: () => void = () => undefined;
     private table: SnookrTable | null = null;
     private containerElement: HTMLElement | null = null;
     canvasElement: HTMLCanvasElement | null = null;
@@ -51,12 +66,21 @@ export class SnookrRenderer {
         return !!this.containerElement;
     }
 
+    /**
+     * Called when the renderer needs a repaint on its own (e.g. potting animation after all balls stopped).
+     */
+    setRepaintCallback(callback: () => void): this {
+        this.repaintCallback = callback;
+        return this;
+    }
+
     private getBallState(ball: SnookrBall): BallRenderState {
         let state = this.ballStates.get(ball);
         if (!state) {
             state = {
                 orientation: randomOrientation(),
                 lastPosition: ball.getPosition(),
+                lastSpeed: ball.getSpeed().clone(),
                 lastPotted: ball.isPotted(),
             };
             this.ballStates.set(ball, state);
@@ -72,12 +96,14 @@ export class SnookrRenderer {
         ballSet.forEach((ball) => {
             const state = this.getBallState(ball);
             state.lastPosition = ball.getPosition();
+            state.lastSpeed = ball.getSpeed().clone();
             state.lastPotted = ball.isPotted();
         });
     }
 
     /**
-     * Updates the ball orientations after one physics frame (SnookrPhysics.recalculatePositions).
+     * Updates the ball orientations after one physics frame (SnookrPhysics.recalculatePositions)
+     * and starts potting animations of the balls potted in this frame.
      */
     advanceFrame(ballSet: SnookrBallSet): void {
         if (!this.isMounted() || !this.table) {
@@ -87,7 +113,11 @@ export class SnookrRenderer {
         ballSet.forEach((ball) => {
             const state = this.getBallState(ball);
 
-            if (!ball.isPotted() && !state.lastPotted) {
+            if (ball.isPotted()) {
+                if (!state.lastPotted) {
+                    this.startPottingAnimation(ball, state);
+                }
+            } else if (!state.lastPotted) {
                 const radius = this.getScreenSize(ball.getBallRadius());
                 const displacement = this.getScreenVector(state.lastPosition.createVectorTo(ball.getPosition()));
                 const slip = this.getScreenVector(ball.getForwardSpin().clone().scale(FORWARD_SPIN_SURFACE_RATIO));
@@ -96,7 +126,36 @@ export class SnookrRenderer {
             }
 
             state.lastPosition = ball.getPosition();
+            state.lastSpeed = ball.getSpeed().clone();
             state.lastPotted = ball.isPotted();
+        });
+    }
+
+    private startPottingAnimation(ball: SnookrBall, state: BallRenderState): void {
+        const position = ball.getPosition();
+        const pots = this.getTable().getTablePots().getPots();
+        if (!pots.length) {
+            return;
+        }
+        const pot = pots.reduce((nearest, candidate) => candidate.getCenter().getDistance(position) < nearest.getCenter().getDistance(position) ? candidate : nearest);
+
+        this.pottingAnimations.set(ball, {
+            from: position,
+            pot,
+            speed: state.lastSpeed.clone(),
+            startTime: performance.now(),
+        });
+        this.requestAnimationRepaint();
+    }
+
+    private requestAnimationRepaint(): void {
+        if (this.animationFrameRequested) {
+            return;
+        }
+        this.animationFrameRequested = true;
+        window.requestAnimationFrame(() => {
+            this.animationFrameRequested = false;
+            this.repaintCallback();
         });
     }
 
@@ -202,6 +261,8 @@ export class SnookrRenderer {
 
         const canvas = this.getCanvas();
         this.getContext().clearRect(0, 0, canvas.width, canvas.height);
+
+        this.paintPottingAnimations();
 
         ballSet.forEach((ball) => {
             if (ball.isPotted()) {
@@ -327,6 +388,65 @@ export class SnookrRenderer {
             return 'rgba(120, 20, 20, 0.35)';
         }
         return 'rgba(255, 255, 255, 0.45)';
+    }
+
+    /**
+     * Ball falling into the pocket: it keeps moving towards the far side of the pocket, gets smaller (further from
+     * the camera), darker (shadow inside the pocket) and is clipped by the pocket hole.
+     */
+    private paintPottingAnimations(): void {
+        if (!this.pottingAnimations.size) {
+            return;
+        }
+
+        const context = this.getContext();
+        const now = performance.now();
+
+        this.pottingAnimations.forEach((animation, ball) => {
+            // The animation is finished even if the ball was already re-spotted (e.g. the cue ball is put back
+            // as soon as all the balls stop)
+            const progress = (now - animation.startTime) / POTTING_ANIMATION_DURATION;
+            if (progress >= 1) {
+                this.pottingAnimations.delete(ball);
+                return;
+            }
+
+            const potCenter = this.getScreenPosition(animation.pot.getCenter());
+            const potRadius = this.getScreenSize(animation.pot.getRadius());
+            const ballRadius = this.getScreenSize(ball.getBallRadius());
+            const from = this.getScreenPosition(animation.from);
+            const speed = this.getScreenVector(animation.speed);
+            const direction = speed.getLength() ? speed.clone().normalize() : from.createVectorTo(potCenter).normalize();
+
+            // Target slightly behind the center of the pocket, in the direction the ball was moving
+            const target = potCenter.translate(direction, potRadius * 0.3);
+            const eased = 1 - (1 - progress) ** 3;
+            const x = from.getX() + (target.getX() - from.getX()) * eased;
+            const y = from.getY() + (target.getY() - from.getY()) * eased;
+            const r = ballRadius * (1 - 0.35 * progress);
+
+            // Keeps rolling while falling in
+            const state = this.getBallState(ball);
+            const last = animation.lastScreenPosition ?? from;
+            state.orientation = roll(state.orientation, x - last.getX(), y - last.getY(), r);
+            animation.lastScreenPosition = Point.create(x, y);
+
+            context.save();
+            context.beginPath();
+            context.arc(potCenter.getX(), potCenter.getY(), potRadius + 2 * ballRadius * (1 - progress), 0, 2 * Math.PI);
+            context.clip();
+            context.globalAlpha = progress < 0.7 ? 1 : (1 - progress) / 0.3;
+            this.drawBall(ball, x, y, r);
+            context.beginPath();
+            context.arc(x, y, r, 0, 2 * Math.PI);
+            context.fillStyle = `rgba(0, 0, 0, ${(0.8 * progress).toFixed(3)})`;
+            context.fill();
+            context.restore();
+        });
+
+        if (this.pottingAnimations.size) {
+            this.requestAnimationRepaint();
+        }
     }
 
     paintCueBallDragArrows(ball: SnookrBall, screenBallOffset: Vector, isPointerOnCueBall: boolean): void {
