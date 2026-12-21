@@ -18,8 +18,23 @@ export const SnookrUiChoiceDialog = defineComponent({
 
         onMounted(() => dialog.value?.showModal());
 
+        // the number shown at an option (1-9, also on the numeric keypad) chooses it
+        const onKeydown = (event: KeyboardEvent): void => {
+            const index = Number(event.key) - 1;
+            if (/^[1-9]$/.test(event.key) && index < props.choice.options.length) {
+                event.preventDefault();
+                props.onSelect(index);
+            }
+        };
+
         return () => (
-            <dialog ref={dialog} class="snookr-ui-choice" aria-label={props.choice.title} onCancel={(event: Event) => event.preventDefault()}>
+            <dialog
+                ref={dialog}
+                class="snookr-ui-choice"
+                aria-label={props.choice.title}
+                onCancel={(event: Event) => event.preventDefault()}
+                onKeydown={onKeydown}
+            >
                 <SnookrUiBar class="snookr-ui-choice__panel">
                     <div class="snookr-ui-choice__title snookr-ui-gold">{props.choice.title}</div>
                     <div class="snookr-ui-choice__options">
