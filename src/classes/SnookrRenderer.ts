@@ -12,13 +12,41 @@ import { Vector } from './Vector';
 
 const BALL_STROKE_WIDTH = 0.3;
 const BALL_STROKE_OFFSET = 0;
-const BALL_SPRITE_PADDING = 2;
+
+type PaintedBallType = Exclude<BallType, 'cushion'>;
+
+const BALL_COLORS: Record<PaintedBallType, string> = {
+    white: '#f2eee3',
+    red: '#c4122f',
+    yellow: '#f2c00f',
+    green: '#0b7a3e',
+    brown: '#6e3b1c',
+    blue: '#1b4fb8',
+    pink: '#f27fa6',
+    black: '#151515',
+};
 
 /**
- * Marks on the ball surface (6 dots on the axes, like a "measles" training ball), so that rolling is visible.
+ * Color of the cloth reflected at the bottom of the balls (r, g, b) - the current cloth color (#228B22).
+ */
+const CLOTH_REFLECTION_RGB = '34, 139, 34';
+
+/**
+ * Marks on the cue ball surface (6 dots on the axes, like a "measles" training ball), so that rolling is visible.
  */
 const MARK_DIRECTIONS: [number, number, number][] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const MARK_ANGULAR_RADIUS = 0.17;
+const CUE_BALL_MARK_COLOR = '#c8102e';
+
+/**
+ * Print on the colored balls (one per ball, in the ball's own coordinates).
+ */
+const LOGO_DIRECTION: [number, number, number] = [0, 0, 1];
+const LOGO_TANGENT: [number, number, number] = [1, 0, 0];
+const LOGO_ANGULAR_RADIUS = 0.12;
+const LOGO_ALPHA = 0.32;
+const LOGO_LIGHT_COLOR = '255, 255, 255';
+const LOGO_DARK_COLOR = '120, 20, 20';
 
 /**
  * Sliding ball: the final speed of a ball with spin is v + forwardSpin (forwardSpin is fully transferred to the speed
@@ -50,7 +78,6 @@ interface PottingAnimation {
 
 export class SnookrRenderer {
     private resourceLoader: ResourceLoader | null = null;
-    private scaledResources: Partial<Record<BallType, HTMLCanvasElement>> = {};
     private readonly ballStates = new Map<SnookrBall, BallRenderState>();
     private readonly pottingAnimations = new Map<SnookrBall, PottingAnimation>();
     private animationFrameRequested = false;
@@ -238,8 +265,6 @@ export class SnookrRenderer {
         const tableBackground = this.getCachedResource('table-background');
         this.backgroundImageElement.src = tableBackground ? tableBackground.src : this.getBackgroundImageDataUrl();
 
-        this.scaledResources = {};
-
         this.cueElement.setAttribute('width', this.getScreenSize(this.table.getTableLength() * 0.4).toFixed(0));
     }
 
@@ -263,6 +288,15 @@ export class SnookrRenderer {
         this.getContext().clearRect(0, 0, canvas.width, canvas.height);
 
         this.paintPottingAnimations();
+
+        ballSet.forEach((ball) => {
+            if (ball.isPotted()) {
+                return;
+            }
+            const position = this.getScreenPosition(ball.getPosition());
+            const offset = ball.getBallType() === 'white' ? screenCueBallOffset : Vector.create();
+            this.paintBallShadow(position.getX() + offset.getX(), position.getY() + offset.getY(), this.getScreenSize(ball.getBallRadius()));
+        });
 
         ballSet.forEach((ball) => {
             if (ball.isPotted()) {
@@ -310,31 +344,6 @@ export class SnookrRenderer {
         return `display: block; top: ${top}px; left: ${left}px; transform-origin: ${transformOriginX}px 50%; transform: rotate(${rotateAngle}deg)`;
     }
 
-    /**
-     * Ball sprite (canvas, so it can be drawn synchronously - an Image created from a data URL is loaded asynchronously
-     * and was not painted on the first repaint).
-     */
-    getScaledBallImage(ball: SnookrBall): HTMLCanvasElement {
-        const ballImage = this.getCachedResource('ball-' + ball.getBallType());
-        const tmpCanvas = document.createElement('canvas');
-        const ballRadius = this.getScreenSize(ball.getBallRadius());
-
-        tmpCanvas.width = ballRadius * 2 + 2 * BALL_SPRITE_PADDING;
-        tmpCanvas.height = ballRadius * 2 + 2 * BALL_SPRITE_PADDING;
-
-        const tmpContext = tmpCanvas.getContext('2d')!;
-        if (ballImage) {
-            tmpContext.drawImage(ballImage, BALL_SPRITE_PADDING, BALL_SPRITE_PADDING, ballRadius * 2, ballRadius * 2);
-        }
-        tmpContext.beginPath();
-        tmpContext.arc(ballRadius + BALL_SPRITE_PADDING, ballRadius + BALL_SPRITE_PADDING, ballRadius + BALL_STROKE_OFFSET, 0, 2 * Math.PI, false);
-        tmpContext.strokeStyle = '#000';
-        tmpContext.lineWidth = BALL_STROKE_WIDTH;
-        tmpContext.stroke();
-
-        return tmpCanvas;
-    }
-
     paintBall(ball: SnookrBall, screenBallOffset: Vector): void {
         if (!this.isMounted()) {
             return;
@@ -345,15 +354,118 @@ export class SnookrRenderer {
     }
 
     /**
-     * Draws the ball sprite with the rotation marks, centered at (cx, cy) with radius r (screen units).
+     * Draws the ball (TV style), centered at (cx, cy) with radius r (screen units): base color, rotation marks
+     * (dots on the cue ball, a small faint print on the other balls), then shading and highlights on top.
      */
     private drawBall(ball: SnookrBall, cx: number, cy: number, r: number): void {
         const context = this.getContext();
-        const sprite = this.scaledResources[ball.getBallType()] ??= this.getScaledBallImage(ball);
-        const scale = r / this.getScreenSize(ball.getBallRadius());
-        const padding = BALL_SPRITE_PADDING * scale;
-        context.drawImage(sprite, cx - r - padding, cy - r - padding, 2 * (r + padding), 2 * (r + padding));
-        this.drawBallMarks(cx, cy, r, this.getBallState(ball).orientation, SnookrRenderer.getMarkColor(ball.getBallType()));
+        const type = ball.getBallType();
+        const orientation = this.getBallState(ball).orientation;
+
+        context.save();
+        SnookrRenderer.fillCircle(context, cx, cy, r, BALL_COLORS[type as PaintedBallType] ?? BALL_COLORS.white);
+        if (type === 'white') {
+            this.drawBallMarks(cx, cy, r, orientation, CUE_BALL_MARK_COLOR);
+        } else {
+            this.drawBallLogo(cx, cy, r, orientation, type === 'yellow' || type === 'pink' ? LOGO_DARK_COLOR : LOGO_LIGHT_COLOR);
+        }
+        SnookrRenderer.shadeBall(context, cx, cy, r);
+        context.restore();
+    }
+
+    /**
+     * Soft contact shadow on the cloth; painted for all balls before the balls themselves.
+     */
+    private paintBallShadow(cx: number, cy: number, r: number): void {
+        const context = this.getContext();
+        SnookrRenderer.fillSoftCircle(context, cx + 0.2 * r, cy + 0.3 * r, 1.4 * r, [[0, 'rgba(0, 0, 0, 0.35)'], [0.7, 'rgba(0, 0, 0, 0.15)'], [1, 'rgba(0, 0, 0, 0)']]);
+        SnookrRenderer.fillSoftCircle(context, cx + 0.05 * r, cy + 0.1 * r, 1.05 * r, [[0, 'rgba(0, 0, 0, 0.7)'], [0.85, 'rgba(0, 0, 0, 0.45)'], [1, 'rgba(0, 0, 0, 0)']]);
+    }
+
+    /**
+     * TV style shading: darker edge, reflection of the cloth from below, elongated highlight of the lamps above
+     * the table and a small sharp highlight.
+     */
+    private static shadeBall(context: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+        const shade = context.createRadialGradient(cx - 0.25 * r, cy - 0.35 * r, 0, cx - 0.05 * r, cy - 0.05 * r, 1.12 * r);
+        shade.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+        shade.addColorStop(0.3, 'rgba(255, 255, 255, 0.05)');
+        shade.addColorStop(0.55, 'rgba(0, 0, 0, 0.05)');
+        shade.addColorStop(0.85, 'rgba(0, 0, 0, 0.38)');
+        shade.addColorStop(1, 'rgba(0, 0, 0, 0.78)');
+        SnookrRenderer.fillCircle(context, cx, cy, r, shade);
+
+        const bounce = context.createRadialGradient(cx + 0.3 * r, cy + 0.62 * r, 0, cx + 0.3 * r, cy + 0.62 * r, 0.75 * r);
+        bounce.addColorStop(0, `rgba(${CLOTH_REFLECTION_RGB}, 0.45)`);
+        bounce.addColorStop(1, `rgba(${CLOTH_REFLECTION_RGB}, 0)`);
+        SnookrRenderer.fillCircle(context, cx, cy, r, bounce);
+
+        context.save();
+        context.translate(cx - 0.15 * r, cy - 0.5 * r);
+        context.rotate(-0.15);
+        context.scale(1, 0.38);
+        const highlight = context.createRadialGradient(0, 0, 0, 0, 0, 0.42 * r);
+        highlight.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+        highlight.addColorStop(0.5, 'rgba(255, 255, 255, 0.55)');
+        highlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        SnookrRenderer.fillCircle(context, 0, 0, 0.42 * r, highlight);
+        context.restore();
+
+        SnookrRenderer.fillCircle(context, cx - 0.3 * r, cy - 0.5 * r, Math.max(0.6, 0.07 * r), 'rgba(255, 255, 255, 0.95)');
+    }
+
+    private static fillCircle(context: CanvasRenderingContext2D, cx: number, cy: number, r: number, fillStyle: string | CanvasGradient): void {
+        context.beginPath();
+        context.arc(cx, cy, r, 0, 2 * Math.PI);
+        context.fillStyle = fillStyle;
+        context.fill();
+    }
+
+    private static fillSoftCircle(context: CanvasRenderingContext2D, cx: number, cy: number, r: number, stops: [number, string][]): void {
+        const gradient = context.createRadialGradient(cx, cy, 0, cx, cy, r);
+        stops.forEach(([offset, color]) => gradient.addColorStop(offset, color));
+        SnookrRenderer.fillCircle(context, cx, cy, r, gradient);
+    }
+
+    /**
+     * Small print on the ball surface (a ring with a short line inside), so that rolling is visible also on the
+     * colored balls without dots. Orthographic projection like the dots; it fades out near the edge of the ball.
+     */
+    private drawBallLogo(cx: number, cy: number, r: number, orientation: Mat3, rgb: string): void {
+        const [vx, vy, vz] = apply(orientation, ...LOGO_DIRECTION);
+        if (vz <= 0.02) {
+            return;
+        }
+
+        const context = this.getContext();
+        const toScreen = (x: number, y: number, z: number): [number, number] => {
+            const length = Math.hypot(x, y, z);
+            const [sx, sy] = apply(orientation, x / length, y / length, z / length);
+            return [cx + r * sx, cy + r * sy];
+        };
+        const ringRadius = r * Math.sin(LOGO_ANGULAR_RADIUS);
+        const ringDepth = Math.cos(LOGO_ANGULAR_RADIUS);
+        const lineHalfLength = LOGO_ANGULAR_RADIUS * 0.55;
+        const [d0, d1, d2] = LOGO_DIRECTION;
+        const [t0, t1, t2] = LOGO_TANGENT;
+
+        context.save();
+        context.beginPath();
+        context.arc(cx, cy, r, 0, 2 * Math.PI);
+        context.clip();
+        context.strokeStyle = `rgba(${rgb}, ${(LOGO_ALPHA * Math.min(1, vz * 4)).toFixed(3)})`;
+        context.lineWidth = Math.max(0.6, 0.035 * r);
+        context.lineCap = 'round';
+        context.beginPath();
+        context.ellipse(cx + r * ringDepth * vx, cy + r * ringDepth * vy, ringRadius * vz, ringRadius, Math.atan2(vy, vx), 0, 2 * Math.PI);
+        context.stroke();
+        const [x1, y1] = toScreen(d0 + lineHalfLength * t0, d1 + lineHalfLength * t1, d2 + lineHalfLength * t2);
+        const [x2, y2] = toScreen(d0 - lineHalfLength * t0, d1 - lineHalfLength * t1, d2 - lineHalfLength * t2);
+        context.beginPath();
+        context.moveTo(x1, y1);
+        context.lineTo(x2, y2);
+        context.stroke();
+        context.restore();
     }
 
     private drawBallMarks(cx: number, cy: number, r: number, orientation: Mat3, color: string): void {
@@ -378,16 +490,6 @@ export class SnookrRenderer {
             context.fill();
         });
         context.restore();
-    }
-
-    private static getMarkColor(ballType: BallType): string {
-        if (ballType === 'white') {
-            return '#c8102e';
-        }
-        if (ballType === 'yellow' || ballType === 'pink') {
-            return 'rgba(120, 20, 20, 0.35)';
-        }
-        return 'rgba(255, 255, 255, 0.45)';
     }
 
     /**
