@@ -1,5 +1,5 @@
 import { getFreeBallRule } from './getFreeBallRule';
-import type { BallColor } from './SnookrBall';
+import type { BallColor, SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import { SnookrRule } from './SnookrRule';
 import { SnookrRuleExpectingAnyColor } from './SnookrRuleExpectingAnyColor';
@@ -23,17 +23,25 @@ export class SnookrRuleFreeBall extends SnookrRule {
         return this.ruleName + ': ' + this._expectedColor;
     }
 
-    getNextRules(shotData: SnookrShotData, ballsLeft: SnookrBallSet): SnookrRule[] {
+    getFollowingRule(shotData: SnookrShotData, ballsLeft: SnookrBallSet): SnookrRule {
         const points = this.getPoints(shotData);
         const ballsToUnpot = shotData.getBallsPotted().not(this._expectedColor);
-        const nextRule = this.getNextRule(points, (new SnookrBallSet).add(ballsLeft).add(ballsToUnpot));
-        const canRepeat = nextRule instanceof SnookrRuleFreeBall || shotData.getBallsPotted().first('white') || !shotData.getFirstTouched();
+        return this.getNextRule(points, (new SnookrBallSet).add(ballsLeft).add(ballsToUnpot));
+    }
 
-        const nextRules = [nextRule];
-        if (canRepeat) {
-            nextRules.push(new SnookrRuleExpectingAnyColor(this.getPlayer()), new SnookrRuleExpectingAnyColor(this.getPlayer()));
-        }
-        return nextRules;
+    forPlayer(player: number): SnookrRule {
+        return new SnookrRuleFreeBall(player, this._expectedColor);
+    }
+
+    /**
+     * Any ball may be hit first: the nominated ball acts as the ball on.
+     */
+    isBallOnHitFirst(shotData: SnookrShotData): boolean {
+        return !!shotData.getFirstTouched();
+    }
+
+    isFoulPot(ball: SnookrBall, shotData: SnookrShotData): boolean {
+        return ball.getBallType() !== this._expectedColor && ball !== shotData.getFirstTouched();
     }
 
     getBallsToUnpot(shotData: SnookrShotData): SnookrBallSet {

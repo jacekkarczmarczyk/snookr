@@ -1,3 +1,4 @@
+import type { SnookrBall } from './SnookrBall';
 import type { SnookrBallSet } from './SnookrBallSet';
 import { SnookrRule } from './SnookrRule';
 import type { SnookrShotData } from './SnookrShotData';
@@ -5,8 +6,20 @@ import type { SnookrShotData } from './SnookrShotData';
 export class SnookrRuleFrameOver extends SnookrRule {
     protected readonly ruleName = 'SnookrRuleFrameOver';
 
-    getNextRules(_shotData: SnookrShotData, _ballsLeft: SnookrBallSet): SnookrRule[] {
+    getFollowingRule(_shotData: SnookrShotData, _ballsLeft: SnookrBallSet): SnookrRule {
         throw new Error('Cannot get next rules after frame over');
+    }
+
+    forPlayer(player: number): SnookrRule {
+        return new SnookrRuleFrameOver(player);
+    }
+
+    isBallOnHitFirst(_shotData: SnookrShotData): boolean {
+        return true;
+    }
+
+    isFoulPot(_ball: SnookrBall, _shotData: SnookrShotData): boolean {
+        return false;
     }
 
     getBallsToUnpot(_shotData: SnookrShotData): SnookrBallSet {

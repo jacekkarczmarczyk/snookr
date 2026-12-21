@@ -118,6 +118,16 @@ export class SnookrGameStateManager {
         this.setBallSetData(historyEntry.getBalls());
     }
 
+    /**
+     * Puts the balls back where they were before the last shot (after a miss); the score stays.
+     */
+    restoreBallsBeforeShot(): void {
+        const historyEntry = this._history.last();
+        if (historyEntry) {
+            this.setBallSetData(historyEntry.getBalls());
+        }
+    }
+
     canPopState(): boolean {
         return this._history.count() > 0;
     }

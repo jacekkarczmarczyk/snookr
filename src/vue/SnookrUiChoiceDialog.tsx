@@ -37,6 +37,7 @@ export const SnookrUiChoiceDialog = defineComponent({
             >
                 <SnookrUiBar class="snookr-ui-choice__panel">
                     <div class="snookr-ui-choice__title snookr-ui-gold">{props.choice.title}</div>
+                    {props.choice.description && <div class="snookr-ui-choice__description">{props.choice.description}</div>}
                     <div class="snookr-ui-choice__options">
                         {props.choice.options.map((option, index) => (
                             <button type="button" class="snookr-ui-choice__option" onClick={() => props.onSelect(index)}>

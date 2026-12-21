@@ -12,6 +12,10 @@ export class SnookrHistory {
         return this.history.pop();
     }
 
+    last(): SnookrHistoryEntry | undefined {
+        return this.history[this.history.length - 1];
+    }
+
     clear(): this {
         this.history = [];
         return this;

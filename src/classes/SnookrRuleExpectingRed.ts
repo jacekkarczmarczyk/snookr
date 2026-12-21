@@ -1,27 +1,31 @@
 import { getFreeBallRule } from './getFreeBallRule';
-import type { BallColor } from './SnookrBall';
+import type { BallColor, SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import { SnookrRule } from './SnookrRule';
 import { SnookrRuleExpectingAnyColor } from './SnookrRuleExpectingAnyColor';
 import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
-import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
 import type { SnookrShotData } from './SnookrShotData';
 
 export class SnookrRuleExpectingRed extends SnookrRule {
     protected readonly ruleName = 'SnookrRuleExpectingRed';
     private readonly _expectedColor: BallColor = 'red';
 
-    getNextRules(shotData: SnookrShotData, ballsLeft: SnookrBallSet): SnookrRule[] {
+    getFollowingRule(shotData: SnookrShotData, ballsLeft: SnookrBallSet): SnookrRule {
         const points = this.getPoints(shotData);
         const ballsToUnpot = points < 0 ? shotData.getBallsPotted().not('red') : new SnookrBallSet();
-        const nextRule = this.getNextRule(points, (new SnookrBallSet).add(ballsLeft).add(ballsToUnpot));
-        const canRepeat = nextRule instanceof SnookrRuleFreeBall || shotData.getBallsPotted().first('white') || !shotData.getFirstTouched() || shotData.getFirstTouched()!.getBallType() !== 'red';
+        return this.getNextRule(points, (new SnookrBallSet).add(ballsLeft).add(ballsToUnpot));
+    }
 
-        const nextRules = [nextRule];
-        if (canRepeat) {
-            nextRules.push(new SnookrRuleExpectingAnyColor(this.getPlayer()), new SnookrRuleExpectingAnyColor(this.getPlayer()));
-        }
-        return nextRules;
+    forPlayer(player: number): SnookrRule {
+        return new SnookrRuleExpectingRed(player);
+    }
+
+    isBallOnHitFirst(shotData: SnookrShotData): boolean {
+        return shotData.getFirstTouched()?.getBallType() === this._expectedColor;
+    }
+
+    isFoulPot(ball: SnookrBall): boolean {
+        return ball.getBallType() !== this._expectedColor;
     }
 
     getBallsToUnpot(shotData: SnookrShotData): SnookrBallSet {

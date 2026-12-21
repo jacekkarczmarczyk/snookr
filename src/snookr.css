@@ -631,6 +631,16 @@ html, body {
     text-transform: uppercase;
 }
 
+.snookr-ui-choice__description {
+    padding: 16px 28px 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: #d8d8de;
+    white-space: pre-line;
+    text-align: center;
+}
+
 .snookr-ui-choice__options {
     display: flex;
     flex-direction: column;

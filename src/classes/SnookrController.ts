@@ -2,21 +2,18 @@ import { reactive, watch } from 'vue';
 import { bus } from '../bus';
 import type { Point } from './Point';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
-import type { BallColor } from './SnookrBall';
 import type { SnookrGame } from './SnookrGame';
 import { SnookrGameConfigResolver } from './SnookrGameConfigResolver';
 import { SnookrGameLoader } from './SnookrGameLoader';
 import { SnookrGameStateManager } from './SnookrGameStateManager';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { SnookrRule } from './SnookrRule';
-import { SnookrRuleExpectingAnyColor } from './SnookrRuleExpectingAnyColor';
-import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
-import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
 import { SnookrRuleFrameOver } from './SnookrRuleFrameOver';
 import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
 import { SnookrShotData } from './SnookrShotData';
 import { SnookrTableController } from './SnookrTableController';
 import type { CurrentGameState } from './SnookrTableController';
+import { describeBallOn, describeFoul } from './snookrTexts';
 import { SpinPower } from './SpinPower';
 import type { Vector } from './Vector';
 
@@ -34,6 +31,8 @@ export type SnookrScreen = 'welcome' | 'game';
  */
 export interface SnookrChoice {
     title: string;
+    /** Shown under the title; lines separated with \n */
+    description: string;
     options: string[];
 }
 
@@ -55,15 +54,8 @@ export interface GameState {
     muted: boolean;
 }
 
-const BALL_NAMES: Record<BallColor, string> = {
-    red: 'czerwona',
-    yellow: 'żółta',
-    green: 'zielona',
-    brown: 'brązowa',
-    blue: 'niebieska',
-    pink: 'różowa',
-    black: 'czarna',
-};
+/** After this many misses in a row the balls are no longer put back */
+const MAX_MISSES = 3;
 
 export const DEFAULT_PLAYER_NAMES: [string, string] = ['Gracz 1', 'Gracz 2'];
 export const DEFAULT_RACE_TO = 4;
@@ -81,6 +73,8 @@ export class SnookrController {
     private stateManager!: SnookrGameStateManager;
     private breakingPlayer = 0;
     private choiceResolver: ((index: number) => void) | null = null;
+    /** Misses in a row after which the balls were put back */
+    private missCount = 0;
 
     constructor() {
         this.gameId = SnookrController.gameId = SnookrController.gameId + 1;
@@ -206,6 +200,7 @@ export class SnookrController {
                     if (ctrlKey && this.snookr && this.stateManager.canPopState() && confirm('Undo?')) {
                         this.gameState.currentGameState.playing = false;
                         this.cancelChoice();
+                        this.missCount = 0;
                         this.stateManager.popState();
                         this.resetShot();
                         this.updateGameState({
@@ -251,7 +246,8 @@ export class SnookrController {
         this.getGame().resetGame();
         this.breakingPlayer = 1 - this.breakingPlayer;
         this.stateManager.reset();
-        this.nextShot([this.getGame().getInitialRule(this.breakingPlayer)], true);
+        this.missCount = 0;
+        this.startNextShot(this.getGame().getInitialRule(this.breakingPlayer), true);
     }
 
     resetMatch(): void {
@@ -297,21 +293,6 @@ export class SnookrController {
         if (this.snookr) {
             this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), this.gameState.currentGameState);
         }
-    }
-
-    nextShot(nextRules: SnookrRule[], settingCueBall: boolean): void {
-        if (nextRules.length > 1) {
-            // nothing can be played until the players answer
-            this.gameState.currentGameState = {
-                playing: false,
-                shooting: false,
-                settingCueBall: false
-            };
-            void this.selectNextRule(nextRules).then(nextRule => this.startNextShot(nextRule, settingCueBall));
-            return;
-        }
-
-        this.startNextShot(nextRules[0], settingCueBall);
     }
 
     private startNextShot(nextRule: SnookrRule, settingCueBall: boolean): void {
@@ -400,15 +381,72 @@ export class SnookrController {
 
     shotCompleted(shotData: SnookrShotData): void {
         const rule = this.stateManager.getRuleOrFail();
+        const points = rule.getPoints(shotData);
         const ballsToUnpot = rule.getBallsToUnpot(shotData);
         const ballsUnpotted = this.getGame().getBallSet().unpotted();
-        const nextRules = rule.getNextRules(shotData, ballsUnpotted);
+        const nextRule = rule.getFollowingRule(shotData, ballsUnpotted);
+        const settingCueBall = !!ballsToUnpot.first('white');
 
         this.getGame().unpotBalls(ballsToUnpot);
 
         this.stateManager.setResult(shotData);
 
-        this.nextShot(nextRules, !!ballsToUnpot.first('white'));
+        if (points >= 0 || nextRule instanceof SnookrRuleFrameOver) {
+            this.missCount = 0;
+            this.startNextShot(nextRule, settingCueBall);
+        } else {
+            this.askAfterFoul(rule, shotData, -points, nextRule, settingCueBall);
+        }
+    }
+
+    /**
+     * After a foul the other player decides: play from the position, let the offender play again from it, or - after
+     * a miss (the ball on not hit first), at most MAX_MISSES times in a row - put the balls back and let the offender
+     * play again.
+     */
+    private askAfterFoul(rule: SnookrRule, shotData: SnookrShotData, foulPoints: number, nextRule: SnookrRule, settingCueBall: boolean): void {
+        const offender = rule.getPlayer();
+        const incoming = 1 - offender;
+        const [offenderName, incomingName] = [this.gameState.players[offender].name, this.gameState.players[incoming].name];
+        const ballInHand = settingCueBall ? ', bila w ręku' : '';
+
+        const options: { label: string; play: () => void }[] = [{
+            label: `${incomingName} gra: ${describeBallOn(nextRule)}${ballInHand}`,
+            play: () => {
+                this.missCount = 0;
+                this.startNextShot(nextRule, settingCueBall);
+            },
+        }, {
+            label: `${offenderName} gra ponownie z tej pozycji: ${describeBallOn(nextRule)}${ballInHand}`,
+            play: () => {
+                this.missCount = 0;
+                this.startNextShot(nextRule.forPlayer(offender), settingCueBall);
+            },
+        }];
+
+        if (!rule.isBallOnHitFirst(shotData) && this.missCount < MAX_MISSES) {
+            options.push({
+                label: `Miss ${this.missCount + 1}/${MAX_MISSES}: bile wracają, ${offenderName} gra ponownie`,
+                play: () => {
+                    this.missCount++;
+                    this.stateManager.restoreBallsBeforeShot();
+                    this.startNextShot(rule, false);
+                    this.repaint();
+                },
+            });
+        }
+
+        // nothing can be played until the players answer
+        this.gameState.currentGameState = {
+            playing: false,
+            shooting: false,
+            settingCueBall: false
+        };
+        void this.ask({
+            title: `Faul: ${offenderName} · decyduje ${incomingName}`,
+            description: `${describeFoul(rule, shotData)}.\n${incomingName}: +${foulPoints} pkt`,
+            options: options.map(option => option.label),
+        }).then(index => options[index].play());
     }
 
     gameCompleted(): void {
@@ -431,16 +469,13 @@ export class SnookrController {
     }
 
     /**
-     * Asks in a dialog which of the rules applies next; the promise is never settled if the question is cancelled
-     * (undo, back to the menu, another game).
+     * Shows the question in a dialog, resolves with the index of the chosen option; the promise is never settled if
+     * the question is cancelled (undo, back to the menu, another game).
      */
-    private selectNextRule(nextRules: SnookrRule[]): Promise<SnookrRule> {
+    private ask(choice: SnookrChoice): Promise<number> {
         return new Promise(resolve => {
-            this.choiceResolver = index => resolve(nextRules[index]);
-            this.gameState.choice = {
-                title: 'Co dalej?',
-                options: nextRules.map(rule => this.describeRule(rule)),
-            };
+            this.choiceResolver = resolve;
+            this.gameState.choice = choice;
         });
     }
 
@@ -457,23 +492,5 @@ export class SnookrController {
     private cancelChoice(): void {
         this.choiceResolver = null;
         this.gameState.choice = null;
-    }
-
-    /**
-     * Who plays and which ball is on, e.g. "Gracz 2: czerwona".
-     */
-    private describeRule(rule: SnookrRule): string {
-        const name = this.gameState.players[rule.getPlayer()].name;
-        let ball = rule.toString();
-        if (rule instanceof SnookrRuleExpectingRed) {
-            ball = BALL_NAMES.red;
-        } else if (rule instanceof SnookrRuleExpectingAnyColor) {
-            ball = 'dowolny kolor';
-        } else if (rule instanceof SnookrRuleExpectingColor) {
-            ball = BALL_NAMES[rule.getExpectedColor()];
-        } else if (rule instanceof SnookrRuleFreeBall) {
-            ball = `free ball (${BALL_NAMES[rule.getExpectedColor()]})`;
-        }
-        return `${name}: ${ball}`;
     }
 }

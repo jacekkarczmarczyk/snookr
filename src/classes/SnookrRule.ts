@@ -16,7 +16,26 @@ export abstract class SnookrRule {
         return this._player;
     }
 
-    abstract getNextRules(shotData: SnookrShotData, ballsLeft: SnookrBallSet): SnookrRule[];
+    /**
+     * Rule of the next shot when the next player plays from the position left (after a foul the controller offers
+     * the alternatives: the offender plays again, or the position is restored after a miss).
+     */
+    abstract getFollowingRule(shotData: SnookrShotData, ballsLeft: SnookrBallSet): SnookrRule;
+
+    /**
+     * The same ball on, played by the given player.
+     */
+    abstract forPlayer(player: number): SnookrRule;
+
+    /**
+     * Whether the cue ball hit a ball on first; false means a miss.
+     */
+    abstract isBallOnHitFirst(shotData: SnookrShotData): boolean;
+
+    /**
+     * Whether potting this ball in this shot is a foul.
+     */
+    abstract isFoulPot(ball: SnookrBall, shotData: SnookrShotData): boolean;
 
     abstract getBallsToUnpot(shotData: SnookrShotData): SnookrBallSet;
 
