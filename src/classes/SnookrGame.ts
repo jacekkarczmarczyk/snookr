@@ -1,10 +1,11 @@
 import { Point } from './Point';
 import type { ResourceLoader } from './ResourceLoader';
-import type { SnookrBall } from './SnookrBall';
+import type { BallColor, SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import { SnookrPhysics } from './SnookrPhysics';
 import type { PhysicsSettings } from './SnookrPhysics';
 import type { SnookrRule } from './SnookrRule';
+import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
 import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
 import { SnookrTable } from './SnookrTable';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
@@ -139,8 +140,18 @@ export class SnookrGame {
         return this._table;
     }
 
+    /**
+     * The frame starts with a red; a game without reds (e.g. the black ball game) starts with the lowest colour on
+     * the table.
+     */
     getInitialRule(player: number): SnookrRule {
-        return new SnookrRuleExpectingRed(player);
+        if (this._ballSet.only('red').count()) {
+            return new SnookrRuleExpectingRed(player);
+        }
+
+        const colors: BallColor[] = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
+        const color = colors.find(color => this._ballSet.only(color).count()) ?? 'black';
+        return new SnookrRuleExpectingColor(player, color);
     }
 
     resetGame(): this {
