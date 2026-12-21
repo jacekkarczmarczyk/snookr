@@ -36,6 +36,8 @@ export interface GameState {
     currentPlayer: number;
     /** The match is won by the first player to win this number of frames */
     raceTo: number;
+    /** Index of the player who won the match, null while the match goes on */
+    winner: number | null;
     muted: boolean;
 }
 
@@ -80,6 +82,7 @@ export class SnookrController {
             currentRule: '',
             currentPlayer: -1,
             raceTo: DEFAULT_RACE_TO,
+            winner: null,
             muted: this.audioPlayer.isMuted(),
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
@@ -116,6 +119,7 @@ export class SnookrController {
             shooting: false,
             settingCueBall: false
         };
+        this.gameState.winner = null;
         this.gameState.screen = 'welcome';
     }
 
@@ -223,6 +227,7 @@ export class SnookrController {
     }
 
     resetMatch(): void {
+        this.gameState.winner = null;
         this.gameState.players[0].framesWon = 0;
         this.gameState.players[1].framesWon = 0;
 
@@ -371,10 +376,13 @@ export class SnookrController {
         player1.framesWon = (player1.framesWon ?? 0) + Number(score1 > score0);
 
         if (Math.max(player0.framesWon, player1.framesWon) >= this.gameState.raceTo) {
-            window.setTimeout(() => {
-                alert('Game over!');
-                this.showWelcome();
-            });
+            // the match result is shown over the table until the player goes back to the menu
+            this.gameState.currentGameState = {
+                playing: false,
+                shooting: false,
+                settingCueBall: false
+            };
+            this.gameState.winner = player0.framesWon > player1.framesWon ? 0 : 1;
         } else {
             this.resetGame();
         }

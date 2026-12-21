@@ -9,4 +9,5 @@ createApp(SnookrUiApp, {
     gameId: controller.getGameId(),
     gameState: controller.getGameState(),
     onStart: controller.startMatch.bind(controller),
+    onMenu: controller.showWelcome.bind(controller),
 }).mount('#app1');

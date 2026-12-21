@@ -8,6 +8,7 @@ export const SnookrUiBoard = defineComponent({
     name: 'SnookrUiBoard',
     props: {
         gameState: { type: Object as PropType<GameState>, required: true },
+        onMenu: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
         return () => {
@@ -47,6 +48,20 @@ export const SnookrUiBoard = defineComponent({
                             {muted
                                 ? <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
                                 : <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />}
+                        </svg>
+                    </button>
+                    <button
+                        type="button"
+                        class="snookr-ui-board__menu"
+                        title="Menu"
+                        onClick={() => {
+                            if (props.gameState.winner !== null || confirm('Przerwać mecz i wrócić do menu?')) {
+                                props.onMenu();
+                            }
+                        }}
+                    >
+                        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                            <path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
                         </svg>
                     </button>
                 </div>

@@ -178,7 +178,8 @@ html, body {
     box-shadow: 0 6px 16px rgba(0, 0, 0, .6);
 }
 
-.snookr-ui-board__mute {
+.snookr-ui-board__mute,
+.snookr-ui-board__menu {
     align-self: center;
     width: 40px;
     height: 40px;
@@ -194,8 +195,99 @@ html, body {
     cursor: pointer;
 }
 
-.snookr-ui-board__mute:hover {
+.snookr-ui-board__mute:hover,
+.snookr-ui-board__menu:hover {
     background: linear-gradient(#55555e, #15151a);
+}
+
+/* Match result over the table */
+
+.snookr-ui-match-over {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, .55);
+    font: 600 19px/1 "Segoe UI", Arial, sans-serif;
+    color: #fff;
+    text-transform: uppercase;
+    user-select: none;
+}
+
+.snookr-ui-match-over__panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 520px;
+    border: 1px solid #c9a43a;
+    border-radius: 8px;
+    overflow: hidden;
+    background: linear-gradient(#45454d 0%, #1b1b1f 42%, #050506 58%, #1d1a1b 100%);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+
+.snookr-ui-match-over__title {
+    align-self: stretch;
+    padding: 16px 28px;
+    text-align: center;
+    background: linear-gradient(#fbf08a 0%, #f2c94c 35%, #d69a0c 70%, #b9800a 100%);
+    color: #111;
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: .1em;
+}
+
+.snookr-ui-match-over__score {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 22px 28px 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+.snookr-ui-match-over__name {
+    width: 170px;
+    letter-spacing: .05em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.snookr-ui-match-over__name--right {
+    text-align: right;
+}
+
+.snookr-ui-match-over__frames {
+    min-width: 44px;
+    text-align: center;
+    font-size: 34px;
+    font-weight: 800;
+    color: #f2c94c;
+}
+
+.snookr-ui-match-over__colon {
+    font-size: 28px;
+    color: #bbb;
+}
+
+.snookr-ui-match-over__menu {
+    margin: 4px 0 22px;
+    padding: 10px 46px;
+    border: 1px solid #fff0b0;
+    border-radius: 6px;
+    background: linear-gradient(#fbf08a 0%, #f2c94c 35%, #d69a0c 70%, #b9800a 100%);
+    color: #111;
+    font: 900 17px/1 "Segoe UI", Arial, sans-serif;
+    letter-spacing: .25em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+
+.snookr-ui-match-over__menu:hover {
+    filter: brightness(1.12);
 }
 
 .snookr-ui-board__mute--muted {
