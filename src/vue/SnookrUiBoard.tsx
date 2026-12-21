@@ -11,7 +11,7 @@ export const SnookrUiBoard = defineComponent({
     },
     setup(props) {
         return () => {
-            const { players, currentPlayer, isSnooker, isFreeBall, numberOfFrames, spinPower, muted } = props.gameState;
+            const { players, currentPlayer, isSnooker, isFreeBall, raceTo, spinPower, muted } = props.gameState;
             const breakValue = players[currentPlayer]?.breakValue ?? 0;
             const showTab = breakValue > 0 || isFreeBall;
 
@@ -22,7 +22,8 @@ export const SnookrUiBoard = defineComponent({
                             <SnookrUiPlayerPanel player={players[0]} current={currentPlayer === 0} isSnooker={isSnooker} />
                             <div class="snookr-ui-board__frames">
                                 <span>{players[0].framesWon}</span>
-                                <small>({numberOfFrames ?? 7})</small>
+                                {/* best of: the number of frames that decides the match */}
+                                <small>({2 * raceTo - 1})</small>
                                 <span>{players[1].framesWon}</span>
                             </div>
                             <SnookrUiPlayerPanel player={players[1]} current={currentPlayer === 1} isSnooker={isSnooker} right />

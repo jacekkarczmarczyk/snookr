@@ -3,18 +3,25 @@ import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { SnookrUiBoard } from './SnookrUiBoard';
 import { SnookrUiTable } from './SnookrUiTable';
+import { SnookrUiWelcome } from './SnookrUiWelcome';
+import type { StartMatchHandler } from './SnookrUiWelcome';
 
 export const SnookrUiApp = defineComponent({
     name: 'SnookrUiApp',
     props: {
         gameId: { type: Number, required: true },
         gameState: { type: Object as PropType<GameState>, required: true },
+        onStart: { type: Function as PropType<StartMatchHandler>, required: true },
     },
     setup(props) {
         return () => (
             <div class="snookr-ui-app">
-                <SnookrUiTable gameId={props.gameId} />
-                <SnookrUiBoard gameState={props.gameState} />
+                {props.gameState.screen === 'welcome'
+                    ? <SnookrUiWelcome gameState={props.gameState} onStart={props.onStart} />
+                    : [
+                        <SnookrUiTable gameId={props.gameId} />,
+                        <SnookrUiBoard gameState={props.gameState} />,
+                    ]}
             </div>
         );
     },

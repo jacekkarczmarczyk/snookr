@@ -3,9 +3,10 @@ import { SnookrController } from './classes/SnookrController';
 import { SnookrUiApp } from './vue/SnookrUiApp';
 import './snookr.css';
 
-const controller = new SnookrController(['Robertson', 'O\'Sullivan']);
+const controller = new SnookrController();
 
 createApp(SnookrUiApp, {
     gameId: controller.getGameId(),
     gameState: controller.getGameState(),
+    onStart: controller.startMatch.bind(controller),
 }).mount('#app1');

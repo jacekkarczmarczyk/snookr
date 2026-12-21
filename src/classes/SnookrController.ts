@@ -23,7 +23,10 @@ export interface PlayerState {
     framesWon?: number;
 }
 
+export type SnookrScreen = 'welcome' | 'game';
+
 export interface GameState {
+    screen: SnookrScreen;
     players: [PlayerState, PlayerState];
     spinPower: SpinPower;
     currentGameState: CurrentGameState;
@@ -31,9 +34,13 @@ export interface GameState {
     isFreeBall: boolean;
     currentRule: string;
     currentPlayer: number;
-    numberOfFrames?: number;
+    /** The match is won by the first player to win this number of frames */
+    raceTo: number;
     muted: boolean;
 }
+
+export const DEFAULT_PLAYER_NAMES: [string, string] = ['Gracz 1', 'Gracz 2'];
+export const DEFAULT_RACE_TO = 4;
 
 export class SnookrController {
     private static gameId = 0;
@@ -48,7 +55,7 @@ export class SnookrController {
     private stateManager!: SnookrGameStateManager;
     private breakingPlayer = 0;
 
-    constructor(playerNames: [string, string]) {
+    constructor() {
         this.gameId = SnookrController.gameId = SnookrController.gameId + 1;
         this.tableController.onCueBallPositionChanged(this.setCueBallPosition.bind(this));
         this.tableController.onShotFired(this.shotFired.bind(this));
@@ -56,10 +63,11 @@ export class SnookrController {
 
         this.audioPlayer.playBackgroundSilence();
         this.gameState = reactive<GameState>({
+            screen: 'welcome',
             players: [{
-                name: playerNames[0]
+                name: DEFAULT_PLAYER_NAMES[0]
             }, {
-                name: playerNames[1]
+                name: DEFAULT_PLAYER_NAMES[1]
             }],
             spinPower: new SpinPower(),
             currentGameState: {
@@ -71,12 +79,44 @@ export class SnookrController {
             isFreeBall: false,
             currentRule: '',
             currentPlayer: -1,
+            raceTo: DEFAULT_RACE_TO,
             muted: this.audioPlayer.isMuted(),
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
 
         this.initListeners();
-        void this.resetTable();
+        this.openHashGame();
+    }
+
+    /**
+     * A game named in the address (e.g. #regular) starts right away, without the welcome screen.
+     */
+    private openHashGame(): void {
+        const gameName = window.location.hash.replace(/[^a-z]/g, '');
+        if (gameName) {
+            const [player0, player1] = this.gameState.players;
+            void this.startMatch(gameName, [player0.name, player1.name], this.gameState.raceTo);
+        } else {
+            this.showWelcome();
+        }
+    }
+
+    async startMatch(gameName: string, playerNames: [string, string], raceTo: number): Promise<void> {
+        this.gameState.players[0].name = playerNames[0];
+        this.gameState.players[1].name = playerNames[1];
+        this.gameState.raceTo = raceTo;
+        await this.resetTable(gameName);
+        this.gameState.screen = 'game';
+    }
+
+    showWelcome(): void {
+        this.snookr = null;
+        this.gameState.currentGameState = {
+            playing: false,
+            shooting: false,
+            settingCueBall: false
+        };
+        this.gameState.screen = 'welcome';
     }
 
     initListeners(): void {
@@ -107,7 +147,7 @@ export class SnookrController {
             }
         });
 
-        window.addEventListener('hashchange', () => void this.resetTable());
+        window.addEventListener('hashchange', () => this.openHashGame());
 
         window.addEventListener('keydown', ({ which, ctrlKey }) => {
             switch (which) {
@@ -132,7 +172,7 @@ export class SnookrController {
                     }
                     break;
                 case 90:
-                    if (ctrlKey && this.stateManager.canPopState() && confirm('Undo?')) {
+                    if (ctrlKey && this.snookr && this.stateManager.canPopState() && confirm('Undo?')) {
                         this.gameState.currentGameState.playing = false;
                         this.stateManager.popState();
                         this.resetShot();
@@ -149,7 +189,9 @@ export class SnookrController {
 
         bus.on('snookrEvent.tableViewMounted', ({ gameId, containerElement, canvasElement, backgroundImageElement, cueElement }) => {
             if (gameId === this.getGameId()) {
+                // the table view is mounted after the game is loaded (it is shown when the match starts)
                 this.tableRenderer.mount(containerElement, canvasElement, backgroundImageElement, cueElement);
+                this.repaint();
             }
         });
     }
@@ -181,7 +223,6 @@ export class SnookrController {
     }
 
     resetMatch(): void {
-        this.gameState.numberOfFrames = 7;
         this.gameState.players[0].framesWon = 0;
         this.gameState.players[1].framesWon = 0;
 
@@ -189,8 +230,8 @@ export class SnookrController {
         this.resetGame();
     }
 
-    async resetTable(): Promise<void> {
-        const game = await this.gameLoader.load(window.location.hash.replace(/[^a-z]/g, ''));
+    async resetTable(gameName: string): Promise<void> {
+        const game = await this.gameLoader.load(gameName);
         this.snookr = game;
         this.stateManager = new SnookrGameStateManager(game.getBallSet());
         this.resetMatch();
@@ -329,10 +370,10 @@ export class SnookrController {
         player0.framesWon = (player0.framesWon ?? 0) + Number(score0 > score1);
         player1.framesWon = (player1.framesWon ?? 0) + Number(score1 > score0);
 
-        if (player0.framesWon + player1.framesWon === this.gameState.numberOfFrames) {
+        if (Math.max(player0.framesWon, player1.framesWon) >= this.gameState.raceTo) {
             window.setTimeout(() => {
                 alert('Game over!');
-                this.resetMatch();
+                this.showWelcome();
             });
         } else {
             this.resetGame();
