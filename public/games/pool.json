@@ -1,0 +1,29 @@
+{
+  "resources": {
+    "table-background": "",
+    "cue": "resources/cue.png"
+  },
+  "physicsSettings": {
+    "slowdownBreaker": 200,
+    "forwardSpinLinearSlowdownRatio": 0.05,
+    "slowdownRatio": 0.987,
+    "sideSpinScale": 0.1,
+    "maxShotPower": 8.5,
+    "forwardSpinScale": 0.15
+  },
+  "ballRandomness": 0.003,
+  "tableSize": {
+    "width": 0,
+    "length": 0
+  },
+  "kitchen": {
+    "center": {
+      "x": 0,
+      "y": 0
+    },
+    "radius": 0
+  },
+  "tableBoundaryPoints": [],
+  "tablePots": [],
+  "balls": []
+}

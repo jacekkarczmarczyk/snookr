@@ -5,7 +5,11 @@ import { ResourceStaticResolver } from './ResourceStaticResolver';
 import { SnookrBall } from './SnookrBall';
 import type { BallType } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
+import { poolBallLook } from './snookrBallPainter';
+import type { PoolBallSkin } from './snookrBallPainter';
 import { SnookrGame } from './SnookrGame';
+import { createPoolTable, poolBalls } from './snookrPoolTable';
+import type { PoolTableSize, RackSpec } from './snookrPoolTable';
 import { createRuleset } from './snookrRulesets';
 import type { PhysicsSettings } from './SnookrPhysics';
 import { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
@@ -25,10 +29,20 @@ export interface SnookrGameConfig {
     kitchen: { center: JsonPoint; radius: number };
     tableBoundaryPoints: { position: JsonPoint; d: number }[];
     tablePots: { center: JsonPoint; radius: number }[];
-    balls: { type: BallType; radius: number; position: JsonPoint }[];
+    balls: { type: BallType; radius: number; position: JsonPoint; number?: number }[];
     /** Rules of the game (see snookrRulesets.ts), snooker when omitted */
     rules?: string;
 }
+
+export interface PoolGameOptions {
+    table: PoolTableSize;
+    rack: RackSpec;
+    skin: PoolBallSkin;
+    rules?: string;
+}
+
+/** Length of the playing area of the 12 ft snooker table the physics settings are tuned for (table units) */
+const SNOOKER_PLAYING_LENGTH = 3569 / 26.25;
 
 /**
  * Replaces the reds with a triangle of the given number of reds (a triangular number: 15, 10, 6, ...) with the apex
@@ -106,6 +120,51 @@ export class SnookrGameLoader {
         if (reds !== undefined) {
             json.balls = withReds(json.balls, reds);
         }
+        const game = this.createGame(json);
+        if (table !== undefined) {
+            // the spots marked on the cloth are where the coloured balls stand (the black and the pink may be moved by the rack)
+            const spotBalls = (['blue', 'pink', 'black'] as const).map(type => json.balls.find(ball => ball.type === type));
+            game.getTable().setSpots(spotBalls.every(ball => ball) ? spotBalls.map(ball => Point.create(ball!.position.x, ball!.position.y)) : null);
+        }
+
+        await this.loadResources(game, json);
+        return game;
+    }
+
+    /**
+     * A pool game: the common settings of public/games/pool.json, the table of the size, the balls racked.
+     */
+    async loadPool({ table, rack, skin, rules }: PoolGameOptions): Promise<SnookrGame> {
+        const response = await fetch(this._nameResolver.resolveResourceName('pool')!);
+        const base = await response.json() as SnookrGameConfig;
+        const poolTable = createPoolTable(table);
+        const physicsSettings = { ...base.physicsSettings };
+        if (physicsSettings.maxShotPower !== undefined) {
+            physicsSettings.maxShotPower *= (poolTable.layout.y1 - poolTable.layout.y0) / SNOOKER_PLAYING_LENGTH;
+        }
+        const json: SnookrGameConfig = {
+            ...base,
+            rules,
+            physicsSettings,
+            tableSize: { width: poolTable.width, length: poolTable.length },
+            // no D: the cue ball zones come from the layout
+            kitchen: { center: { x: poolTable.layout.headSpot.getX(), y: poolTable.layout.headStringY }, radius: 0 },
+            tableBoundaryPoints: poolTable.boundaryPoints,
+            tablePots: poolTable.pots,
+            balls: poolBalls(poolTable, rack),
+        };
+        const game = this.createGame(json);
+        game.getTable().setPoolLayout(poolTable.layout);
+        game.setPoolRack(rack);
+        game.setBallLook(ball => {
+            const ballNumber = ball.getBallNumber();
+            return ballNumber ? poolBallLook(ballNumber, skin) : null;
+        });
+        await this.loadResources(game, json);
+        return game;
+    }
+
+    private createGame(json: SnookrGameConfig): SnookrGame {
         const game = new SnookrGame();
 
         game.setRuleset(createRuleset(json.rules));
@@ -116,13 +175,11 @@ export class SnookrGameLoader {
         game.setDRadius(json.kitchen.radius);
         game.setTableBoundaryPoints(json.tableBoundaryPoints.map(point => new SnookrTableBoundaryPoint(point.position.x, point.position.y, point.d)));
         game.setTablePots(json.tablePots.map(pot => new SnookrTablePot(pot.center.x, pot.center.y, pot.radius)));
-        game.setBallSet(new SnookrBallSet(json.balls.map(ball => new SnookrBall(ball.radius, ball.type, Point.create(ball.position.x, ball.position.y)))));
-        if (table !== undefined) {
-            // the spots marked on the cloth are where the coloured balls stand (the black and the pink may be moved by the rack)
-            const spotBalls = (['blue', 'pink', 'black'] as const).map(type => json.balls.find(ball => ball.type === type));
-            game.getTable().setSpots(spotBalls.every(ball => ball) ? spotBalls.map(ball => Point.create(ball!.position.x, ball!.position.y)) : null);
-        }
+        game.setBallSet(new SnookrBallSet(json.balls.map(ball => new SnookrBall(ball.radius, ball.type, Point.create(ball.position.x, ball.position.y), ball.number ?? null))));
+        return game;
+    }
 
+    private async loadResources(game: SnookrGame, json: SnookrGameConfig): Promise<void> {
         Object.keys(json.resources).forEach(function (resourceName) {
             if (!json.resources[resourceName]) {
                 delete json.resources[resourceName];
@@ -132,6 +189,5 @@ export class SnookrGameLoader {
         game.setResourceLoader(resourceLoader);
 
         await resourceLoader.loadResources(Object.keys(json.resources));
-        return game;
     }
 }

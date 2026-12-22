@@ -1,4 +1,5 @@
 import type { Point } from './Point';
+import type { PoolLayout } from './snookrPoolTable';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
 import type { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
 import type { SnookrTablePot } from './SnookrTablePot';
@@ -31,6 +32,8 @@ export interface TableArtworkGeometry {
     dCenter: Point;
     dRadius: number;
     spots: Point[];
+    /** Pool table: its lines and spots instead of the D and the spots of the colours, diamonds on the rails */
+    pool?: PoolLayout | null;
 }
 
 type Vec2 = [number, number];
@@ -531,9 +534,87 @@ function pathPolygon(points: Vec2[]): PathBuilder {
     };
 }
 
+/**
+ * Pool (WPA 2.1): the foot, center and head spots, the head string (American tables, faint) or the baulk line
+ * (English tables).
+ */
+function drawPoolMarkings(context: CanvasRenderingContext2D, shape: TableShape, layout: PoolLayout): void {
+    const color = 'rgba(238,242,234,0.82)';
+    const line = (y: number, alpha: number): void => {
+        const [u] = shape.toView(0, y);
+        context.strokeStyle = `rgba(238,242,234,${alpha})`;
+        context.lineWidth = LINE_WIDTH;
+        context.beginPath();
+        context.moveTo(u, 0);
+        context.lineTo(u, shape.W);
+        context.stroke();
+    };
+    if (layout.baulkY !== null) {
+        line(layout.baulkY, 0.82);
+    } else {
+        line(layout.headStringY, 0.22);
+    }
+    context.fillStyle = color;
+    const spots = layout.baulkY === null ? [layout.footSpot, layout.centerSpot, layout.headSpot] : [layout.footSpot];
+    spots.forEach((spot) => {
+        const [u, v] = shape.toView(spot.getX(), spot.getY());
+        context.beginPath();
+        context.arc(u, v, 0.21, 0, TAU);
+        context.fill();
+    });
+}
+
+/**
+ * Sights on the wooden rails: every 1/8 of the length and 1/4 of the width (WPA 2.1), mother of pearl.
+ */
+function drawDiamonds(context: CanvasRenderingContext2D, shape: TableShape, layout: PoolLayout): void {
+    const M = TABLE_ARTWORK_MARGIN;
+    const [u0] = shape.toView(0, layout.y0);
+    const [u1] = shape.toView(0, layout.y1);
+    const [, v0] = shape.toView(layout.x1, 0);
+    const [, v1] = shape.toView(layout.x0, 0);
+    const railTop = (shape.inner.v0 - M) / 2;
+    const railBottom = (shape.inner.v1 + shape.W + M) / 2;
+    const railLeft = (shape.inner.u0 - M) / 2;
+    const railRight = (shape.inner.u1 + shape.L + M) / 2;
+    const sights: Vec2[] = [];
+    for (let k = 1; k < 8; k++) {
+        if (k !== 4) {
+            const u = u0 + (u1 - u0) * k / 8;
+            sights.push([u, railTop], [u, railBottom]);
+        }
+    }
+    for (let k = 1; k < 4; k++) {
+        const v = v0 + (v1 - v0) * k / 4;
+        sights.push([railLeft, v], [railRight, v]);
+    }
+    const size = 0.42;
+    sights.forEach(([u, v]) => {
+        const gradient = context.createLinearGradient(u - size, v - size, u + size, v + size);
+        gradient.addColorStop(0, 'rgba(250,246,236,0.95)');
+        gradient.addColorStop(0.5, 'rgba(214,224,230,0.9)');
+        gradient.addColorStop(1, 'rgba(236,222,206,0.95)');
+        context.fillStyle = gradient;
+        context.beginPath();
+        context.moveTo(u, v - size);
+        context.lineTo(u + size * 0.62, v);
+        context.lineTo(u, v + size);
+        context.lineTo(u - size * 0.62, v);
+        context.closePath();
+        context.fill();
+        context.lineWidth = 0.04;
+        context.strokeStyle = 'rgba(0,0,0,0.45)';
+        context.stroke();
+    });
+}
+
 function drawMarkings(context: CanvasRenderingContext2D, shape: TableShape): void {
     const color = 'rgba(238,242,234,0.82)';
-    const { dCenter, dRadius, spots } = shape.geometry;
+    const { dCenter, dRadius, spots, pool } = shape.geometry;
+    if (pool) {
+        drawPoolMarkings(context, shape, pool);
+        return;
+    }
     const [ku, kv] = shape.toView(dCenter.getX(), dCenter.getY());
     context.strokeStyle = color;
     context.lineWidth = LINE_WIDTH;
@@ -703,6 +784,9 @@ function drawVectorLayers(context: CanvasRenderingContext2D, shape: TableShape, 
             });
         });
     });
+    if (shape.geometry.pool) {
+        drawDiamonds(context, shape, shape.geometry.pool);
+    }
     context.restore();
 
     // 5. pockets

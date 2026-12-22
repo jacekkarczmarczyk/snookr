@@ -15,7 +15,7 @@ import { Vector } from './Vector';
 const BALL_STROKE_WIDTH = 0.3;
 const BALL_STROKE_OFFSET = 0;
 
-type PaintedBallType = Exclude<BallType, 'cushion'>;
+type PaintedBallType = Exclude<BallType, 'cushion' | 'pool'>;
 
 export type BallLookProvider = (ball: SnookrBall) => BallLook | null;
 
@@ -342,6 +342,7 @@ export class SnookrRenderer {
             dRadius: table.getDRadius(),
             // blue, pink and black (green-brown-yellow are on the baulk line)
             spots: table.getSpots() ?? [spots.blueY, spots.pinkY, spots.blackY].map(y => Point.create(spots.centerX, y)),
+            pool: table.getPoolLayout(),
         }, widthPx, heightPx, widthPx / this.getViewLength());
 
         const request = ++this.tableArtworkRequest;

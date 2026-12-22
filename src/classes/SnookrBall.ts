@@ -3,7 +3,8 @@ import { Point } from './Point';
 import { Vector } from './Vector';
 
 export type BallColor = 'red' | 'yellow' | 'green' | 'brown' | 'blue' | 'pink' | 'black';
-export type BallType = 'white' | BallColor | 'cushion';
+/** 'pool': an object ball of pool, told apart by its number */
+export type BallType = 'white' | BallColor | 'pool' | 'cushion';
 
 export interface Collision {
     getCollisionTime(): number;
@@ -18,19 +19,26 @@ export interface BallCollision {
 
 export class SnookrBall {
     private position: Point;
-    private readonly initialPosition: Point;
+    private initialPosition: Point;
     private readonly speed = Vector.create();
     private readonly forwardSpin = Vector.create();
     private sideSpin = 0;
     private potted = false;
 
-    constructor(private readonly ballRadius: number, private readonly ballType: BallType, position: Point) {
+    /**
+     * @param ballNumber number of a pool ball (0 the cue ball, 1-15); null for snooker balls
+     */
+    constructor(private readonly ballRadius: number, private readonly ballType: BallType, position: Point, private readonly ballNumber: number | null = null) {
         this.position = position;
         this.initialPosition = position;
     }
 
-    static create(ballRadius: number, ballType: BallType, position: Point): SnookrBall {
-        return new SnookrBall(ballRadius, ballType, position);
+    static create(ballRadius: number, ballType: BallType, position: Point, ballNumber: number | null = null): SnookrBall {
+        return new SnookrBall(ballRadius, ballType, position, ballNumber);
+    }
+
+    getBallNumber(): number | null {
+        return this.ballNumber;
     }
 
     resetBall(): this {
@@ -73,6 +81,14 @@ export class SnookrBall {
 
     getInitialPosition(): Point {
         return this.initialPosition;
+    }
+
+    /**
+     * Pool: the place of the ball in a new rack (the order of the rack is drawn for every frame).
+     */
+    setInitialPosition(position: Point): this {
+        this.initialPosition = position;
+        return this;
     }
 
     randomizePosition(randomness: number): this {

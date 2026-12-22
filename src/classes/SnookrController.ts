@@ -258,6 +258,7 @@ export class SnookrController {
 
         this.tableRenderer.setTable(game.getTable());
         this.tableRenderer.setResourceLoader(game.getResourceLoader());
+        this.tableRenderer.setBallLook(game.getBallLook());
         this.tableController.setPositionValidator(game.validateCueBallPosition.bind(game));
         this.repaint();
     }
@@ -295,6 +296,9 @@ export class SnookrController {
     }
 
     private startNextShot(nextState: FrameState, settingCueBall: boolean): void {
+        if (settingCueBall) {
+            this.getGame().setCueBallZone(this.getRuleset().cueBallZone(nextState));
+        }
         this.stateManager.setState(nextState);
         this.updateGameState({
             playing: false,

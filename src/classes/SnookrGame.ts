@@ -4,7 +4,10 @@ import type { SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import { SnookrPhysics } from './SnookrPhysics';
 import type { PhysicsSettings } from './SnookrPhysics';
-import type { FrameState, SnookrRuleset } from './SnookrRuleset';
+import { rackOrder, rackPlaces } from './snookrPoolTable';
+import type { PoolLayout, RackSpec } from './snookrPoolTable';
+import type { BallLookProvider } from './SnookrRenderer';
+import type { CueBallZone, FrameState, SnookrRuleset } from './SnookrRuleset';
 import { createRuleset } from './snookrRulesets';
 import { SnookrTable } from './SnookrTable';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
@@ -26,6 +29,9 @@ export class SnookrGame {
     private _cueBall: SnookrBall | null = null;
     private _resourceLoader: ResourceLoader | null = null;
     private _ruleset: SnookrRuleset<FrameState> = createRuleset();
+    private _cueBallZone: CueBallZone = 'D';
+    private _poolRack: RackSpec | null = null;
+    private _ballLook: BallLookProvider | null = null;
     private readonly _table: SnookrTable;
     private readonly _physics: SnookrPhysics;
 
@@ -149,8 +155,47 @@ export class SnookrGame {
         return this._ruleset;
     }
 
+    /**
+     * Pool: the rack, drawn again for every frame (the balls not fixed by the rules change places).
+     */
+    setPoolRack(rack: RackSpec | null): this {
+        this._poolRack = rack;
+        return this;
+    }
+
+    /**
+     * How the balls look (pool numbers, red and yellow); null draws them as snooker balls.
+     */
+    setBallLook(ballLook: BallLookProvider | null): this {
+        this._ballLook = ballLook;
+        return this;
+    }
+
+    getBallLook(): BallLookProvider | null {
+        return this._ballLook;
+    }
+
     resetGame(): this {
+        const layout = this.getTable().getPoolLayout();
+        if (this._poolRack && layout) {
+            const places = rackPlaces(this._poolRack, layout.footSpot, layout.objectBallRadius);
+            const byNumber = new Map(this._ballSet.only('pool').map(ball => [ball.getBallNumber(), ball]));
+            rackOrder(this._poolRack).forEach((ballNumber, index) => byNumber.get(ballNumber)?.setInitialPosition(places[index]));
+        }
         this._ballSet.resetBallSet().forEach(ball => ball.randomizePosition(this.getBallRandomness()));
+        return this;
+    }
+
+    /**
+     * Where the cue ball in hand may be put (the rules say it for every shot). A cue ball standing outside of the
+     * zone is moved into it.
+     */
+    setCueBallZone(zone: CueBallZone): this {
+        this._cueBallZone = zone;
+        const cueBall = this.getCueBall();
+        if (!cueBall.isPotted() && !this.validateCueBallPosition(cueBall.getPosition())) {
+            cueBall.setPosition(this.findCueBallPlace(zone) ?? cueBall.getPosition());
+        }
         return this;
     }
 
@@ -167,6 +212,15 @@ export class SnookrGame {
     unpotBall(ballToUnpot: SnookrBall): void {
         const ballTypes = [ballToUnpot.getBallType(), 'black', 'pink', 'blue', 'brown', 'green', 'yellow'] as const;
         let newPosition: Point | undefined;
+        const layout = this.getTable().getPoolLayout();
+
+        if (layout) {
+            newPosition = ballToUnpot === this._cueBall
+                ? this.findCueBallPlace(layout.baulkY === null ? 'kitchen' : 'baulk', ballToUnpot)
+                : this.findSpotPlace(layout, ballToUnpot);
+            ballToUnpot.setPotted(false).setPosition(newPosition ?? ballToUnpot.getInitialPosition());
+            return;
+        }
 
         if (ballToUnpot.getBallType() === 'white') {
             const bulkCenter = this.getTable().getDCenter();
@@ -201,11 +255,60 @@ export class SnookrGame {
         ballToUnpot.setPotted(false).setPosition(newPosition);
     }
 
-    setCueBallPosition(position: Point): boolean {
-        if (!this.getBallSet().isPositionFree(position, this.getCueBall())) {
-            return false;
+    /**
+     * WPA 1.5: on the long string as close as possible to the foot spot, between the foot spot and the foot rail;
+     * when all of it is blocked, above the foot spot, as close as possible to it.
+     */
+    private findSpotPlace(layout: PoolLayout, ball: SnookrBall): Point | undefined {
+        const step = 0.02;
+        const x = layout.footSpot.getX();
+        const r = ball.getBallRadius();
+        const isFree = (y: number): boolean => this.getBallSet().isPositionFree(Point.create(x, y), ball);
+        for (let y = layout.footSpot.getY(); y >= layout.y0 + r; y -= step) {
+            if (isFree(y)) {
+                return Point.create(x, y);
+            }
         }
-        if (!this.getTable().isInDArea(position)) {
+        for (let y = layout.footSpot.getY(); y <= layout.y1 - r; y += step) {
+            if (isFree(y)) {
+                return Point.create(x, y);
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * A free place for the cue ball in the zone: its home spot (the head spot, the middle of the baulk area), else
+     * along the long string, else anywhere in the zone.
+     */
+    private findCueBallPlace(zone: CueBallZone, cueBall: SnookrBall = this.getCueBall()): Point | undefined {
+        const table = this.getTable();
+        const layout = table.getPoolLayout();
+        const r = cueBall.getBallRadius();
+        const fits = (position: Point): boolean => table.isInZone(position, zone, r) && this.getBallSet().isPositionFree(position, cueBall);
+        if (!layout) {
+            return undefined;
+        }
+        const home = layout.cueBallHome;
+        const candidates = [home];
+        for (let d = 0.1; d < layout.y1 - layout.y0; d += 0.1) {
+            candidates.push(Point.create(home.getX(), home.getY() + d), Point.create(home.getX(), home.getY() - d));
+        }
+        const found = candidates.find(fits);
+        if (found) {
+            return found;
+        }
+        for (let attempt = 0; attempt < 500; attempt++) {
+            const position = Point.create(layout.x0 + Math.random() * (layout.x1 - layout.x0), layout.y0 + Math.random() * (layout.y1 - layout.y0));
+            if (fits(position)) {
+                return position;
+            }
+        }
+        return undefined;
+    }
+
+    setCueBallPosition(position: Point): boolean {
+        if (!this.validateCueBallPosition(position)) {
             return false;
         }
         this.getCueBall().setPosition(position);
@@ -213,7 +316,7 @@ export class SnookrGame {
     }
 
     validateCueBallPosition(position: Point): boolean {
-        return this.getTable().isInDArea(position) && this
+        return this.getTable().isInZone(position, this._cueBallZone, this.getCueBall().getBallRadius()) && this
             .getBallSet()
             .unpotted()
             .not(this.getCueBall())
