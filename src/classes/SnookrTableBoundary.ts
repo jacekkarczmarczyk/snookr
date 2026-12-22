@@ -1,8 +1,7 @@
 import { LineArc } from './LineArc';
 import { LineSegment } from './LineSegment';
 import { Point } from './Point';
-import { SnookrBall } from './SnookrBall';
-import type { Collision } from './SnookrBall';
+import type { Collision, SnookrBall } from './SnookrBall';
 import type { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
 import { Vector } from './Vector';
 
@@ -17,7 +16,6 @@ export interface BoundaryTouch {
 export class SnookrTableBoundary {
     private _boundaryPoints: SnookrTableBoundaryPoint[] = [];
     private _boundaryElements: BoundaryElement[] = [];
-    private _boundaryArcBalls: (SnookrBall | null)[] = [];
     /** The side of every segment the table is on (see SnookrBall.calculateLineSegmentCollision) */
     private _inside = 1;
 
@@ -55,14 +53,6 @@ export class SnookrTableBoundary {
             return sum + point.getX() * next.getY() - next.getX() * point.getY();
         }, 0);
         this._inside = area < 0 ? -1 : 1;
-
-        this._boundaryArcBalls = this._boundaryElements.map(function (arc) {
-            if (arc instanceof LineArc) {
-                return new SnookrBall(arc.getRadius(), 'cushion', arc.getCenter());
-            } else {
-                return null;
-            }
-        });
     }
 
     getBoundaryElements(): BoundaryElement[] {
@@ -74,7 +64,6 @@ export class SnookrTableBoundary {
      */
     calculateBoundaryTouch(ball: SnookrBall, tMax: number): BoundaryTouch | null {
         let firstTouch: BoundaryTouch | null = null;
-        const boundaryArcBalls = this._boundaryArcBalls;
         const inside = this._inside;
 
         this.getBoundaryElements().forEach(function (boundaryElement, index) {
@@ -82,7 +71,7 @@ export class SnookrTableBoundary {
             if (boundaryElement instanceof LineSegment) {
                 collision = ball.calculateLineSegmentCollision(boundaryElement, tMax, inside);
             } else if (boundaryElement instanceof LineArc) {
-                collision = ball.calculateLineArcCollision(boundaryArcBalls[index]!, tMax);
+                collision = ball.calculateLineArcCollision(boundaryElement, tMax);
             }
 
             if (collision && (firstTouch === null || collision.getCollisionTime() < firstTouch.collision.getCollisionTime())) {

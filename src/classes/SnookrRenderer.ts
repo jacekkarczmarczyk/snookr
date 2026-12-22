@@ -221,6 +221,6 @@ export class SnookrRenderer {
             return look;
         }
         const type = ball.getBallType();
-        return type === 'pool' || type === 'cushion' ? 'white' : type;
+        return type === 'pool' ? 'white' : type;
     }
 }

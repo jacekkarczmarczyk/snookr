@@ -1,3 +1,4 @@
+import type { LineArc } from './LineArc';
 import type { LineSegment } from './LineSegment';
 import { Point } from './Point';
 import { CUSHION_RESTITUTION } from './snookrRealPhysics';
@@ -5,7 +6,7 @@ import { Vector } from './Vector';
 
 export type BallColor = 'red' | 'yellow' | 'green' | 'brown' | 'blue' | 'pink' | 'black';
 /** 'pool': an object ball of pool, told apart by its number */
-export type BallType = 'white' | BallColor | 'pool' | 'cushion';
+export type BallType = 'white' | BallColor | 'pool';
 
 export interface Collision {
     getCollisionTime(): number;
@@ -390,12 +391,12 @@ export class SnookrBall {
     }
 
     /**
-     * A rounded cushion (the jaws of the pockets): the circle of arcBall, hit from outside. Like a straight cushion it
+     * A rounded cushion (the jaws of the pockets): the circle of the arc, hit from outside. Like a straight cushion it
      * stops only a ball moving towards it, at once when the ball already overlaps it.
      */
-    calculateLineArcCollision(arcBall: SnookrBall, tMax: number): Collision | null {
+    calculateLineArcCollision(arc: LineArc, tMax: number): Collision | null {
         const speed = this.getSpeed();
-        const toCenter = this.getPosition().createVectorTo(arcBall.getPosition());
+        const toCenter = this.getPosition().createVectorTo(arc.getCenter());
         const approach = speed.getX() * toCenter.getX() + speed.getY() * toCenter.getY();
         if (approach <= 0) {
             return null;
@@ -403,7 +404,7 @@ export class SnookrBall {
 
         // |toCenter - speed * t| = rSum: a * t^2 - 2 * approach * t + c = 0
         //
-        const rSum = this.getBallRadius() + arcBall.getBallRadius();
+        const rSum = this.getBallRadius() + arc.getRadius();
         const a = speed.getX() ** 2 + speed.getY() ** 2;
         const c = toCenter.getX() ** 2 + toCenter.getY() ** 2 - rSum ** 2;
         let t = 0;
@@ -421,7 +422,7 @@ export class SnookrBall {
         // Styczna w punkcie styku, skierowana tak jak dawniej (wektor do srodka obrocony o -90 stopni), od niej
         // zalezy kierunek dzialania podkretki
         //
-        const centerVector = this.getPosition().translate(speed, t).createVectorTo(arcBall.getPosition());
+        const centerVector = this.getPosition().translate(speed, t).createVectorTo(arc.getCenter());
         return this.createCushionCollision(t, centerVector.rotate(-Math.PI / 2));
     }
 

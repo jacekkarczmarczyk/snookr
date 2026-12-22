@@ -1,6 +1,6 @@
 export type BallColor = 'red' | 'yellow' | 'green' | 'brown' | 'blue' | 'pink' | 'black';
 /** 'pool': an object ball of pool, told apart by its number */
-export type BallType = 'white' | BallColor | 'pool' | 'cushion';
+export type BallType = 'white' | BallColor | 'pool';
 
 /**
  * A point on the table (table units).
