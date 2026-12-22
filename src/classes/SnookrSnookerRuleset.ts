@@ -33,10 +33,16 @@ export interface BlueDecider {
 export interface SnookerOptions {
     /** WPBSA Snooker Shootout Competition Rules: the frame and the shot clock, the fouls of the Shoot Out */
     shootOut: boolean;
+    /** Six Reds Snooker (WPBSA S3 R19): five misses, then the cue ball from anywhere; no snooker behind the colour */
+    sixReds: boolean;
 }
 
-export const SNOOKER: SnookerOptions = { shootOut: false };
-export const SNOOKER_SHOOTOUT: SnookerOptions = { shootOut: true };
+export const SNOOKER: SnookerOptions = { shootOut: false, sixReds: false };
+export const SNOOKER_SHOOTOUT: SnookerOptions = { shootOut: true, sixReds: false };
+export const SNOOKER_SIX_REDS: SnookerOptions = { shootOut: false, sixReds: true };
+
+/** Six Reds Snooker R19(a): no more than five misses in a row */
+const SIX_REDS_MAX_MISSES = 5;
 
 /** Snooker Shootout R1: ten minutes; R3: 15 seconds a shot, 10 in the last five minutes */
 const SHOOTOUT_FRAME_SECONDS = 600;
@@ -158,7 +164,8 @@ export class SnookrSnookerRuleset implements SnookrRuleset<SnookerState> {
         applyPlayingAway(rule, shotData);
 
         const ballsUnpotted = context.balls.unpotted();
-        if (rule instanceof SnookrRuleFreeBall) {
+        if (rule instanceof SnookrRuleFreeBall || (this.options.sixReds && rule instanceof SnookrRuleExpectingAnyColor)) {
+            // WPBSA S3 R12(b)(ii); Six Reds Snooker R19(d): no snooker behind the nominated ball
             shotData.setFreeBallSnooker(rule.leavesSnookerBehindNominatedBall(shotData, ballsUnpotted, rule.getFollowingRule(shotData, ballsUnpotted)));
         }
         let shotPoints = rule.getPoints(shotData);
@@ -208,29 +215,40 @@ export class SnookrSnookerRuleset implements SnookrRuleset<SnookerState> {
     /**
      * After a foul the other player decides: play from the position, let the offender play again from it, or - after
      * a miss (the ball on not hit first), at most MAX_MISSES times in a row, and not when a player needs penalty
-     * points - put the balls back and let the offender play again.
+     * points - put the balls back and let the offender play again. Six Reds Snooker R19(a), (b): five misses, the
+     * warning after the fourth, at the fifth the cue ball from anywhere instead of putting the balls back; R19(c):
+     * playing from the position ends the misses.
      */
     private afterFoul(state: SnookerState, shotData: SnookrShotData, foulPoints: number, nextRule: SnookrRule, cueBallInHand: boolean, penaltyPointsRequired: boolean, context: RulesContext): Pick<ShotOutcome<SnookerState>, 'choices' | 'question'> {
         const { rule, missCount } = state;
         const offender = rule.getPlayer();
         const [offenderName, incomingName] = [context.names[offender], context.names[1 - offender]];
         const ballInHand = cueBallInHand ? ', bila w ręku' : '';
-        const choices = getFoulOptions(rule, shotData, nextRule, cueBallInHand, missCount, penaltyPointsRequired).map((option): ShotChoice<SnookerState> => {
+        const { sixReds } = this.options;
+        const maxMisses = sixReds ? SIX_REDS_MAX_MISSES : MAX_MISSES;
+        const options = getFoulOptions(rule, shotData, nextRule, cueBallInHand, missCount, penaltyPointsRequired, maxMisses, sixReds);
+        const choices = options.map((option): ShotChoice<SnookerState> => {
             switch (option.kind) {
                 case 'incoming':
                     return { label: `${incomingName} gra: ${describeBallOn(option.rule)}${ballInHand}`, state: snookerState(option.rule), cueBallInHand: option.settingCueBall };
                 case 'offenderAgain':
                     return { label: `${offenderName} gra ponownie z tej pozycji: ${describeBallOn(option.rule)}${ballInHand}`, state: snookerState(option.rule), cueBallInHand: option.settingCueBall };
                 case 'restore':
-                    return { label: `Miss ${missCount + 1}/${MAX_MISSES}: bile wracają, ${offenderName} gra ponownie`, state: snookerState(option.rule, missCount + 1), cueBallInHand: option.settingCueBall, restoreBalls: true };
+                    return { label: `Miss ${missCount + 1}/${maxMisses}: bile wracają, ${offenderName} gra ponownie`, state: snookerState(option.rule, missCount + 1), cueBallInHand: option.settingCueBall, restoreBalls: true };
+                case 'anywhere':
+                    return { label: `Miss ${missCount + 1}/${maxMisses}: ${incomingName} gra z białą w ręku na całym stole: ${describeBallOn(option.rule)}`, state: { ...snookerState(option.rule), inHandAnywhere: true }, cueBallInHand: true };
             }
         });
 
+        // Six Reds Snooker R19(b): the warning after the fourth miss
+        const warning = sixReds && missCount + 1 === maxMisses - 1 && options.some(option => option.kind === 'restore')
+            ? `\nOstrzeżenie: przy kolejnym missie ${incomingName} może zagrać białą z dowolnego miejsca.`
+            : '';
         return {
             choices,
             question: {
                 title: `Faul: ${offenderName} · decyduje ${incomingName}`,
-                description: `${describeFoul(rule, shotData)}.\n${incomingName}: +${foulPoints} pkt`,
+                description: `${describeFoul(rule, shotData)}.\n${incomingName}: +${foulPoints} pkt${warning}`,
             },
         };
     }

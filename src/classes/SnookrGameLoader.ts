@@ -104,6 +104,9 @@ const RULES_VARIANTS: Record<string, { config: string; rules: string }> = {
     shootout: { config: 'regular', rules: 'shootout' },
 };
 
+/** Snooker with six reds is played under the rules of Six Reds Snooker (WPBSA S3 R19) */
+const SIX_REDS = 6;
+
 /** Gap kept between the black and the nearest red when the rack has to be moved away from it (in black ball radii) */
 const BLACK_REDS_GAP = 0.5;
 
@@ -127,6 +130,9 @@ export class SnookrGameLoader {
         }
         if (reds !== undefined) {
             json.balls = withReds(json.balls, reds);
+            if (reds === SIX_REDS && !json.rules) {
+                json.rules = 'sixreds';
+            }
         }
         const game = this.createGame(json);
         if (table !== undefined) {

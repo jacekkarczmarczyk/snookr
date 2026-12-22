@@ -67,6 +67,21 @@ describe('options after a foul', () => {
         expect(getFoulOptions(rule, shot(), nextRule, false, 0, true).map(option => option.kind)).toEqual(['incoming', 'offenderAgain']);
     });
 
+    // WPBSA Section 3 Rule 19(a), (b)(iii): Six Reds Snooker - no more than five misses; at the fifth the other player
+    // may play the cue ball from anywhere, without the free ball
+    it('six reds: four misses put back, the fifth gives the cue ball from anywhere', () => {
+        for (let missCount = 0; missCount < 4; missCount++) {
+            expect(getFoulOptions(rule, shot(), nextRule, false, missCount, false, 5, true).map(option => option.kind)).toEqual(['incoming', 'offenderAgain', 'restore']);
+        }
+        const fifth = getFoulOptions(rule, shot(), new SnookrRuleFreeBall(1, 'red'), false, 4, false, 5, true);
+        expect(fifth.map(option => option.kind)).toEqual(['incoming', 'offenderAgain', 'anywhere']);
+        expect(fifth[2].rule).toBeInstanceOf(SnookrRuleExpectingRed);
+        expect(fifth[2].rule.getPlayer()).toBe(1);
+        expect(fifth[2].settingCueBall).toBe(true);
+        // not when a player needs penalty points
+        expect(getFoulOptions(rule, shot(), nextRule, false, 4, true, 5, true).map(option => option.kind)).toEqual(['incoming', 'offenderAgain']);
+    });
+
     // WPBSA Section 2 Rule 21(a) and Section 3 Rule 8(b)
     it('moving a touching ball not on is a miss, moving a touching ball on is not', () => {
         const blue = ball('blue', 2 * R, 0);

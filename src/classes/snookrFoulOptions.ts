@@ -13,7 +13,9 @@ export type FoulOptionKind =
     /** the offender plays again from the position left */
     | 'offenderAgain'
     /** miss: the balls are put back where they were before the shot and the offender plays again */
-    | 'restore';
+    | 'restore'
+    /** the last miss of Six Reds Snooker: the other player plays the cue ball from anywhere, without a free ball */
+    | 'anywhere';
 
 export interface FoulOption {
     kind: FoulOptionKind;
@@ -43,15 +45,23 @@ export function withoutFreeBall(rule: SnookrRule): SnookrRule {
  * @param settingCueBall whether the cue ball went in (ball in hand from the position left)
  * @param missCount misses in a row after which the balls were already put back
  * @param penaltyPointsRequired a player needed penalty points (snookers) before or after the shot: no miss
+ * @param maxMisses misses in a row
+ * @param lastMissAnywhere Six Reds Snooker (WPBSA S3 R19(a), (b)): the last of the misses is not put back, the other
+ *     player may play the cue ball from anywhere instead
  */
-export function getFoulOptions(rule: SnookrRule, shotData: SnookrShotData, nextRule: SnookrRule, settingCueBall: boolean, missCount: number, penaltyPointsRequired = false): FoulOption[] {
+export function getFoulOptions(rule: SnookrRule, shotData: SnookrShotData, nextRule: SnookrRule, settingCueBall: boolean, missCount: number, penaltyPointsRequired = false, maxMisses = MAX_MISSES, lastMissAnywhere = false): FoulOption[] {
     const options: FoulOption[] = [
         { kind: 'incoming', rule: nextRule, settingCueBall },
         { kind: 'offenderAgain', rule: withoutFreeBall(nextRule).forPlayer(rule.getPlayer()), settingCueBall },
     ];
 
-    if (!rule.isBallOnHitFirst(shotData) && missCount < MAX_MISSES && !penaltyPointsRequired) {
+    const miss = !rule.isBallOnHitFirst(shotData) && !penaltyPointsRequired;
+    const restores = lastMissAnywhere ? maxMisses - 1 : maxMisses;
+    if (miss && missCount < restores) {
         options.push({ kind: 'restore', rule, settingCueBall: false });
+    } else if (miss && lastMissAnywhere && missCount === restores) {
+        // WPBSA S3 R19(b)(iii): Section 3 Rule 12 (the free ball) does not apply
+        options.push({ kind: 'anywhere', rule: withoutFreeBall(nextRule), settingCueBall: true });
     }
 
     return options;

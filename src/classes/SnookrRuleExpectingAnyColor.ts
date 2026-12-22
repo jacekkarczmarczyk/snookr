@@ -47,6 +47,25 @@ export class SnookrRuleExpectingAnyColor extends SnookrRule {
         return nominated && this.isBallOn(nominated) ? SnookrRule.getColorFaulValue(nominated) : -4;
     }
 
+    /**
+     * Six Reds Snooker (WPBSA S3 R19(d), R11(a)(ix)): after a non-scoring stroke on the nominated colour the opponent
+     * must not be left snookered by it on all the balls on.
+     *
+     * @param ballsLeft unpotted balls after the shot
+     * @param nextRule rule of the opponent's shot
+     */
+    leavesSnookerBehindNominatedBall(shotData: SnookrShotData, ballsLeft: SnookrBallSet, nextRule: SnookrRule): boolean {
+        const nominated = this.getNominated(shotData);
+        if (!nominated || !this.isBallOn(nominated) || nominated.isPotted() || this.getPoints(shotData) !== 0) {
+            return false;
+        }
+
+        const ballsOn = ballsLeft.filter(ball => ball.getBallType() !== 'white' && nextRule.isBallOn(ball));
+        return ballsOn.count() > 0
+            && SnookrRule.isSnookered(ballsLeft, ballsOn)
+            && !SnookrRule.isSnookered(ballsLeft.not(nominated), ballsOn);
+    }
+
     isFoulPot(ball: SnookrBall, shotData: SnookrShotData): boolean {
         return ball !== this.getNominated(shotData);
     }
@@ -70,6 +89,11 @@ export class SnookrRuleExpectingAnyColor extends SnookrRule {
             points.push(nominatedFoulValue);
         } else if (!this.isBallOnHitFirst(shotData)) {
             points.push(SnookrRule.getColorFaulValue(first), nominatedFoulValue);
+        }
+
+        // WPBSA S3 R11(a)(ix): the value of the ball on
+        if (shotData.isFreeBallSnooker()) {
+            points.push(nominatedFoulValue);
         }
 
         shotData.getBallsPotted().forEach(function (pottedBall) {

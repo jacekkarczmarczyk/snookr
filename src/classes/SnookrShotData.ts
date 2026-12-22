@@ -86,7 +86,8 @@ export class SnookrShotData {
     }
 
     /**
-     * After a free ball the opponent was left snookered by the nominated ball (a foul).
+     * After a free ball (and in Six Reds Snooker after a red) the opponent was left snookered by the nominated ball
+     * (a foul).
      */
     isFreeBallSnooker(): boolean {
         return this._freeBallSnooker;

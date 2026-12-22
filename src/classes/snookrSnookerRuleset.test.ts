@@ -7,7 +7,7 @@ import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
 import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
 import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
 import type { RulesContext } from './SnookrRuleset';
-import { SNOOKER_SHOOTOUT, SnookrSnookerRuleset } from './SnookrSnookerRuleset';
+import { SNOOKER_SHOOTOUT, SNOOKER_SIX_REDS, SnookrSnookerRuleset } from './SnookrSnookerRuleset';
 import type { SnookrShotData } from './SnookrShotData';
 import { MAX_MISSES } from './snookrFoulOptions';
 import { ball, ballSet, R, shot } from './testing';
@@ -188,6 +188,57 @@ describe('snooker ruleset: end of the frame', () => {
         const [choice] = outcome.choices;
         expect(choice.cueBallInHand).toBe(true);
         expect(choice.state.rule.toString()).toBe('SnookrRuleExpectingColor: black');
+    });
+});
+
+describe('Six Reds Snooker', () => {
+    const sixReds = new SnookrSnookerRuleset(SNOOKER_SIX_REDS);
+
+    // WPBSA Section 3 Rule 19(a), (b): five misses in a row, the warning after the fourth
+    it('the fourth miss is put back with a warning', () => {
+        const t = openTable();
+        const outcome = sixReds.evaluate(state(new SnookrRuleExpectingRed(0), 3), shot({ firstTouched: t.blue }), context(t.balls));
+        expect(outcome.choices.map(choice => choice.label)).toContain('Miss 4/5: bile wracają, Ala gra ponownie');
+        expect(outcome.question?.description).toBe('Najpierw trafiona: niebieska, grana: czerwona.\nOla: +5 pkt\nOstrzeżenie: przy kolejnym missie Ola może zagrać białą z dowolnego miejsca.');
+        // snooker: three misses
+        expect(ruleset.evaluate(state(new SnookrRuleExpectingRed(0), 3), shot({ firstTouched: t.blue }), context(t.balls)).choices).toHaveLength(2);
+    });
+
+    // WPBSA Section 3 Rule 19(b)(i)-(iii): at the fifth miss the balls are not put back; the other player may play
+    // from the position, ask the offender to, or play the cue ball from anywhere (without the free ball)
+    it('at the fifth miss the cue ball from anywhere', () => {
+        const t = openTable();
+        const outcome = sixReds.evaluate(state(new SnookrRuleExpectingRed(0), 4), shot({ firstTouched: t.blue }), context(t.balls));
+        expect(outcome.choices.map(choice => choice.label)).toEqual([
+            'Ola gra: czerwona',
+            'Ala gra ponownie z tej pozycji: czerwona',
+            'Miss 5/5: Ola gra z białą w ręku na całym stole: czerwona',
+        ]);
+        const anywhere = outcome.choices[2];
+        expect(anywhere).toMatchObject({ cueBallInHand: true, state: { player: 1, missCount: 0, inHandAnywhere: true } });
+        expect(anywhere.restoreBalls).toBeUndefined();
+        expect(sixReds.cueBallZone(anywhere.state)).toBe('anywhere');
+        // R19(c): playing from the position ends the misses
+        expect(outcome.choices[1].state.missCount).toBe(0);
+    });
+
+    // WPBSA Section 3 Rule 19(d), Rule 11(a)(ix): after a red the opponent must not be left snookered behind the
+    // nominated colour - the value of the ball on
+    it('leaving the opponent snookered behind the nominated colour is a foul', () => {
+        const white = ball('white', 0, 0);
+        const blue = ball('blue', 10, 0);
+        const red = ball('red', 20, 0);
+        const balls = ballSet(white, blue, red);
+        const foul = shot({ nominated: blue, firstTouched: blue });
+        const outcome = sixReds.evaluate(state(new SnookrRuleExpectingAnyColor(0)), foul, context(balls));
+        expect(outcome.points).toEqual([0, 5]);
+        expect(outcome.question?.description).toBe('Zgłoszona bila (niebieska) zasnookerowała przeciwnika.\nOla: +5 pkt');
+
+        // the colour potted: no foul; snooker: no such foul
+        blue.setPotted();
+        expect(sixReds.evaluate(state(new SnookrRuleExpectingAnyColor(0)), shot({ nominated: blue, firstTouched: blue, potted: [blue] }), context(balls)).points).toEqual([5, 0]);
+        blue.setPotted(false);
+        expect(ruleset.evaluate(state(new SnookrRuleExpectingAnyColor(0)), shot({ nominated: blue, firstTouched: blue }), context(balls)).points).toEqual([0, 0]);
     });
 });
 

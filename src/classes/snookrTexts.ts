@@ -62,7 +62,9 @@ export function describeFoul(rule: SnookrRule, shotData: SnookrShotData): string
     }
 
     if (shotData.isFreeBallSnooker() && firstTouched) {
-        parts.push(`free ball (${ballName(firstTouched)}) zasnookerował przeciwnika`);
+        parts.push(rule instanceof SnookrRuleFreeBall
+            ? `free ball (${ballName(firstTouched)}) zasnookerował przeciwnika`
+            : `zgłoszona bila (${ballName(firstTouched)}) zasnookerowała przeciwnika`);
     }
 
     const potted = shotData.getBallsPotted();
