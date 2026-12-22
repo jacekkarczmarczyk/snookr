@@ -793,6 +793,15 @@ html, body {
     white-space: nowrap;
 }
 
+/* the language switch in the top right corner, out of the grid of the head */
+.snookr-ui-welcome__language {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: calc(9 * var(--u));
+    height: calc(3.8 * var(--u));
+}
+
 .snookr-ui-welcome__match {
     justify-self: center;
     display: flex;

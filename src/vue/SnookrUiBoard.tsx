@@ -3,6 +3,7 @@ import type { PropType, VNode } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { getPoolVariant } from '../classes/snookrPoolGames';
 import type { BoardNote } from '../rules';
+import { texts } from '../texts/i18n';
 import { ballName, describeNote } from '../texts/rulesTexts';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiPlayerPanel } from './SnookrUiPlayerPanel';
@@ -58,12 +59,13 @@ export const SnookrUiBoard = defineComponent({
          */
         function tabItems(player: number): VNode[] {
             const { players, currentPlayer, notes, game, rules } = props.gameState;
+            const { ui } = texts();
             const items: VNode[] = [];
 
             if (player === currentPlayer) {
                 const breakValue = players[player]?.breakValue ?? 0;
                 if (breakValue > 0) {
-                    items.push(<span>Break <b>{breakValue}</b></span>);
+                    items.push(<span>{ui.breakScore} <b>{breakValue}</b></span>);
                 }
             }
             const textContext = {
@@ -85,13 +87,13 @@ export const SnookrUiBoard = defineComponent({
             if (player === currentPlayer && shotClock && currentGameState.shooting) {
                 // WEPF 6j: the last five seconds are counted aloud
                 const seconds = Math.ceil(shotClock.remaining);
-                items.push(<span class={{ [NOTE_CLASSES.warning]: seconds <= 5 }}>Czas <b>{seconds}</b></span>);
+                items.push(<span class={{ [NOTE_CLASSES.warning]: seconds <= 5 }}>{ui.shotTime} <b>{seconds}</b></span>);
                 if (shotClock.extension > 0 && !shotClock.extended[player]) {
                     items.push(
                         <button
                             type="button"
                             class="snookr-ui-board__declare"
-                            title="Przedłużenie: raz na frejma"
+                            title={ui.extension}
                             onClick={() => props.onExtendShotClock()}
                         >
                             +{shotClock.extension} s
@@ -112,7 +114,7 @@ export const SnookrUiBoard = defineComponent({
                             props.gameState.calling = false;
                         }}
                     >
-                        Push out
+                        {ui.pushOut}
                     </button>,
                 );
             }
@@ -121,18 +123,18 @@ export const SnookrUiBoard = defineComponent({
             if (player === currentPlayer && callOptions && currentGameState.shooting) {
                 const safety = !!call?.safety;
                 // the ball, the rails and the pocket are marked on the table
-                const rails = call?.rails?.length ? ` · bandy: ${call.rails.length}` : '';
+                const rails = call?.rails?.length ? ui.calledRails(call.rails.length) : '';
                 let label: string;
                 let hint: string;
                 if (callOptions.pocketChoice) {
                     // one-pocket: without a choice the breaker gets the pocket on the other side than the cue ball
-                    label = call?.pocket !== undefined ? 'Łuza wybrana' : 'Wybierz łuzę';
-                    hint = 'Kliknij jedną z dwóch łuz po stronie rozstawienia bil; bez wyboru: łuza po drugiej stronie niż biała';
+                    label = call?.pocket !== undefined ? ui.pocketChosen : ui.choosePocket;
+                    hint = ui.choosePocketHint;
                 } else {
                     label = call?.ball
-                        ? `Zapowiedź: ${ballName(call.ball)}${rails}${call.pocket !== undefined ? ' · łuza' : ''}`
-                        : (callOptions.pocket ? 'Zapowiedz' : 'Nominuj bilę');
-                    hint = callOptions.rails ? 'Kliknij bilę, bandy po kolei, potem łuzę' : callOptions.pocket ? 'Kliknij bilę, potem łuzę' : 'Kliknij bilę';
+                        ? `${ui.called(ballName(call.ball))}${rails}${call.pocket !== undefined ? ui.calledPocket : ''}`
+                        : (callOptions.pocket ? ui.callShot : ui.nominateBall);
+                    hint = callOptions.rails ? ui.callHintRails : callOptions.pocket ? ui.callHintPocket : ui.callHintBall;
                 }
                 items.push(
                     <button
@@ -156,7 +158,7 @@ export const SnookrUiBoard = defineComponent({
                                 props.gameState.calling = false;
                             }}
                         >
-                            Safety
+                            {ui.safety}
                         </button>,
                     );
                 }
@@ -168,6 +170,7 @@ export const SnookrUiBoard = defineComponent({
         return () => {
             const { players, currentPlayer, raceTo, spinPower, muted, currentGameState, winner, frameClock } = props.gameState;
             const frameSeconds = frameClock === null ? 0 : Math.ceil(frameClock);
+            const { ui } = texts();
 
             return (
                 <div class="snookr-ui-board">
@@ -196,7 +199,7 @@ export const SnookrUiBoard = defineComponent({
                     </div>
                     <SnookrUiSpinnerBall spinPower={spinPower} />
                     <SnookrUiRoundButton
-                        title={muted ? 'Włącz dźwięk' : 'Wycisz'}
+                        title={muted ? ui.unmute : ui.mute}
                         dimmed={muted}
                         onClick={() => props.gameState.muted = !muted}
                     >
@@ -208,7 +211,7 @@ export const SnookrUiBoard = defineComponent({
                         </svg>
                     </SnookrUiRoundButton>
                     <SnookrUiRoundButton
-                        title="Poddaj frejma"
+                        title={ui.concedeFrame}
                         dimmed={!currentGameState.shooting || winner !== null}
                         onClick={() => props.onConcede()}
                     >
@@ -218,7 +221,7 @@ export const SnookrUiBoard = defineComponent({
                         </svg>
                     </SnookrUiRoundButton>
                     <SnookrUiRoundButton
-                        title="Menu"
+                        title={ui.menu}
                         onClick={() => props.onMenu()}
                     >
                         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">

@@ -1,5 +1,6 @@
 import { defineComponent } from 'vue';
 import type { PropType } from 'vue';
+import { texts } from '../texts/i18n';
 
 export interface SnookrUiGame {
     id: string;
@@ -46,7 +47,7 @@ export const SnookrUiGameList = defineComponent({
                     <div class="snookr-ui-game-list__row-name">{game.name}</div>
                     <div class="snookr-ui-game-list__row-description">{game.description}</div>
                 </div>
-                {(!props.available || game.soon) && <span class="snookr-ui-soon">Wkrótce</span>}
+                {(!props.available || game.soon) && <span class="snookr-ui-soon">{texts().ui.soon}</span>}
             </div>
         );
 

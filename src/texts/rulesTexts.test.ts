@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { ShotChoice, FrameState } from '../rules';
 import { ball } from '../rules/testing';
+import { setLocale } from './i18n';
 import { describeChoice, describeChoices, describeFouls, describeMessage, describeNote } from './rulesTexts';
 import type { RulesTextContext } from './rulesTexts';
+
+beforeEach(() => setLocale('pl'));
 
 const context: RulesTextContext = { names: ['Ala', 'Ola'], skin: 'numbered' };
 const state: FrameState = { player: 1 };
@@ -94,5 +97,51 @@ describe('the texts of the rules', () => {
         expect(describeNote({ kind: 'snookersRequired', count: 2 }, context)).toEqual({ text: 'Potrzebne snookery:', value: 2 });
         expect(describeNote({ kind: 'pocket', side: 'left' }, context)).toEqual({ text: 'Łuza:', value: 'lewa' });
         expect(describeNote({ kind: 'deciderPots', pots: 1, attempts: 2 }, context)).toEqual({ text: 'Niebieska:', value: '1/2' });
+    });
+});
+
+describe('the texts of the rules in English', () => {
+    beforeEach(() => setLocale('en'));
+
+    it('snooker foul: the fouls, the penalty, the choices', () => {
+        const choices = [
+            choice({ kind: 'turn', player: 1, how: 'plays', ballOn: { kind: 'red' }, inHand: 'D' }),
+            choice({ kind: 'turn', player: 0, how: 'again', ballOn: { kind: 'red' } }),
+            choice({ kind: 'restore', player: 0, miss: { count: 1, max: 3 } }),
+        ];
+        const message = describeMessage({
+            kind: 'snookerFoul',
+            offender: 0,
+            fouls: [{ kind: 'wrongBallFirst', hit: ball('blue'), ballOn: { kind: 'red' } }, { kind: 'cueBallPotted' }],
+            penalty: 5,
+            decides: true,
+            inHandAnywhere: false,
+            missWarning: false,
+        }, choices, context);
+
+        expect(message).toEqual({
+            title: 'Foul: Ala · Ola decides',
+            description: 'Hit first: blue, ball on: red, the cue ball went into a pocket.\nOla: +5 points',
+        });
+        expect(describeChoices(choices, context)).toEqual([
+            'Ola plays: red, cue ball in hand in the D',
+            'Ala plays again from this position: red',
+            'Miss 1/3: the balls go back, Ala plays again',
+        ]);
+    });
+
+    it('pool: the foul, the groups, the notes', () => {
+        const choices = [choice({ kind: 'turn', player: 1, how: 'fromPosition' })];
+        expect(describeMessage({ kind: 'poolFoul', offender: 0, foul: { kind: 'noRailAfterContact' }, decides: null, pointsLost: 1, foulsInRow: 2 }, choices, context)).toEqual({
+            title: 'Foul: No ball reached a rail after the contact',
+            description: 'Ala −1. Ola plays from this position. Ala has two fouls in a row',
+        });
+        expect(describeChoices(choices, context)).toEqual(['Play']);
+        expect(describeChoice({ kind: 'group', player: 0, group: 'high' }, context)).toBe('Stripes');
+        expect(describeNote({ kind: 'pocket', side: 'right' }, context)).toEqual({ text: 'Pocket:', value: 'right' });
+        expect(describeMessage({ kind: 'timeUp', scores: [12, 30], winner: 1 }, [], context)).toEqual({
+            title: 'Time up · 12:30',
+            description: 'Ola wins the frame.',
+        });
     });
 });

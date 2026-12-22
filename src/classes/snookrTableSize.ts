@@ -8,8 +8,6 @@ import type { SnookrGameConfig } from './SnookrGameLoader';
 export const TABLE_SIZES = ['12', '9', '9p'];
 export const BASE_TABLE_SIZE = '12';
 
-export const TABLE_LABELS: Record<string, string> = { '12': '12 stóp', '9': '9 stóp', '9p': '9 stóp, bile pool' };
-
 /** Length of the playing area in mm */
 const PLAYING_LENGTH_MM: Record<string, number> = { '12': 3569, '9': 2540, '9p': 2540 };
 

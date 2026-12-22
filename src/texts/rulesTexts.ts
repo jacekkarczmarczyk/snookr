@@ -1,8 +1,11 @@
 import type { PoolBallSkin } from '../classes/snookrBallPainter';
-import type { Ball, BallColor, BallOn, BoardNote, ChoiceOption, CueBallZone, Foul, FrameState, PoolGroup, RulesMessage, ShotChoice } from '../rules';
+import type { Ball, BallOn, BoardNote, ChoiceOption, CueBallZone, Foul, FrameState, PoolGroup, RulesMessage, ShotChoice } from '../rules';
+import { texts } from './i18n';
+import type { RulesWords } from './Texts';
 
 /**
- * The texts of the rules: what the rules tell the players (fouls, messages, choices, notes), worded for the game.
+ * The texts of the rules: what the rules tell the players (fouls, messages, choices, notes), worded for the game in
+ * the current language (the words are in pl.ts and en.ts).
  */
 
 export interface RulesTextContext {
@@ -11,28 +14,9 @@ export interface RulesTextContext {
     skin: PoolBallSkin;
 }
 
-const BALL_NAMES: Record<'white' | BallColor, string> = {
-    white: 'biała',
-    red: 'czerwona',
-    yellow: 'żółta',
-    green: 'zielona',
-    brown: 'brązowa',
-    blue: 'niebieska',
-    pink: 'różowa',
-    black: 'czarna',
-};
-
-const ZONES: Record<CueBallZone, string> = {
-    D: 'bila w ręku w D',
-    anywhere: 'bila w ręku na całym stole',
-    kitchen: 'bila w ręku za linią główną',
-    baulk: 'bila w ręku w baulk',
-};
-
-const GROUPS: Record<PoolBallSkin, Record<PoolGroup, string>> = {
-    numbered: { low: 'Pełne', high: 'Połówki' },
-    redYellow: { low: 'Czerwone', high: 'Żółte' },
-};
+function words(): RulesWords {
+    return texts().rules;
+}
 
 function capitalize(text: string): string {
     return text.charAt(0).toUpperCase() + text.slice(1);
@@ -47,22 +31,24 @@ export function ballName(ball: Ball): string {
     if (type !== 'white' && ballNumber) {
         return String(ballNumber);
     }
-    return type in BALL_NAMES ? BALL_NAMES[type as keyof typeof BALL_NAMES] : type;
+    const { balls } = words();
+    return type in balls ? balls[type as keyof typeof balls] : type;
 }
 
 /**
  * E.g. "czerwona", "kolor", "free ball (żółta)", "3".
  */
 export function describeBallOn(ballOn: BallOn): string {
+    const { balls, anyColor, freeBall } = words();
     switch (ballOn.kind) {
         case 'red':
-            return BALL_NAMES.red;
+            return balls.red;
         case 'color':
-            return BALL_NAMES[ballOn.color];
+            return balls[ballOn.color];
         case 'anyColor':
-            return 'kolor';
+            return anyColor;
         case 'freeBall':
-            return `free ball (${BALL_NAMES[ballOn.color]})`;
+            return freeBall(balls[ballOn.color]);
         case 'number':
             return String(ballOn.number);
     }
@@ -72,42 +58,41 @@ export function describeBallOn(ballOn: BallOn): string {
  * Where the cue ball in hand may be placed, e.g. "bila w ręku w D".
  */
 export function describeZone(zone: CueBallZone): string {
-    return ZONES[zone];
+    return words().zones[zone];
 }
 
 export function groupName(group: PoolGroup, context: RulesTextContext): string {
-    return GROUPS[context.skin][group];
+    return words().groups[context.skin][group];
 }
 
 /**
  * The foul in lower case, e.g. "biała wpadła do łuzy".
  */
 export function describeFoul(foul: Foul): string {
+    const { fouls } = words();
     switch (foul.kind) {
         case 'noBallHit':
-            return 'biała nie trafiła żadnej bili';
+            return fouls.noBallHit;
         case 'wrongBallFirst':
-            return `najpierw trafiona: ${ballName(foul.hit)}${foul.ballOn ? `, grana: ${describeBallOn(foul.ballOn)}` : ''}`;
+            return fouls.wrongBallFirst(ballName(foul.hit), foul.ballOn ? describeBallOn(foul.ballOn) : null);
         case 'cueBallPotted':
-            return foul.onBreak ? 'biała wpadła do łuzy na rozbiciu' : 'biała wpadła do łuzy';
+            return foul.onBreak ? fouls.cueBallPottedOnBreak : fouls.cueBallPotted;
         case 'pushedTouching':
-            return `biała poruszyła styczną bilę (${ballName(foul.ball)})`;
+            return fouls.pushedTouching(ballName(foul.ball));
         case 'snookeredBehindNominated':
-            return foul.freeBall
-                ? `free ball (${ballName(foul.ball)}) zasnookerował przeciwnika`
-                : `zgłoszona bila (${ballName(foul.ball)}) zasnookerowała przeciwnika`;
+            return foul.freeBall ? fouls.freeBallSnookered(ballName(foul.ball)) : fouls.nominatedSnookered(ballName(foul.ball));
         case 'wrongPot':
-            return `wbita niewłaściwa bila: ${foul.balls.map(ballName).join(', ')}`;
+            return fouls.wrongPot(foul.balls.map(ballName).join(', '));
         case 'opponentBallPotted':
-            return 'wbita bila przeciwnika';
+            return fouls.opponentBallPotted;
         case 'noRailAfterContact':
-            return 'po trafieniu żadna bila nie dotknęła bandy';
+            return fouls.noRailAfterContact;
         case 'noCushion':
-            return 'żadna bila nie doszła do bandy ani do łuzy';
+            return fouls.noCushion;
         case 'breakRails':
-            return `do band doszło ${foul.reached} z ${foul.required} wymaganych bil`;
+            return fouls.breakRails(foul.reached, foul.required);
         case 'time':
-            return 'czas na uderzenie minął';
+            return fouls.time;
     }
 }
 
@@ -115,36 +100,30 @@ export function describeFoul(foul: Foul): string {
  * The fouls of the shot in one sentence, e.g. "Biała nie trafiła żadnej bili, biała wpadła do łuzy".
  */
 export function describeFouls(fouls: readonly Foul[]): string {
-    return capitalize(fouls.map(describeFoul).join(', ') || 'faul');
+    return capitalize(fouls.map(describeFoul).join(', ') || words().fouls.foul);
 }
-
-const TURNS: Record<Extract<ChoiceOption, { kind: 'turn' }>['how'], string> = {
-    plays: 'gra',
-    fromPosition: 'gra z tej pozycji',
-    again: 'gra ponownie z tej pozycji',
-    continues: 'gra dalej',
-};
 
 /**
  * The choice as an option of the dialog, e.g. "Ola gra: czerwona, bila w ręku w D".
  */
 export function describeChoice(option: ChoiceOption, context: RulesTextContext): string {
     const { names } = context;
+    const rules = words();
     switch (option.kind) {
         case 'turn': {
             const extras = [
-                option.visits && option.visits > 1 ? (option.visits === 2 ? 'dwie wizyty' : `wizyty: ${option.visits}`) : null,
-                option.eightSpotted ? 'ósemka wraca' : null,
+                option.visits && option.visits > 1 ? rules.visits(option.visits) : null,
+                option.eightSpotted ? rules.eightSpotted : null,
                 option.inHand ? describeZone(option.inHand) : null,
             ].filter((extra): extra is string => extra !== null);
             const miss = option.miss ? `Miss ${option.miss.count}/${option.miss.max}: ` : '';
             const ballOn = option.ballOn ? `: ${describeBallOn(option.ballOn)}` : '';
-            return `${miss}${names[option.player]} ${TURNS[option.how]}${ballOn}${extras.map(extra => `, ${extra}`).join('')}`;
+            return `${miss}${names[option.player]} ${rules.turns[option.how]}${ballOn}${extras.map(extra => `, ${extra}`).join('')}`;
         }
         case 'rerack':
-            return `Nowe ustawienie, rozbija ${names[option.breaker]}`;
+            return rules.rerack(names[option.breaker]);
         case 'restore':
-            return `Miss ${option.miss.count}/${option.miss.max}: bile wracają, ${names[option.player]} gra ponownie`;
+            return `Miss ${option.miss.count}/${option.miss.max}: ${rules.restore(names[option.player])}`;
         case 'group':
             return groupName(option.group, context);
     }
@@ -154,10 +133,11 @@ export function describeChoice(option: ChoiceOption, context: RulesTextContext):
  * The options of the dialog: "Graj" for one choice, otherwise each choice.
  */
 export function describeChoices(choices: readonly ShotChoice<FrameState>[], context: RulesTextContext): string[] {
+    const { play } = words();
     if (choices.length === 1) {
-        return ['Graj'];
+        return [play];
     }
-    return choices.map(choice => choice.option ? describeChoice(choice.option, context) : 'Graj');
+    return choices.map(choice => choice.option ? describeChoice(choice.option, context) : play);
 }
 
 /**
@@ -167,88 +147,87 @@ export function describeChoices(choices: readonly ShotChoice<FrameState>[], cont
  */
 export function describeMessage(message: RulesMessage, choices: readonly ShotChoice<FrameState>[], context: RulesTextContext): { title: string; description: string } {
     const { names } = context;
+    const { messages: m, zones } = words();
+    const decides = (player: number): string => ` · ${m.decides(names[player])}`;
     switch (message.kind) {
         case 'snookerFoul': {
             const offender = names[message.offender];
-            const incoming = names[1 - message.offender];
+            const incoming = 1 - message.offender;
             return {
-                title: `Faul: ${offender}${message.decides ? ` · decyduje ${incoming}` : ''}`,
-                description: `${describeFouls(message.fouls)}.\n${incoming}: +${message.penalty} pkt`
-                    + (message.inHandAnywhere ? `, ${describeZone('anywhere')}` : '')
-                    + (message.missWarning ? `\nOstrzeżenie: przy kolejnym missie ${incoming} może zagrać białą z dowolnego miejsca.` : ''),
+                title: `${m.foul(offender)}${message.decides ? decides(incoming) : ''}`,
+                description: `${describeFouls(message.fouls)}.\n${m.penalty(names[incoming], message.penalty)}`
+                    + (message.inHandAnywhere ? `, ${zones.anywhere}` : '')
+                    + (message.missWarning ? `\n${m.missWarning(names[incoming])}` : ''),
             };
         }
         case 'timeUp':
             return {
-                title: `Koniec czasu · ${message.scores[0]}:${message.scores[1]}`,
-                description: `Frejma wygrywa ${names[message.winner]}.`,
+                title: `${m.timeUp} · ${message.scores[0]}:${message.scores[1]}`,
+                description: m.frameWonBy(names[message.winner]),
             };
         case 'blueDecider': {
             const { score } = message;
             return {
-                title: `${message.after === 'timeUp' ? 'Koniec czasu' : 'Remis po ostatniej czarnej'} · ${score}:${score} · dogrywka na niebieską`,
-                description: 'Niebieska na swoim miejscu, biała z D, na zmianę po jednej próbie. Wygrywa, kto przy równej liczbie prób wbije więcej razy.'
-                    + `\nLosowanie: zaczyna ${names[message.starter]}.`,
+                title: `${message.after === 'timeUp' ? m.timeUp : m.tieAfterLastBlack} · ${score}:${score} · ${m.blueDecider}`,
+                description: `${m.blueDeciderRules}\n${m.drawStarts(names[message.starter])}`,
             };
         }
         case 'deciderAttempt':
             return {
-                title: `Dogrywka: ${names[message.player]}: ${message.potted ? 'wbita' : 'niewbita'} · ${message.pots[0]}:${message.pots[1]}`,
-                description: message.winner !== null ? `Frejma wygrywa ${names[message.winner]}.` : `Próbuje ${names[message.next]}.`,
+                title: `${m.deciderAttempt(names[message.player], message.potted)} · ${message.pots[0]}:${message.pots[1]}`,
+                description: message.winner !== null ? m.frameWonBy(names[message.winner]) : m.nextAttempt(names[message.next]),
             };
         case 'respottedBlack':
             return {
-                title: `Remis ${message.score}:${message.score} · gra o czarną`,
-                description: `Czarna wraca na swoje miejsce. Losowanie: zaczyna ${names[message.starter]}, z bilą w ręku.\nWbicie albo faul kończy frejma.`,
+                title: m.respottedBlackTitle(message.score),
+                description: m.respottedBlack(names[message.starter]),
             };
         case 'poolFoul': {
             const offender = names[message.offender];
-            const title = `Faul: ${describeFouls([message.foul])}${message.decides !== null ? ` · decyduje ${names[message.decides]}` : ''}`;
+            const title = `${m.foul(describeFouls([message.foul]))}${message.decides !== null ? decides(message.decides) : ''}`;
             if ((message.foulsInRow ?? 0) >= 3) {
                 // WPA 7.11: the third foul in a row of 14.1
-                return { title, description: `Trzeci faul z rzędu: ${offender} −${message.pointsLost ?? 0}, nowe ustawienie, ${offender} rozbija.` };
+                return { title, description: m.thirdFoulInRow(offender, message.pointsLost ?? 0) };
             }
             const next = choices.length === 1 ? choices[0].option : undefined;
             const parts = [
                 message.pointsLost ? `${offender} −${message.pointsLost}` : null,
                 next ? describeChoice(next, context) : null,
-                message.foulsInRow === 2 ? `${offender} ma dwa faule z rzędu` : null,
+                message.foulsInRow === 2 ? m.twoFoulsInRow(offender) : null,
             ].filter((part): part is string => part !== null);
             return { title, description: parts.join('. ') };
         }
         case 'illegalBreak': {
             const { unit, reached, required } = message.shortfall;
             return {
-                title: `Nieprawidłowe rozbicie · decyduje ${names[message.decides]}`,
-                description: unit === 'rails'
-                    ? `Bez wbitej bili do band doszło ${reached} z ${required} wymaganych bil.`
-                    : `Rozbicie dało ${reached} z ${required} wymaganych punktów, bile zostaną ustawione od nowa.`,
+                title: `${m.illegalBreak}${decides(message.decides)}`,
+                description: unit === 'rails' ? m.railsShortfall(reached, required) : m.pointsShortfall(reached, required),
             };
         }
         case 'breakFoulRerack': {
             const { reached, required } = message.shortfall;
             return {
-                title: 'Faul na rozbiciu',
-                description: `Do bandy doszło ${reached} z ${required} wymaganych bil. Nowe ustawienie, rozbija ${names[message.breaker]} i ma dwie wizyty.`,
+                title: m.breakFoul,
+                description: m.breakFoulRerack(reached, required, names[message.breaker]),
             };
         }
         case 'straightBreakFoul':
             return {
-                title: `Faul na rozbiciu: −${message.pointsLost} · decyduje ${names[message.decides]}`,
-                description: 'Biała i dwie bile muszą dojść do band.',
+                title: `${m.breakFoul}: −${message.pointsLost}${decides(message.decides)}`,
+                description: m.straightBreakRule,
             };
         case 'eightOnBreak':
             return message.withCueBall
-                ? { title: `Ósemka i biała na rozbiciu · decyduje ${names[message.decides]}`, description: 'Faul na rozbiciu.' }
-                : { title: `Ósemka na rozbiciu · decyduje ${names[message.decides]}`, description: '' };
+                ? { title: `${m.eightAndCueBallOnBreak}${decides(message.decides)}`, description: `${m.breakFoul}.` }
+                : { title: `${m.eightOnBreak}${decides(message.decides)}`, description: '' };
         case 'eightOnBreakRerack':
-            return { title: 'Ósemka na rozbiciu', description: `Nowe ustawienie, ponownie rozbija ${names[message.breaker]}.` };
+            return { title: m.eightOnBreak, description: m.breaksAgain(names[message.breaker]) };
         case 'chooseGroup':
-            return { title: `Wbite bile obu grup · wybiera ${names[message.player]}`, description: 'Wybierz swoją grupę.' };
+            return { title: `${m.bothGroupsPotted} · ${m.chooses(names[message.player])}`, description: m.chooseYourGroup };
         case 'pushOut':
-            return { title: `Push out · decyduje ${names[message.decides]}`, description: '' };
+            return { title: `${m.pushOut}${decides(message.decides)}`, description: '' };
         case 'uncalledPot':
-            return { title: `Bila wbita bez zapowiedzi · decyduje ${names[message.decides]}`, description: '' };
+            return { title: `${m.uncalledPot}${decides(message.decides)}`, description: '' };
     }
 }
 
@@ -256,42 +235,23 @@ export function describeMessage(message: RulesMessage, choices: readonly ShotCho
  * The note under the panel of a player: the text and the highlighted value after it.
  */
 export function describeNote(note: BoardNote, context: RulesTextContext): { text: string; value?: string | number } {
+    const { notes, pocketSides } = words();
     switch (note.kind) {
-        case 'snookered':
-            return { text: 'Snooker' };
-        case 'freeBall':
-            return { text: 'Free ball' };
-        case 'touchingBall':
-            return { text: 'Bila styczna' };
-        case 'frameBall':
-            return { text: 'Frame ball' };
-        case 'snookersRequired':
-            return { text: 'Potrzebne snookery:', value: note.count };
-        case 'deciderPots':
-            return { text: 'Niebieska:', value: `${note.pots}/${note.attempts}` };
-        case 'break':
-            return { text: 'Rozbicie' };
         case 'group':
             return { text: groupName(note.group, context) };
-        case 'onTheEight':
-            return { text: 'Na ósemkę' };
-        case 'openTable':
-            return { text: 'Stół otwarty' };
+        case 'snookersRequired':
         case 'visits':
-            return { text: 'Wizyty:', value: note.count };
-        case 'freeShot':
-            return { text: 'Free shot' };
-        case 'ballOn':
-            return { text: 'Bila na:', value: note.number };
-        case 'pushOutAllowed':
-            return { text: 'Można zagrać push out' };
-        case 'twoFoulsInRow':
-            return { text: 'Dwa faule z rzędu' };
         case 'ballsOwed':
-            return { text: 'Bile do oddania:', value: note.count };
+            return { text: notes[note.kind], value: note.count };
+        case 'deciderPots':
+            return { text: notes.deciderPots, value: `${note.pots}/${note.attempts}` };
+        case 'ballOn':
+            return { text: notes.ballOn, value: note.number };
         case 'pocket':
-            return { text: 'Łuza:', value: note.side === 'left' ? 'lewa' : 'prawa' };
+            return { text: notes.pocket, value: pocketSides[note.side] };
         case 'raceTo':
-            return { text: 'Gra do:', value: note.points };
+            return { text: notes.raceTo, value: note.points };
+        default:
+            return { text: notes[note.kind] };
     }
 }

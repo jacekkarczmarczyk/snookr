@@ -1,6 +1,7 @@
 import { defineComponent } from 'vue';
 import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
+import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiGoldButton } from './SnookrUiGoldButton';
 
@@ -21,7 +22,7 @@ export const SnookrUiMatchOver = defineComponent({
             return (
                 <div class="snookr-ui-match-over">
                     <SnookrUiBar class="snookr-ui-match-over__panel">
-                        <div class="snookr-ui-match-over__title snookr-ui-gold">{winnerName} wygrywa</div>
+                        <div class="snookr-ui-match-over__title snookr-ui-gold">{texts().ui.wins(winnerName)}</div>
                         <div class="snookr-ui-match-over__score">
                             <span class="snookr-ui-match-over__name">{players[0].name}</span>
                             <span class="snookr-ui-match-over__frames">{players[0].framesWon ?? 0}</span>
@@ -29,7 +30,7 @@ export const SnookrUiMatchOver = defineComponent({
                             <span class="snookr-ui-match-over__frames">{players[1].framesWon ?? 0}</span>
                             <span class="snookr-ui-match-over__name snookr-ui-match-over__name--right">{players[1].name}</span>
                         </div>
-                        <SnookrUiGoldButton class="snookr-ui-match-over__menu" onClick={() => props.onMenu()}>Menu</SnookrUiGoldButton>
+                        <SnookrUiGoldButton class="snookr-ui-match-over__menu" onClick={() => props.onMenu()}>{texts().ui.menu}</SnookrUiGoldButton>
                     </SnookrUiBar>
                 </div>
             );

@@ -9,8 +9,8 @@ import type { PoolTableSize, RackSpec } from './snookrPoolTable';
  * played on (the players may choose another one).
  */
 export interface PoolVariant {
+    /** The label is in the texts (variants, by "game.id") */
     id: string;
-    label: string;
     rack: RackSpec;
     skin: PoolBallSkin;
     defaultTable: PoolTableSize;
@@ -33,33 +33,33 @@ const CLOCK: ShotClock = { seconds: 30, extension: 30 };
  */
 export const POOL_GAMES: Record<string, PoolVariant[]> = {
     '8ball': [
-        { id: 'wpa', label: 'WPA', rack: EIGHT_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new EightBallRuleset(WPA_EIGHT_BALL, env), shotClock: CLOCK },
+        { id: 'wpa', rack: EIGHT_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new EightBallRuleset(WPA_EIGHT_BALL, env), shotClock: CLOCK },
         // WEPF 5: the 8 on the eight-ball spot
-        { id: 'wepf', label: 'International', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'numbered', defaultTable: '7e', createRuleset: env => new EightBallRuleset(WEPF_EIGHT_BALL, env), shotClock: WEPF_CLOCK, clockByDefault: true },
-        { id: 'english', label: 'English', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'redYellow', defaultTable: '7e', createRuleset: env => new EightBallRuleset(ENGLISH_EIGHT_BALL, env), shotClock: CLOCK },
+        { id: 'wepf', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'numbered', defaultTable: '7e', createRuleset: env => new EightBallRuleset(WEPF_EIGHT_BALL, env), shotClock: WEPF_CLOCK, clockByDefault: true },
+        { id: 'english', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'redYellow', defaultTable: '7e', createRuleset: env => new EightBallRuleset(ENGLISH_EIGHT_BALL, env), shotClock: CLOCK },
     ],
     // WPA 5.2: the 1 at the apex, the 9 in the middle
     '9ball': [
-        { id: 'wpa', label: 'WPA', rack: NINE_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(WPA_NINE_BALL, env), shotClock: CLOCK },
+        { id: 'wpa', rack: NINE_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(WPA_NINE_BALL, env), shotClock: CLOCK },
     ],
     // WPA 6.2: the 1 at the apex, the 10 in the middle
     '10ball': [
         // WPA 6.7, 6.8: the 10 pocketed early is spotted
-        { id: 'wpa', label: 'WPA · no early ten', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(WPA_TEN_BALL, env), shotClock: CLOCK },
-        { id: 'early', label: 'Early ten', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(TEN_BALL_EARLY_TEN, env), shotClock: CLOCK },
+        { id: 'wpa', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(WPA_TEN_BALL, env), shotClock: CLOCK },
+        { id: 'early', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(TEN_BALL_EARLY_TEN, env), shotClock: CLOCK },
     ],
     // WPA 12.2: fifteen balls in a triangle, no pattern; to eight balls
     'onepocket': [
-        { id: 'wpa', label: 'WPA', rack: FIFTEEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new PointsRuleset(ONE_POCKET, env), shotClock: CLOCK },
+        { id: 'wpa', rack: FIFTEEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new PointsRuleset(ONE_POCKET, env), shotClock: CLOCK },
     ],
     // WPA 13.2: short rack (nine balls in a diamond, to five banks) or full rack (fifteen in a triangle, to eight)
     'bank': [
-        { id: 'short', label: '9 bil · do 5', rack: NINE_BALL_DIAMOND_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new PointsRuleset(BANK_POOL_SHORT, env), shotClock: CLOCK },
-        { id: 'full', label: '15 bil · do 8', rack: FIFTEEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new PointsRuleset(BANK_POOL_FULL, env), shotClock: CLOCK },
+        { id: 'short', rack: NINE_BALL_DIAMOND_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new PointsRuleset(BANK_POOL_SHORT, env), shotClock: CLOCK },
+        { id: 'full', rack: FIFTEEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new PointsRuleset(BANK_POOL_FULL, env), shotClock: CLOCK },
     ],
     // WPA 7.2: fifteen balls, the apex on the foot spot, no order
     'straight': [
-        { id: 'wpa', label: 'WPA', rack: FIFTEEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new PointsRuleset(straightPool(), env), shotClock: CLOCK },
+        { id: 'wpa', rack: FIFTEEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new PointsRuleset(straightPool(), env), shotClock: CLOCK },
     ],
 };
 

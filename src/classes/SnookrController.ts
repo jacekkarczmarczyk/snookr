@@ -19,6 +19,7 @@ import { SnookrTableController } from './SnookrTableController';
 import type { CurrentGameState } from './SnookrTableController';
 import { SpinPower } from './SpinPower';
 import type { Vector } from './Vector';
+import { texts } from '../texts/i18n';
 import { describeChoices, describeMessage } from '../texts/rulesTexts';
 import type { RulesTextContext } from '../texts/rulesTexts';
 
@@ -86,7 +87,6 @@ export interface ShotClockState {
     extended: [boolean, boolean];
 }
 
-export const DEFAULT_PLAYER_NAMES: [string, string] = ['Gracz 1', 'Gracz 2'];
 export const DEFAULT_RACE_TO = 4;
 
 export class SnookrController {
@@ -120,12 +120,13 @@ export class SnookrController {
         this.tableRenderer.setRepaintCallback(() => this.repaint());
 
         this.audioPlayer.playBackgroundSilence();
+        const defaultNames = texts().ui.defaultPlayerNames;
         this.gameState = reactive<GameState>({
             game: null,
             players: [{
-                name: DEFAULT_PLAYER_NAMES[0]
+                name: defaultNames[0]
             }, {
-                name: DEFAULT_PLAYER_NAMES[1]
+                name: defaultNames[1]
             }],
             spinPower: new SpinPower(),
             currentGameState: {
@@ -748,10 +749,11 @@ export class SnookrController {
             settingCueBall: false
         };
         this.askingUndo = true;
+        const { ui } = texts();
         void this.ask({
-            title: 'Cofnąć uderzenie?',
-            description: 'Bile i wynik wrócą do stanu sprzed ostatniego uderzenia.',
-            options: ['Cofnij', 'Graj dalej'],
+            title: ui.undoTitle,
+            description: ui.undoDescription,
+            options: [ui.undo, ui.playOn],
         }).then(index => {
             this.askingUndo = false;
             if (index === 0) {
@@ -801,10 +803,11 @@ export class SnookrController {
                 settingCueBall: false
             };
         }
+        const { ui } = texts();
         return this.ask({
-            title: 'Przerwać mecz?',
-            description: 'Mecz się skończy bez wyniku, wrócicie do menu.',
-            options: ['Wróć do menu', 'Graj dalej'],
+            title: ui.leaveTitle,
+            description: ui.leaveDescription,
+            options: [ui.backToMenu, ui.playOn],
         }).then(index => {
             if (index !== 0 && !shotState.playing) {
                 this.gameState.currentGameState = shotState;
@@ -831,10 +834,11 @@ export class SnookrController {
             shooting: false,
             settingCueBall: false
         };
+        const { ui } = texts();
         void this.ask({
-            title: `${name} poddaje frejma?`,
-            description: `Frejma wygrywa ${opponentName}, bez względu na wynik.`,
-            options: ['Poddaj frejma', 'Graj dalej'],
+            title: ui.concedeTitle(name),
+            description: ui.concedeDescription(opponentName),
+            options: [ui.concedeFrame, ui.playOn],
         }).then(index => {
             if (index === 0) {
                 this.gameCompleted(1 - player);
@@ -862,7 +866,7 @@ export class SnookrController {
             shooting: false,
             settingCueBall: false
         };
-        void this.ask({ ...describeMessage(message, choices, this.getTextContext()), options: ['Dalej'] }).then(() => this.gameCompleted(winner));
+        void this.ask({ ...describeMessage(message, choices, this.getTextContext()), options: [texts().ui.continue] }).then(() => this.gameCompleted(winner));
     }
 
     /**

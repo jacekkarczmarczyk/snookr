@@ -1,31 +1,40 @@
 import type { RouteLocationRaw } from 'vue-router';
 import { getPoolVariant, isPoolGame, POOL_GAMES } from '../classes/snookrPoolGames';
-import { isPoolTableSize, POOL_TABLE_LABELS, POOL_TABLE_SIZES } from '../classes/snookrPoolTable';
-import { BASE_TABLE_SIZE, TABLE_LABELS, TABLE_SIZES } from '../classes/snookrTableSize';
+import { isPoolTableSize, POOL_TABLE_SIZES } from '../classes/snookrPoolTable';
+import { BASE_TABLE_SIZE, TABLE_SIZES } from '../classes/snookrTableSize';
+import { texts } from '../texts/i18n';
 import type { SnookrUiGame } from './SnookrUiGameList';
 
 export const DEFAULT_TABLE = BASE_TABLE_SIZE;
 
 export type Discipline = 'snooker' | 'pool';
 
-export const GAMES: Record<Discipline, SnookrUiGame[]> = {
+/** The games by id; the names and the descriptions are in the texts (games) */
+export const GAMES: Record<Discipline, { id: string; soon?: boolean }[]> = {
     snooker: [
-        { id: 'regular', name: 'Snooker', description: 'Bile i stół w proporcjach prawdziwego snookera' },
-        { id: 'arcade', name: 'Arcade', description: '10 czerwonych, duże bile, dłużej się toczą' },
-        { id: 'funky', name: 'Funky', description: 'Ogromne łuzy narożne, 10 czerwonych' },
-        { id: 'black', name: 'Czarna bila', description: 'Tylko biała i czarna, pojedynek na jedną bilę' },
-        { id: 'shootout', name: 'Shoot Out', description: 'Frejm na 10 minut, 15 s na uderzenie, po faulu biała w ręku na całym stole' },
+        { id: 'regular' },
+        { id: 'arcade' },
+        { id: 'funky' },
+        { id: 'black' },
+        { id: 'shootout' },
     ],
     // soon: not implemented yet, shown as "coming soon"
     pool: [
-        { id: '8ball', name: '8-ball', description: 'Pełne kontra połówki, na koniec ósemka' },
-        { id: '9ball', name: '9-ball', description: 'Najpierw zawsze najniższa, wygrywa dziewiątka' },
-        { id: '10ball', name: '10-ball', description: 'Jak 9-ball, ale z zapowiadaniem uderzeń; do wyboru early ten' },
-        { id: 'onepocket', name: 'One pocket', description: 'Każdy gracz wbija tylko do swojej łuzy' },
-        { id: 'bank', name: 'Bank pool', description: 'Liczą się tylko bile wbite od bandy' },
-        { id: 'straight', name: 'Straight pool', description: '14.1: każda bila to punkt, gra do 100' },
+        { id: '8ball' },
+        { id: '9ball' },
+        { id: '10ball' },
+        { id: 'onepocket' },
+        { id: 'bank' },
+        { id: 'straight' },
     ],
 };
+
+/**
+ * The games of the discipline with their names and descriptions in the current language.
+ */
+export function gameList(discipline: Discipline): SnookrUiGame[] {
+    return GAMES[discipline].map(game => ({ ...game, ...texts().ui.games[game.id] }));
+}
 
 export const AVAILABLE: Record<Discipline, boolean> = { snooker: true, pool: true };
 
@@ -54,9 +63,10 @@ export function hasTableOption(game: string): boolean {
  * The tables the game can be played on, with their labels.
  */
 export function tableOptions(game: string): { value: string; label: string }[] {
+    const { tables, poolTables } = texts().ui;
     return isPoolGame(game)
-        ? POOL_TABLE_SIZES.map(size => ({ value: size, label: POOL_TABLE_LABELS[size] }))
-        : TABLE_SIZES.map(size => ({ value: size, label: TABLE_LABELS[size] }));
+        ? POOL_TABLE_SIZES.map(size => ({ value: size, label: poolTables[size] }))
+        : TABLE_SIZES.map(size => ({ value: size, label: tables[size] }));
 }
 
 /**
@@ -84,7 +94,7 @@ export function normalizeTable(game: string, table: unknown, rules = ''): string
  */
 export function rulesOptions(game: string): { value: string; label: string }[] {
     const variants = POOL_GAMES[game] ?? [];
-    return variants.length > 1 ? variants.map(variant => ({ value: variant.id, label: variant.label })) : [];
+    return variants.length > 1 ? variants.map(variant => ({ value: variant.id, label: texts().ui.variants[`${game}.${variant.id}`] })) : [];
 }
 
 /**
@@ -101,7 +111,8 @@ export function normalizeRules(game: string, rules: unknown): string {
  */
 export function clockOptions(game: string, rules: string): { value: string; label: string }[] {
     const clock = getPoolVariant(game, rules)?.shotClock;
-    return clock ? [{ value: '0', label: 'Bez zegara' }, { value: '1', label: `Zegar ${clock.seconds} s` }] : [];
+    const { noClock, clock: withClock } = texts().ui;
+    return clock ? [{ value: '0', label: noClock }, { value: '1', label: withClock(clock.seconds) }] : [];
 }
 
 /**

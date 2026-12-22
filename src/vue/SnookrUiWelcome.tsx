@@ -1,9 +1,10 @@
-import { defineComponent, onBeforeUnmount, reactive, ref } from 'vue';
+import { defineComponent, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import type { PropType } from 'vue';
-import { DEFAULT_PLAYER_NAMES } from '../classes/SnookrController';
 import type { GameState } from '../classes/SnookrController';
+import { getLocale, LOCALES, setLocale, texts } from '../texts/i18n';
+import type { Locale } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
-import { AVAILABLE, clockOptions, GAMES, hasRedsOption, hasTableOption, normalizeClock, normalizeReds, normalizeRules, normalizeTable, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
+import { AVAILABLE, clockOptions, GAMES, gameList, hasRedsOption, hasTableOption, normalizeClock, normalizeReds, normalizeRules, normalizeTable, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
 import type { Discipline } from './snookrGames';
 import { SnookrUiGameList } from './SnookrUiGameList';
 import { SnookrUiGoldButton } from './SnookrUiGoldButton';
@@ -13,10 +14,7 @@ import { SnookrUiWelcomePreview } from './SnookrUiWelcomePreview';
 
 export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean) => Promise<void>;
 
-const DISCIPLINE_TABS: { value: Discipline; label: string }[] = [
-    { value: 'snooker', label: 'Snooker' },
-    { value: 'pool', label: 'Bilard' },
-];
+const DISCIPLINES: Discipline[] = ['snooker', 'pool'];
 
 const MAX_RACE_TO = 11;
 const POOL_DEFAULT_RACE_TO = 5;
@@ -53,6 +51,16 @@ export const SnookrUiWelcome = defineComponent({
 
         onBeforeUnmount(() => window.clearTimeout(hoverTimer));
 
+        // the default names follow the language, the names given by the players stay
+        watch(getLocale, (current, previous) => {
+            const [before, after] = [texts(previous).ui.defaultPlayerNames, texts(current).ui.defaultPlayerNames];
+            ([0, 1] as const).forEach(index => {
+                if (names[index] === before[index]) {
+                    names[index] = after[index];
+                }
+            });
+        });
+
         const hover = (gameId: string | null): void => {
             window.clearTimeout(hoverTimer);
             if (gameId === null) {
@@ -76,9 +84,10 @@ export const SnookrUiWelcome = defineComponent({
                 return;
             }
             starting.value = true;
+            const defaultNames = texts().ui.defaultPlayerNames;
             const playerNames: [string, string] = [
-                names[0].trim() || DEFAULT_PLAYER_NAMES[0],
-                names[1].trim() || DEFAULT_PLAYER_NAMES[1],
+                names[0].trim() || defaultNames[0],
+                names[1].trim() || defaultNames[1],
             ];
             props.onStart(discipline.value, gameId, playerNames, raceTo[discipline.value], normalizeReds(gameId, reds.value), tableOf(gameId), normalizeRules(gameId, rules.value), clockOf(gameId)).finally(() => starting.value = false);
         };
@@ -90,7 +99,7 @@ export const SnookrUiWelcome = defineComponent({
                     value={names[index]}
                     maxlength={PLAYER_NAME_MAX_LENGTH}
                     spellcheck={false}
-                    aria-label="Imię gracza"
+                    aria-label={texts().ui.playerName}
                     onInput={(event: Event) => names[index] = (event.target as HTMLInputElement).value}
                     onKeydown={(event: KeyboardEvent) => event.key === 'Enter' && start()}
                 />
@@ -99,7 +108,8 @@ export const SnookrUiWelcome = defineComponent({
         );
 
         return () => {
-            const games = GAMES[discipline.value];
+            const { ui } = texts();
+            const games = gameList(discipline.value);
             const available = AVAILABLE[discipline.value];
             const previewId = hovered.value ?? selected[discipline.value] ?? games[0].id;
             const preview = games.find(game => game.id === previewId) ?? games[0];
@@ -110,7 +120,7 @@ export const SnookrUiWelcome = defineComponent({
                     <div class="snookr-ui-welcome__head">
                         <SnookrUiBar class="snookr-ui-welcome__logo">
                             <span class="snookr-ui-welcome__logo-gold snookr-ui-gold">Snookr</span>
-                            <span class="snookr-ui-welcome__logo-text">Snooker · Bilard</span>
+                            <span class="snookr-ui-welcome__logo-text">{ui.tagline}</span>
                         </SnookrUiBar>
                         <div class="snookr-ui-welcome__match">
                             <SnookrUiBar class="snookr-ui-welcome__players">
@@ -124,11 +134,18 @@ export const SnookrUiWelcome = defineComponent({
                                 onSelect={value => raceTo[discipline.value] = value}
                             />
                         </div>
+                        <SnookrUiTabs
+                            class="snookr-ui-welcome__language"
+                            aria-label={ui.language}
+                            tabs={LOCALES.map(locale => ({ value: locale, label: locale }))}
+                            value={getLocale()}
+                            onSelect={value => setLocale(value as Locale)}
+                        />
                     </div>
                     <aside class="snookr-ui-welcome__side">
                         <SnookrUiTabs
                             class="snookr-ui-welcome__tabs"
-                            tabs={DISCIPLINE_TABS}
+                            tabs={DISCIPLINES.map(value => ({ value, label: ui.disciplines[value] }))}
                             value={discipline.value}
                             onSelect={value => {
                                 hover(null);
@@ -150,7 +167,7 @@ export const SnookrUiWelcome = defineComponent({
                         {selectedGame && hasRedsOption(selectedGame) && (
                             <SnookrUiTabs
                                 class="snookr-ui-welcome__reds"
-                                tabs={RED_COUNTS.map(count => ({ value: String(count), label: `${count} czerw.` }))}
+                                tabs={RED_COUNTS.map(count => ({ value: String(count), label: ui.reds(count) }))}
                                 value={String(reds.value)}
                                 onSelect={value => reds.value = Number(value)}
                             />
@@ -185,7 +202,7 @@ export const SnookrUiWelcome = defineComponent({
                             />
                         )}
                         <SnookrUiGoldButton class="snookr-ui-welcome__play" disabled={!canStart()} onClick={start}>
-                            Graj
+                            {ui.play}
                         </SnookrUiGoldButton>
                     </aside>
                     <main class="snookr-ui-welcome__preview">
@@ -193,7 +210,7 @@ export const SnookrUiWelcome = defineComponent({
                         <div class="snookr-ui-welcome__preview-text">
                             <div class="snookr-ui-welcome__preview-name">
                                 <span>{preview.name}</span>
-                                {(!available || preview.soon) && <span class="snookr-ui-soon">Wkrótce</span>}
+                                {(!available || preview.soon) && <span class="snookr-ui-soon">{ui.soon}</span>}
                             </div>
                             <div class="snookr-ui-welcome__preview-description">{preview.description}</div>
                         </div>

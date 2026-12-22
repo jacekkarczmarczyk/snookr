@@ -1,0 +1,148 @@
+import type { PoolBallSkin } from '../classes/snookrBallPainter';
+import type { PoolTableSize } from '../classes/snookrPoolTable';
+import type { BallColor, BoardNote, ChoiceOption, CueBallZone, PoolGroup } from '../rules';
+import type { Discipline } from '../vue/snookrGames';
+
+/**
+ * The texts of one language: the interface of the game and the words of the rules (rulesTexts.ts puts them
+ * together into the messages).
+ */
+export interface Texts {
+    ui: UiTexts;
+    rules: RulesWords;
+}
+
+export interface UiTexts {
+    /** Label of the language switch */
+    language: string;
+    disciplines: Record<Discipline, string>;
+    /** Under the logo */
+    tagline: string;
+    playerName: string;
+    defaultPlayerNames: readonly [string, string];
+    /** The games by id (snookrGames.ts) */
+    games: Record<string, { name: string; description: string }>;
+    reds(count: number): string;
+    /** The snooker tables (snookrTableSize.ts) */
+    tables: Record<string, string>;
+    poolTables: Record<PoolTableSize, string>;
+    /** The variants of the rules of the pool games, by "game.variant" (snookrPoolGames.ts) */
+    variants: Record<string, string>;
+    noClock: string;
+    clock(seconds: number): string;
+    raceTo: string;
+    play: string;
+    soon: string;
+
+    /** The break of the player at the table */
+    breakScore: string;
+    shotTime: string;
+    extension: string;
+    pushOut: string;
+    safety: string;
+    pocketChosen: string;
+    choosePocket: string;
+    choosePocketHint: string;
+    called(ball: string): string;
+    calledRails(count: number): string;
+    calledPocket: string;
+    callShot: string;
+    nominateBall: string;
+    callHintRails: string;
+    callHintPocket: string;
+    callHintBall: string;
+    mute: string;
+    unmute: string;
+    concedeFrame: string;
+    menu: string;
+    wins(player: string): string;
+
+    undoTitle: string;
+    undoDescription: string;
+    undo: string;
+    playOn: string;
+    leaveTitle: string;
+    leaveDescription: string;
+    backToMenu: string;
+    concedeTitle(player: string): string;
+    concedeDescription(opponent: string): string;
+    continue: string;
+}
+
+export type TurnHow = Extract<ChoiceOption, { kind: 'turn' }>['how'];
+
+/**
+ * The words and the phrases of the messages of the rules; the names of the players and of the balls come in
+ * already worded.
+ */
+export interface RulesWords {
+    balls: Record<'white' | BallColor, string>;
+    anyColor: string;
+    freeBall(ball: string): string;
+    zones: Record<CueBallZone, string>;
+    groups: Record<PoolBallSkin, Record<PoolGroup, string>>;
+
+    fouls: {
+        /** The foul when nothing else is known */
+        foul: string;
+        noBallHit: string;
+        wrongBallFirst(hit: string, ballOn: string | null): string;
+        cueBallPotted: string;
+        cueBallPottedOnBreak: string;
+        pushedTouching(ball: string): string;
+        freeBallSnookered(ball: string): string;
+        nominatedSnookered(ball: string): string;
+        wrongPot(balls: string): string;
+        opponentBallPotted: string;
+        noRailAfterContact: string;
+        noCushion: string;
+        breakRails(reached: number, required: number): string;
+        time: string;
+    };
+
+    turns: Record<TurnHow, string>;
+    /** More than one visit */
+    visits(count: number): string;
+    eightSpotted: string;
+    rerack(breaker: string): string;
+    restore(player: string): string;
+    /** The button of the dialog with one choice */
+    play: string;
+
+    messages: {
+        foul(what: string): string;
+        decides(player: string): string;
+        chooses(player: string): string;
+        penalty(player: string, points: number): string;
+        missWarning(player: string): string;
+        timeUp: string;
+        frameWonBy(player: string): string;
+        tieAfterLastBlack: string;
+        blueDecider: string;
+        blueDeciderRules: string;
+        drawStarts(player: string): string;
+        deciderAttempt(player: string, potted: boolean): string;
+        nextAttempt(player: string): string;
+        respottedBlackTitle(score: number): string;
+        respottedBlack(starter: string): string;
+        thirdFoulInRow(player: string, points: number): string;
+        twoFoulsInRow(player: string): string;
+        illegalBreak: string;
+        railsShortfall(reached: number, required: number): string;
+        pointsShortfall(reached: number, required: number): string;
+        breakFoul: string;
+        breakFoulRerack(reached: number, required: number, breaker: string): string;
+        straightBreakRule: string;
+        eightAndCueBallOnBreak: string;
+        eightOnBreak: string;
+        breaksAgain(breaker: string): string;
+        bothGroupsPotted: string;
+        chooseYourGroup: string;
+        pushOut: string;
+        uncalledPot: string;
+    };
+
+    /** The notes under the panels (the group is named after the balls) */
+    notes: Record<Exclude<BoardNote['kind'], 'group'>, string>;
+    pocketSides: Record<'left' | 'right', string>;
+}

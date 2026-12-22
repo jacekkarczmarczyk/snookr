@@ -1,8 +1,24 @@
-import { describe, expect, it } from 'vitest';
-import { getPoolVariant } from '../classes/snookrPoolGames';
-import { clockOptions, gameLocation, isPlayable, normalizeClock, normalizeRules, normalizeTable, rulesOptions, tableOptions } from './snookrGames';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { getPoolVariant, POOL_GAMES } from '../classes/snookrPoolGames';
+import { LOCALES, setLocale, texts } from '../texts/i18n';
+import { clockOptions, GAMES, gameLocation, isPlayable, normalizeClock, normalizeRules, normalizeTable, rulesOptions, tableOptions } from './snookrGames';
+
+beforeEach(() => setLocale('pl'));
 
 describe('games and their addresses', () => {
+    it('every game and every variant of the rules has its texts in every language', () => {
+        LOCALES.forEach(locale => {
+            const { games, variants } = texts(locale).ui;
+            [...GAMES.snooker, ...GAMES.pool].forEach(game => expect(games[game.id], `${locale}: ${game.id}`).toBeDefined());
+            Object.entries(POOL_GAMES).forEach(([game, gameVariants]) => gameVariants.forEach(variant => {
+                expect(variants[`${game}.${variant.id}`], `${locale}: ${game}.${variant.id}`).toBeDefined();
+            }));
+        });
+        setLocale('en');
+        expect(rulesOptions('bank').map(option => option.label)).toEqual(['9 balls · to 5', '15 balls · to 8']);
+        expect(tableOptions('regular').map(option => option.label)).toEqual(['12 ft', '9 ft', '9 ft, pool balls']);
+    });
+
     it('all the pool games are playable', () => {
         ['8ball', '9ball', '10ball', 'onepocket', 'bank', 'straight'].forEach(game => expect(isPlayable('pool', game)).toBe(true));
         expect(isPlayable('pool', 'snake')).toBe(false);

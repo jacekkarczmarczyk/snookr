@@ -13,12 +13,6 @@ export const POOL_TABLE_SIZES = ['9', '7', '7e'] as const;
 export type PoolTableSize = typeof POOL_TABLE_SIZES[number];
 export const DEFAULT_POOL_TABLE: PoolTableSize = '9';
 
-export const POOL_TABLE_LABELS: Record<PoolTableSize, string> = {
-    '9': '9 stóp',
-    '7': '7 stóp, amerykański',
-    '7e': '7 stóp, angielski',
-};
-
 const UNITS_PER_INCH = 25.4 / 26.25;
 const RAIL = 4;
 const CUSHION = 2;
