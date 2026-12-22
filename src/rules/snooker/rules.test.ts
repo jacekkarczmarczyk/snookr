@@ -222,6 +222,18 @@ describe('free ball', () => {
         expect(getBallsToRespot(freeBallOn('yellow'), shotData).first('yellow')).toBe(yellow);
     });
 
+    // WPBSA Section 3 Rule 3(h)(iii): the colours are on in ascending order - a foul on a free ball does not change the
+    // ball on
+    it('after a foul on a free ball in the clearance the same colour is on', () => {
+        const white = ball('white', 0, 0);
+        const blue = ball('blue', 0, 50);
+        const pink = ball('pink', 0, -50);
+        const black = ball('black', 30, -40);
+        const inOff = shot({ nominated: pink, firstTouched: pink, potted: [white] });
+        expect(getPoints(freeBallOn('blue'), inOff)).toBe(-5);
+        expect(nextTurn(turn(0, freeBallOn('blue')), inOff, ballSet(blue, pink, black))).toEqual(turn(1, colorOn('blue')));
+    });
+
     // WPBSA Section 3 Rule 12(b)(i) and Rule 11(b)(iv): the nominated free ball must be hit first (or a ball on)
     it('hitting another ball than the nominated free ball is a foul', () => {
         const blue = ball('blue', 10, 0);

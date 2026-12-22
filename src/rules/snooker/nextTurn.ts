@@ -84,7 +84,8 @@ export function nextTurn(turn: Turn, shotData: Shot, ballsLeft: BallSet): Turn |
             if (points >= 0) {
                 return { player: scorer, ballOn: { kind: 'color', color } };
             }
-            return color === 'black' ? null : afterFoul(player, ballsAfter, 'yellow');
+            // a foul: the same colour is on
+            return color === 'black' ? null : afterFoul(player, ballsAfter, color);
         }
     }
 }
