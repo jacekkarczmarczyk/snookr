@@ -76,6 +76,7 @@ export const en: Texts = {
 
         frameWon: (player, frame) => `Frame ${frame} to ${player}`,
         breaksNext: player => `${player} breaks the next frame`,
+        playAgain: 'Rematch',
         stats: {
             title: 'Match statistics',
             points: 'Points',

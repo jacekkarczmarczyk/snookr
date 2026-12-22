@@ -820,6 +820,18 @@ html, body {
     letter-spacing: .25em;
 }
 
+/* Play again and the menu side by side (SNKR-97) */
+.snookr-ui-match-over__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 16px;
+
+    & .snookr-ui-match-over__menu {
+        padding-inline: 32px;
+    }
+}
+
 /* The end of a frame (SNKR-90): the frames, the statistics of the frame, who breaks next */
 
 .snookr-ui-frame-over {

@@ -47,6 +47,11 @@ export const SnookrUiGameView = defineComponent({
         const router = useRouter();
         const toMenu = (): void => void router.push({ name: 'welcome' });
         const menu = (): void => void props.onConfirmLeave().then(leave => leave && toMenu());
+        /** The same match once more: the names, the frames and the address stay (SNKR-97) */
+        const playAgain = (): void => {
+            const { players, raceTo } = props.gameState;
+            void props.onStart(props.game, [players[0].name, players[1].name], raceTo, props.reds, props.table, props.rules, props.clock, props.seats);
+        };
 
         /** The name of Claude when the question is Claude's to answer (the buttons wait for it), otherwise null */
         const claudeDecider = (): string | null => {
@@ -75,7 +80,7 @@ export const SnookrUiGameView = defineComponent({
             import.meta.env.DEV && <SnookrUiClaudePanel gameState={props.gameState} />,
             props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} waitingFor={claudeDecider()} onSelect={props.onChoose} />,
             props.gameState.frameOver && <SnookrUiFrameOver gameState={props.gameState} frameOver={props.gameState.frameOver} onContinue={props.onContinueMatch} />,
-            props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={toMenu} />,
+            props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={toMenu} onPlayAgain={playAgain} />,
         ];
     },
 });

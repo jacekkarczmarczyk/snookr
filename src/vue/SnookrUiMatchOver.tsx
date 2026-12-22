@@ -8,13 +8,15 @@ import { SnookrUiStats } from './SnookrUiStats';
 
 /**
  * Result of the match over the table: the winner, the frames won and the statistics of the match (SNKR-91), with
- * the way back to the menu.
+ * a new match of the same kind and the way back to the menu.
  */
 export const SnookrUiMatchOver = defineComponent({
     name: 'SnookrUiMatchOver',
     props: {
         gameState: { type: Object as PropType<GameState>, required: true },
         onMenu: { type: Function as PropType<() => void>, required: true },
+        /** A new match with the same game, rules, table, frames, clock and players (SNKR-97) */
+        onPlayAgain: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
         return () => {
@@ -37,7 +39,10 @@ export const SnookrUiMatchOver = defineComponent({
                             <div class="snookr-ui-match-over__stats-title">{texts().ui.stats.title}</div>,
                             <SnookrUiStats stats={matchStats.players} byPoints={matchStats.byPoints} duration={matchStats.duration} />,
                         ]}
-                        <SnookrUiGoldButton class="snookr-ui-match-over__menu" onClick={() => props.onMenu()}>{texts().ui.menu}</SnookrUiGoldButton>
+                        <div class="snookr-ui-match-over__actions">
+                            <SnookrUiGoldButton class="snookr-ui-match-over__menu" onClick={() => props.onPlayAgain()}>{texts().ui.playAgain}</SnookrUiGoldButton>
+                            <SnookrUiGoldButton class="snookr-ui-match-over__menu" onClick={() => props.onMenu()}>{texts().ui.menu}</SnookrUiGoldButton>
+                        </div>
                     </SnookrUiBar>
                 </div>
             );

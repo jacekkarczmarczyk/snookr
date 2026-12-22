@@ -76,6 +76,7 @@ export const pl: Texts = {
 
         frameWon: (player, frame) => `Frejm ${frame} dla: ${player}`,
         breaksNext: player => `Następnego frejma rozbija ${player}`,
+        playAgain: 'Rewanż',
         stats: {
             title: 'Statystyki meczu',
             points: 'Punkty',

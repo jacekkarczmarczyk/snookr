@@ -73,6 +73,8 @@ export interface UiTexts {
     /** The end of a frame (SNKR-90): the title, who breaks the next one */
     frameWon(player: string, frame: number): string;
     breaksNext(player: string): string;
+    /** The same match once more, on the result of the match (SNKR-97) */
+    playAgain: string;
     /** The statistics of a frame and of the match (SNKR-91) */
     stats: {
         title: string;
