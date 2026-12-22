@@ -49,13 +49,22 @@ describe('options after a foul', () => {
         expect(options.map(option => option.settingCueBall)).toEqual([true, true, false]);
     });
 
-    // WPBSA Section 3 Rule 12: free ball after a foul; Rule 12(f) voids it when the offender is asked to play again - here the offender keeps it
-    it('a free ball goes with the other player, the offender plays the same ball on', () => {
+    // WPBSA Section 3 Rule 12(f): the free ball option becomes void when the offender is asked to play again
+    it('a free ball goes with the other player only, the offender plays the ball on', () => {
         const freeBall = new SnookrRuleFreeBall(1, 'pink');
         const options = getFoulOptions(new SnookrRuleExpectingColor(0, 'pink'), shot(), freeBall, false, 0);
         expect(options[0].rule).toBe(freeBall);
-        expect(options[1].rule.toString()).toBe('SnookrRuleFreeBall: pink');
+        expect(options[1].rule.toString()).toBe('SnookrRuleExpectingColor: pink');
         expect(options[1].rule.getPlayer()).toBe(0);
+
+        const freeBallOnRed = getFoulOptions(rule, shot(), new SnookrRuleFreeBall(1, 'red'), false, 0)[1].rule;
+        expect(freeBallOnRed).toBeInstanceOf(SnookrRuleExpectingRed);
+        expect(freeBallOnRed.getPlayer()).toBe(0);
+    });
+
+    // WPBSA Section 3 Rule 14(a)(i): no FOUL AND A MISS when a player required penalty points before or after the stroke
+    it('no miss when a player needs penalty points', () => {
+        expect(getFoulOptions(rule, shot(), nextRule, false, 0, true).map(option => option.kind)).toEqual(['incoming', 'offenderAgain']);
     });
 
     // WPBSA Section 2 Rule 21(a) and Section 3 Rule 8(b)

@@ -1,4 +1,7 @@
 import type { SnookrRule } from './SnookrRule';
+import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
+import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
+import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
 import type { SnookrShotData } from './SnookrShotData';
 
 /** After this many misses in a row the balls are no longer put back */
@@ -21,20 +24,33 @@ export interface FoulOption {
 }
 
 /**
+ * The ball on of the rule without the free ball: the free ball is only for the player who was fouled (WPBSA
+ * Section 3 Rule 12(f)).
+ */
+function withoutFreeBall(rule: SnookrRule): SnookrRule {
+    if (!(rule instanceof SnookrRuleFreeBall)) {
+        return rule;
+    }
+    const color = rule.getExpectedColor();
+    return color === 'red' ? new SnookrRuleExpectingRed(rule.getPlayer()) : new SnookrRuleExpectingColor(rule.getPlayer(), color);
+}
+
+/**
  * What the other player may choose after a foul.
  *
  * @param rule the rule of the shot with the foul
  * @param nextRule the rule of the next shot played from the position left (by the other player)
  * @param settingCueBall whether the cue ball went in (ball in hand from the position left)
  * @param missCount misses in a row after which the balls were already put back
+ * @param penaltyPointsRequired a player needed penalty points (snookers) before or after the shot: no miss
  */
-export function getFoulOptions(rule: SnookrRule, shotData: SnookrShotData, nextRule: SnookrRule, settingCueBall: boolean, missCount: number): FoulOption[] {
+export function getFoulOptions(rule: SnookrRule, shotData: SnookrShotData, nextRule: SnookrRule, settingCueBall: boolean, missCount: number, penaltyPointsRequired = false): FoulOption[] {
     const options: FoulOption[] = [
         { kind: 'incoming', rule: nextRule, settingCueBall },
-        { kind: 'offenderAgain', rule: nextRule.forPlayer(rule.getPlayer()), settingCueBall },
+        { kind: 'offenderAgain', rule: withoutFreeBall(nextRule).forPlayer(rule.getPlayer()), settingCueBall },
     ];
 
-    if (!rule.isBallOnHitFirst(shotData) && missCount < MAX_MISSES) {
+    if (!rule.isBallOnHitFirst(shotData) && missCount < MAX_MISSES && !penaltyPointsRequired) {
         options.push({ kind: 'restore', rule, settingCueBall: false });
     }
 

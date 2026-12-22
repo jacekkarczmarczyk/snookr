@@ -130,6 +130,23 @@ describe('snooker ruleset: after a foul', () => {
         expect(outcome.choices.some(choice => choice.restoreBalls)).toBe(false);
     });
 
+    // WPBSA Section 3 Rule 14(a)(i): no miss when a player required penalty points before or as a result of the stroke
+    it('no miss when a player needs snookers before or after the foul', () => {
+        const white = ball('white', 0, 0);
+        const pink = ball('pink', 30, 0);
+        const black = ball('black', -30, 0);
+        const balls = ballSet(white, pink, black);
+        const pinkOn = state(new SnookrRuleExpectingColor(0, 'pink'));
+        const missed = () => shot({ firstTouched: black });
+
+        // 13 left: the player at the table is 20 behind before the shot
+        expect(ruleset.evaluate(pinkOn, missed(), context(balls, [40, 60])).choices.some(choice => choice.restoreBalls)).toBe(false);
+        // 7 points for the opponent leave the player 14 behind with 13 left
+        expect(ruleset.evaluate(pinkOn, missed(), context(balls, [50, 57])).choices.some(choice => choice.restoreBalls)).toBe(false);
+        // level before and close after: the miss can be called
+        expect(ruleset.evaluate(pinkOn, missed(), context(balls, [50, 50])).choices.some(choice => choice.restoreBalls)).toBe(true);
+    });
+
     it('the cue ball in hand is named in the options', () => {
         const t = openTable();
         const outcome = ruleset.evaluate(state(new SnookrRuleExpectingRed(0)), shot({ firstTouched: t.red, potted: [t.white] }), context(t.balls));

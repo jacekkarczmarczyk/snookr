@@ -1,5 +1,5 @@
 import type { BallColor, SnookrBall } from './SnookrBall';
-import type { SnookrBallSet } from './SnookrBallSet';
+import { SnookrBallSet } from './SnookrBallSet';
 import { SnookrRule } from './SnookrRule';
 import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
 import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
@@ -21,6 +21,13 @@ export interface SnookerState extends FrameState {
 
 function snookerState(rule: SnookrRule, missCount = 0): SnookerState {
     return { player: rule.getPlayer(), rule, missCount };
+}
+
+/**
+ * A player cannot draw level with the points left on the table (needs snookers).
+ */
+function needsSnookers([score0, score1]: [number, number], pointsRemaining: number): boolean {
+    return getSnookersRequired(score0, score1, pointsRemaining) > 0 || getSnookersRequired(score1, score0, pointsRemaining) > 0;
 }
 
 /**
@@ -72,20 +79,24 @@ export class SnookrSnookerRuleset implements SnookrRuleset<SnookerState> {
             return { ...outcome, choices: [{ label: '', state: snookerState(nextRule), cueBallInHand }] };
         }
 
-        return { ...outcome, ...this.afterFoul(state, shotData, -shotPoints, nextRule, cueBallInHand, context) };
+        const ballsBefore = new SnookrBallSet().add(ballsUnpotted).add(shotData.getBallsPotted().not('white'));
+        const ballsAfter = new SnookrBallSet().add(ballsUnpotted).add(ballsToRespot.not('white'));
+        const penaltyPointsRequired = needsSnookers(context.scores, getPointsRemaining(rule, ballsBefore))
+            || needsSnookers([context.scores[0] + points[0], context.scores[1] + points[1]], getPointsRemaining(nextRule, ballsAfter));
+        return { ...outcome, ...this.afterFoul(state, shotData, -shotPoints, nextRule, cueBallInHand, penaltyPointsRequired, context) };
     }
 
     /**
      * After a foul the other player decides: play from the position, let the offender play again from it, or - after
-     * a miss (the ball on not hit first), at most MAX_MISSES times in a row - put the balls back and let the offender
-     * play again.
+     * a miss (the ball on not hit first), at most MAX_MISSES times in a row, and not when a player needs penalty
+     * points - put the balls back and let the offender play again.
      */
-    private afterFoul(state: SnookerState, shotData: SnookrShotData, foulPoints: number, nextRule: SnookrRule, cueBallInHand: boolean, context: RulesContext): Pick<ShotOutcome<SnookerState>, 'choices' | 'question'> {
+    private afterFoul(state: SnookerState, shotData: SnookrShotData, foulPoints: number, nextRule: SnookrRule, cueBallInHand: boolean, penaltyPointsRequired: boolean, context: RulesContext): Pick<ShotOutcome<SnookerState>, 'choices' | 'question'> {
         const { rule, missCount } = state;
         const offender = rule.getPlayer();
         const [offenderName, incomingName] = [context.names[offender], context.names[1 - offender]];
         const ballInHand = cueBallInHand ? ', bila w ręku' : '';
-        const choices = getFoulOptions(rule, shotData, nextRule, cueBallInHand, missCount).map((option): ShotChoice<SnookerState> => {
+        const choices = getFoulOptions(rule, shotData, nextRule, cueBallInHand, missCount, penaltyPointsRequired).map((option): ShotChoice<SnookerState> => {
             switch (option.kind) {
                 case 'incoming':
                     return { label: `${incomingName} gra: ${describeBallOn(option.rule)}${ballInHand}`, state: snookerState(option.rule), cueBallInHand: option.settingCueBall };
