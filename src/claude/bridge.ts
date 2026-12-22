@@ -63,7 +63,11 @@ async function run(api: SnookrPlayerApi, { cmd, args, player }: BridgeCommand): 
             return api.say(data, player);
         case 'messages':
             return { ok: true, messages: api.getMessages() };
+        case 'records':
+            return api.records();
+        case 'record':
+            return api.record(String((args as { id?: string } | undefined)?.id ?? ''));
         default:
-            return { ok: false, error: `unknown command ${cmd}: getState, placeCueBall, call, callSafety, callPushOut, aim, shoot, simulate, choose, extendShotClock, concede, say, messages` };
+            return { ok: false, error: `unknown command ${cmd}: getState, placeCueBall, call, callSafety, callPushOut, aim, shoot, simulate, choose, extendShotClock, concede, say, messages, records, record` };
     }
 }

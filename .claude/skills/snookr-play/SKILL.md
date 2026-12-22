@@ -164,7 +164,19 @@ graj z geometrii (niżej).
   trójkąta (w bilardzie rotacyjnym jedynka), siła 90–100 %, bez bocznego spinu, lekki dolny, żeby biała nie poszła za
   bilami.
 
-## 8. Komentarz
+## 8. Zapis gry
+
+Gra (serwer deweloperski) sama zapisuje każdą partię w przeglądarce, ostatnie 20: przed każdym uderzeniem stan
+stołu i reguł, co gracze powiedzieli (`say plan` / `debug` / `comment`), uderzenie (u Clauda także co chciał
+zagrać — `asked` — i co wyszło po błędzie ręki — `executed`) i wynik. Po partii albo na prośbę użytkownika:
+
+- `node scripts/claude.mjs records` — lista zapisów (`id`, gra, gracze, liczba uderzeń);
+- `node scripts/claude.mjs record ID --out .claude/local/games/ID.json` — cały zapis do pliku.
+
+Podaj użytkownikowi ścieżkę pliku: na jego podstawie zgłasza uwagi do gry i do tego skilla. Dlatego w `say plan`
+i `say debug` pisz krótko, **dlaczego** wybierasz to uderzenie — to zostaje w zapisie.
+
+## 9. Komentarz
 
 `say comment "…"` — komentarz sportowy na panelu, gdy użytkownik o niego poprosi (krótko, po ważnym uderzeniu).
 `say debug "…"` — liczby i uzasadnienia do logu. Wygląd panelu (bez / gra / TV) wybiera użytkownik w panelu.

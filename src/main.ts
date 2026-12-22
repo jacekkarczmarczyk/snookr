@@ -1,4 +1,5 @@
 import { createApp } from 'vue';
+import { GameRecorder } from './classes/gameRecord';
 import { SnookrController } from './classes/SnookrController';
 import { connectBridge } from './claude/bridge';
 import { CLAUDE_API } from './claude/claudeView';
@@ -11,7 +12,8 @@ const controller = new SnookrController();
 
 if (import.meta.env.DEV) {
     // the game for a player outside of the page (Claude), from the console or through the dev server
-    window.snookr = new SnookrPlayerApi(controller);
+    // the games are recorded for the tests (SNKR-61): what happened, shot by shot, kept in localStorage
+    window.snookr = new SnookrPlayerApi(controller, new GameRecorder(controller, localStorage));
     connectBridge(window.snookr);
 }
 

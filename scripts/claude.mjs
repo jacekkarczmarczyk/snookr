@@ -13,6 +13,9 @@
 //   node scripts/claude.mjs say debug|plan|comment "text" [--plan '[{"ball":3,"pocket":1,"cueBallAt":{"x":50,"y":60}}]']
 //                           [--path '[{"x":..,"y":..}, ...]'] [--ttl ms]   what Claude says (plain text)
 //   node scripts/claude.mjs messages                               the log, the plans and the comments now
+//   node scripts/claude.mjs records                                the recorded games (the last 20, in the browser)
+//   node scripts/claude.mjs record ID [--out file.json]            a game shot by shot: the game before, what was
+//                                                                  said, the shot, the result
 //   node scripts/claude.mjs choose 1                               answers the open question
 //   node scripts/claude.mjs cmd <name> '<json args>'               any command of the API
 //   node scripts/claude.mjs events [--since N] [--wait S]          the events after N
@@ -203,6 +206,31 @@ switch (command) {
     case 'messages':
         await cmd('messages');
         break;
+    case 'records':
+        await cmd('records');
+        break;
+    case 'record': {
+        if (!rest[0]) {
+            fail('record needs the id of the record (see records)');
+        }
+        if (options.out) {
+            // the record into a file, readable (it is long): only a line about it on the output
+            const response = await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'record', args: { id: rest[0] }, player }) });
+            const body = await response.json();
+            if (!body.ok) {
+                console.log(JSON.stringify(body));
+                process.exit(1);
+            }
+            const { mkdir, writeFile } = await import('node:fs/promises');
+            const { dirname } = await import('node:path');
+            await mkdir(dirname(options.out), { recursive: true });
+            await writeFile(options.out, `${JSON.stringify(body.record, null, 1)}\n`);
+            console.log(JSON.stringify({ ok: true, out: options.out, shots: body.record.entries.filter(entry => entry.shot).length }));
+        } else {
+            await cmd('record', { id: rest[0] });
+        }
+        break;
+    }
     case 'place':
         await cmd('placeCueBall', point(rest[0], 'the place'));
         break;

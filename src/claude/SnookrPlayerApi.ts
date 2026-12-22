@@ -14,6 +14,7 @@ import { claudeView, PLAN_STYLES } from './claudeView';
 import type { ClaudeMessagesState } from './ClaudeMessages';
 import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, rehearsals, seededRandom } from './levels';
 import type { ClaudeLevel, ClaudeLevelId } from './levels';
+import type { GameRecord, GameRecorder, RecordInfo } from '../classes/gameRecord';
 import { simulateShot } from './simulateShot';
 import type { SimulatedShot, SimulationResult } from './simulateShot';
 import type {
@@ -110,7 +111,10 @@ export class SnookrPlayerApi {
     private readonly messages = new ClaudeMessages();
     private planTimer: ReturnType<typeof setTimeout> | undefined;
 
-    constructor(private readonly host: PlayerApiHost) {
+    /**
+     * @param recorder records the games (SNKR-61): told what the players say and shoot
+     */
+    constructor(private readonly host: PlayerApiHost, private readonly recorder: GameRecorder | null = null) {
         host.onShotCompleted((shot, outcome, player) => {
             this.emit(this.shotCompletedEvent(shot, outcome, player, this.executed));
             this.executed = null;
@@ -366,6 +370,7 @@ export class SnookrPlayerApi {
         this.emit({ type: 'shotStarted', player: shooter });
         this.host.showAim(null);
         this.executed = executed;
+        this.recorder?.apiShotFired({ asked, executed });
         this.host.shotFired({ speed });
         return { ok: true, executed };
     }
@@ -541,7 +546,19 @@ export class SnookrPlayerApi {
         this.messages.expire(now);
         const message = this.messages.add(checked, speaker, now);
         this.emit({ type: 'said', message });
+        this.recorder?.said({ player: speaker, kind: message.kind, text: message.text, ...(message.plan ? { plan: message.plan } : {}) });
         return { ok: true, message };
+    }
+
+    /** The recorded games, the newest last (SNKR-61; a tool for the tests, not for playing) */
+    records(): ApiResult<{ records: RecordInfo[] }> {
+        return this.recorder ? { ok: true, records: this.recorder.list() } : fail('the games are not recorded here');
+    }
+
+    /** The record of a game: before every shot the game, what the players said, the shot and its result */
+    record(id: string): ApiResult<{ record: GameRecord }> {
+        const record = this.recorder?.load(String(id)) ?? null;
+        return record ? { ok: true, record } : fail(`no record ${String(id)}: see records`);
     }
 
     /**

@@ -17,6 +17,7 @@ import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks, PlanOnTable } from './SnookrRenderer';
 import { HUMAN, isClaudeSeat } from './seats';
 import type { Seat } from './seats';
+import type { FiredShot, GameSnapshot, ShotResult } from './gameRecord';
 import { ShotRecorder, getPushedBall, getTouchingBalls, messageDecider } from '../rules';
 import type { Shot } from '../rules';
 import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotJudgment, ShotOutcome } from '../rules';
@@ -131,6 +132,13 @@ export class SnookrController {
     private readonly frameCompletedListeners: ((winner: number) => void)[] = [];
     /** The plan of a player outside of the page (Claude), see showPlan */
     private plan: PlanOnTable | null = null;
+    /** Told about the game for the record (SNKR-61), see GameRecorder */
+    private readonly positionListeners: ((snapshot: GameSnapshot) => void)[] = [];
+    private readonly shotFiredListeners: ((shot: FiredShot) => void)[] = [];
+    private readonly shotResultListeners: ((result: ShotResult) => void)[] = [];
+    private readonly matchStartedListeners: (() => void)[] = [];
+    /** The match is being set up: the game in the state is not the new one yet */
+    private startingMatch = false;
 
     constructor() {
         this.gameId = SnookrController.gameId = SnookrController.gameId + 1;
@@ -177,18 +185,85 @@ export class SnookrController {
     }
 
     async startMatch(gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules = '', clock = false, seats: [Seat, Seat] = [HUMAN, HUMAN]): Promise<void> {
+        this.matchStartedListeners.forEach(listener => listener());
+        this.startingMatch = true;
         this.gameState.players[0].name = playerNames[0];
         this.gameState.players[1].name = playerNames[1];
         this.gameState.seats = [seats[0], seats[1]];
         this.gameState.raceTo = raceTo;
         // the clock of the variant, before the first frame starts
         this.matchClock = clock ? getPoolVariant(gameName, rules)?.shotClock ?? null : null;
-        await this.resetTable(gameName, hasRedsOption(gameName) ? reds : undefined, hasTableOption(gameName) ? table : undefined, rules);
+        try {
+            await this.resetTable(gameName, hasRedsOption(gameName) ? reds : undefined, hasTableOption(gameName) ? table : undefined, rules);
+        } finally {
+            this.startingMatch = false;
+        }
         this.gameState.reds = reds;
         this.gameState.table = table;
         this.gameState.rules = rules;
         this.gameState.clock = clock;
         this.gameState.game = gameName;
+        // the first position is known only now (the game, the reds and the table are set)
+        this.tellPosition();
+    }
+
+    onPosition(listener: (snapshot: GameSnapshot) => void): void {
+        this.positionListeners.push(listener);
+    }
+
+    onShotFired(listener: (shot: FiredShot) => void): void {
+        this.shotFiredListeners.push(listener);
+    }
+
+    onShotResult(listener: (result: ShotResult) => void): void {
+        this.shotResultListeners.push(listener);
+    }
+
+    onMatchStarted(listener: () => void): void {
+        this.matchStartedListeners.push(listener);
+    }
+
+    /**
+     * The game as it is now, for the record (SNKR-61); null without a game or while the balls roll.
+     */
+    snapshot(): GameSnapshot | null {
+        const state = this.stateManager?.getState();
+        if (!this.snookr || !state || this.gameState.game === null || this.gameState.currentGameState.playing) {
+            return null;
+        }
+        const { players, seats } = this.gameState;
+        const [score0, score1] = this.stateManager.getScore();
+        const [break0, break1] = this.stateManager.getBreakScore();
+        const extended = this.gameState.shotClock?.extended ?? [false, false];
+        return {
+            version: 1,
+            game: this.gameState.game,
+            rules: this.gameState.rules,
+            table: this.gameState.table,
+            reds: this.gameState.reds,
+            raceTo: this.gameState.raceTo,
+            names: [players[0].name, players[1].name],
+            seats: [seats[0], seats[1]],
+            frames: [players[0].framesWon ?? 0, players[1].framesWon ?? 0],
+            breaker: this.breakingPlayer,
+            score: [score0, score1],
+            breakScore: [break0, break1],
+            state: JSON.parse(JSON.stringify(toRaw(state))) as FrameState,
+            inHand: this.gameState.currentGameState.settingCueBall,
+            balls: this.snookr.getBallSet().map(ball => ({ x: ball.getPosition().getX(), y: ball.getPosition().getY(), potted: ball.isPotted() })),
+            extended: [extended[0], extended[1]],
+            frameElapsed: this.frameElapsed,
+        };
+    }
+
+    private tellPosition(): void {
+        if (!this.positionListeners.length || this.startingMatch) {
+            return;
+        }
+        const snapshot = this.snapshot();
+        if (snapshot) {
+            this.positionListeners.forEach(listener => listener(snapshot));
+        }
     }
 
     /**
@@ -563,6 +638,12 @@ export class SnookrController {
         });
         this.resetShot();
         this.startShotClock(nextState);
+        this.tellPosition();
+    }
+
+    /** The id of the ball: its index in the ball set (as in the API of the players) */
+    private ballId(ball: SnookrBall): number {
+        return this.getGame().getBallSet().map(each => each).indexOf(ball);
     }
 
     /**
@@ -752,6 +833,18 @@ export class SnookrController {
         this.audioPlayer.playCueHitsBall(launch.shotPower / physics.getSetting('maxShotPower'));
 
         const cueBall = this.getGame().getCueBall();
+        if (this.shotFiredListeners.length) {
+            const call = this.gameState.call && toRaw(this.gameState.call);
+            const fired: FiredShot = {
+                player: this.stateManager.getPlayer(),
+                cueBall: { x: cueBall.getPosition().getX(), y: cueBall.getPosition().getY() },
+                speed: { x: speed.getX(), y: speed.getY() },
+                forward: this.gameState.spinPower.getForwardSpinPower(),
+                side: this.gameState.spinPower.getSideSpinPower(),
+                call: call ? { ...call, ball: call.ball ? this.ballId(toRaw(call.ball)) : undefined } : null,
+            };
+            this.shotFiredListeners.forEach(listener => listener(fired));
+        }
         const touchingBalls = getTouchingBalls(cueBall, this.getGame().getBallSet());
         const shotData = new ShotRecorder<SnookrBall>(touchingBalls, getPushedBall(cueBall, touchingBalls, launch.shot));
         // the raw call: the rules compare the called ball with the balls of the game
@@ -784,6 +877,17 @@ export class SnookrController {
         this.getGame().unpotBalls(outcome.ballsToRespot);
         this.stateManager.setResult(outcome.points);
         this.shotCompletedListeners.forEach(listener => listener(shotData, outcome, player));
+        if (this.shotResultListeners.length) {
+            const first = shotData.getFirstTouched();
+            const result: ShotResult = {
+                potted: shotData.getBallsPotted().map(ball => this.ballId(ball)),
+                firstTouched: first ? this.ballId(first) : null,
+                points: [outcome.points[0], outcome.points[1]],
+                message: outcome.message?.kind ?? null,
+                winner: outcome.winner,
+            };
+            this.shotResultListeners.forEach(listener => listener(result));
+        }
 
         if (outcome.winner !== null) {
             this.announceWinner(outcome);
@@ -892,6 +996,7 @@ export class SnookrController {
         });
         this.startShotClock(this.stateManager.getStateOrFail());
         this.repaint();
+        this.tellPosition();
     }
 
     /**
