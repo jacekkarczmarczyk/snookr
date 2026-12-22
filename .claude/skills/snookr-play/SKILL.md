@@ -91,7 +91,10 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
    - `--aim` to punkt, w który leci biała (zwykle bila-duch); `--power` to liczba 0–100 (% najmocniejszego uderzenia,
      **bez znaku %**);
    - `--spin forward,side`: górny + / dolny −, prawy + / lewy −, `forward² + side² ≤ 1`;
-   - `--show` — ile ms widać celowanie przed uderzeniem.
+   - `--show` — ile ms widać celowanie przed uderzeniem; potem kij sam piórkuje (ok. 2,5 s) i uderza;
+   - `--difficulty D` (0–1) — jak trudne wydaje ci się uderzenie: przed trudnym gra pokaże kilka prób ustawienia kija,
+     tym więcej, im niższy poziom (amator prawie zawsze, zawodowiec tylko przed trudnym). Orientacyjnie: proste z bliska
+     0,1–0,2; cięcie ok. 45° albo przez pół stołu 0,4–0,6; cienkie cięcie, kombinacja, od bandy 0,8–1.
    Wynik ma `executed`: uderzenie po błędzie twojego poziomu (kierunek, siła i spin). Porównaj je ze
    `shotCompleted`, żeby poprawić następne.
 
@@ -134,6 +137,10 @@ graj z geometrii (niżej).
 - **Siła:** delikatne wbicie z bliska 20–35 %, średnie 40–60 %, przez cały stół 60–80 %, rozbicie 100 %.
 - **Biała po zderzeniu:** bez spinu przy pełnej bili staje (stop), przy cięciu odchodzi ok. 90° od linii bili;
   górny spin pcha ją dalej za bilą, dolny cofa. Odbicie od bandy: kąt padania ≈ kąt odbicia.
+- **Najprostsze uderzenie, które wystarcza.** Graj jak człowiek: jeśli lekkie uderzenie bez rotacji zostawia
+  białą przyzwoicie pod następną bilę, wybierz je, nawet gdy mocne z rotacją i objazdem stołu dałoby pozycję odrobinę
+  lepszą. Pełna siła, mocny boczny spin, biała po kilku bandach i kombinacje tylko wtedy, gdy naprawdę trzeba albo na
+  ostatniej bili, żeby się popisać.
 - **Odstawna:** trafić legalnie bilę „na” i zostawić białą daleko od niej albo schowaną za inną bilą.
 - **Od bandy (wyjście ze snookera):** odbij cel lustrzanie względem linii, po której toczy się **środek** białej
   (banda z `table.cushions` przesunięta o promień białej do środka stołu), i celuj (`--aim`) w punkt na tej linii,
