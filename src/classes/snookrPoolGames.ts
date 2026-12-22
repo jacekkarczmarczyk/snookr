@@ -1,0 +1,43 @@
+import type { PoolBallSkin } from './snookrBallPainter';
+import { ENGLISH_EIGHT_BALL, SnookrEightBallRuleset, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './SnookrEightBallRuleset';
+import type { PoolEnvironment } from './snookrPool';
+import { EIGHT_BALL_RACK, ENGLISH_EIGHT_BALL_RACK } from './snookrPoolTable';
+import type { PoolTableSize, RackSpec } from './snookrPoolTable';
+import type { FrameState, SnookrRuleset } from './SnookrRuleset';
+
+/**
+ * A variant of the rules of a pool game: the rules, the rack, the look of the balls and the table it is usually
+ * played on (the players may choose another one).
+ */
+export interface PoolVariant {
+    id: string;
+    label: string;
+    rack: RackSpec;
+    skin: PoolBallSkin;
+    defaultTable: PoolTableSize;
+    createRuleset(env: PoolEnvironment): SnookrRuleset<FrameState>;
+}
+
+/**
+ * The playable pool games by id (snookrGames.ts lists them on the welcome screen), the first variant is the default.
+ */
+export const POOL_GAMES: Record<string, PoolVariant[]> = {
+    '8ball': [
+        { id: 'wpa', label: 'WPA', rack: EIGHT_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new SnookrEightBallRuleset(WPA_EIGHT_BALL, env) },
+        // WEPF 5: the 8 on the eight-ball spot
+        { id: 'wepf', label: 'International', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'numbered', defaultTable: '7e', createRuleset: env => new SnookrEightBallRuleset(WEPF_EIGHT_BALL, env) },
+        { id: 'english', label: 'English', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'redYellow', defaultTable: '7e', createRuleset: env => new SnookrEightBallRuleset(ENGLISH_EIGHT_BALL, env) },
+    ],
+};
+
+export function isPoolGame(game: string): boolean {
+    return game in POOL_GAMES;
+}
+
+/**
+ * The variant of the game; the default one for an unknown id.
+ */
+export function getPoolVariant(game: string, variant: string): PoolVariant | null {
+    const variants = POOL_GAMES[game];
+    return variants ? variants.find(each => each.id === variant) ?? variants[0] : null;
+}

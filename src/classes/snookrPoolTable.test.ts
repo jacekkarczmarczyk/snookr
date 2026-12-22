@@ -234,6 +234,16 @@ describe('cue ball in hand and spotting', () => {
         expect(game.getCueBall().getPosition()).toEqual(layout.headSpot);
     });
 
+    // WPA 1.6 / 8.1: after a scratch the cue ball is in hand (the pool rules leave it in the pocket)
+    it('a potted cue ball in hand comes back into the zone', () => {
+        const game = gameOn('9');
+        const layout = game.getTable().getPoolLayout()!;
+        game.getCueBall().setPotted();
+        game.setCueBallZone('anywhere');
+        expect(game.getCueBall().isPotted()).toBe(false);
+        expect(game.getCueBall().getPosition()).toEqual(layout.headSpot);
+    });
+
     // WPA 1.5: on the long string as close as possible to the foot spot, towards the foot rail
     it('spotted balls', () => {
         const game = gameOn('9');

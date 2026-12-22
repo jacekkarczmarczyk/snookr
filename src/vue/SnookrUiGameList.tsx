@@ -5,6 +5,8 @@ export interface SnookrUiGame {
     id: string;
     name: string;
     description: string;
+    /** Not implemented yet: shown as "coming soon" */
+    soon?: boolean;
 }
 
 /**
@@ -27,7 +29,7 @@ export const SnookrUiGameList = defineComponent({
             <div
                 class={['snookr-ui-game-list__row', {
                     'is-selected': props.selected === game.id,
-                    'is-disabled': !props.available,
+                    'is-disabled': !props.available || game.soon,
                 }]}
                 tabindex={0}
                 onMouseenter={() => props.onHover(game.id)}
@@ -44,7 +46,7 @@ export const SnookrUiGameList = defineComponent({
                     <div class="snookr-ui-game-list__row-name">{game.name}</div>
                     <div class="snookr-ui-game-list__row-description">{game.description}</div>
                 </div>
-                {!props.available && <span class="snookr-ui-soon">Wkrótce</span>}
+                {(!props.available || game.soon) && <span class="snookr-ui-soon">Wkrótce</span>}
             </div>
         );
 

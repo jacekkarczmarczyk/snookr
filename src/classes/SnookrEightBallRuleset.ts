@@ -63,7 +63,8 @@ export const WEPF_EIGHT_BALL: EightBallOptions = {
     inHandZone: 'anywhere',
     callShot: false,
     eightWithOtherBallLoses: false,
-    groupNames: { low: 'Czerwone', high: 'Żółte' },
+    // WEPF plays with reds and yellows; here the numbered set (red and yellow balls only in English pool)
+    groupNames: { low: 'Pełne', high: 'Połówki' },
 };
 
 /** Old EPA Rules (1991): English pool with two visits */

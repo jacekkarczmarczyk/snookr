@@ -3,7 +3,7 @@ import type { PropType } from 'vue';
 import { DEFAULT_PLAYER_NAMES } from '../classes/SnookrController';
 import type { GameState } from '../classes/SnookrController';
 import { SnookrUiBar } from './SnookrUiBar';
-import { AVAILABLE, GAMES, hasRedsOption, hasTableOption, normalizeReds, normalizeTable, RED_COUNTS, TABLE_LABELS, TABLE_SIZES } from './snookrGames';
+import { AVAILABLE, GAMES, hasRedsOption, hasTableOption, normalizeReds, normalizeRules, normalizeTable, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
 import type { Discipline } from './snookrGames';
 import { SnookrUiGameList } from './SnookrUiGameList';
 import { SnookrUiGoldButton } from './SnookrUiGoldButton';
@@ -11,7 +11,7 @@ import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
 import { SnookrUiTabs } from './SnookrUiTabs';
 import { SnookrUiWelcomePreview } from './SnookrUiWelcomePreview';
 
-export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string) => Promise<void>;
+export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string) => Promise<void>;
 
 const DISCIPLINE_TABS: { value: Discipline; label: string }[] = [
     { value: 'snooker', label: 'Snooker' },
@@ -39,7 +39,10 @@ export const SnookrUiWelcome = defineComponent({
         const selected = reactive<Record<Discipline, string | null>>({ snooker: GAMES.snooker[0].id, pool: null });
         const raceTo = reactive<Record<Discipline, number>>({ snooker: props.gameState.raceTo, pool: POOL_DEFAULT_RACE_TO });
         const reds = ref(props.gameState.reds);
-        const table = ref(props.gameState.table);
+        // snooker and pool have their own tables; a value that does not fit the game falls back to its default
+        const tables = reactive<Record<Discipline, string>>({ snooker: props.gameState.table, pool: props.gameState.table });
+        const rules = ref(props.gameState.rules);
+        const tableOf = (gameId: string): string => normalizeTable(gameId, tables[discipline.value], normalizeRules(gameId, rules.value));
         const names = reactive<[string, string]>([props.gameState.players[0].name, props.gameState.players[1].name]);
         const hovered = ref<string | null>(null);
         const starting = ref(false);
@@ -57,7 +60,7 @@ export const SnookrUiWelcome = defineComponent({
         };
 
         const select = (gameId: string): void => {
-            if (AVAILABLE[discipline.value]) {
+            if (AVAILABLE[discipline.value] && !GAMES[discipline.value].find(game => game.id === gameId)?.soon) {
                 selected[discipline.value] = gameId;
             }
         };
@@ -74,7 +77,7 @@ export const SnookrUiWelcome = defineComponent({
                 names[0].trim() || DEFAULT_PLAYER_NAMES[0],
                 names[1].trim() || DEFAULT_PLAYER_NAMES[1],
             ];
-            props.onStart(discipline.value, gameId, playerNames, raceTo[discipline.value], normalizeReds(gameId, reds.value), normalizeTable(gameId, table.value)).finally(() => starting.value = false);
+            props.onStart(discipline.value, gameId, playerNames, raceTo[discipline.value], normalizeReds(gameId, reds.value), tableOf(gameId), normalizeRules(gameId, rules.value)).finally(() => starting.value = false);
         };
 
         const renderPlayer = (index: 0 | 1) => (
@@ -149,12 +152,24 @@ export const SnookrUiWelcome = defineComponent({
                                 onSelect={value => reds.value = Number(value)}
                             />
                         )}
+                        {selectedGame && rulesOptions(selectedGame).length > 0 && (
+                            <SnookrUiTabs
+                                class="snookr-ui-welcome__reds"
+                                tabs={rulesOptions(selectedGame)}
+                                value={normalizeRules(selectedGame, rules.value)}
+                                onSelect={(value) => {
+                                    rules.value = value;
+                                    // the table the variant is usually played on
+                                    tables[discipline.value] = '';
+                                }}
+                            />
+                        )}
                         {selectedGame && hasTableOption(selectedGame) && (
                             <SnookrUiTabs
                                 class="snookr-ui-welcome__reds"
-                                tabs={TABLE_SIZES.map(size => ({ value: size, label: TABLE_LABELS[size] }))}
-                                value={table.value}
-                                onSelect={value => table.value = value}
+                                tabs={tableOptions(selectedGame)}
+                                value={tableOf(selectedGame)}
+                                onSelect={value => tables[discipline.value] = value}
                             />
                         )}
                         <SnookrUiGoldButton class="snookr-ui-welcome__play" disabled={!canStart()} onClick={start}>
@@ -162,11 +177,11 @@ export const SnookrUiWelcome = defineComponent({
                         </SnookrUiGoldButton>
                     </aside>
                     <main class="snookr-ui-welcome__preview">
-                        <SnookrUiWelcomePreview game={preview.id} reds={normalizeReds(preview.id, reds.value)} table={normalizeTable(preview.id, table.value)} />
+                        <SnookrUiWelcomePreview game={preview.id} reds={normalizeReds(preview.id, reds.value)} table={tableOf(preview.id)} rules={normalizeRules(preview.id, rules.value)} />
                         <div class="snookr-ui-welcome__preview-text">
                             <div class="snookr-ui-welcome__preview-name">
                                 <span>{preview.name}</span>
-                                {!available && <span class="snookr-ui-soon">Wkrótce</span>}
+                                {(!available || preview.soon) && <span class="snookr-ui-soon">Wkrótce</span>}
                             </div>
                             <div class="snookr-ui-welcome__preview-description">{preview.description}</div>
                         </div>

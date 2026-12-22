@@ -6,10 +6,10 @@ import { SnookrBall } from './SnookrBall';
 import type { BallType } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import { poolBallLook } from './snookrBallPainter';
-import type { PoolBallSkin } from './snookrBallPainter';
 import { SnookrGame } from './SnookrGame';
-import { createPoolTable, poolBalls } from './snookrPoolTable';
-import type { PoolTableSize, RackSpec } from './snookrPoolTable';
+import type { PoolVariant } from './snookrPoolGames';
+import { createPoolTable, createPoolTableInfo, poolBalls } from './snookrPoolTable';
+import type { PoolTableSize } from './snookrPoolTable';
 import { createRuleset } from './snookrRulesets';
 import type { PhysicsSettings } from './SnookrPhysics';
 import { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
@@ -36,9 +36,7 @@ export interface SnookrGameConfig {
 
 export interface PoolGameOptions {
     table: PoolTableSize;
-    rack: RackSpec;
-    skin: PoolBallSkin;
-    rules?: string;
+    variant: PoolVariant;
 }
 
 /** Length of the playing area of the 12 ft snooker table the physics settings are tuned for (table units) */
@@ -134,7 +132,8 @@ export class SnookrGameLoader {
     /**
      * A pool game: the common settings of public/games/pool.json, the table of the size, the balls racked.
      */
-    async loadPool({ table, rack, skin, rules }: PoolGameOptions): Promise<SnookrGame> {
+    async loadPool({ table, variant }: PoolGameOptions): Promise<SnookrGame> {
+        const { rack, skin } = variant;
         const response = await fetch(this._nameResolver.resolveResourceName('pool')!);
         const base = await response.json() as SnookrGameConfig;
         const poolTable = createPoolTable(table);
@@ -144,7 +143,6 @@ export class SnookrGameLoader {
         }
         const json: SnookrGameConfig = {
             ...base,
-            rules,
             physicsSettings,
             tableSize: { width: poolTable.width, length: poolTable.length },
             // no D: the cue ball zones come from the layout
@@ -156,6 +154,10 @@ export class SnookrGameLoader {
         const game = this.createGame(json);
         game.getTable().setPoolLayout(poolTable.layout);
         game.setPoolRack(rack);
+        game.setRuleset(variant.createRuleset({
+            numberOf: ball => ball.getBallNumber() ?? 0,
+            table: createPoolTableInfo(poolTable.layout, game.getTableBoundary().getBoundaryPoints()),
+        }));
         game.setBallLook(ball => {
             const ballNumber = ball.getBallNumber();
             return ballNumber ? poolBallLook(ballNumber, skin) : null;

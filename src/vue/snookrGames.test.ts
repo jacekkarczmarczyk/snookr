@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { getPoolVariant } from '../classes/snookrPoolGames';
+import { gameLocation, isPlayable, normalizeRules, normalizeTable, rulesOptions, tableOptions } from './snookrGames';
+
+describe('games and their addresses', () => {
+    it('8-ball is playable, the other pool games are coming soon', () => {
+        expect(isPlayable('pool', '8ball')).toBe(true);
+        expect(isPlayable('pool', '9ball')).toBe(false);
+        expect(isPlayable('snooker', 'regular')).toBe(true);
+    });
+
+    it('8-ball has the WPA, International and English rules, WPA by default', () => {
+        expect(rulesOptions('8ball').map(option => option.value)).toEqual(['wpa', 'wepf', 'english']);
+        expect(rulesOptions('regular')).toEqual([]);
+        expect(normalizeRules('8ball', 'english')).toBe('english');
+        expect(normalizeRules('8ball', 'nonsense')).toBe('wpa');
+        expect(normalizeRules('regular', 'english')).toBe('');
+    });
+
+    // WPA 2.1 tables for WPA, the 7 ft English table for WEPF and English (red and yellow balls only in English)
+    it('each variant has its table, rack and balls', () => {
+        expect(getPoolVariant('8ball', 'wpa')).toMatchObject({ defaultTable: '9', skin: 'numbered' });
+        expect(getPoolVariant('8ball', 'wepf')).toMatchObject({ defaultTable: '7e', skin: 'numbered' });
+        expect(getPoolVariant('8ball', 'english')).toMatchObject({ defaultTable: '7e', skin: 'redYellow' });
+        expect(getPoolVariant('regular', '')).toBeNull();
+    });
+
+    it('pool games are played on pool tables', () => {
+        expect(tableOptions('8ball').map(option => option.value)).toEqual(['9', '7', '7e']);
+        expect(normalizeTable('8ball', '7', 'english')).toBe('7');
+        expect(normalizeTable('8ball', '12', 'english')).toBe('7e');
+        expect(normalizeTable('8ball', undefined, 'wpa')).toBe('9');
+        expect(normalizeTable('regular', '7e')).toBe('12');
+    });
+
+    it('the address leaves the defaults out', () => {
+        expect(gameLocation('pool', '8ball', 15, '9', 'wpa')).toMatchObject({ query: {} });
+        expect(gameLocation('pool', '8ball', 15, '7e', 'english')).toMatchObject({ query: { rules: 'english' } });
+        expect(gameLocation('pool', '8ball', 15, '9', 'english')).toMatchObject({ query: { rules: 'english', table: '9' } });
+        expect(gameLocation('snooker', 'regular', 6, '9')).toMatchObject({ query: { reds: '6', table: '9' } });
+    });
+});

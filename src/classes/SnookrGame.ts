@@ -188,12 +188,14 @@ export class SnookrGame {
 
     /**
      * Where the cue ball in hand may be put (the rules say it for every shot). A cue ball standing outside of the
-     * zone is moved into it.
+     * zone is moved into it; a potted one (pool rules leave it in the pocket) is put in it.
      */
     setCueBallZone(zone: CueBallZone): this {
         this._cueBallZone = zone;
         const cueBall = this.getCueBall();
-        if (!cueBall.isPotted() && !this.validateCueBallPosition(cueBall.getPosition())) {
+        if (cueBall.isPotted()) {
+            cueBall.setPotted(false).setPosition(this.findCueBallPlace(zone) ?? cueBall.getInitialPosition());
+        } else if (!this.validateCueBallPosition(cueBall.getPosition())) {
             cueBall.setPosition(this.findCueBallPlace(zone) ?? cueBall.getPosition());
         }
         return this;
