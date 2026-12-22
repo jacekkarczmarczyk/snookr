@@ -3,12 +3,16 @@ import { getPoolVariant } from '../classes/snookrPoolGames';
 import { gameLocation, isPlayable, normalizeRules, normalizeTable, rulesOptions, tableOptions } from './snookrGames';
 
 describe('games and their addresses', () => {
-    it('8-ball, 9-ball and 10-ball are playable, the other pool games are coming soon', () => {
-        expect(isPlayable('pool', '8ball')).toBe(true);
-        expect(isPlayable('pool', '9ball')).toBe(true);
-        expect(isPlayable('pool', '10ball')).toBe(true);
-        expect(isPlayable('pool', 'onepocket')).toBe(false);
+    it('all the pool games are playable', () => {
+        ['8ball', '9ball', '10ball', 'onepocket', 'bank', 'straight'].forEach(game => expect(isPlayable('pool', game)).toBe(true));
+        expect(isPlayable('pool', 'snake')).toBe(false);
         expect(isPlayable('snooker', 'regular')).toBe(true);
+    });
+
+    // WPA 13.2: the short rack (nine balls, to five) by default, the full rack (fifteen, to eight)
+    it('bank pool has the short and the full rack', () => {
+        expect(rulesOptions('bank').map(option => option.value)).toEqual(['short', 'full']);
+        expect(getPoolVariant('bank', '')).toMatchObject({ id: 'short', defaultTable: '9' });
     });
 
     it('8-ball has the WPA, International and English rules, WPA by default', () => {

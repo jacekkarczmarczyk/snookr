@@ -11,6 +11,7 @@ import { SnookrGameStateManager } from './SnookrGameStateManager';
 import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
+import type { CallMarks } from './SnookrRenderer';
 import type { BoardNote, CallOptions, FrameState, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
 import { SnookrShotData } from './SnookrShotData';
 import type { ShotCall } from './SnookrShotData';
@@ -319,8 +320,7 @@ export class SnookrController {
             this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), this.gameState.currentGameState);
             const { call, calling } = this.gameState;
             if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
-                const rails = this.getCallRails();
-                this.tableRenderer.paintCall(call?.ball ? toRaw(call.ball) : null, call?.pocket ?? null, calling, rails.called, rails.hints);
+                this.tableRenderer.paintCall(this.getCallMarks());
             }
         }
     }
@@ -338,6 +338,7 @@ export class SnookrController {
     /**
      * Calling: a click on an object ball calls it, a click on a pocket calls the pocket, a click on a rail (bank pool)
      * adds it to the called rails (on the last one again: takes it back); with everything called the clicks aim again.
+     * When the rules ask for a pocket alone (the one-pocket breaker), a click on one of the pockets chooses it.
      */
     private pickCall(screenPosition: Point): void {
         const options = this.gameState.callOptions;
@@ -346,13 +347,21 @@ export class SnookrController {
         }
         const game = this.getGame();
         const position = this.tableRenderer.getTablePosition(screenPosition);
+        const pots = game.getTable().getTablePots().getPots();
+        const pocket = pots.findIndex(pot => pot.getCenter().getDistance(position) <= pot.getRadius() * 1.5);
+        if (options.pocketChoice) {
+            // one-pocket: the pocket alone
+            if (options.pocketChoice.includes(pocket)) {
+                this.gameState.call = { pocket };
+                this.gameState.calling = false;
+            }
+            return;
+        }
         const state = this.stateManager.getStateOrFail();
         // pool: any ball may be called (e.g. a combination); snooker: the nominated ball becomes the ball on
         const callable = (each: SnookrBall): boolean => options.pocket || this.getRuleset().isBallOn(state, each);
         const ball = game.getBallSet().unpotted().not(game.getCueBall())
             .filter(each => callable(each) && each.getPosition().getDistance(position) <= each.getBallRadius() * 1.2).first();
-        const pots = game.getTable().getTablePots().getPots();
-        const pocket = pots.findIndex(pot => pot.getCenter().getDistance(position) <= pot.getRadius() * 1.5);
         const layout = game.getTable().getPoolLayout();
         const rail = options.rails && layout ? railAt(layout, position, game.getCueBall().getBallRadius() * 3) : null;
         // a ball called instead of a safety or a push out
@@ -376,15 +385,21 @@ export class SnookrController {
     }
 
     /**
-     * The called rails (bank pool) and, while calling, all the rails to pick from.
+     * What is called, and while calling: the pockets and the rails (bank pool) to pick from.
      */
-    private getCallRails(): { called: [Point, Point][]; hints: [Point, Point][] } {
-        const layout = this.getGame().getTable().getPoolLayout();
+    private getCallMarks(): CallMarks {
+        const table = this.getGame().getTable();
+        const layout = table.getPoolLayout();
         const lines = layout ? railLines(layout) : {};
         const { call, calling, callOptions } = this.gameState;
+        const allPockets = table.getTablePots().getPots().map((_, index) => index);
+        const pocketHints = callOptions?.pocketChoice ?? (callOptions?.pocket ? allPockets : []);
         return {
-            called: (call?.rails ?? []).map(rail => lines[rail]).filter(line => !!line),
-            hints: calling && callOptions?.rails ? Object.values(lines) : [],
+            ball: call?.ball ? toRaw(call.ball) : null,
+            pocket: call?.pocket ?? null,
+            pocketHints: calling ? pocketHints : [],
+            rails: (call?.rails ?? []).map(rail => lines[rail]).filter(line => !!line),
+            railHints: calling && callOptions?.rails ? Object.values(lines) : [],
         };
     }
 

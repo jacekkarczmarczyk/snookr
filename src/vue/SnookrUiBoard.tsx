@@ -69,10 +69,18 @@ export const SnookrUiBoard = defineComponent({
                 const safety = !!call?.safety;
                 // the ball, the rails and the pocket are marked on the table
                 const rails = call?.rails?.length ? ` · bandy: ${call.rails.length}` : '';
-                const label = call?.ball
-                    ? `Zapowiedź: ${call.ball.getBallNumber() ?? ballName(call.ball)}${rails}${call.pocket !== undefined ? ' · łuza' : ''}`
-                    : (callOptions.pocket ? 'Zapowiedz' : 'Nominuj bilę');
-                const hint = callOptions.rails ? 'Kliknij bilę, bandy po kolei, potem łuzę' : callOptions.pocket ? 'Kliknij bilę, potem łuzę' : 'Kliknij bilę';
+                let label: string;
+                let hint: string;
+                if (callOptions.pocketChoice) {
+                    // one-pocket: without a choice the breaker gets the pocket on the other side than the cue ball
+                    label = call?.pocket !== undefined ? 'Łuza wybrana' : 'Wybierz łuzę';
+                    hint = 'Kliknij jedną z dwóch łuz po stronie rozstawienia bil; bez wyboru: łuza po drugiej stronie niż biała';
+                } else {
+                    label = call?.ball
+                        ? `Zapowiedź: ${call.ball.getBallNumber() ?? ballName(call.ball)}${rails}${call.pocket !== undefined ? ' · łuza' : ''}`
+                        : (callOptions.pocket ? 'Zapowiedz' : 'Nominuj bilę');
+                    hint = callOptions.rails ? 'Kliknij bilę, bandy po kolei, potem łuzę' : callOptions.pocket ? 'Kliknij bilę, potem łuzę' : 'Kliknij bilę';
+                }
                 items.push(
                     <button
                         type="button"

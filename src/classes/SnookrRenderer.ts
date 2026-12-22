@@ -23,6 +23,18 @@ type PaintedBallType = Exclude<BallType, 'cushion' | 'pool'>;
 
 export type BallLookProvider = (ball: SnookrBall) => BallLook | null;
 
+/** What is called for the shot and what can be picked (SnookrRenderer.paintCall) */
+export interface CallMarks {
+    ball: SnookrBall | null;
+    pocket: number | null;
+    /** The pockets to pick from */
+    pocketHints: number[];
+    /** The called rails, in order (bank pool) */
+    rails: [Point, Point][];
+    /** The rails to pick from */
+    railHints: [Point, Point][];
+}
+
 const BALL_COLORS: Record<PaintedBallType, string> = {
     white: '#f2eee3',
     red: '#c4122f',
@@ -709,10 +721,10 @@ export class SnookrRenderer {
     }
 
     /**
-     * The called ball and pocket: golden rings; the called rails (bank pool): golden lines with their order; while
-     * calling, the pockets (and the rails) to pick from are marked faintly.
+     * The called ball and pocket: golden rings; the called rails (bank pool): golden lines with their order; the
+     * pockets and the rails to pick from (while calling) are marked faintly.
      */
-    paintCall(ball: SnookrBall | null, pocket: number | null, calling: boolean, rails: [Point, Point][] = [], railHints: [Point, Point][] = []): void {
+    paintCall({ ball, pocket, pocketHints, rails, railHints }: CallMarks): void {
         if (!this.isMounted()) {
             return;
         }
@@ -730,7 +742,7 @@ export class SnookrRenderer {
         this.getTable().getTablePots().getPots().forEach((pot, index) => {
             if (index === pocket) {
                 ring(pot.getCenter(), pot.getRadius(), CALL_COLOR, 3);
-            } else if (calling) {
+            } else if (pocketHints.includes(index)) {
                 ring(pot.getCenter(), pot.getRadius(), CALL_HINT_COLOR, 1.5);
             }
         });

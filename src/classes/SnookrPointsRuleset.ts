@@ -113,8 +113,8 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
 
     /**
      * 14.1: the ball and the pocket or "safety" (WPA 7.5), the break too when the player calls it (7.3); bank pool:
-     * the ball, the rails in order and the pocket, not on the break (13.3, 13.5); one-pocket: nothing, every player
-     * has their pocket (12.1).
+     * the ball, the rails in order and the pocket, not on the break (13.3, 13.5); one-pocket: the breaker chooses
+     * a foot pocket (12.3), later nothing is called.
      */
     callOptions(state: PointsState): CallOptions | null {
         switch (this.options.game) {
@@ -122,8 +122,8 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
                 return { pocket: true, safety: true };
             case 'bank':
                 return state.isBreak ? null : { pocket: true, safety: false, rails: true };
-            default:
-                return null;
+            case 'onePocket':
+                return state.isBreak && !state.pockets ? { pocket: false, safety: false, pocketChoice: [...this.env.table.footPockets] } : null;
         }
     }
 

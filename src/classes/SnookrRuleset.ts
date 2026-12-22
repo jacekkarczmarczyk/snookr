@@ -85,6 +85,8 @@ export interface CallOptions {
     safety: boolean;
     /** The rails the called ball will hit, in order (bank pool, WPA 13.5) */
     rails?: boolean;
+    /** A pocket chosen out of these, without a ball (the one-pocket breaker, WPA 12.3) */
+    pocketChoice?: number[];
 }
 
 /**
