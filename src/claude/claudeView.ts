@@ -38,11 +38,37 @@ export function loadLook(storage?: Pick<Storage, 'getItem'>): ClaudeLook {
     }
 }
 
+export const VOICE_STORAGE_KEY = 'snookr.commentatorVoice';
+
+function loadVoice(): string | null {
+    try {
+        return localStorage.getItem(VOICE_STORAGE_KEY);
+    } catch {
+        return null;
+    }
+}
+
 export const claudeView = reactive({
     look: loadLook(),
     /** The plan of the player at the table drawn on it */
     showPlans: true,
+    /** The name of the voice of the commentator chosen (SNKR-83); null: the default of the language */
+    voice: loadVoice(),
 });
+
+/** Chooses the voice of the commentator and remembers it (null: the default of the language) */
+export function setVoice(voice: string | null): void {
+    claudeView.voice = voice;
+    try {
+        if (voice === null) {
+            localStorage.removeItem(VOICE_STORAGE_KEY);
+        } else {
+            localStorage.setItem(VOICE_STORAGE_KEY, voice);
+        }
+    } catch {
+        // storage not available - the voice is kept only for this page load
+    }
+}
 
 /** Chooses the look and remembers it */
 export function setLook(look: ClaudeLook): void {

@@ -10,7 +10,8 @@
 //   node scripts/claude.mjs aim --aim 50,41 [--spin 0,0.3]         shows the cue, nothing is played
 //   node scripts/claude.mjs simulate --aim 50,41 --power 40 [--spin 0,0] [--from x,y] [--path 1]
 //   node scripts/claude.mjs simulate '[{"aimAt":{"x":50,"y":41},"power":40}, ...]'   what the shots would give
-//   node scripts/claude.mjs say debug|plan|comment "text" [--plan '[{"ball":3,"pocket":1,"cueBallAt":{"x":50,"y":60}}]']
+//   node scripts/claude.mjs say debug|plan|comment|commentary "text"   (commentary: the commentator, read aloud)
+// [--plan '[{"ball":3,"pocket":1,"cueBallAt":{"x":50,"y":60}}]']
 //                           [--path '[{"x":..,"y":..}, ...]'] [--ttl ms]   what Claude says (plain text)
 //   node scripts/claude.mjs messages                               the log, the plans and the comments now
 //   node scripts/claude.mjs records                                the recorded games (the last 20, in the browser)

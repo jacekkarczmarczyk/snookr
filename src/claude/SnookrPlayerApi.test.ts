@@ -366,13 +366,17 @@ describe('the API of the player: what Claude says', () => {
         expect(api.getMessages().plans[0]).toMatchObject({ plan: [{ ball: 1, pocket: 0, cueBallAt: { x: 50, y: 60 }, kind: 'pot' }, { ball: 4 }] });
         expect(events.at(-1)).toMatchObject({ type: 'said', message: { kind: 'plan' } });
         expect(api.say({ kind: 'debug', text: 'thinking' }, 1)).toMatchObject({ ok: true, message: { player: 1 } });
-        expect(api.getMessages().log.map(message => message.kind)).toEqual(['plan', 'debug']);
+        // the commentator is no player, whoever is at the table (SNKR-83)
+        expect(api.say({ kind: 'commentary', text: 'what a pot!' }, 1)).toMatchObject({ ok: true, message: { player: null } });
+        expect(api.getMessages().commentary?.text).toBe('what a pot!');
+        expect(api.getMessages().comments).toEqual([null, null]);
+        expect(api.getMessages().log.map(message => message.kind)).toEqual(['plan', 'debug', 'commentary']);
     });
 
     it('refuses wrong messages', () => {
         const { api } = setup();
 
-        expect(api.say({ kind: 'shout' as never, text: 'a' })).toMatchObject({ ok: false, error: 'kind is one of debug, plan, comment' });
+        expect(api.say({ kind: 'shout' as never, text: 'a' })).toMatchObject({ ok: false, error: 'kind is one of debug, plan, comment, commentary' });
         expect(api.say({ kind: 'debug', text: ' ' })).toMatchObject({ ok: false });
         expect(api.say({ kind: 'debug', text: 'a', plan: [{ ball: 1 }] })).toMatchObject({ ok: false, error: 'plan and cuePath only with the kind plan' });
         expect(api.say({ kind: 'plan', text: 'a', plan: [] })).toMatchObject({ ok: false });

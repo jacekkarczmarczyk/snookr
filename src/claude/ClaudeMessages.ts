@@ -10,6 +10,8 @@ export interface ClaudeMessagesState {
     /** The plan and the comment of each player now (null: none, or gone) */
     plans: [ApiMessage | null, ApiMessage | null];
     comments: [ApiMessage | null, ApiMessage | null];
+    /** The last words of the commentator (SNKR-83; null: none, or gone) */
+    commentary: ApiMessage | null;
 }
 
 /**
@@ -17,14 +19,14 @@ export interface ClaudeMessagesState {
  * of the page; the texts are plain text (never HTML).
  */
 export class ClaudeMessages {
-    readonly state: ClaudeMessagesState = reactive({ log: [], plans: [null, null], comments: [null, null] });
+    readonly state: ClaudeMessagesState = reactive({ log: [], plans: [null, null], comments: [null, null], commentary: null });
     private next = 0;
     private playerAtTable: number | null = null;
 
     /**
      * @param say checked already (see SnookrPlayerApi.say)
      */
-    add(say: ApiSay, player: number, now: number): ApiMessage {
+    add(say: ApiSay, player: number | null, now: number): ApiMessage {
         const message: ApiMessage = {
             id: ++this.next,
             kind: say.kind,
@@ -39,7 +41,9 @@ export class ClaudeMessages {
         if (this.state.log.length > MESSAGE_LOG) {
             this.state.log.shift();
         }
-        if (message.kind === 'plan') {
+        if (message.kind === 'commentary' || player === null) {
+            this.state.commentary = message;
+        } else if (message.kind === 'plan') {
             this.state.plans[player] = message;
         } else if (message.kind === 'comment') {
             this.state.comments[player] = message;
@@ -72,6 +76,10 @@ export class ClaudeMessages {
                     list[player] = null;
                 }
             });
+        }
+        const commentary = this.state.commentary;
+        if (commentary && commentary.expiresAt !== null && commentary.expiresAt <= now) {
+            this.state.commentary = null;
         }
     }
 }

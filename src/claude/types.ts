@@ -145,7 +145,8 @@ export interface ApiShot {
 }
 
 /** debug: a line of the log; plan: the plan of the game (drawn on the table); comment: a comment of the match */
-export type ApiSayKind = 'debug' | 'plan' | 'comment';
+/** commentary: of the commentator of the match (SNKR-83), no player; read aloud unless the game is muted */
+export type ApiSayKind = 'debug' | 'plan' | 'comment' | 'commentary';
 
 /** A step of the plan, in the order of play */
 export interface ApiPlanStep {
@@ -174,7 +175,8 @@ export interface ApiSay {
 
 export interface ApiMessage extends Omit<ApiSay, 'ttl'> {
     id: number;
-    player: number;
+    /** null: the commentator */
+    player: number | null;
     /** Date.now() of the message and of its end (null: no end) */
     at: number;
     expiresAt: number | null;

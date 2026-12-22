@@ -84,7 +84,7 @@ const MAX_SIMULATIONS = 200;
  */
 const SIMULATION_TIME = 3000;
 
-const SAY_KINDS: readonly ApiSayKind[] = ['debug', 'plan', 'comment'];
+const SAY_KINDS: readonly ApiSayKind[] = ['debug', 'plan', 'comment', 'commentary'];
 const PLAN_KINDS: readonly NonNullable<ApiPlanStep['kind']>[] = ['pot', 'safety', 'combo', 'break'];
 const MAX_TEXT = 2000;
 const MAX_PLAN = 20;
@@ -532,13 +532,15 @@ export class SnookrPlayerApi {
     // ---- what Claude says ----
 
     /**
-     * A debug line, the plan of the game (drawn on the table) or a comment of the match, as plain text.
+     * A debug line, the plan of the game (drawn on the table), a comment of a player or the commentary of the
+     * commentator of the match (SNKR-83: not a player, also of a match of people), as plain text.
      *
-     * @param player who says it (left out: the player at the table)
+     * @param player who says it (left out: the player at the table); not with the commentary
      */
     say(say: ApiSay, player?: number): ApiResult<{ message: ApiMessage }> {
-        const speaker = player ?? this.host.getGameState().currentPlayer;
-        if (speaker !== 0 && speaker !== 1) {
+        const commentary = say?.kind === 'commentary';
+        const speaker = commentary ? null : player ?? this.host.getGameState().currentPlayer;
+        if (speaker !== null && speaker !== 0 && speaker !== 1) {
             return fail('player is 0 or 1');
         }
         const checked = this.checkSay(say);

@@ -88,6 +88,10 @@ export interface UiTexts {
         lookHints: Record<'none' | 'game' | 'tv', string>;
         plan: string;
         comment: string;
+        /** Who speaks the commentary of the match (SNKR-83) */
+        commentator: string;
+        /** The choice of the voice of the commentator */
+        voice: string;
         debugLog(count: number): string;
         showPlans: string;
         breakScore(points: number): string;

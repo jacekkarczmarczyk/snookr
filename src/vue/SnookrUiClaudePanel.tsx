@@ -1,10 +1,11 @@
-import { computed, defineComponent, inject, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, defineComponent, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { POOL_BALL_COLORS } from '../drawing';
-import { CLAUDE_API, CLAUDE_LOOKS, claudeView, setLook } from '../claude/claudeView';
+import { CLAUDE_API, CLAUDE_LOOKS, claudeView, setLook, setVoice } from '../claude/claudeView';
+import { commentatorVoice, silenceCommentary, speakCommentary, voicesOf } from '../claude/commentatorVoice';
 import type { ApiMessage } from '../claude/types';
-import { texts } from '../texts/i18n';
+import { getLocale, texts } from '../texts/i18n';
 import './snookrClaudePanel.css';
 
 /** The colours of the snooker balls for the dots of the plan */
@@ -64,8 +65,53 @@ export const SnookrUiClaudePanel = defineComponent({
             return first && second ? (first.id > second.id ? first : second) : first ?? second;
         });
         const debug = computed(() => panel?.messages.log.filter(message => message.kind === 'debug') ?? []);
+        const commentary = computed(() => panel?.messages.commentary ?? null);
 
-        const name = (index: number): string => props.gameState.players[index]?.name ?? 'Claude';
+        // the commentator is heard (SNKR-83): only his words, not the plans, unless the sound of the game is muted
+        watch(() => commentary.value?.id, id => {
+            if (id !== undefined && commentary.value && !props.gameState.muted && claudeView.look !== 'none') {
+                speakCommentary(commentary.value.text, getLocale(), claudeView.voice);
+            }
+        });
+        watch(() => props.gameState.muted, muted => muted && silenceCommentary());
+        onBeforeUnmount(silenceCommentary);
+
+        /** The voices of the browser (they come a moment after the page loads) */
+        const voices = ref<{ name: string; lang: string }[]>([]);
+        const loadVoices = (): void => {
+            voices.value = typeof speechSynthesis === 'undefined' ? [] : speechSynthesis.getVoices().map(({ name, lang }) => ({ name, lang }));
+        };
+        onMounted(() => {
+            loadVoices();
+            if (typeof speechSynthesis !== 'undefined') {
+                speechSynthesis.addEventListener('voiceschanged', loadVoices);
+            }
+        });
+        onBeforeUnmount(() => {
+            if (typeof speechSynthesis !== 'undefined') {
+                speechSynthesis.removeEventListener('voiceschanged', loadVoices);
+            }
+        });
+
+        /** The voice of the commentator, of the language of the page (SNKR-83); shown with the commentator only */
+        const voiceChoice = () => {
+            const locale = getLocale();
+            const list = voicesOf(voices.value, locale);
+            if (!commentary.value || !list.length) {
+                return null;
+            }
+            const current = commentatorVoice(list, locale, claudeView.voice)?.name;
+            return (
+                <label class="snookr-ui-claude-panel__toggle">
+                    {texts().ui.claude.voice}
+                    <select value={current} onChange={(event: Event) => setVoice((event.target as HTMLSelectElement).value)}>
+                        {list.map(voice => <option key={voice.name} value={voice.name}>{voice.name}</option>)}
+                    </select>
+                </label>
+            );
+        };
+
+        const name = (index: number | null): string => (index === null ? null : props.gameState.players[index]?.name) ?? 'Claude';
         const level = (index: number): string | null => {
             const id = panel?.levels[index];
             return id ? texts().ui.claude.levels[id] : null;
@@ -105,6 +151,13 @@ export const SnookrUiClaudePanel = defineComponent({
             </div>
         );
 
+        const commentaryBlock = () => commentary.value && (
+            <div class="snookr-ui-claude-panel__comment snookr-ui-claude-panel__commentary">
+                <span class="snookr-ui-claude-panel__who">{texts().ui.claude.commentator}</span>
+                <p>{commentary.value.text}</p>
+            </div>
+        );
+
         const log = () => (
             <details class="snookr-ui-claude-panel__log">
                 <summary>{texts().ui.claude.debugLog(debug.value.length)}</summary>
@@ -140,7 +193,7 @@ export const SnookrUiClaudePanel = defineComponent({
             </div>
         );
 
-        const footer = () => <div class="snookr-ui-claude-panel__footer">{looks()}{showPlans()}{log()}</div>;
+        const footer = () => <div class="snookr-ui-claude-panel__footer">{looks()}{showPlans()}{voiceChoice()}{log()}</div>;
 
         const content = () => {
             const at = player.value;
@@ -156,6 +209,7 @@ export const SnookrUiClaudePanel = defineComponent({
                     plan.value && stepList(plan.value),
                     plan.value && <p class="snookr-ui-claude-panel__plan-text">{plan.value.text}</p>,
                     commentBlock(),
+                    commentaryBlock(),
                     footer(),
                 ];
             }
@@ -169,6 +223,7 @@ export const SnookrUiClaudePanel = defineComponent({
                 plan.value && <p class="snookr-ui-claude-panel__plan-text">{plan.value.text}</p>,
                 plan.value && stepList(plan.value),
                 commentBlock(),
+                commentaryBlock(),
                 footer(),
             ];
         };

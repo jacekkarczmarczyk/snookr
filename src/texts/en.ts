@@ -96,6 +96,8 @@ export const en: Texts = {
             },
             plan: 'Plan',
             comment: 'Comment',
+            commentator: 'Commentator',
+            voice: 'Commentator voice',
             debugLog: count => `Debug log (${count})`,
             showPlans: 'Plan on the table',
             breakScore: points => `Break ${points}`,
