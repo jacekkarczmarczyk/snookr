@@ -213,6 +213,13 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
 - **Od bandy (wyjście ze snookera):** odbij cel lustrzanie względem linii, po której toczy się **środek** białej
   (banda z `table.cushions` przesunięta o promień białej do środka stołu), i celuj (`--aim`) w punkt na tej linii,
   gdzie wypada prosta biała → lustrzane odbicie celu. Nie celuj prosto w bilę zasłaniającą.
+- **Nigdy prosto przez inną bilę (SNKR-92).** Przed każdym uderzeniem sprawdź, czy droga białej do bili „na” jest
+  wolna (żadna bila bliżej niż 2 R od odcinka). Zasłonięta: kolejność (1) inna legalna bila wprost (w 8-ball każda z
+  twojej grupy), (2) od jednej bandy, (3) od dwóch band (cel odbity lustrzanie względem drugiej bandy, potem pierwszej;
+  sprawdź wolne wszystkie trzy odcinki i że punkty na bandach nie wypadają w wylotach łuz), (4) dopiero gdy nic nie
+  ma — świadomy, delikatny faul z najmniejszą stratą. Banda zabiera dużo tempa: przy wyjściu od bandy weź całą drogę
+  białej w średnicach, pomnóż ją ok. 3× na każdą bandę i dopiero z tego licz siłę (0,65 · p²); od dwóch band przy
+  drodze ok. 60 średnic potrzeba ok. 30 %, a 15 % nie dochodzi.
 - **Rozbicie:** biała w strefie (`kitchen` / `D`), zwykle na środku albo trochę z boku; pełno w pierwszą bilę
   trójkąta (w bilardzie rotacyjnym jedynka), siła 90–100 %, bez bocznego spinu, lekki dolny, żeby biała nie poszła za
   bilami.
