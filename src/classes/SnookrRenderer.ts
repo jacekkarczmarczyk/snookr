@@ -1,5 +1,5 @@
 import { TableRenderer } from '../drawing';
-import type { BallAppearance, BallLook, CallMarks as DrawnCallMarks, MovingBall, TableGeometry, XY } from '../drawing';
+import type { BallAppearance, BallLook, CallMarks as DrawnCallMarks, MovingBall, PlanMarks, PlanStyle, TableGeometry, XY } from '../drawing';
 import { Point } from './Point';
 import type { ResourceLoader } from './ResourceLoader';
 import type { SnookrBall } from './SnookrBall';
@@ -31,6 +31,13 @@ export interface CallMarks {
     rails: [Point, Point][];
     /** The rails to pick from */
     railHints: [Point, Point][];
+}
+
+/** The plan of a player drawn on the table (SnookrRenderer.paintPlan) */
+export interface PlanOnTable {
+    style: PlanStyle;
+    steps: { number: number; ball: SnookrBall; pocket: number | null; cueBallAt: Point | null }[];
+    cuePath: Point[];
 }
 
 const toXY = (point: Point | Vector): XY => ({ x: point.getX(), y: point.getY() });
@@ -135,6 +142,23 @@ export class SnookrRenderer {
             railHints: railHints.map(([from, to]) => [toXY(from), toXY(to)]),
         };
         this.renderer.paintCall(marks);
+    }
+
+    /**
+     * The plan of a player; the steps of the balls potted already are left out.
+     */
+    paintPlan({ style, steps, cuePath }: PlanOnTable): void {
+        const marks: PlanMarks = {
+            style,
+            steps: steps.filter(step => !step.ball.isPotted()).map(step => ({
+                number: step.number,
+                ball: { ...toXY(step.ball.getPosition()), radius: step.ball.getBallRadius() },
+                pocket: step.pocket,
+                cueBallAt: step.cueBallAt && toXY(step.cueBallAt),
+            })),
+            cuePath: cuePath.map(toXY),
+        };
+        this.renderer.paintPlan(marks);
     }
 
     getScreenPosition(tablePosition: Point): Point {

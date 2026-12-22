@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import type { GameState } from '../classes/SnookrController';
 import { SnookrUiBoard } from './SnookrUiBoard';
 import { SnookrUiChoiceDialog } from './SnookrUiChoiceDialog';
+import { SnookrUiClaudePanel } from './SnookrUiClaudePanel';
 import { SnookrUiMatchOver } from './SnookrUiMatchOver';
 import { SnookrUiTable } from './SnookrUiTable';
 
@@ -52,6 +53,7 @@ export const SnookrUiGameView = defineComponent({
         return () => isLoaded() && [
             <SnookrUiTable gameId={props.gameId} />,
             <SnookrUiBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} onExtendShotClock={props.onExtendShotClock} />,
+            import.meta.env.DEV && <SnookrUiClaudePanel gameState={props.gameState} />,
             props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} onSelect={props.onChoose} />,
             props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={toMenu} />,
         ];

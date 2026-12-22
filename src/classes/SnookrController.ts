@@ -14,7 +14,7 @@ import { SHOT_POWER_TO_SPEED } from './snookrRealPhysics';
 import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
-import type { CallMarks } from './SnookrRenderer';
+import type { CallMarks, PlanOnTable } from './SnookrRenderer';
 import { ShotRecorder, getPushedBall, getTouchingBalls, messageDecider } from '../rules';
 import type { Shot } from '../rules';
 import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotJudgment, ShotOutcome } from '../rules';
@@ -122,6 +122,8 @@ export class SnookrController {
     /** Told about every shot when the balls stop (the API for the players outside of the page) */
     private readonly shotCompletedListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
     private readonly frameCompletedListeners: ((winner: number) => void)[] = [];
+    /** The plan of a player outside of the page (Claude), see showPlan */
+    private plan: PlanOnTable | null = null;
 
     constructor() {
         this.gameId = SnookrController.gameId = SnookrController.gameId + 1;
@@ -324,6 +326,14 @@ export class SnookrController {
         this.repaint();
     }
 
+    /**
+     * The plan of the player at the table drawn on it (not while the balls roll); null: none.
+     */
+    showPlan(plan: PlanOnTable | null): void {
+        this.plan = plan;
+        this.repaint();
+    }
+
     onShotCompleted(listener: (shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void): void {
         this.shotCompletedListeners.push(listener);
     }
@@ -426,6 +436,9 @@ export class SnookrController {
             const { call, calling } = this.gameState;
             if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
                 this.tableRenderer.paintCall(this.getCallMarks());
+            }
+            if (this.plan && !this.gameState.currentGameState.playing) {
+                this.tableRenderer.paintPlan(this.plan);
             }
         }
     }

@@ -139,6 +139,42 @@ export interface ApiShot {
     showFor?: number;
 }
 
+/** debug: a line of the log; plan: the plan of the game (drawn on the table); comment: a comment of the match */
+export type ApiSayKind = 'debug' | 'plan' | 'comment';
+
+/** A step of the plan, in the order of play */
+export interface ApiPlanStep {
+    /** The object ball (id) */
+    ball: number;
+    /** The pocket (id) */
+    pocket?: number;
+    /** Where the cue ball should stop after the shot */
+    cueBallAt?: XY;
+    kind?: 'pot' | 'safety' | 'combo' | 'break';
+    /** The balls the shot goes through (ids), e.g. of a combination */
+    via?: number[];
+}
+
+/** What Claude says; the text is plain text */
+export interface ApiSay {
+    kind: ApiSayKind;
+    text: string;
+    /** Only with the kind plan */
+    plan?: ApiPlanStep[];
+    /** The path of the cue ball to draw (e.g. simulate's cuePath), only with the kind plan */
+    cuePath?: XY[];
+    /** How long the plan or the comment is shown (ms); left out: until the next one or the other player */
+    ttl?: number;
+}
+
+export interface ApiMessage extends Omit<ApiSay, 'ttl'> {
+    id: number;
+    player: number;
+    /** Date.now() of the message and of its end (null: no end) */
+    at: number;
+    expiresAt: number | null;
+}
+
 /** The shot really played: the error of the level of the player added to the asked one */
 export interface ApiExecutedShot {
     aimAt: XY;
@@ -173,6 +209,7 @@ export type ApiEvent =
         /** The frame is won by */
         winner: number | null;
     }
+    | { type: 'said'; message: ApiMessage }
     | { type: 'frameOver'; winner: number; frames: [number, number] }
     | { type: 'matchOver'; winner: number };
 

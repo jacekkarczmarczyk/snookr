@@ -1,0 +1,83 @@
+/* The panel of Claude (SnookrUiClaudePanel): look game (A) and tv (B) of the mock of SNKR-67 */
+
+.snookr-ui-claude-panel {
+    position: fixed;
+    z-index: 1100;
+    top: 8px;
+    right: 8px;
+    /* above the score board */
+    max-height: calc(100vh - 84px - 16px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    font-family: var(--snookr-font);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.snookr-ui-claude-panel--over {
+    top: 44px;
+    width: min(340px, calc(100vw - 16px));
+    max-height: calc(100vh - 84px - 52px);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+}
+
+.snookr-ui-claude-panel__opener {
+    position: fixed;
+    z-index: 1100;
+    top: 8px;
+    right: 8px;
+    padding: 4px 12px;
+    border: 1px solid #33363a;
+    border-radius: 6px;
+    background: rgba(24, 26, 29, 0.94);
+    color: #d9dcdf;
+    font: 600 13px var(--snookr-font);
+    cursor: pointer;
+}
+
+.snookr-ui-claude-panel h3 { margin: 12px 0 6px; }
+.snookr-ui-claude-panel p { margin: 0; overflow-wrap: anywhere; }
+.snookr-ui-claude-panel__steps { list-style: none; margin: 8px 0; padding: 0; }
+.snookr-ui-claude-panel__steps li { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+.snookr-ui-claude-panel__steps li.is-done { opacity: 0.45; text-decoration: line-through; }
+.snookr-ui-claude-panel__ball { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: inset -2px -2px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.snookr-ui-claude-panel__who { display: block; font-size: 12.5px; margin-bottom: 3px; }
+.snookr-ui-claude-panel__footer { display: flex; flex-direction: column; gap: 6px; }
+.snookr-ui-claude-panel__toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; font-size: 12.5px; }
+.snookr-ui-claude-panel__log summary { cursor: pointer; user-select: none; }
+.snookr-ui-claude-panel__log pre { margin: 6px 0 0; max-height: 240px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 11.5px/1.5 Consolas, "Cascadia Mono", monospace; }
+
+/* ---- A: as the interface of the game ---- */
+
+.snookr-ui-claude-panel--game { background: rgba(24, 26, 29, 0.94); border: 1px solid #2c2f33; border-radius: 10px; padding: 12px 14px; color: #d9dcdf; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__plate { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #2c2f33; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__seat { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__seat--0 { background: #5ec8ff; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__seat--1 { background: #ffa65e; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__level { color: #8b9197; font-size: 12.5px; }
+.snookr-ui-claude-panel--game h3 { font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #8b9197; font-weight: 600; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__plan-text { color: #b9bec3; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__number { width: 18px; color: #8b9197; font-variant-numeric: tabular-nums; text-align: right; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__comment { margin: 12px 0 10px; padding: 8px 10px; border-left: 3px solid #ffa65e; background: rgba(255, 166, 94, 0.07); border-radius: 0 6px 6px 0; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__who { color: #ffa65e; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__comment p { font-style: italic; color: #cfd3d6; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__footer { border-top: 1px solid #2c2f33; padding-top: 8px; color: #8b9197; font-size: 12.5px; }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__log pre { color: #a7adb3; }
+
+/* ---- B: TV ---- */
+
+.snookr-ui-claude-panel--tv { background: linear-gradient(180deg, #0e1d2e, #091321); border-left: 6px solid #ffd23f; color: #e8edf2; font-family: "Bahnschrift", var(--snookr-font); padding: 0 0 12px; border-radius: 0 6px 6px 0; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__plate { display: flex; align-items: stretch; background: linear-gradient(90deg, #1f4f8f, #163a6b); }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__plate > span { padding: 8px 12px; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__name { font-size: 20px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__plate > .snookr-ui-claude-panel__level { align-self: center; font-size: 12px; font-weight: 700; color: #0b1a2c; background: #ffd23f; padding: 2px 8px; border-radius: 3px; text-transform: uppercase; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__break { margin-left: auto; background: #0b1a2c; font-size: 16px; font-weight: 700; color: #ffd23f; display: flex; align-items: center; white-space: nowrap; text-transform: uppercase; }
+.snookr-ui-claude-panel--tv h3 { margin: 12px 14px 4px; font-size: 13px; letter-spacing: 0.14em; color: #ffd23f; text-transform: uppercase; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__steps { margin: 4px 14px 8px; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__steps li { background: rgba(255, 255, 255, 0.05); border-radius: 3px; padding: 4px 8px 4px 0; margin: 4px 0; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__number { background: #ffd23f; color: #0b1a2c; font-weight: 800; width: 24px; border-radius: 3px 0 0 3px; margin: -4px 0; align-self: stretch; display: flex; align-items: center; justify-content: center; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__plan-text { margin: 0 14px; color: #a9b7c6; font-size: 13px; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__comment { margin: 12px 0 10px; background: #f2f4f6; color: #0b1a2c; padding: 8px 14px 10px; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__who { display: inline-block; background: #c4122f; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; padding: 2px 8px; margin-bottom: 5px; text-transform: uppercase; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__footer { margin: 12px 14px 0; color: #6f8296; font-size: 12px; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__log pre { color: #8ea0b3; }

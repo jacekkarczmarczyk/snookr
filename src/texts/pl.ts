@@ -73,6 +73,16 @@ export const pl: Texts = {
         concedeTitle: player => `${player} poddaje frejma?`,
         concedeDescription: opponent => `Frejma wygrywa ${opponent}, bez względu na wynik.`,
         continue: 'Dalej',
+
+        claude: {
+            levels: { amateur: 'amator', club: 'klub', pro: 'zawodowiec', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },
+            plan: 'Plan',
+            comment: 'Komentarz',
+            debugLog: count => `Log debug (${count})`,
+            showPlans: 'Plan na stole',
+            breakScore: points => `Break ${points}`,
+            pocket: (along, across) => `${{ left: 'lewa', middle: 'środkowa', right: 'prawa' }[along]} ${across === 'top' ? 'górna' : 'dolna'}`,
+        },
     },
 
     rules: {

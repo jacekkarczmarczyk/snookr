@@ -9,4 +9,4 @@ export { apply, axisAngle, IDENTITY, multiply, randomOrientation, roll, spin } f
 export type { Mat3 } from './orientation';
 export { renderTableArtwork, TABLE_ARTWORK_CLOTH_RGB, TABLE_ARTWORK_MARGIN } from './tableArtwork';
 export { TableRenderer } from './TableRenderer';
-export type { BallAppearance, CallMarks, Cue, DrawnBall, Ghost, MovingBall, SnookerBallColor } from './TableRenderer';
+export type { BallAppearance, CallMarks, Cue, DrawnBall, Ghost, MovingBall, PlanMarks, PlanStyle, SnookerBallColor } from './TableRenderer';

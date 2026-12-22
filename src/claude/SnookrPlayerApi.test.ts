@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { Point } from '../classes/Point';
 import type { GameState } from '../classes/SnookrController';
+import type { PlanOnTable } from '../classes/SnookrRenderer';
+import { claudeView } from './claudeView';
 import { SpinPower } from '../classes/SpinPower';
 import type { Vector } from '../classes/Vector';
 import { ShotRecorder } from '../rules';
@@ -38,6 +40,7 @@ function setup() {
     const frameState: FrameState = game.getRuleset().startFrame(0, game.getBallSet().map(ball => ball));
     const fired: Vector[] = [];
     const chosen: number[] = [];
+    const plans: (PlanOnTable | null)[] = [];
     const shotListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
     const host: PlayerApiHost = {
         findGame: () => game,
@@ -46,6 +49,7 @@ function setup() {
         placeCueBall: position => game.setCueBallPosition(position),
         setCall: call => gameState.call = call,
         showAim: () => undefined,
+        showPlan: plan => plans.push(plan),
         shotFired: ({ speed }) => fired.push(speed),
         choose: index => chosen.push(index),
         extendShotClock: () => undefined,
@@ -56,7 +60,7 @@ function setup() {
     const api = new SnookrPlayerApi(host);
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
-    return { game, gameState, api, fired, chosen, events, shotListeners };
+    return { game, gameState, api, fired, chosen, events, shotListeners, plans };
 }
 
 describe('the API of the player: the state', () => {
@@ -221,6 +225,94 @@ describe('the API of the player: the simulation', () => {
         const { api } = setup();
         expect(api.simulate([])).toMatchObject({ ok: false });
         expect(api.simulate([{ aimAt: { x: 50, y: 41 }, power: 40 }, { aimAt: { x: 50, y: 41 }, power: 400 }])).toMatchObject({ ok: false, error: expect.stringMatching(/^shot 1: power/) });
+    });
+});
+
+describe('the API of the player: what Claude says', () => {
+    it('keeps the plan with the ids of the balls and tells it as an event, the text as given', () => {
+        const { api, events } = setup();
+        const result = api.say({ kind: 'plan', text: '<b>red</b>, then the blue', plan: [{ ball: 1, pocket: 0, cueBallAt: { x: 50, y: 60 }, kind: 'pot' }, { ball: 4 }], cuePath: [{ x: 50, y: 165 }, { x: 50, y: 60 }] });
+
+        expect(result).toMatchObject({ ok: true, message: { kind: 'plan', player: 0, text: '<b>red</b>, then the blue', expiresAt: null } });
+        expect(api.getMessages().plans[0]).toMatchObject({ plan: [{ ball: 1, pocket: 0, cueBallAt: { x: 50, y: 60 }, kind: 'pot' }, { ball: 4 }] });
+        expect(events.at(-1)).toMatchObject({ type: 'said', message: { kind: 'plan' } });
+        expect(api.say({ kind: 'debug', text: 'thinking' }, 1)).toMatchObject({ ok: true, message: { player: 1 } });
+        expect(api.getMessages().log.map(message => message.kind)).toEqual(['plan', 'debug']);
+    });
+
+    it('refuses wrong messages', () => {
+        const { api } = setup();
+
+        expect(api.say({ kind: 'shout' as never, text: 'a' })).toMatchObject({ ok: false, error: 'kind is one of debug, plan, comment' });
+        expect(api.say({ kind: 'debug', text: ' ' })).toMatchObject({ ok: false });
+        expect(api.say({ kind: 'debug', text: 'a', plan: [{ ball: 1 }] })).toMatchObject({ ok: false, error: 'plan and cuePath only with the kind plan' });
+        expect(api.say({ kind: 'plan', text: 'a', plan: [] })).toMatchObject({ ok: false });
+        // the cue ball, a ball that is not there
+        expect(api.say({ kind: 'plan', text: 'a', plan: [{ ball: 0 }] })).toMatchObject({ ok: false, error: expect.stringMatching(/^plan 0: ball/) });
+        expect(api.say({ kind: 'plan', text: 'a', plan: [{ ball: 1 }, { ball: 9 }] })).toMatchObject({ ok: false, error: expect.stringMatching(/^plan 1: ball/) });
+        expect(api.say({ kind: 'plan', text: 'a', plan: [{ ball: 1, pocket: 6 }] })).toMatchObject({ ok: false, error: expect.stringMatching(/pocket/) });
+        expect(api.say({ kind: 'plan', text: 'a', plan: [{ ball: 1, cueBallAt: { x: 1 } as never }] })).toMatchObject({ ok: false });
+        expect(api.say({ kind: 'plan', text: 'a', plan: [{ ball: 1, via: [0] }] })).toMatchObject({ ok: false });
+        expect(api.say({ kind: 'comment', text: 'a', ttl: 0 })).toMatchObject({ ok: false });
+        expect(api.say({ kind: 'debug', text: 'a' }, 2)).toMatchObject({ ok: false });
+        expect(api.getMessages().log).toHaveLength(0);
+    });
+
+    it('the plan is gone when the other player comes to the table, with the next plan or after its ttl', async () => {
+        const { api, gameState } = setup();
+        api.say({ kind: 'plan', text: 'first', plan: [{ ball: 1 }] });
+        gameState.currentGameState = { playing: true, shooting: false, settingCueBall: false };
+        await nextTick();
+        gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+        await nextTick();
+        // the same player stays at the table: the plan stays
+        expect(api.getMessages().plans[0]?.text).toBe('first');
+
+        api.say({ kind: 'plan', text: 'second', plan: [{ ball: 2 }] });
+        expect(api.getMessages().plans[0]?.text).toBe('second');
+
+        gameState.currentPlayer = 1;
+        await nextTick();
+        expect(api.getMessages().plans[0]).toBeNull();
+
+        const now = Date.now();
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+        api.say({ kind: 'comment', text: 'nice', ttl: 1000 }, 1);
+        clock.mockReturnValue(now + 999);
+        expect(api.getMessages().comments[1]?.text).toBe('nice');
+        clock.mockReturnValue(now + 1000);
+        expect(api.getMessages().comments[1]).toBeNull();
+        clock.mockRestore();
+        expect(api.getMessages().log.map(message => message.text)).toEqual(['first', 'second', 'nice']);
+    });
+});
+
+describe('the API of the player: the plan on the table', () => {
+    it('draws the plan of the player at the table in the look of the panel, and no more when the other one comes', async () => {
+        const { api, game, gameState, plans } = setup();
+        api.say({ kind: 'plan', text: 'red, then blue', plan: [{ ball: 1, pocket: 0, cueBallAt: { x: 50, y: 60 } }, { ball: 4 }], cuePath: [{ x: 50, y: 165 }, { x: 50, y: 60 }] });
+        await nextTick();
+
+        const balls = game.getBallSet().map(ball => ball);
+        expect(plans.at(-1)).toMatchObject({ style: 'telestrator', steps: [{ number: 1, ball: balls[1], pocket: 0 }, { number: 2, ball: balls[4], pocket: null, cueBallAt: null }] });
+        expect(plans.at(-1)!.steps[0].cueBallAt!.getY()).toBe(60);
+        expect(plans.at(-1)!.cuePath).toHaveLength(2);
+
+        claudeView.look = 'game';
+        await nextTick();
+        expect(plans.at(-1)?.style).toBe('subtle');
+
+        claudeView.showPlans = false;
+        await nextTick();
+        expect(plans.at(-1)).toBeNull();
+        claudeView.showPlans = true;
+        claudeView.look = 'tv';
+        await nextTick();
+        expect(plans.at(-1)).not.toBeNull();
+
+        gameState.currentPlayer = 1;
+        await nextTick();
+        expect(plans.at(-1)).toBeNull();
     });
 });
 

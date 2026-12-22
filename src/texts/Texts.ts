@@ -67,6 +67,18 @@ export interface UiTexts {
     concedeTitle(player: string): string;
     concedeDescription(opponent: string): string;
     continue: string;
+
+    /** The panel of Claude playing (src/claude) */
+    claude: {
+        levels: Record<'amateur' | 'club' | 'pro' | 'efren', string>;
+        plan: string;
+        comment: string;
+        debugLog(count: number): string;
+        showPlans: string;
+        breakScore(points: number): string;
+        /** The pocket as seen on the screen (ApiPocket.along, ApiPocket.across) */
+        pocket(along: 'left' | 'middle' | 'right', across: 'top' | 'bottom'): string;
+    };
 }
 
 export type TurnHow = Extract<ChoiceOption, { kind: 'turn' }>['how'];
