@@ -31,6 +31,8 @@ function setup() {
         rules: '',
         clock: false,
         winner: null,
+        frameOver: null,
+        matchStats: null,
         choice: null,
         call: null,
         pushOutAllowed: false,

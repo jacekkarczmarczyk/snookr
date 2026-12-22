@@ -41,6 +41,7 @@ export function createSnookrRouter(controller: SnookrController): Router {
                     onConcede: controller.concede.bind(controller),
                     onExtendShotClock: controller.extendShotClock.bind(controller),
                     onConfirmLeave: controller.confirmLeave.bind(controller),
+                    onContinueMatch: controller.continueMatch.bind(controller),
                 }),
             },
             { path: '/:pathMatch(.*)*', redirect: { name: 'welcome' } },

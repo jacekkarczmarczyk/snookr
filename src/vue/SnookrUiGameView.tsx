@@ -8,6 +8,7 @@ import { defaultPlayerName } from './snookrGames';
 import { SnookrUiBoard } from './SnookrUiBoard';
 import { SnookrUiChoiceDialog } from './SnookrUiChoiceDialog';
 import { SnookrUiClaudePanel } from './SnookrUiClaudePanel';
+import { SnookrUiFrameOver } from './SnookrUiFrameOver';
 import { SnookrUiMatchOver } from './SnookrUiMatchOver';
 import { SnookrUiTable } from './SnookrUiTable';
 
@@ -39,6 +40,8 @@ export const SnookrUiGameView = defineComponent({
         onExtendShotClock: { type: Function as PropType<() => void>, required: true },
         /** Asks in the dialog whether to end the match */
         onConfirmLeave: { type: Function as PropType<() => Promise<boolean>>, required: true },
+        /** The players go on from the end of a frame to the next one */
+        onContinueMatch: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
         const router = useRouter();
@@ -71,6 +74,7 @@ export const SnookrUiGameView = defineComponent({
             <SnookrUiBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} onExtendShotClock={props.onExtendShotClock} />,
             import.meta.env.DEV && <SnookrUiClaudePanel gameState={props.gameState} />,
             props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} waitingFor={claudeDecider()} onSelect={props.onChoose} />,
+            props.gameState.frameOver && <SnookrUiFrameOver gameState={props.gameState} frameOver={props.gameState.frameOver} onContinue={props.onContinueMatch} />,
             props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={toMenu} />,
         ];
     },

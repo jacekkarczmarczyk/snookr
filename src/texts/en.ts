@@ -74,6 +74,21 @@ export const en: Texts = {
         continue: 'Continue',
         waitingFor: player => `Waiting for ${player} to decide`,
 
+        frameWon: (player, frame) => `Frame ${frame} to ${player}`,
+        breaksNext: player => `${player} breaks the next frame`,
+        stats: {
+            title: 'Match statistics',
+            points: 'Points',
+            highestBreak: 'Highest break',
+            bestRun: 'Best run',
+            balls: 'Balls potted',
+            potSuccess: 'Pot success',
+            visits: 'Visits',
+            fouls: 'Fouls',
+            shots: 'Shots',
+            duration: time => `Time: ${time}`,
+        },
+
         claude: {
             levels: { amateur: 'amateur', club: 'club', pro: 'professional', master: 'master', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },
             levelHints: {

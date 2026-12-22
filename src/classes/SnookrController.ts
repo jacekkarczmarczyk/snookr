@@ -19,6 +19,8 @@ import type { CallMarks, PlanOnTable } from './SnookrRenderer';
 import { HUMAN, isClaudeSeat } from './seats';
 import type { Seat } from './seats';
 import type { FiredShot, GameSnapshot, ShotResult } from './gameRecord';
+import { isFoulMessage, MatchStats, scoresPoints } from './matchStats';
+import type { FrameStats, PlayerStats } from './matchStats';
 import { ShotRecorder, getPushedBall, getTouchingBalls, messageDecider } from '../rules';
 import type { Shot } from '../rules';
 import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotJudgment, ShotOutcome } from '../rules';
@@ -72,6 +74,10 @@ export interface GameState {
     clock: boolean;
     /** Index of the player who won the match, null while the match goes on */
     winner: number | null;
+    /** The frame is over, the next one waits for the players (SNKR-90); null otherwise */
+    frameOver: FrameOver | null;
+    /** The statistics of the match once it is won (SNKR-91), null while it goes on */
+    matchStats: MatchResult | null;
     /** Dialog waiting for the players' answer, null when there is none */
     choice: SnookrChoice | null;
     /** What the player declared for the next shot (e.g. a push out), null when nothing */
@@ -89,6 +95,28 @@ export interface GameState {
     muted: boolean;
 }
 
+/** The end of a frame shown before the next one (SNKR-90) */
+export interface FrameOver {
+    stats: FrameStats;
+    /** What the rules said about the end of the frame (e.g. the 8 potted on a foul), null: nothing */
+    reason: string | null;
+    /** Who breaks the next frame */
+    nextBreaker: number;
+    /** The game scores points: the statistics show the points and the breaks in points */
+    byPoints: boolean;
+}
+
+/** The statistics of a match that is won (SNKR-91) */
+export interface MatchResult {
+    players: [PlayerStats, PlayerStats];
+    frames: readonly FrameStats[];
+    /** How long the frames took together (ms) */
+    duration: number;
+    byPoints: boolean;
+    /** What the rules said about the end of the last frame, null: nothing */
+    reason: string | null;
+}
+
 export interface ShotClockState {
     /** Seconds left for the shot */
     remaining: number;
@@ -102,6 +130,8 @@ export const DEFAULT_RACE_TO = 4;
 
 /** Claude against Claude: how long a message with one option stays (ms) */
 const CLAUDE_MESSAGE_TIME = 3000;
+/** Claude against Claude: how long the end of a frame stays before the next frame (ms) */
+const CLAUDE_FRAME_OVER_TIME = 8000;
 
 export class SnookrController {
     private static gameId = 0;
@@ -140,6 +170,8 @@ export class SnookrController {
     private readonly matchStartedListeners: (() => void)[] = [];
     /** The match is being set up: the game in the state is not the new one yet */
     private startingMatch = false;
+    /** The statistics of the match, shot by shot (SNKR-91) */
+    private matchStats = new MatchStats();
 
     constructor() {
         this.gameId = SnookrController.gameId = SnookrController.gameId + 1;
@@ -171,6 +203,8 @@ export class SnookrController {
             rules: '',
             clock: false,
             winner: null,
+            frameOver: null,
+            matchStats: null,
             choice: null,
             call: null,
             pushOutAllowed: false,
@@ -290,6 +324,8 @@ export class SnookrController {
         this.gameState.players[0].framesWon = snapshot.frames[0];
         this.gameState.players[1].framesWon = snapshot.frames[1];
         this.gameState.winner = null;
+        this.gameState.frameOver = null;
+        this.gameState.matchStats = null;
         this.frameElapsed = snapshot.frameElapsed;
         if (this.gameState.shotClock) {
             this.gameState.shotClock.extended = [snapshot.extended[0], snapshot.extended[1]];
@@ -323,6 +359,8 @@ export class SnookrController {
             settingCueBall: false
         };
         this.gameState.winner = null;
+        this.gameState.frameOver = null;
+        this.gameState.matchStats = null;
         this.gameState.game = null;
     }
 
@@ -528,6 +566,9 @@ export class SnookrController {
 
     resetMatch(): void {
         this.gameState.winner = null;
+        this.gameState.frameOver = null;
+        this.gameState.matchStats = null;
+        this.matchStats = new MatchStats();
         this.gameState.players[0].framesWon = 0;
         this.gameState.players[1].framesWon = 0;
 
@@ -920,6 +961,13 @@ export class SnookrController {
 
         this.getGame().unpotBalls(outcome.ballsToRespot);
         this.stateManager.setResult(outcome.points);
+        const cueBall = this.getGame().getCueBall();
+        this.matchStats.shot({
+            player,
+            potted: shotData.getBallsPotted().filter(ball => toRaw(ball) !== toRaw(cueBall)).length,
+            foul: isFoulMessage(outcome.message),
+            points: outcome.points,
+        });
         this.shotCompletedListeners.forEach(listener => listener(shotData, outcome, player));
         if (this.shotResultListeners.length) {
             const first = shotData.getFirstTouched();
@@ -1111,46 +1159,65 @@ export class SnookrController {
     }
 
     /**
-     * The frame is decided: the message of the rules first, when there is one.
+     * The frame is decided; the message of the rules, when there is one, is told on the screen of its end.
      */
     private announceWinner({ winner, message, choices }: ShotOutcome<FrameState>): void {
         if (winner === null) {
             return;
         }
-        if (!message) {
-            this.gameCompleted(winner);
-            return;
-        }
-        // nothing can be played until the players answer
+        const said = message && describeMessage(message, choices, this.getTextContext());
+        this.gameCompleted(winner, said ? [said.title, said.description].filter(Boolean).join('\n') : null);
+    }
+
+    /**
+     * The frame is over: the result of the match when it is won, else the end of the frame waits for the players
+     * (SNKR-90): the next frame starts on continueMatch.
+     *
+     * @param winner the player who gets the frame (by the rules or because the opponent conceded)
+     * @param reason what the rules said about the end of the frame
+     */
+    gameCompleted(winner: number, reason: string | null = null): void {
+        const [player0, player1] = this.gameState.players;
+        player0.framesWon = (player0.framesWon ?? 0) + Number(winner === 0);
+        player1.framesWon = (player1.framesWon ?? 0) + Number(winner === 1);
+        const stats = this.matchStats.frameOver(winner);
+        this.frameCompletedListeners.forEach(listener => listener(winner));
+
+        this.stopClocks();
+        // nothing is played until the next frame
         this.gameState.currentGameState = {
             playing: false,
             shooting: false,
             settingCueBall: false
         };
-        void this.ask({ ...describeMessage(message, choices, this.getTextContext()), options: [texts().ui.continue] }).then(() => this.gameCompleted(winner));
-    }
-
-    /**
-     * @param winner the player who gets the frame (by the rules or because the opponent conceded)
-     */
-    gameCompleted(winner: number): void {
-        const [player0, player1] = this.gameState.players;
-        player0.framesWon = (player0.framesWon ?? 0) + Number(winner === 0);
-        player1.framesWon = (player1.framesWon ?? 0) + Number(winner === 1);
-        this.frameCompletedListeners.forEach(listener => listener(winner));
-
         if (Math.max(player0.framesWon, player1.framesWon) >= this.gameState.raceTo) {
-            this.stopClocks();
             // the match result is shown over the table until the player goes back to the menu
-            this.gameState.currentGameState = {
-                playing: false,
-                shooting: false,
-                settingCueBall: false
+            const match = this.matchStats.getMatch();
+            this.gameState.matchStats = {
+                players: match,
+                frames: [...this.matchStats.getFrames()],
+                duration: this.matchStats.getDuration(),
+                byPoints: scoresPoints(match),
+                reason,
             };
             this.gameState.winner = player0.framesWon > player1.framesWon ? 0 : 1;
-        } else {
-            this.resetGame();
+            return;
         }
+        const frameOver: FrameOver = { stats, reason, nextBreaker: 1 - this.breakingPlayer, byPoints: scoresPoints(this.matchStats.getMatch()) };
+        this.gameState.frameOver = frameOver;
+        // Claude against Claude: nobody at the page has to go on
+        if (this.gameState.seats.every(isClaudeSeat)) {
+            window.setTimeout(() => toRaw(this.gameState.frameOver) === frameOver && this.continueMatch(), CLAUDE_FRAME_OVER_TIME);
+        }
+    }
+
+    /** The players go on from the end of the frame (SNKR-90): the next frame */
+    continueMatch(): void {
+        if (!this.gameState.frameOver) {
+            return;
+        }
+        this.gameState.frameOver = null;
+        this.resetGame();
     }
 
     /**

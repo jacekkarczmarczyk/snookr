@@ -6,7 +6,7 @@ import type { GameState } from '../classes/SnookrController';
 import type { SnookrGame } from '../classes/SnookrGame';
 import { railLines } from '../classes/snookrPoolTable';
 import type { Vector } from '../classes/Vector';
-import type { Ball, FrameState, RulesMessage, Shot, ShotCall, ShotOutcome } from '../rules';
+import type { Ball, FrameState, Shot, ShotCall, ShotOutcome } from '../rules';
 import type { PlanOnTable } from '../classes/SnookrRenderer';
 import { isClaudeSeat } from '../classes/seats';
 import { ClaudeMessages } from './ClaudeMessages';
@@ -15,6 +15,7 @@ import type { ClaudeMessagesState } from './ClaudeMessages';
 import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, rehearsals, seededRandom } from './levels';
 import type { ClaudeLevel, ClaudeLevelId } from './levels';
 import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../classes/gameRecord';
+import { isFoulMessage } from '../classes/matchStats';
 import { pocketAim, pocketMouths } from './pocketAim';
 import { simulateShot } from './simulateShot';
 import type { SimulatedShot, SimulationResult } from './simulateShot';
@@ -57,8 +58,6 @@ export interface PlayerApiHost {
 }
 
 /** The kinds of the messages of the rules that tell about a foul */
-const FOUL_MESSAGES: ReadonlySet<RulesMessage['kind']> = new Set(['snookerFoul', 'poolFoul', 'illegalBreak', 'straightBreakFoul', 'breakFoulRerack']);
-
 /** How long the aim is shown before the shot when the player does not say (ms) */
 const DEFAULT_SHOW_FOR = 1000;
 
@@ -974,7 +973,7 @@ export class SnookrPlayerApi {
             potted: shot.getBallsPotted().map(ball => id(ball)).filter((each): each is number => each !== null),
             firstTouched: id(shot.getFirstTouched()),
             points: [...outcome.points],
-            foul: !!message && (FOUL_MESSAGES.has(message.kind) || (message.kind === 'eightOnBreak' && message.withCueBall)),
+            foul: isFoulMessage(message),
             message: message ? withBallIds(message, ids) as ApiRulesMessage : null,
             winner: outcome.winner,
         };

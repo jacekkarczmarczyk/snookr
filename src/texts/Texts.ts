@@ -70,6 +70,23 @@ export interface UiTexts {
     /** Under a question Claude answers */
     waitingFor(player: string): string;
 
+    /** The end of a frame (SNKR-90): the title, who breaks the next one */
+    frameWon(player: string, frame: number): string;
+    breaksNext(player: string): string;
+    /** The statistics of a frame and of the match (SNKR-91) */
+    stats: {
+        title: string;
+        points: string;
+        highestBreak: string;
+        bestRun: string;
+        balls: string;
+        potSuccess: string;
+        visits: string;
+        fouls: string;
+        shots: string;
+        duration(time: string): string;
+    };
+
     /** The panel of Claude playing (src/claude) */
     claude: {
         levels: Record<'amateur' | 'club' | 'pro' | 'master' | 'efren', string>;

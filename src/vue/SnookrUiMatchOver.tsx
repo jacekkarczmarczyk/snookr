@@ -4,9 +4,11 @@ import type { GameState } from '../classes/SnookrController';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiGoldButton } from './SnookrUiGoldButton';
+import { SnookrUiStats } from './SnookrUiStats';
 
 /**
- * Result of the match over the table: the winner and the frames won, with the way back to the menu.
+ * Result of the match over the table: the winner, the frames won and the statistics of the match (SNKR-91), with
+ * the way back to the menu.
  */
 export const SnookrUiMatchOver = defineComponent({
     name: 'SnookrUiMatchOver',
@@ -16,7 +18,7 @@ export const SnookrUiMatchOver = defineComponent({
     },
     setup(props) {
         return () => {
-            const { players, winner } = props.gameState;
+            const { players, winner, matchStats } = props.gameState;
             const winnerName = winner === null ? '' : players[winner].name;
 
             return (
@@ -30,6 +32,11 @@ export const SnookrUiMatchOver = defineComponent({
                             <span class="snookr-ui-match-over__frames">{players[1].framesWon ?? 0}</span>
                             <span class="snookr-ui-match-over__name snookr-ui-match-over__name--right">{players[1].name}</span>
                         </div>
+                        {matchStats?.reason && <div class="snookr-ui-frame-over__reason snookr-ui-match-over__reason">{matchStats.reason}</div>}
+                        {matchStats && [
+                            <div class="snookr-ui-match-over__stats-title">{texts().ui.stats.title}</div>,
+                            <SnookrUiStats stats={matchStats.players} byPoints={matchStats.byPoints} duration={matchStats.duration} />,
+                        ]}
                         <SnookrUiGoldButton class="snookr-ui-match-over__menu" onClick={() => props.onMenu()}>{texts().ui.menu}</SnookrUiGoldButton>
                     </SnookrUiBar>
                 </div>
