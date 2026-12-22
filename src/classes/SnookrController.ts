@@ -3,6 +3,7 @@ import { bus } from '../bus';
 import { DEFAULT_REDS, DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../vue/snookrGames';
 import { Point } from './Point';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
+import { cueLaunch } from './snookrCueLaunch';
 import type { SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrGame } from './SnookrGame';
@@ -15,7 +16,7 @@ import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks } from './SnookrRenderer';
-import { BallSet, Shot, getPushedBall, getTouchingBalls } from '../rules';
+import { BallSet, Shot, getPushedBall, getTouchingBalls, messageDecider } from '../rules';
 import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotOutcome } from '../rules';
 import { SnookrTableController } from './SnookrTableController';
 import type { CurrentGameState } from './SnookrTableController';
@@ -40,6 +41,8 @@ export interface SnookrChoice {
     /** Shown under the title; lines separated with \n */
     description: string;
     options: string[];
+    /** The player who answers (e.g. the incoming player after a foul); null or left out: either player */
+    decider?: number | null;
 }
 
 export interface GameState {
@@ -116,6 +119,9 @@ export class SnookrController {
     private frameElapsed = 0;
     /** The frame clock runs: from the opening stroke until the time is up */
     private frameClockRunning = false;
+    /** Told about every shot when the balls stop (the API for the players outside of the page) */
+    private readonly shotCompletedListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
+    private readonly frameCompletedListeners: ((winner: number) => void)[] = [];
 
     constructor() {
         this.gameId = SnookrController.gameId = SnookrController.gameId + 1;
@@ -272,6 +278,58 @@ export class SnookrController {
 
     getGameState(): GameState {
         return this.gameState;
+    }
+
+    /**
+     * The game on the table, null before the first match.
+     */
+    findGame(): SnookrGame | null {
+        return this.snookr;
+    }
+
+    /**
+     * The state of the frame as the rules see it, null before the first match.
+     */
+    getFrameState(): FrameState | null {
+        return this.snookr ? this.stateManager.getState() : null;
+    }
+
+    /**
+     * Puts the cue ball in hand there (the API of the players outside of the page); false when the place is not
+     * allowed.
+     */
+    placeCueBall(position: Point): boolean {
+        const placed = this.getGame().setCueBallPosition(position);
+        this.repaint();
+        return placed;
+    }
+
+    /**
+     * Declares the next shot (the API of the players outside of the page); the call is checked by the caller.
+     */
+    setCall(call: ShotCall<SnookrBall> | null): void {
+        this.gameState.call = call;
+        this.gameState.calling = false;
+        this.repaint();
+    }
+
+    /**
+     * Shows the cue aimed at the point of the table without the mouse; null: no aim shown.
+     */
+    showAim(target: Point | null): void {
+        if (!this.snookr) {
+            return;
+        }
+        this.tableController.aimAt(target && this.tableRenderer.getScreenPosition(target), this.tableRenderer, this.snookr.getCueBall());
+        this.repaint();
+    }
+
+    onShotCompleted(listener: (shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void): void {
+        this.shotCompletedListeners.push(listener);
+    }
+
+    onFrameCompleted(listener: (winner: number) => void): void {
+        this.frameCompletedListeners.push(listener);
     }
 
     resetShot(): void {
@@ -654,16 +712,13 @@ export class SnookrController {
         this.stateManager.pushState();
 
         const physics = this.getGame().getPhysics();
-        const shotPower = Math.min(physics.getSetting('maxShotPower'), speed.getLength());
-        speed = speed.clone().normalize(shotPower);
-        const forwardSpin = speed.clone().scale(this.gameState.spinPower.getForwardSpinPower() * Math.sqrt(shotPower) * physics.getSetting('forwardSpinScale'));
-        const sideSpin = -this.gameState.spinPower.getSideSpinPower() * shotPower * physics.getSetting('sideSpinScale');
+        const launch = cueLaunch(physics, speed, this.gameState.spinPower.getForwardSpinPower(), this.gameState.spinPower.getSideSpinPower());
 
-        this.audioPlayer.playCueHitsBall(shotPower / physics.getSetting('maxShotPower'));
+        this.audioPlayer.playCueHitsBall(launch.shotPower / physics.getSetting('maxShotPower'));
 
         const cueBall = this.getGame().getCueBall();
         const touchingBalls = getTouchingBalls(cueBall, this.getGame().getBallSet());
-        const shotData = new Shot(touchingBalls, getPushedBall(cueBall, touchingBalls, speed));
+        const shotData = new Shot(touchingBalls, getPushedBall(cueBall, touchingBalls, launch.shot));
         // the raw call: the rules compare the called ball with the balls of the game
         shotData.setCall(this.gameState.call && toRaw(this.gameState.call));
         this.gameState.pushOutAllowed = false;
@@ -671,10 +726,9 @@ export class SnookrController {
         this.gameState.calling = false;
         shotData.getLog().track(this.getGame().getBallSet().unpotted());
         this.tableRenderer.startShot(this.getGame().getBallSet());
-        // the shot power of the game as the real speed of the cue ball (the spin as much)
-        cueBall.setSpeed(speed.clone().scale(SHOT_POWER_TO_SPEED));
-        cueBall.setForwardSpin(forwardSpin.scale(SHOT_POWER_TO_SPEED));
-        cueBall.setSideSpin(sideSpin);
+        cueBall.setSpeed(launch.speed);
+        cueBall.setForwardSpin(launch.forwardSpin);
+        cueBall.setSideSpin(launch.sideSpin);
         this.gameState.currentGameState.playing = true;
         this.gameState.currentGameState.shooting = false;
         this.gameState.currentGameState.settingCueBall = false;
@@ -684,6 +738,7 @@ export class SnookrController {
     }
 
     shotCompleted(shotData: Shot): void {
+        const player = this.stateManager.getPlayer();
         const outcome = this.getRuleset().evaluate(this.stateManager.getStateOrFail(), shotData, this.getRulesContext());
         if (!shotData.getFirstTouched()) {
             this.audioPlayer.playDisappointment();
@@ -691,6 +746,7 @@ export class SnookrController {
 
         this.getGame().unpotBalls(this.gameBalls(outcome.ballsToRespot));
         this.stateManager.setResult(outcome.points);
+        this.shotCompletedListeners.forEach(listener => listener(shotData, outcome, player));
 
         if (outcome.winner !== null) {
             this.announceWinner(outcome);
@@ -746,6 +802,7 @@ export class SnookrController {
         void this.ask({
             ...describeMessage(message, choices, context),
             options: describeChoices(choices, context),
+            decider: choices.length > 1 ? messageDecider(message) : null,
         }).then(index => play(choices[index]));
     }
 
@@ -894,6 +951,7 @@ export class SnookrController {
         const [player0, player1] = this.gameState.players;
         player0.framesWon = (player0.framesWon ?? 0) + Number(winner === 0);
         player1.framesWon = (player1.framesWon ?? 0) + Number(winner === 1);
+        this.frameCompletedListeners.forEach(listener => listener(winner));
 
         if (Math.max(player0.framesWon, player1.framesWon) >= this.gameState.raceTo) {
             this.stopClocks();

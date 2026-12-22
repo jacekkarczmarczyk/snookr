@@ -1,0 +1,642 @@
+import { markRaw, toRaw, watch } from 'vue';
+import { LineArc } from '../classes/LineArc';
+import { Point } from '../classes/Point';
+import type { SnookrBall } from '../classes/SnookrBall';
+import type { GameState } from '../classes/SnookrController';
+import type { SnookrGame } from '../classes/SnookrGame';
+import { railLines } from '../classes/snookrPoolTable';
+import type { Vector } from '../classes/Vector';
+import type { Ball, FrameState, RulesMessage, Shot, ShotCall, ShotOutcome } from '../rules';
+import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, seededRandom } from './levels';
+import type { ClaudeLevel, ClaudeLevelId } from './levels';
+import { simulateShot } from './simulateShot';
+import type { SimulatedShot, SimulationResult } from './simulateShot';
+import type {
+    ApiBall, ApiCall, ApiCushion, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiPhase, ApiPocket, ApiQuestion, ApiResult, ApiRulesMessage,
+    ApiShot, ApiState, ApiTable, XY,
+} from './types';
+
+declare global {
+    interface Window {
+        /** The API of the game in the development build (see main.ts) */
+        snookr?: SnookrPlayerApi;
+    }
+}
+
+/**
+ * What the API needs of the controller of the game (SnookrController gives it).
+ */
+export interface PlayerApiHost {
+    /** The game on the table, null before a match */
+    findGame(): SnookrGame | null;
+    getGameState(): GameState;
+    getFrameState(): FrameState | null;
+    /** Puts the cue ball in hand there; false when the place is not allowed */
+    placeCueBall(position: Point): boolean;
+    setCall(call: ShotCall<SnookrBall> | null): void;
+    /** Shows the cue aimed at the point (null: as the mouse leaves it) */
+    showAim(target: Point | null): void;
+    shotFired(data: { speed: Vector }): void;
+    choose(index: number): void;
+    extendShotClock(): void;
+    gameCompleted(winner: number): void;
+    onShotCompleted(listener: (shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void): void;
+    onFrameCompleted(listener: (winner: number) => void): void;
+}
+
+/** The kinds of the messages of the rules that tell about a foul */
+const FOUL_MESSAGES: ReadonlySet<RulesMessage['kind']> = new Set(['snookerFoul', 'poolFoul', 'illegalBreak', 'straightBreakFoul', 'breakFoulRerack']);
+
+/** How long the aim is shown before the shot when the player does not say (ms) */
+const DEFAULT_SHOW_FOR = 1000;
+
+/** How many events are kept for the players who ask for the ones they missed */
+const EVENT_BUFFER = 500;
+
+const EPSILON = 1e-9;
+
+/** The most shots of one simulate call */
+const MAX_SIMULATIONS = 200;
+
+/**
+ * How long one simulate call may take (ms); the shots after that are left out (truncated). A shot on the full
+ * snooker table takes ~16 – 22 ms (Node, 22 balls), so ~150 shots fit, and the bridge waits 5 s for the answer.
+ */
+const SIMULATION_TIME = 3000;
+
+/**
+ * The game for a player outside of the page (Claude): the state as plain JSON, the commands of the player at the
+ * table, the events. A command of a player whose turn it is not, or with wrong data, changes nothing and says why.
+ *
+ * @see types.ts for the units and the axes
+ */
+export class SnookrPlayerApi {
+    private seq = 0;
+    private readonly events: ApiEventWithSeq[] = [];
+    private readonly listeners: ((event: ApiEventWithSeq) => void)[] = [];
+    /** The last turn and question told, so that a change of the reactive state is told once */
+    private lastTurnKey = '';
+    private lastQuestion: unknown = null;
+    /** The levels of Claude playing for the players (null: no level, the shots exactly as given) */
+    private levels: [ClaudeLevelId | null, ClaudeLevelId | null] = [null, null];
+    private random: () => number = seededRandom(Date.now());
+    /** The last shot of the API as played, for its shotCompleted (null: the shot of the mouse) */
+    private executed: ApiExecutedShot | null = null;
+
+    constructor(private readonly host: PlayerApiHost) {
+        host.onShotCompleted((shot, outcome, player) => {
+            this.emit(this.shotCompletedEvent(shot, outcome, player, this.executed));
+            this.executed = null;
+        });
+        host.onFrameCompleted(winner => {
+            const [player0, player1] = host.getGameState().players;
+            this.emit({ type: 'frameOver', winner, frames: [player0.framesWon ?? 0, player1.framesWon ?? 0] });
+        });
+        const gameState = host.getGameState();
+        watch(
+            () => [gameState.currentGameState.shooting, gameState.currentGameState.settingCueBall, gameState.currentGameState.playing, gameState.currentPlayer, gameState.choice, gameState.winner] as const,
+            () => this.observe(),
+        );
+    }
+
+    // ---- the state ----
+
+    getState(): ApiState {
+        const game = this.host.findGame();
+        const gameState = this.host.getGameState();
+        const frameState = this.host.getFrameState();
+        const balls = game ? this.serializeBalls(game, frameState) : [];
+        const shotClock = gameState.shotClock;
+        return {
+            game: game && gameState.game !== null ? { name: gameState.game, rules: gameState.rules, reds: gameState.reds, table: gameState.table } : null,
+            table: game ? this.serializeTable(game) : null,
+            balls,
+            turn: {
+                player: gameState.currentPlayer,
+                phase: this.phase(),
+                inHandZone: game && frameState && gameState.currentGameState.settingCueBall ? game.getRuleset().cueBallZone(frameState) : null,
+                callOptions: gameState.callOptions ? { ...gameState.callOptions } : null,
+                pushOutAllowed: gameState.pushOutAllowed,
+                call: game ? this.serializeCall(game, gameState.call) : null,
+            },
+            players: gameState.players.map((player, index) => ({
+                name: player.name,
+                score: player.score ?? 0,
+                break: player.breakValue ?? 0,
+                frames: player.framesWon ?? 0,
+                level: this.levels[index] ?? null,
+            })),
+            raceTo: gameState.raceTo,
+            winner: gameState.winner,
+            notes: [[...gameState.notes[0]], [...gameState.notes[1]]],
+            clocks: {
+                shot: shotClock ? { remaining: shotClock.remaining, extension: shotClock.extension, extended: [...shotClock.extended] } : null,
+                frame: gameState.frameClock,
+            },
+            question: this.question(),
+            maxShotPower: game?.getPhysics().getSetting('maxShotPower') ?? 0,
+        };
+    }
+
+    // ---- the levels ----
+
+    /**
+     * Sets the levels of Claude for the players (null: no level). Set by the game (the welcome screen), never through
+     * the bridge: Claude does not choose its own level.
+     *
+     * @param seed of the errors of the shots (the same seed, the same errors)
+     */
+    setLevels(levels: [ClaudeLevelId | null, ClaudeLevelId | null], seed: number = Date.now()): ApiResult {
+        if (!Array.isArray(levels) || levels.length !== 2 || !levels.every(level => level === null || isClaudeLevelId(level))) {
+            return fail(`two levels: null or one of ${CLAUDE_LEVEL_IDS.join(', ')}`);
+        }
+        this.levels = [levels[0], levels[1]];
+        this.random = seededRandom(seed);
+        return { ok: true };
+    }
+
+    private levelOf(player: number): ClaudeLevel | null {
+        const id = this.levels[player];
+        return id ? CLAUDE_LEVELS[id] : null;
+    }
+
+    // ---- the commands ----
+
+    /**
+     * Puts the cue ball in hand (in the zone of the rules, not on another ball).
+     *
+     * @param player the player who gives the command (left out: whoever is at the table)
+     */
+    placeCueBall(position: XY, player?: number): ApiResult {
+        const check = this.checkTurn(player);
+        if (check) {
+            return check;
+        }
+        if (!this.host.getGameState().currentGameState.settingCueBall) {
+            return fail('the cue ball is not in hand');
+        }
+        if (!isXY(position)) {
+            return fail('the position needs the numbers x and y');
+        }
+        return this.host.placeCueBall(Point.create(position.x, position.y)) ? { ok: true } : fail('the cue ball cannot be put there (outside of the zone or on another ball)');
+    }
+
+    /**
+     * Declares the ball (and the pocket, the rails) of the next shot, as the rules ask (turn.callOptions).
+     */
+    call(call: { ball?: number; pocket?: number; rails?: number[] }, player?: number): ApiResult {
+        const check = this.checkTurn(player);
+        if (check) {
+            return check;
+        }
+        const game = this.host.findGame()!;
+        const gameState = this.host.getGameState();
+        const options = gameState.callOptions;
+        if (!options) {
+            return fail('nothing can be declared before this shot');
+        }
+        const pots = game.getTable().getTablePots().getPots();
+        if (options.pocketChoice) {
+            if (call.pocket === undefined || !options.pocketChoice.includes(call.pocket)) {
+                return fail(`choose one of the pockets ${options.pocketChoice.join(', ')}`);
+            }
+            this.host.setCall({ pocket: call.pocket });
+            return { ok: true };
+        }
+        const ball = call.ball === undefined ? undefined : game.getBallSet().map(each => each)[call.ball];
+        if (!ball || ball.isPotted() || ball === game.getCueBall()) {
+            return fail('declare an object ball on the table (its id)');
+        }
+        const frameState = this.host.getFrameState()!;
+        // pool: any ball may be called (e.g. a combination); snooker: the nominated ball must be a ball on
+        if (!options.pocket && !game.getRuleset().isBallOn(frameState, ball)) {
+            return fail('this ball cannot be nominated');
+        }
+        if (options.pocket && (call.pocket === undefined || !Number.isInteger(call.pocket) || call.pocket < 0 || call.pocket >= pots.length)) {
+            return fail('declare the pocket too (its id)');
+        }
+        const layout = game.getTable().getPoolLayout();
+        const rails = options.rails ? call.rails ?? [] : undefined;
+        if (rails && (!rails.length || !layout || rails.some(rail => !(rail in railLines(layout))))) {
+            return fail('declare the rails the ball will hit, in order (see table.rails)');
+        }
+        this.host.setCall({ ball: markRaw(ball), pocket: options.pocket ? call.pocket : undefined, rails });
+        return { ok: true };
+    }
+
+    /** Declares a safety instead of a ball (WPA 1.7) */
+    callSafety(player?: number): ApiResult {
+        const check = this.checkTurn(player);
+        if (check) {
+            return check;
+        }
+        if (!this.host.getGameState().callOptions?.safety) {
+            return fail('a safety cannot be declared before this shot');
+        }
+        this.host.setCall({ safety: true });
+        return { ok: true };
+    }
+
+    /** Declares a push out (WPA 5.4) */
+    callPushOut(player?: number): ApiResult {
+        const check = this.checkTurn(player);
+        if (check) {
+            return check;
+        }
+        if (!this.host.getGameState().pushOutAllowed) {
+            return fail('this shot cannot be a push out');
+        }
+        this.host.setCall({ pushOut: true });
+        return { ok: true };
+    }
+
+    /**
+     * Shows the cue aimed at the point, with the spin (nothing is played).
+     */
+    aim(shot: Pick<ApiShot, 'aimAt' | 'spin'>, player?: number): ApiResult {
+        const check = this.checkTurn(player) ?? this.checkShot({ ...shot, power: 1 });
+        if (check) {
+            return check;
+        }
+        this.setSpin(shot.spin);
+        this.host.showAim(Point.create(shot.aimAt.x, shot.aimAt.y));
+        return { ok: true };
+    }
+
+    /**
+     * Plays the shot: the cue ball towards aimAt with the power (% of the strongest shot) and the spin, after showing
+     * the aim for showFor ms. The level of the player at the table adds its error: executed is the shot played.
+     */
+    async shoot(shot: ApiShot, player?: number): Promise<ApiResult<{ executed: ApiExecutedShot }>> {
+        const check = this.checkTurn(player) ?? this.checkShot(shot);
+        if (check) {
+            return check;
+        }
+        const showFor = shot.showFor ?? DEFAULT_SHOW_FOR;
+        if (showFor > 0) {
+            this.aim(shot, player);
+            await new Promise(resolve => setTimeout(resolve, showFor));
+            // the shot clock may have run out or the player may have left meanwhile
+            const late = this.checkTurn(player);
+            if (late) {
+                return late;
+            }
+        }
+        const game = this.host.findGame()!;
+        const cueBall = game.getCueBall().getPosition();
+        const shooter = this.host.getGameState().currentPlayer;
+        const asked: ApiExecutedShot = { aimAt: { ...shot.aimAt }, power: shot.power, spin: this.setSpin(shot.spin) };
+        // the level of the player at the table, whoever gives the command
+        const level = this.levelOf(shooter);
+        const executed = level ? executeShot(level, xy(cueBall), asked, this.random) : asked;
+        executed.spin = this.setSpin(executed.spin);
+        const speed = cueBall.createVectorTo(Point.create(executed.aimAt.x, executed.aimAt.y)).normalize(executed.power / 100 * game.getPhysics().getSetting('maxShotPower'));
+        this.emit({ type: 'shotStarted', player: shooter });
+        this.host.showAim(null);
+        this.executed = executed;
+        this.host.shotFired({ speed });
+        return { ok: true, executed };
+    }
+
+    /**
+     * Answers the open question with the option of the index.
+     */
+    choose(index: number, player?: number): ApiResult {
+        const question = this.question();
+        if (!question) {
+            return fail('no question is open');
+        }
+        if (!Number.isInteger(index) || index < 0 || index >= question.options.length) {
+            return fail(`choose an option 0 – ${question.options.length - 1}`);
+        }
+        if (player !== undefined && question.decider !== null && question.decider !== player) {
+            return fail('the other player answers this question');
+        }
+        this.host.choose(index);
+        return { ok: true };
+    }
+
+    /** Takes the extension of the shot clock (once per frame) */
+    extendShotClock(player?: number): ApiResult {
+        const check = this.checkTurn(player);
+        if (check) {
+            return check;
+        }
+        const gameState = this.host.getGameState();
+        const clock = gameState.shotClock;
+        if (!clock || !clock.extension || clock.extended[gameState.currentPlayer]) {
+            return fail('no extension to take');
+        }
+        this.host.extendShotClock();
+        return { ok: true };
+    }
+
+    /** The player at the table concedes the frame */
+    concede(player?: number): ApiResult {
+        const check = this.checkTurn(player);
+        if (check) {
+            return check;
+        }
+        this.host.gameCompleted(1 - this.host.getGameState().currentPlayer);
+        return { ok: true };
+    }
+
+    /**
+     * Plays the shots on copies of the balls (nothing changes on the table): what each of them would give without
+     * the error of the player. At most MAX_SIMULATIONS shots, and as many as fit in SIMULATION_TIME. With the
+     * levels set only a player of a level with simulate may (the player must be given).
+     */
+    simulate(shots: SimulatedShot[], player?: number): ApiResult<{ results: SimulationResult[]; truncated: boolean }> {
+        const game = this.host.findGame();
+        const frameState = this.host.getFrameState();
+        if (!game || !frameState) {
+            return fail('no match is played');
+        }
+        if (this.levels.some(level => level !== null)) {
+            if (player !== 0 && player !== 1) {
+                return fail('say which player simulates (player 0 or 1)');
+            }
+            if (!this.levelOf(player)?.simulate) {
+                return fail('the level of the player does not let simulate shots');
+            }
+        }
+        if (!Array.isArray(shots) || !shots.length || shots.length > MAX_SIMULATIONS) {
+            return fail(`give 1 – ${MAX_SIMULATIONS} shots`);
+        }
+        const invalid = shots.findIndex(shot => this.checkShot(shot, shot?.cueBallAt) !== null);
+        if (invalid >= 0) {
+            return fail(`shot ${invalid}: ${this.checkShot(shots[invalid], shots[invalid].cueBallAt)!.error}`);
+        }
+        const gameState = this.host.getGameState();
+        const scores: [number, number] = [gameState.players[0].score ?? 0, gameState.players[1].score ?? 0];
+        const start = performance.now();
+        const results: SimulationResult[] = [];
+        for (const shot of shots) {
+            if (results.length && performance.now() - start > SIMULATION_TIME) {
+                break;
+            }
+            results.push(simulateShot(game, frameState, scores, shot));
+        }
+        return { ok: true, results, truncated: results.length < shots.length };
+    }
+
+    // ---- the events ----
+
+    on(listener: (event: ApiEventWithSeq) => void): () => void {
+        this.listeners.push(listener);
+        return () => {
+            const index = this.listeners.indexOf(listener);
+            if (index >= 0) {
+                this.listeners.splice(index, 1);
+            }
+        };
+    }
+
+    /** The events after the sequence number (the last EVENT_BUFFER are kept) */
+    eventsSince(seq: number): ApiEventWithSeq[] {
+        return this.events.filter(event => event.seq > seq);
+    }
+
+    private emit(event: ApiEvent): void {
+        const numbered = { ...event, seq: ++this.seq } as ApiEventWithSeq;
+        this.events.push(numbered);
+        if (this.events.length > EVENT_BUFFER) {
+            this.events.shift();
+        }
+        this.listeners.forEach(listener => listener(numbered));
+    }
+
+    /**
+     * The reactive state changed: a new turn, a question or the end of the match is told once.
+     */
+    private observe(): void {
+        const gameState = this.host.getGameState();
+        const question = gameState.choice;
+        if (question && toRaw(question) !== this.lastQuestion) {
+            this.lastQuestion = toRaw(question);
+            this.lastTurnKey = '';
+            this.emit({ type: 'question', question: this.question()! });
+            return;
+        }
+        if (!question) {
+            this.lastQuestion = null;
+        }
+        if (gameState.winner !== null) {
+            const key = `over:${gameState.winner}`;
+            if (key !== this.lastTurnKey) {
+                this.lastTurnKey = key;
+                this.emit({ type: 'matchOver', winner: gameState.winner });
+            }
+            return;
+        }
+        const phase = this.phase();
+        if (phase === 'aiming' || phase === 'inHand') {
+            const key = `${gameState.currentPlayer}:${phase}`;
+            if (key !== this.lastTurnKey) {
+                this.lastTurnKey = key;
+                const level = this.levelOf(gameState.currentPlayer);
+                this.emit({ type: 'turn', player: gameState.currentPlayer, phase, level: level?.id ?? null, planDepth: level?.planDepth ?? null });
+            }
+        } else {
+            this.lastTurnKey = '';
+        }
+    }
+
+    // ---- helpers ----
+
+    private phase(): ApiPhase {
+        const gameState = this.host.getGameState();
+        const { playing, shooting, settingCueBall } = gameState.currentGameState;
+        if (!this.host.findGame() || gameState.game === null) {
+            return 'idle';
+        }
+        if (gameState.winner !== null) {
+            return 'over';
+        }
+        if (gameState.choice) {
+            return 'question';
+        }
+        if (playing) {
+            return 'rolling';
+        }
+        if (settingCueBall) {
+            return 'inHand';
+        }
+        return shooting ? 'aiming' : 'waiting';
+    }
+
+    private question(): ApiQuestion | null {
+        const choice = this.host.getGameState().choice;
+        return choice ? { title: choice.title, description: choice.description, options: [...choice.options], decider: choice.decider ?? null } : null;
+    }
+
+    /**
+     * Why the player cannot play now (null: may play).
+     */
+    private checkTurn(player: number | undefined): { ok: false; error: string } | null {
+        const gameState = this.host.getGameState();
+        const phase = this.phase();
+        if (phase === 'idle') {
+            return fail('no match is played');
+        }
+        if (phase !== 'aiming' && phase !== 'inHand') {
+            return fail(`the player cannot play now (${phase})`);
+        }
+        if (player !== undefined && player !== gameState.currentPlayer) {
+            return fail(`it is the turn of the player ${gameState.currentPlayer}`);
+        }
+        return null;
+    }
+
+    /**
+     * @param from where the cue ball is put before the shot (simulations); the cue ball of the table otherwise
+     */
+    private checkShot(shot: ApiShot, from?: XY): { ok: false; error: string } | null {
+        const game = this.host.findGame()!;
+        if (typeof shot !== 'object' || shot === null || !isXY(shot.aimAt)) {
+            return fail('aimAt needs the numbers x and y');
+        }
+        if (from !== undefined && !isXY(from)) {
+            return fail('cueBallAt needs the numbers x and y');
+        }
+        const cueBall = from ? Point.create(from.x, from.y) : game.getCueBall().getPosition();
+        if (cueBall.getDistance(Point.create(shot.aimAt.x, shot.aimAt.y)) < EPSILON) {
+            return fail('aimAt is the cue ball itself');
+        }
+        if (typeof shot.power !== 'number' || !(shot.power > 0) || shot.power > 100) {
+            return fail('power is 0 – 100 (% of the strongest shot)');
+        }
+        const spin = shot.spin;
+        if (spin !== undefined && (!Number.isFinite(spin.forward) || !Number.isFinite(spin.side) || spin.forward ** 2 + spin.side ** 2 > 1 + EPSILON)) {
+            return fail('spin: forward and side, forward² + side² ≤ 1');
+        }
+        return null;
+    }
+
+    private setSpin(spin: ApiShot['spin']): { forward: number; side: number } {
+        const spinPower = this.host.getGameState().spinPower;
+        spinPower.setPower(spin?.forward ?? 0, spin?.side ?? 0);
+        return { forward: spinPower.getForwardSpinPower(), side: spinPower.getSideSpinPower() };
+    }
+
+    private ballIds(game: SnookrGame): Map<SnookrBall, number> {
+        return new Map(game.getBallSet().map((ball, index) => [ball, index]));
+    }
+
+    private serializeBalls(game: SnookrGame, frameState: FrameState | null): ApiBall[] {
+        const cueBall = game.getCueBall();
+        return game.getBallSet().map((ball, index) => ({
+            id: index,
+            type: ball.getBallType(),
+            number: ball.getBallNumber(),
+            x: ball.getPosition().getX(),
+            y: ball.getPosition().getY(),
+            radius: ball.getBallRadius(),
+            potted: ball.isPotted(),
+            legalFirst: !!frameState && ball !== cueBall && !ball.isPotted() && game.getRuleset().isBallOn(frameState, ball),
+        }));
+    }
+
+    private serializeTable(game: SnookrGame): ApiTable {
+        const table = game.getTable();
+        const width = table.getTableWidth();
+        const length = table.getTableLength();
+        const pockets: ApiPocket[] = table.getTablePots().getPots().map((pot, id) => {
+            const center = pot.getCenter();
+            const y = center.getY();
+            return {
+                id,
+                x: center.getX(),
+                y,
+                radius: pot.getRadius(),
+                // the table x grows up the screen, the table y to the right
+                along: Math.abs(y - length / 2) < length / 6 ? 'middle' : y < length / 2 ? 'left' : 'right',
+                across: center.getX() > width / 2 ? 'top' : 'bottom',
+            };
+        });
+        const cushions: ApiCushion[] = game.getTableBoundary().getBoundaryElements().map(element => element instanceof LineArc
+            ? { kind: 'arc', center: xy(element.getCenter()), radius: element.getRadius() }
+            : { kind: 'line', from: xy(element.getP1()), to: xy(element.getP2()) });
+        const layout = table.getPoolLayout();
+        const rails = layout ? Object.fromEntries(Object.entries(railLines(layout)).map(([rail, [from, to]]) => [rail, [xy(from), xy(to)] as [XY, XY]])) : null;
+        return {
+            width,
+            length,
+            pockets,
+            cushions,
+            d: layout ? null : { center: xy(table.getDCenter()), radius: table.getDRadius() },
+            pool: layout ? {
+                x0: layout.x0,
+                x1: layout.x1,
+                y0: layout.y0,
+                y1: layout.y1,
+                headStringY: layout.headStringY,
+                baulkY: layout.baulkY,
+                footSpot: xy(layout.footSpot),
+                headSpot: xy(layout.headSpot),
+            } : null,
+            rails,
+        };
+    }
+
+    private serializeCall(game: SnookrGame, call: ShotCall<SnookrBall> | null): ApiCall | null {
+        if (!call) {
+            return null;
+        }
+        const ids = this.ballIds(game);
+        return {
+            ball: call.ball ? ids.get(toRaw(call.ball)) : undefined,
+            pocket: call.pocket,
+            rails: call.rails ? [...call.rails] : undefined,
+            safety: call.safety,
+            pushOut: call.pushOut,
+        };
+    }
+
+    private shotCompletedEvent(shot: Shot, outcome: ShotOutcome<FrameState>, player: number, executed: ApiExecutedShot | null): ApiEvent {
+        const game = this.host.findGame()!;
+        const ids = this.ballIds(game);
+        const id = (ball: Ball | null): number | null => ball ? ids.get(toRaw(ball) as SnookrBall) ?? null : null;
+        const message = outcome.message;
+        return {
+            type: 'shotCompleted',
+            player,
+            executed,
+            potted: shot.getBallsPotted().map(ball => id(ball)).filter((each): each is number => each !== null),
+            firstTouched: id(shot.getFirstTouched()),
+            points: [...outcome.points],
+            foul: !!message && (FOUL_MESSAGES.has(message.kind) || (message.kind === 'eightOnBreak' && message.withCueBall)),
+            message: message ? withBallIds(message, ids) as ApiRulesMessage : null,
+            winner: outcome.winner,
+        };
+    }
+}
+
+function fail(error: string): { ok: false; error: string } {
+    return { ok: false, error };
+}
+
+function xy(point: Point): XY {
+    return { x: point.getX(), y: point.getY() };
+}
+
+function isXY(value: unknown): value is XY {
+    return typeof value === 'object' && value !== null && Number.isFinite((value as XY).x) && Number.isFinite((value as XY).y);
+}
+
+/**
+ * The data of the rules with the balls of the game as their ids.
+ */
+function withBallIds(value: unknown, ids: Map<SnookrBall, number>): unknown {
+    if (Array.isArray(value)) {
+        return value.map(each => withBallIds(each, ids));
+    }
+    if (typeof value === 'object' && value !== null) {
+        const ball = ids.get(toRaw(value) as SnookrBall);
+        if (ball !== undefined) {
+            return ball;
+        }
+        return Object.fromEntries(Object.entries(value).map(([key, each]) => [key, withBallIds(each, ids)]));
+    }
+    return value;
+}

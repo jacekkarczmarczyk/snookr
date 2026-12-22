@@ -63,6 +63,17 @@ export class SnookrTableController {
         return this.mouseOnCueBall;
     }
 
+    /**
+     * The cue aimed at the point (screen coordinates) without the mouse, e.g. by the player of the API; null: no aim
+     * shown.
+     */
+    aimAt(screenPosition: Point | null, tableRenderer: SnookrRenderer, cueBall: SnookrBall): void {
+        this.dragData = null;
+        this.ghostScreenPosition = screenPosition;
+        this.mouseOnCueBall = false;
+        this.cueScreenDistance = tableRenderer.getScreenSize(cueBall.getBallRadius());
+    }
+
     handleMouseDown(event: MouseEvent, tableRenderer: SnookrRenderer, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState): void {
         if (event.target !== tableRenderer.canvasElement) {
             return;

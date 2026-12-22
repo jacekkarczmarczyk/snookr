@@ -1,0 +1,270 @@
+import { describe, expect, it } from 'vitest';
+import { nextTick, reactive } from 'vue';
+import { Point } from '../classes/Point';
+import type { GameState } from '../classes/SnookrController';
+import { SpinPower } from '../classes/SpinPower';
+import type { Vector } from '../classes/Vector';
+import { BallSet, Shot } from '../rules';
+import type { FrameState, ShotOutcome } from '../rules';
+import { SnookrPlayerApi } from './SnookrPlayerApi';
+import type { PlayerApiHost } from './SnookrPlayerApi';
+import { snookerGame } from './testing';
+import type { ApiEventWithSeq } from './types';
+
+function setup() {
+    const game = snookerGame();
+    const gameState = reactive<GameState>({
+        game: 'regular',
+        players: [{ name: 'A', score: 0, breakValue: 0, framesWon: 0 }, { name: 'B', score: 0, breakValue: 0, framesWon: 0 }],
+        spinPower: new SpinPower(),
+        currentGameState: { playing: false, shooting: true, settingCueBall: true },
+        notes: [[], []],
+        currentPlayer: 0,
+        raceTo: 4,
+        reds: 15,
+        table: '12',
+        rules: '',
+        clock: false,
+        winner: null,
+        choice: null,
+        call: null,
+        pushOutAllowed: false,
+        callOptions: null,
+        calling: false,
+        shotClock: null,
+        frameClock: null,
+        muted: true,
+    }) as GameState;
+    const frameState: FrameState = game.getRuleset().startFrame(0, BallSet.from(game.getBallSet()));
+    const fired: Vector[] = [];
+    const chosen: number[] = [];
+    const shotListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
+    const host: PlayerApiHost = {
+        findGame: () => game,
+        getGameState: () => gameState,
+        getFrameState: () => frameState,
+        placeCueBall: position => game.setCueBallPosition(position),
+        setCall: call => gameState.call = call,
+        showAim: () => undefined,
+        shotFired: ({ speed }) => fired.push(speed),
+        choose: index => chosen.push(index),
+        extendShotClock: () => undefined,
+        gameCompleted: () => undefined,
+        onShotCompleted: listener => shotListeners.push(listener),
+        onFrameCompleted: () => undefined,
+    };
+    const api = new SnookrPlayerApi(host);
+    const events: ApiEventWithSeq[] = [];
+    api.on(event => events.push(event));
+    return { game, gameState, api, fired, chosen, events, shotListeners };
+}
+
+describe('the API of the player: the state', () => {
+    it('gives the balls by their ids, the reds legal first at the start of a frame', () => {
+        const { api } = setup();
+        const state = api.getState();
+
+        expect(state.balls.map(ball => [ball.id, ball.type, ball.legalFirst])).toEqual([
+            [0, 'white', false], [1, 'red', true], [2, 'red', true], [3, 'yellow', false], [4, 'blue', false],
+        ]);
+        expect(state.balls[0]).toMatchObject({ x: 50, y: 165, radius: 1, potted: false, number: null });
+        expect(state.turn).toMatchObject({ player: 0, phase: 'inHand', inHandZone: 'D', callOptions: null });
+        expect(state.maxShotPower).toBe(5);
+    });
+
+    it('names the pockets as they are seen on the screen (the table x up, the table y to the right)', () => {
+        const { api } = setup();
+        const pockets = api.getState().table!.pockets;
+
+        expect(pockets.map(pocket => `${pocket.along} ${pocket.across}`)).toEqual([
+            'left bottom', 'left top', 'middle bottom', 'middle top', 'right bottom', 'right top',
+        ]);
+        expect(api.getState().table!.d).toEqual({ center: { x: 50, y: 160 }, radius: 10 });
+    });
+});
+
+describe('the API of the player: the commands', () => {
+    it('shoots towards the point with the power and the spin', async () => {
+        const { api, fired, gameState } = setup();
+        const result = await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, spin: { forward: -0.5, side: 0.25 }, showFor: 0 });
+
+        expect(result).toMatchObject({ ok: true, executed: { power: 50, spin: { forward: -0.5, side: 0.25 } } });
+        expect(fired).toHaveLength(1);
+        // up the table (the y gets smaller), half of maxShotPower 5
+        expect(fired[0].getX()).toBeCloseTo(0, 9);
+        expect(fired[0].getY()).toBeCloseTo(-2.5, 9);
+        expect(gameState.spinPower.getForwardSpinPower()).toBe(-0.5);
+        expect(gameState.spinPower.getSideSpinPower()).toBe(0.25);
+    });
+
+    it('refuses a shot of the other player, a wrong power or spin, and changes nothing', async () => {
+        const { api, fired } = setup();
+
+        expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 }, 1)).toEqual({ ok: false, error: 'it is the turn of the player 0' });
+        expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 0, showFor: 0 })).toMatchObject({ ok: false });
+        expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 120, showFor: 0 })).toMatchObject({ ok: false });
+        expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, spin: { forward: 1, side: 1 }, showFor: 0 })).toMatchObject({ ok: false });
+        expect(await api.shoot({ aimAt: { x: 50, y: 165 }, power: 50, showFor: 0 })).toMatchObject({ ok: false });
+        expect(fired).toHaveLength(0);
+    });
+
+    it('plays the shot with the error of the level of the player at the table, the same for the same seed', async () => {
+        const play = async (seed: number, player?: number) => {
+            const { api, fired, shotListeners, game } = setup();
+            api.setLevels(['amateur', 'efren'], seed);
+            const result = await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 }, player);
+            shotListeners.forEach(listener => listener(new Shot([], null), { points: [0, 0], winner: null, message: null, choices: [] } as unknown as ShotOutcome<FrameState>, 0));
+            return { result, fired, game };
+        };
+        const first = await play(7);
+        const again = await play(7);
+
+        expect(first.result.ok).toBe(true);
+        if (!first.result.ok) {
+            return;
+        }
+        expect(first.result.executed).toEqual(again.result.ok && again.result.executed);
+        expect(first.result.executed.aimAt).not.toEqual({ x: 50, y: 41 });
+        // the cue goes where the executed shot says
+        const direction = Point.create(50, 165).createVectorTo(Point.create(first.result.executed.aimAt.x, first.result.executed.aimAt.y)).normalize(first.result.executed.power / 100 * 5);
+        expect(first.fired[0].getX()).toBeCloseTo(direction.getX(), 9);
+        expect(first.fired[0].getY()).toBeCloseTo(direction.getY(), 9);
+        // the level of the player at the table: passing the other player changes nothing
+        expect(await play(7, 1).then(each => each.result)).toEqual({ ok: false, error: 'it is the turn of the player 0' });
+    });
+
+    it('tells the shot as played in shotCompleted, and the level in turn', async () => {
+        const { api, gameState, events, shotListeners } = setup();
+        api.setLevels([null, 'efren'], 1);
+        gameState.currentPlayer = 1;
+        await nextTick();
+        const result = await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, spin: { forward: 0.2, side: 0 }, showFor: 0 });
+        shotListeners.forEach(listener => listener(new Shot([], null), { points: [0, 0], winner: null, message: null, choices: [] } as unknown as ShotOutcome<FrameState>, 1));
+
+        expect(events.find(event => event.type === 'turn')).toMatchObject({ player: 1, level: 'efren', planDepth: 5 });
+        // Efren: exactly the shot asked
+        expect(result).toEqual({ ok: true, executed: { aimAt: { x: 50, y: 41 }, power: 50, spin: { forward: 0.2, side: 0 } } });
+        expect(events.find(event => event.type === 'shotCompleted')).toMatchObject({ executed: { aimAt: { x: 50, y: 41 }, power: 50 } });
+        expect(api.getState().players.map(player => player.level)).toEqual([null, 'efren']);
+        expect(api.setLevels(['wizard' as never, null])).toMatchObject({ ok: false });
+    });
+
+    it('refuses to play while the balls roll', async () => {
+        const { api, gameState } = setup();
+        gameState.currentGameState = { playing: true, shooting: false, settingCueBall: false };
+
+        expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 })).toEqual({ ok: false, error: 'the player cannot play now (rolling)' });
+    });
+
+    it('puts the cue ball in hand only in the zone', () => {
+        const { api, game } = setup();
+
+        expect(api.placeCueBall({ x: 50, y: 100 })).toMatchObject({ ok: false });
+        expect(api.placeCueBall({ x: 52, y: 163 })).toEqual({ ok: true });
+        expect(game.getCueBall().getPosition().getX()).toBe(52);
+    });
+
+    it('declares only what the rules let declare', () => {
+        const { api, gameState } = setup();
+        expect(api.call({ ball: 1 })).toMatchObject({ ok: false });
+
+        // pool: the ball and the pocket
+        gameState.callOptions = { pocket: true, safety: true };
+        expect(api.call({ ball: 3 })).toEqual({ ok: false, error: 'declare the pocket too (its id)' });
+        expect(api.call({ ball: 0, pocket: 1 })).toMatchObject({ ok: false });
+        expect(api.call({ ball: 3, pocket: 1 })).toEqual({ ok: true });
+        expect(api.getState().turn.call).toMatchObject({ ball: 3, pocket: 1 });
+        expect(api.callSafety()).toEqual({ ok: true });
+        expect(api.callPushOut()).toMatchObject({ ok: false });
+
+        // snooker: only a ball on may be nominated
+        gameState.callOptions = { pocket: false, safety: false };
+        expect(api.call({ ball: 3 })).toEqual({ ok: false, error: 'this ball cannot be nominated' });
+        expect(api.call({ ball: 1 })).toEqual({ ok: true });
+    });
+
+    it('lets only the deciding player answer the question', () => {
+        const { api, gameState, chosen } = setup();
+        gameState.choice = { title: 'Foul', description: '', options: ['Play', 'Put back'], decider: 1 };
+
+        expect(api.getState().turn.phase).toBe('question');
+        expect(api.choose(0, 0)).toEqual({ ok: false, error: 'the other player answers this question' });
+        expect(api.choose(5, 1)).toMatchObject({ ok: false });
+        expect(api.choose(1, 1)).toEqual({ ok: true });
+        expect(chosen).toEqual([1]);
+    });
+});
+
+describe('the API of the player: the simulation', () => {
+    it('simulates several shots and leaves the table as it was', () => {
+        const { api, game } = setup();
+        const before = game.getBallSet().map(ball => [ball.getPosition().getX(), ball.getPosition().getY(), ball.isPotted()]);
+        const result = api.simulate([
+            // the blue stands between the white and the first red
+            { aimAt: { x: 50, y: 41 }, power: 40 },
+            { aimAt: { x: 60, y: 41 }, power: 40 },
+            { aimAt: { x: 40, y: 161 }, power: 20, cueBallAt: { x: 55, y: 163 } },
+        ]);
+
+        expect(result).toMatchObject({ ok: true, truncated: false });
+        expect(result.ok && result.results.map(each => each.firstTouched)).toEqual([4, 2, 3]);
+        expect(game.getBallSet().map(ball => [ball.getPosition().getX(), ball.getPosition().getY(), ball.isPotted()])).toEqual(before);
+    });
+
+    it('refuses the simulation when the level does not allow it, and wrong shots', () => {
+        const levels = setup().api;
+        levels.setLevels(['pro', 'efren'], 1);
+        expect(levels.simulate([{ aimAt: { x: 50, y: 41 }, power: 40 }], 0)).toEqual({ ok: false, error: 'the level of the player does not let simulate shots' });
+        expect(levels.simulate([{ aimAt: { x: 50, y: 41 }, power: 40 }])).toMatchObject({ ok: false, error: 'say which player simulates (player 0 or 1)' });
+        expect(levels.simulate([{ aimAt: { x: 50, y: 41 }, power: 40 }], 1)).toMatchObject({ ok: true });
+
+        const { api } = setup();
+        expect(api.simulate([])).toMatchObject({ ok: false });
+        expect(api.simulate([{ aimAt: { x: 50, y: 41 }, power: 40 }, { aimAt: { x: 50, y: 41 }, power: 400 }])).toMatchObject({ ok: false, error: expect.stringMatching(/^shot 1: power/) });
+    });
+});
+
+describe('the API of the player: the events', () => {
+    it('tells the turn once, then the question', async () => {
+        const { gameState, events } = setup();
+        gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+        await nextTick();
+        gameState.notes = [[], []];
+        await nextTick();
+        gameState.choice = { title: 'Foul', description: '', options: ['Play', 'Put back'], decider: 1 };
+        await nextTick();
+
+        expect(events.map(event => event.type)).toEqual(['turn', 'question']);
+        expect(events[0]).toMatchObject({ type: 'turn', player: 0, phase: 'aiming', seq: 1 });
+        expect(events[1]).toMatchObject({ question: { decider: 1, options: ['Play', 'Put back'] }, seq: 2 });
+    });
+
+    it('tells the shot with the balls as ids and whether it was a foul', () => {
+        const { game, events, shotListeners } = setup();
+        const balls = game.getBallSet().map(ball => ball);
+        const shot = new Shot();
+        shot.update({ getFirstTouched: () => balls[4], getBallsPotted: () => [balls[1]], getEvents: () => [] });
+        const outcome = {
+            points: [0, 5],
+            ballsToRespot: new BallSet(),
+            winner: null,
+            choices: [],
+            message: { kind: 'snookerFoul', offender: 0, fouls: [{ kind: 'wrongBallFirst', hit: balls[4] }], penalty: 5, decides: true, inHandAnywhere: false, missWarning: false },
+        } as ShotOutcome<FrameState>;
+        shotListeners.forEach(listener => listener(shot, outcome, 0));
+
+        expect(events).toEqual([{
+            type: 'shotCompleted',
+            player: 0,
+            // a shot of the mouse
+            executed: null,
+            potted: [1],
+            firstTouched: 4,
+            points: [0, 5],
+            foul: true,
+            message: { kind: 'snookerFoul', offender: 0, fouls: [{ kind: 'wrongBallFirst', hit: 4 }], penalty: 5, decides: true, inHandAnywhere: false, missWarning: false },
+            winner: null,
+            seq: 1,
+        }]);
+    });
+});

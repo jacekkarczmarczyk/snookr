@@ -1,0 +1,179 @@
+/*
+ * The API of the game for a player outside of the page (Claude): plain JSON both ways, no objects of the game.
+ *
+ * Table units: the radius of a snooker ball is 1 (26.25 mm). On the screen the table x grows up and the table y to
+ * the right (see SnookrRenderer.getScreenPosition).
+ */
+
+import type { BoardNote, CallOptions, CueBallZone, RulesMessage } from '../rules';
+import type { ClaudeLevelId } from './levels';
+
+export interface XY {
+    x: number;
+    y: number;
+}
+
+/** A pocket; the place as seen on the screen */
+export interface ApiPocket {
+    /** The index of the pocket, used in the calls */
+    id: number;
+    x: number;
+    y: number;
+    radius: number;
+    /** On the screen: the left end, the middle (side pockets) or the right end of the table */
+    along: 'left' | 'middle' | 'right';
+    /** On the screen: the top or the bottom cushion */
+    across: 'top' | 'bottom';
+}
+
+/** A cushion: a straight nose, or a rounded jaw of a pocket */
+export type ApiCushion =
+    | { kind: 'line'; from: XY; to: XY }
+    | { kind: 'arc'; center: XY; radius: number };
+
+export interface ApiTable {
+    /** The outer size of the table, the cushions included */
+    width: number;
+    length: number;
+    pockets: ApiPocket[];
+    cushions: ApiCushion[];
+    /** Snooker: the D (the cue ball in hand goes there, see turn.inHandZone) */
+    d: { center: XY; radius: number } | null;
+    /** Pool: the playing surface between the cushion noses and the lines (null for snooker) */
+    pool: { x0: number; x1: number; y0: number; y1: number; headStringY: number; baulkY: number | null; footSpot: XY; headSpot: XY } | null;
+    /** Bank pool: the rails a call names, by their number */
+    rails: Record<number, [XY, XY]> | null;
+}
+
+export interface ApiBall {
+    /** The index of the ball in the game, the same for the whole match */
+    id: number;
+    /** white, red, yellow, ..., black (snooker), pool (pool object balls, told apart by the number) */
+    type: string;
+    /** Pool: the number (0 the cue ball); null for snooker */
+    number: number | null;
+    x: number;
+    y: number;
+    radius: number;
+    potted: boolean;
+    /** The ball may be hit first in the next shot */
+    legalFirst: boolean;
+}
+
+export type ApiPhase =
+    /** No match on the table */
+    | 'idle'
+    /** The player at the table aims */
+    | 'aiming'
+    /** The player at the table puts the cue ball in hand, then aims */
+    | 'inHand'
+    /** The balls roll */
+    | 'rolling'
+    /** A question of the rules (or of the players) is open, see ApiState.question */
+    | 'question'
+    /** Nothing can be played for a moment (e.g. a dialog is about to open) */
+    | 'waiting'
+    /** The match is over */
+    | 'over';
+
+export interface ApiCall {
+    ball?: number;
+    pocket?: number;
+    rails?: number[];
+    safety?: boolean;
+    pushOut?: boolean;
+}
+
+export interface ApiQuestion {
+    title: string;
+    description: string;
+    options: string[];
+    /** The player who answers; null: a message, either player closes it (the only option) */
+    decider: number | null;
+}
+
+export interface ApiState {
+    game: { name: string; rules: string; reds: number; table: string } | null;
+    table: ApiTable | null;
+    balls: ApiBall[];
+    turn: {
+        /** The player at the table (-1 before the first frame) */
+        player: number;
+        phase: ApiPhase;
+        /** The zone of the cue ball in hand (when phase is inHand) */
+        inHandZone: CueBallZone | null;
+        /** What the player may declare before the shot (null: nothing) */
+        callOptions: CallOptions | null;
+        pushOutAllowed: boolean;
+        /** What is declared now */
+        call: ApiCall | null;
+    };
+    /** level: the level of Claude playing for the player (null: no level, the shots exactly as given) */
+    players: { name: string; score: number; break: number; frames: number; level: ClaudeLevelId | null }[];
+    raceTo: number;
+    winner: number | null;
+    notes: [BoardNote[], BoardNote[]];
+    clocks: {
+        shot: { remaining: number; extension: number; extended: [boolean, boolean] } | null;
+        frame: number | null;
+    };
+    question: ApiQuestion | null;
+    /** The strongest shot: power 100 (%) */
+    maxShotPower: number;
+}
+
+export interface ApiSpin {
+    /** Top (+) and back (−) spin, −1 … 1 */
+    forward: number;
+    /** Right (+) and left (−) side spin, −1 … 1; forward² + side² ≤ 1 */
+    side: number;
+}
+
+export interface ApiShot {
+    /** The point the cue ball is sent to (e.g. the ghost ball); the direction from the cue ball */
+    aimAt: XY;
+    /** 0 – 100: the part of the strongest shot */
+    power: number;
+    spin?: ApiSpin;
+    /** How long the aim is shown before the shot (ms) */
+    showFor?: number;
+}
+
+/** The shot really played: the error of the level of the player added to the asked one */
+export interface ApiExecutedShot {
+    aimAt: XY;
+    power: number;
+    spin: ApiSpin;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- nothing more than ok by default
+export type ApiResult<T extends object = {}> = ({ ok: true } & T) | { ok: false; error: string };
+
+/** A RulesMessage with the balls as their ids */
+export type ApiRulesMessage = Record<string, unknown> & { kind: RulesMessage['kind'] };
+
+export type ApiEvent =
+    /** level and planDepth: of the player at the table (null: no level), how many balls ahead to plan */
+    | { type: 'turn'; player: number; phase: 'aiming' | 'inHand'; level: ClaudeLevelId | null; planDepth: number | null }
+    | { type: 'question'; question: ApiQuestion }
+    | { type: 'shotStarted'; player: number }
+    | {
+        type: 'shotCompleted';
+        player: number;
+        /** The shot as the level played it (the API shots; null: a shot of the mouse) */
+        executed: ApiExecutedShot | null;
+        /** The balls potted in the shot (ids) */
+        potted: number[];
+        /** The ball the cue ball hit first (id) */
+        firstTouched: number | null;
+        points: [number, number];
+        foul: boolean;
+        /** What the rules told the players */
+        message: ApiRulesMessage | null;
+        /** The frame is won by */
+        winner: number | null;
+    }
+    | { type: 'frameOver'; winner: number; frames: [number, number] }
+    | { type: 'matchOver'; winner: number };
+
+export type ApiEventWithSeq = ApiEvent & { seq: number };

@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { CLAUDE_LEVELS, executeShot, seededRandom } from './levels';
+import type { ClaudeLevel } from './levels';
+import type { ApiExecutedShot } from './types';
+
+const CUE = { x: 50, y: 165 };
+
+function shot(power: number, side = 0): ApiExecutedShot {
+    return { aimAt: { x: 50, y: 65 }, power, spin: { forward: 0, side } };
+}
+
+/** The angle of the executed shot against the asked one (degrees) */
+function angleOff(asked: ApiExecutedShot, executed: ApiExecutedShot): number {
+    const a = Math.atan2(asked.aimAt.y - CUE.y, asked.aimAt.x - CUE.x);
+    const b = Math.atan2(executed.aimAt.y - CUE.y, executed.aimAt.x - CUE.x);
+    return (b - a) * 180 / Math.PI;
+}
+
+function deviation(values: number[]): number {
+    const mean = values.reduce((sum, each) => sum + each, 0) / values.length;
+    return Math.sqrt(values.reduce((sum, each) => sum + (each - mean) ** 2, 0) / values.length);
+}
+
+function sample(level: ClaudeLevel, asked: ApiExecutedShot, count = 2000) {
+    const random = seededRandom(42);
+    return Array.from({ length: count }, () => executeShot(level, CUE, asked, random));
+}
+
+describe('the levels of Claude: the error of the shot', () => {
+    it('gives the same errors for the same seed', () => {
+        const first = sample(CLAUDE_LEVELS.club, shot(50), 5);
+        const again = sample(CLAUDE_LEVELS.club, shot(50), 5);
+
+        expect(first).toEqual(again);
+        expect(first[0]).not.toEqual(first[1]);
+    });
+
+    it('Efren plays exactly the shot asked', () => {
+        const asked = { aimAt: { x: 50.3, y: 65 }, power: 73, spin: { forward: -0.4, side: 0.2 } };
+
+        expect(sample(CLAUDE_LEVELS.efren, asked, 10).every(each => JSON.stringify(each) === JSON.stringify(asked))).toBe(true);
+    });
+
+    it.each(['amateur', 'club', 'pro'] as const)('%s: the spread of the direction, the power and the spin as the level says', id => {
+        const level = CLAUDE_LEVELS[id];
+        const asked = shot(10);
+        const executed = sample(level, asked);
+
+        // a soft shot without side spin: aimSigma × (1 + 0.1)
+        expect(deviation(executed.map(each => angleOff(asked, each)))).toBeCloseTo(level.aimSigma * 1.1, 1);
+        expect(deviation(executed.map(each => each.power / 10 - 1))).toBeCloseTo(level.powerSigma, 2);
+        expect(deviation(executed.map(each => each.spin.forward))).toBeCloseTo(level.spinSigma, 1);
+        // the distance to the aimed point stays the same: only the direction turns
+        expect(Math.hypot(executed[0].aimAt.x - CUE.x, executed[0].aimAt.y - CUE.y)).toBeCloseTo(100, 9);
+    });
+
+    it('errs more on a strong shot and with side spin', () => {
+        const level = CLAUDE_LEVELS.club;
+        const soft = deviation(sample(level, shot(10)).map(each => angleOff(shot(10), each)));
+        const strong = deviation(sample(level, shot(100)).map(each => angleOff(shot(100), each)));
+        const side = deviation(sample(level, shot(10, 0.8)).map(each => angleOff(shot(10, 0.8), each)));
+
+        expect(strong / soft).toBeCloseTo(2 / 1.1, 1);
+        expect(side / soft).toBeCloseTo(1.8, 1);
+    });
+
+    it('keeps the spin in the circle and the power in 0 – 100', () => {
+        const executed = sample(CLAUDE_LEVELS.amateur, { aimAt: { x: 50, y: 65 }, power: 100, spin: { forward: 0.8, side: 0.6 } });
+
+        expect(executed.every(each => each.spin.forward ** 2 + each.spin.side ** 2 <= 1 + 1e-9)).toBe(true);
+        expect(executed.every(each => each.power > 0 && each.power <= 100)).toBe(true);
+    });
+});

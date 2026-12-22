@@ -1,0 +1,90 @@
+import type { ApiExecutedShot, XY } from './types';
+
+/**
+ * The levels of Claude as a player. The thinking of Claude happens outside of the game, so the level is kept by the
+ * game: it spoils the execution of every shot of the player (the cue does not go exactly where it was aimed), and
+ * only the top level may simulate shots.
+ */
+export type ClaudeLevelId = 'amateur' | 'club' | 'pro' | 'efren';
+
+export interface ClaudeLevel {
+    id: ClaudeLevelId;
+    /** The error of the direction of the shot (standard deviation, degrees) for a soft shot without side spin */
+    aimSigma: number;
+    /** The error of the power (standard deviation, a part of the power) */
+    powerSigma: number;
+    /** The error of the spin (standard deviation, in the units of the spin −1 … 1) */
+    spinSigma: number;
+    /** The player may simulate shots (decided by the user: only the top level, SNKR-48) */
+    simulate: boolean;
+    /** How many balls ahead the player should plan (a hint for Claude) */
+    planDepth: number;
+}
+
+/** First values, to be tuned in play */
+export const CLAUDE_LEVELS: Record<ClaudeLevelId, ClaudeLevel> = {
+    amateur: { id: 'amateur', aimSigma: 0.8, powerSigma: 0.12, spinSigma: 0.25, simulate: false, planDepth: 1 },
+    club: { id: 'club', aimSigma: 0.35, powerSigma: 0.06, spinSigma: 0.12, simulate: false, planDepth: 2 },
+    pro: { id: 'pro', aimSigma: 0.12, powerSigma: 0.03, spinSigma: 0.05, simulate: false, planDepth: 3 },
+    // "Efren Reyes?? c'mon he's just a kid lol!"
+    efren: { id: 'efren', aimSigma: 0, powerSigma: 0, spinSigma: 0, simulate: true, planDepth: 5 },
+};
+
+export const CLAUDE_LEVEL_IDS = Object.keys(CLAUDE_LEVELS) as ClaudeLevelId[];
+
+export function isClaudeLevelId(value: unknown): value is ClaudeLevelId {
+    return typeof value === 'string' && value in CLAUDE_LEVELS;
+}
+
+/**
+ * The shot as the player of the level plays it: the direction turned around the cue ball, the power and the spin a
+ * little off. The direction errs more on a strong shot and with side spin, as with people.
+ *
+ * @param random numbers 0 … 1 (seeded in the tests)
+ */
+export function executeShot(level: ClaudeLevel, cueBall: XY, shot: ApiExecutedShot, random: () => number): ApiExecutedShot {
+    if (!level.aimSigma && !level.powerSigma && !level.spinSigma) {
+        return { aimAt: { ...shot.aimAt }, power: shot.power, spin: { ...shot.spin } };
+    }
+    const side = Math.abs(shot.spin.side);
+    const aimSigma = level.aimSigma * (1 + shot.power / 100) * (1 + side);
+    const angle = gaussian(random) * aimSigma * Math.PI / 180;
+    const dx = shot.aimAt.x - cueBall.x;
+    const dy = shot.aimAt.y - cueBall.y;
+    const aimAt = {
+        x: cueBall.x + dx * Math.cos(angle) - dy * Math.sin(angle),
+        y: cueBall.y + dx * Math.sin(angle) + dy * Math.cos(angle),
+    };
+    const power = Math.min(100, Math.max(0.5, shot.power * (1 + gaussian(random) * level.powerSigma)));
+    let forward = shot.spin.forward + gaussian(random) * level.spinSigma;
+    let sideSpin = shot.spin.side + gaussian(random) * level.spinSigma;
+    const length = Math.hypot(forward, sideSpin);
+    if (length > 1) {
+        forward /= length;
+        sideSpin /= length;
+    }
+    return { aimAt, power, spin: { forward, side: sideSpin } };
+}
+
+/**
+ * A normal number (mean 0, deviation 1), Box–Muller.
+ */
+function gaussian(random: () => number): number {
+    const u = 1 - random();
+    const v = random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+/**
+ * Numbers 0 … 1 from the seed (mulberry32): the same seed gives the same errors.
+ */
+export function seededRandom(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+        state = (state + 0x6D2B79F5) >>> 0;
+        let t = state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}

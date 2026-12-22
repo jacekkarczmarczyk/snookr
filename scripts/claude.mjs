@@ -1,0 +1,225 @@
+#!/usr/bin/env node
+// The player outside of the page (Claude) talks to the game through the bridge of the dev server (vite/claudeBridge.ts).
+// Node 18+, no packages. The answers are JSON on one line.
+//
+//   node scripts/claude.mjs state                                  the state of the game
+//   node scripts/claude.mjs shoot --aim 50,41 --power 40 [--spin 0.5,-0.2] [--show 1500]
+//   node scripts/claude.mjs place 50,163                           the cue ball in hand
+//   node scripts/claude.mjs call --ball 3 [--pocket 1] [--rails 2,5]
+//   node scripts/claude.mjs safety | pushout | extend | concede
+//   node scripts/claude.mjs aim --aim 50,41 [--spin 0,0.3]         shows the cue, nothing is played
+//   node scripts/claude.mjs simulate --aim 50,41 --power 40 [--spin 0,0] [--from x,y] [--path 1]
+//   node scripts/claude.mjs simulate '[{"aimAt":{"x":50,"y":41},"power":40}, ...]'   what the shots would give
+//   node scripts/claude.mjs choose 1                               answers the open question
+//   node scripts/claude.mjs cmd <name> '<json args>'               any command of the API
+//   node scripts/claude.mjs events [--since N] [--wait S]          the events after N
+//   node scripts/claude.mjs watch [--since N] [--player P]         the events as they come, one per line (for Monitor)
+//   node scripts/claude.mjs wait-turn --player P [--timeout S]     waits until the player is to play or to answer
+//
+// Every command takes --player P (the player who gives it: 0 or 1) and --port N (or SNOOKR_PORT, 5173).
+
+const HEADERS = { 'x-snookr-claude': '1', 'content-type': 'application/json' };
+
+function parse(argv) {
+    const positional = [];
+    const options = {};
+    for (let index = 0; index < argv.length; index++) {
+        const arg = argv[index];
+        if (arg.startsWith('--')) {
+            options[arg.slice(2)] = argv[index + 1];
+            index++;
+        } else {
+            positional.push(arg);
+        }
+    }
+    return { positional, options };
+}
+
+const { positional, options } = parse(process.argv.slice(2));
+const [command, ...rest] = positional;
+const port = Number(options.port ?? process.env.SNOOKR_PORT ?? 5173);
+const base = `http://localhost:${port}/__claude`;
+const player = options.player === undefined ? undefined : Number(options.player);
+
+function numbers(text, name) {
+    const values = String(text ?? '').split(',').map(Number);
+    if (!text || values.some(Number.isNaN)) {
+        fail(`${name}: numbers separated with a comma, e.g. 50,41`);
+    }
+    return values;
+}
+
+function point(text, name) {
+    const [x, y] = numbers(text, name);
+    return { x, y };
+}
+
+function fail(error) {
+    console.log(JSON.stringify({ ok: false, error }));
+    process.exit(1);
+}
+
+async function request(path, init = {}) {
+    let response;
+    try {
+        response = await fetch(`${base}${path}`, { ...init, headers: HEADERS });
+    } catch {
+        fail(`the dev server does not answer on port ${port}: npm run dev`);
+    }
+    return response;
+}
+
+async function json(path, init) {
+    const response = await request(path, init);
+    const body = await response.json();
+    console.log(JSON.stringify(body));
+    if (!body.ok) {
+        process.exit(1);
+    }
+    return body;
+}
+
+function cmd(name, args) {
+    return json('/cmd', { method: 'POST', body: JSON.stringify({ cmd: name, args, player }) });
+}
+
+/** The event matters to the player: a turn or a question for them, the end of a frame or of the match */
+function concerns(event) {
+    if (player === undefined) {
+        return true;
+    }
+    if (event.type === 'turn') {
+        return event.player === player;
+    }
+    if (event.type === 'question') {
+        return event.question.decider === null || event.question.decider === player;
+    }
+    return true;
+}
+
+async function watch() {
+    const response = await request(`/stream?since=${Number(options.since ?? 0)}`);
+    if (!response.ok) {
+        console.log(await response.text());
+        process.exit(1);
+    }
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for await (const chunk of response.body) {
+        buffer += decoder.decode(chunk, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines.filter(Boolean)) {
+            if (concerns(JSON.parse(line))) {
+                console.log(line);
+            }
+        }
+    }
+}
+
+async function waitTurn() {
+    if (player === undefined) {
+        fail('wait-turn needs --player');
+    }
+    const deadline = Date.now() + Number(options.timeout ?? 600) * 1000;
+    // the turn may be there already
+    const { state } = await (await request('/state')).json() ?? {};
+    const phase = state?.turn.phase;
+    if (state && ((phase === 'aiming' || phase === 'inHand') && state.turn.player === player || phase === 'question' && (state.question.decider ?? player) === player)) {
+        console.log(JSON.stringify({ ok: true, now: phase, player: state.turn.player, question: state.question }));
+        return;
+    }
+    let since = Number(options.since ?? -1);
+    if (since < 0) {
+        since = (await (await request('/events?since=0')).json()).last;
+    }
+    while (Date.now() < deadline) {
+        const wait = Math.min(60, Math.ceil((deadline - Date.now()) / 1000));
+        const { events, last } = await (await request(`/events?since=${since}&wait=${wait}`)).json();
+        since = last;
+        const event = events.find(each => (each.type === 'turn' || each.type === 'question' || each.type === 'matchOver') && concerns(each));
+        if (event) {
+            console.log(JSON.stringify({ ok: true, event }));
+            return;
+        }
+    }
+    fail('no turn within the time');
+}
+
+switch (command) {
+    case 'state':
+        await json(`/state${player === undefined ? '' : `?player=${player}`}`);
+        break;
+    case 'shoot': {
+        const [forward, side] = options.spin ? numbers(options.spin, '--spin') : [0, 0];
+        await cmd('shoot', {
+            aimAt: point(options.aim, '--aim'),
+            power: Number(options.power),
+            spin: { forward, side },
+            ...(options.show === undefined ? {} : { showFor: Number(options.show) }),
+        });
+        break;
+    }
+    case 'aim': {
+        const [forward, side] = options.spin ? numbers(options.spin, '--spin') : [0, 0];
+        await cmd('aim', { aimAt: point(options.aim, '--aim'), spin: { forward, side } });
+        break;
+    }
+    case 'simulate': {
+        // one shot from the options, or a list of shots as JSON (the first positional argument)
+        if (rest[0]) {
+            await cmd('simulate', { shots: JSON.parse(rest[0]) });
+            break;
+        }
+        const [forward, side] = options.spin ? numbers(options.spin, '--spin') : [0, 0];
+        await cmd('simulate', {
+            shots: [{
+                aimAt: point(options.aim, '--aim'),
+                power: Number(options.power),
+                spin: { forward, side },
+                ...(options.from === undefined ? {} : { cueBallAt: point(options.from, '--from') }),
+                ...(options.path === undefined ? {} : { path: options.path !== '0' }),
+            }],
+        });
+        break;
+    }
+    case 'place':
+        await cmd('placeCueBall', point(rest[0], 'the place'));
+        break;
+    case 'call':
+        await cmd('call', {
+            ball: options.ball === undefined ? undefined : Number(options.ball),
+            pocket: options.pocket === undefined ? undefined : Number(options.pocket),
+            rails: options.rails === undefined ? undefined : numbers(options.rails, '--rails'),
+        });
+        break;
+    case 'safety':
+        await cmd('callSafety');
+        break;
+    case 'pushout':
+        await cmd('callPushOut');
+        break;
+    case 'extend':
+        await cmd('extendShotClock');
+        break;
+    case 'concede':
+        await cmd('concede');
+        break;
+    case 'choose':
+        await cmd('choose', { index: Number(rest[0]) });
+        break;
+    case 'cmd':
+        await cmd(rest[0], rest[1] ? JSON.parse(rest[1]) : undefined);
+        break;
+    case 'events':
+        await json(`/events?since=${Number(options.since ?? 0)}&wait=${Number(options.wait ?? 0)}`);
+        break;
+    case 'watch':
+        await watch();
+        break;
+    case 'wait-turn':
+        await waitTurn();
+        break;
+    default:
+        fail('commands: state, shoot, aim, simulate, place, call, safety, pushout, extend, concede, choose, cmd, events, watch, wait-turn (see the top of scripts/claude.mjs)');
+}
