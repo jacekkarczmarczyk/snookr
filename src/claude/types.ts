@@ -135,7 +135,7 @@ export interface ApiShot {
     /** 0 – 100: the part of the strongest shot */
     power: number;
     spin?: ApiSpin;
-    /** How long the aim is shown before the shot (ms) */
+    /** How long the aim is shown before the shot (ms); then the cue feathers (about 2.5 s) and strikes. 0: at once */
     showFor?: number;
 }
 

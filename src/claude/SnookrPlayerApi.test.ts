@@ -43,6 +43,8 @@ function setup() {
     const fired: Vector[] = [];
     const chosen: number[] = [];
     const plans: (PlanOnTable | null)[] = [];
+    /** How far the cue is pulled back from the cue ball when shown (ball radii); null: the aim hidden */
+    const aims: (number | null)[] = [];
     const shotListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
     const host: PlayerApiHost = {
         findGame: () => game,
@@ -50,7 +52,7 @@ function setup() {
         getFrameState: () => frameState,
         placeCueBall: position => game.setCueBallPosition(position),
         setCall: call => gameState.call = call,
-        showAim: () => undefined,
+        showAim: (target, pull = 0) => aims.push(target ? pull : null),
         showPlan: plan => plans.push(plan),
         shotFired: ({ speed }) => fired.push(speed),
         choose: index => chosen.push(index),
@@ -62,7 +64,7 @@ function setup() {
     const api = new SnookrPlayerApi(host);
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
-    return { game, gameState, api, fired, chosen, events, shotListeners, plans };
+    return { game, gameState, api, fired, chosen, events, shotListeners, plans, aims };
 }
 
 describe('the API of the player: the state', () => {
@@ -101,6 +103,31 @@ describe('the API of the player: the commands', () => {
         expect(fired[0].getY()).toBeCloseTo(-2.5, 9);
         expect(gameState.spinPower.getForwardSpinPower()).toBe(-0.5);
         expect(gameState.spinPower.getSideSpinPower()).toBe(0.25);
+    });
+
+    it('feathers the cue before a shot that is shown: back and forth, a longer backswing for a stronger shot, then the strike', async () => {
+        vi.useFakeTimers();
+        try {
+            const strokes = async (power: number) => {
+                const { api, fired, aims } = setup();
+                const shooting = api.shoot({ aimAt: { x: 50, y: 41 }, power, showFor: 100 });
+                await vi.advanceTimersByTimeAsync(10000);
+                expect(await shooting).toMatchObject({ ok: true });
+                expect(fired).toHaveLength(1);
+                const pulls = aims.filter((each): each is number => each !== null);
+                // the cue goes back: the top points of the strokes
+                const backs = pulls.filter((each, index) => index > 0 && index < pulls.length - 1 && each > pulls[index - 1] && each >= pulls[index + 1]);
+                expect(aims.at(-1)).toBeNull();
+                return { backs: backs.length, last: Math.max(...pulls.slice(-20)) };
+            };
+            const soft = await strokes(20);
+            const strong = await strokes(100);
+
+            expect(soft.backs).toBeGreaterThanOrEqual(3);
+            expect(strong.last).toBeGreaterThan(soft.last);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('refuses a shot of the other player, a wrong power or spin, and changes nothing', async () => {

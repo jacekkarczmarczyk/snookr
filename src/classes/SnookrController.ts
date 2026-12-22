@@ -344,12 +344,14 @@ export class SnookrController {
 
     /**
      * Shows the cue aimed at the point of the table without the mouse; null: no aim shown.
+     *
+     * @param pull how far the tip is drawn back from the cue ball (ball radii)
      */
-    showAim(target: Point | null): void {
+    showAim(target: Point | null, pull = 0): void {
         if (!this.snookr) {
             return;
         }
-        this.tableController.aimAt(target && this.tableRenderer.getScreenPosition(target), this.tableRenderer, this.snookr.getCueBall());
+        this.tableController.aimAt(target && this.tableRenderer.getScreenPosition(target), this.tableRenderer, this.snookr.getCueBall(), pull);
         this.repaint();
     }
 

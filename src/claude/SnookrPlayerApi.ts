@@ -39,8 +39,8 @@ export interface PlayerApiHost {
     /** Puts the cue ball in hand there; false when the place is not allowed */
     placeCueBall(position: Point): boolean;
     setCall(call: ShotCall<SnookrBall> | null): void;
-    /** Shows the cue aimed at the point (null: as the mouse leaves it) */
-    showAim(target: Point | null): void;
+    /** Shows the cue aimed at the point (null: as the mouse leaves it), the tip drawn back by pull ball radii */
+    showAim(target: Point | null, pull?: number): void;
     /** Draws the plan of the player at the table (null: none) */
     showPlan(plan: PlanOnTable | null): void;
     shotFired(data: { speed: Vector }): void;
@@ -56,6 +56,12 @@ const FOUL_MESSAGES: ReadonlySet<RulesMessage['kind']> = new Set(['snookerFoul',
 
 /** How long the aim is shown before the shot when the player does not say (ms) */
 const DEFAULT_SHOW_FOR = 1000;
+
+/**
+ * The feathering of a shown shot (SNKR-76): strokes back and forth, then a backswing longer for a stronger shot, a
+ * pause and the strike. The times are ms, the lengths ball radii.
+ */
+const FEATHER = { strokes: 3, stroke: 280, length: 1.2, lengthPerPower: 1.5, backswing: 450, back: 2, backPerPower: 5, pause: 150, strike: 60, frame: 25 };
 
 /** How many events are kept for the players who ask for the ones they missed */
 const EVENT_BUFFER = 500;
@@ -334,7 +340,10 @@ export class SnookrPlayerApi {
         const showFor = shot.showFor ?? DEFAULT_SHOW_FOR;
         if (showFor > 0) {
             this.aim(shot, player);
-            await new Promise(resolve => setTimeout(resolve, showFor));
+            await sleep(showFor);
+            if (!this.checkTurn(player)) {
+                await this.feather(Point.create(shot.aimAt.x, shot.aimAt.y), shot.power);
+            }
             // the shot clock may have run out or the player may have left meanwhile
             const late = this.checkTurn(player);
             if (late) {
@@ -355,6 +364,35 @@ export class SnookrPlayerApi {
         this.executed = executed;
         this.host.shotFired({ speed });
         return { ok: true, executed };
+    }
+
+    /**
+     * The cue goes back and forth at the cue ball a few times, then a backswing (longer for a stronger shot), a pause
+     * and the strike; nothing is played. Stops early when the player may not play any more.
+     */
+    private async feather(target: Point, power: number): Promise<void> {
+        const animate = async (from: number, to: number, ms: number): Promise<boolean> => {
+            const frames = Math.max(1, Math.round(ms / FEATHER.frame));
+            for (let frame = 1; frame <= frames; frame++) {
+                if (this.checkTurn(undefined)) {
+                    return false;
+                }
+                this.host.showAim(target, from + (to - from) * (1 - Math.cos(Math.PI * frame / frames)) / 2);
+                await sleep(FEATHER.frame);
+            }
+            return true;
+        };
+        const length = FEATHER.length + FEATHER.lengthPerPower * power / 100;
+        for (let stroke = 0; stroke < FEATHER.strokes; stroke++) {
+            if (!await animate(0, length, FEATHER.stroke) || !await animate(length, 0, FEATHER.stroke)) {
+                return;
+            }
+        }
+        const back = FEATHER.back + FEATHER.backPerPower * power / 100;
+        if (await animate(0, back, FEATHER.backswing)) {
+            await sleep(FEATHER.pause);
+            await animate(back, 0, FEATHER.strike);
+        }
     }
 
     /**
@@ -775,6 +813,10 @@ export class SnookrPlayerApi {
             winner: outcome.winner,
         };
     }
+}
+
+function sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function fail(error: string): { ok: false; error: string } {

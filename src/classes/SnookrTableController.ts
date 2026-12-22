@@ -66,12 +66,14 @@ export class SnookrTableController {
     /**
      * The cue aimed at the point (screen coordinates) without the mouse, e.g. by the player of the API; null: no aim
      * shown.
+     *
+     * @param pull how far the tip is drawn back from the cue ball (ball radii), as in feathering
      */
-    aimAt(screenPosition: Point | null, tableRenderer: SnookrRenderer, cueBall: SnookrBall): void {
+    aimAt(screenPosition: Point | null, tableRenderer: SnookrRenderer, cueBall: SnookrBall, pull = 0): void {
         this.dragData = null;
         this.ghostScreenPosition = screenPosition;
         this.mouseOnCueBall = false;
-        this.cueScreenDistance = tableRenderer.getScreenSize(cueBall.getBallRadius());
+        this.cueScreenDistance = tableRenderer.getScreenSize(cueBall.getBallRadius() * (1 + pull));
     }
 
     handleMouseDown(event: MouseEvent, tableRenderer: SnookrRenderer, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState): void {
