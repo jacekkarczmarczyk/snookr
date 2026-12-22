@@ -31,6 +31,14 @@ describe('the bridge to the page of the game', () => {
         const late = core.request(() => true, 'getState');
         vi.advanceTimersByTime(5000);
         expect(await late).toMatchObject({ status: 504 });
+
+        // a shot answers when the cue strikes, after the tries of the cue and the feathering
+        let shot: unknown = null;
+        void core.request(() => true, 'shoot').then(answer => shot = answer);
+        await vi.advanceTimersByTimeAsync(10000);
+        expect(shot).toBeNull();
+        await vi.advanceTimersByTimeAsync(20000);
+        expect(shot).toMatchObject({ status: 504 });
         // an answer after the time is ignored
         core.reply(2, { ok: true });
     });

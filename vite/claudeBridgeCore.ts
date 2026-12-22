@@ -24,6 +24,12 @@ interface Pending {
     timer: ReturnType<typeof setTimeout>;
 }
 
+/**
+ * How long a shot may take to answer (ms): the page answers when the cue strikes, after the tries of the cue, the
+ * feathering and the aim shown for as long as the player said (SNKR-76)
+ */
+const SHOT_TIMEOUT = 30000;
+
 export class ClaudeBridgeCore {
     private nextId = 1;
     private seq = 0;
@@ -49,7 +55,7 @@ export class ClaudeBridgeCore {
             const timer = setTimeout(() => {
                 this.pending.delete(id);
                 resolve({ status: 504, body: { ok: false, error: 'the page of the game does not answer: open the game in the browser (npm run dev)' } });
-            }, this.timeout);
+            }, cmd === 'shoot' ? Math.max(this.timeout, SHOT_TIMEOUT) : this.timeout);
             this.pending.set(id, { resolve, timer });
             if (!send({ id, cmd, args, player })) {
                 clearTimeout(timer);
