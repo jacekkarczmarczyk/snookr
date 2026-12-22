@@ -9,6 +9,7 @@ import type { SnookrGame } from './SnookrGame';
 import { SnookrGameConfigResolver } from './SnookrGameConfigResolver';
 import { SnookrGameLoader } from './SnookrGameLoader';
 import { SnookrGameStateManager } from './SnookrGameStateManager';
+import { loadStepsPerSecond, SnookrPhysicsClock } from './snookrPhysicsClock';
 import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
@@ -97,6 +98,8 @@ export class SnookrController {
     private readonly tableRenderer = new SnookrRenderer();
     private readonly tableController = new SnookrTableController();
     private readonly audioPlayer = new SnookrAudioPlayer();
+    /** The pace of the physics, read once (a change in localStorage counts after a reload) */
+    private readonly physicsClock = new SnookrPhysicsClock(loadStepsPerSecond());
     private readonly gameState: GameState;
     private snookr: SnookrGame | null = null;
     private stateManager!: SnookrGameStateManager;
@@ -587,13 +590,26 @@ export class SnookrController {
         this.continuePlay(outcome);
     }
 
+    /**
+     * One frame of the screen: the physics steps due by the real time (the same pace on every monitor), then the
+     * table is painted.
+     */
     nextTimeFrame(shotData: Shot): void {
-        this.repaint();
-
         if (!this.gameState.currentGameState.playing) {
+            this.repaint();
             return;
         }
 
+        const steps = this.physicsClock.stepsDue(performance.now());
+        for (let step = 0; step < steps && this.gameState.currentGameState.playing; step++) {
+            this.physicsStep(shotData);
+        }
+
+        this.repaint();
+        window.requestAnimationFrame(() => this.nextTimeFrame(shotData));
+    }
+
+    private physicsStep(shotData: Shot): void {
         const state = this.stateManager.getStateOrFail();
         const judge = (): string => this.getRuleset().judge(state, shotData);
         const timeFrameData = this.getGame().getPhysics().recalculatePositions(this.getGame().getBallSet(), 1);
@@ -624,8 +640,6 @@ export class SnookrController {
         if (this.getGame().getBallSet().allStopped()) {
             this.shotCompleted(shotData);
         }
-
-        window.requestAnimationFrame(() => this.nextTimeFrame(shotData));
     }
 
     setCueBallPosition({ position }: { position: Point }): void {
@@ -662,6 +676,7 @@ export class SnookrController {
         this.gameState.currentGameState.shooting = false;
         this.gameState.currentGameState.settingCueBall = false;
         this.updateNotes();
+        this.physicsClock.start(performance.now());
         this.nextTimeFrame(shotData);
     }
 
