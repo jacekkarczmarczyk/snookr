@@ -1,11 +1,13 @@
 import { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrBall } from './SnookrBall';
+import { SnookrShotLog } from './SnookrShotLog';
 import type { SnookrTimeFrameData } from './SnookrTimeFrameData';
 
 export class SnookrShotData {
     private _firstTouched: SnookrBall | null = null;
     private readonly _ballsPotted = new SnookrBallSet();
     private _freeBallSnooker = false;
+    private readonly _log = new SnookrShotLog();
 
     /**
      * @param _touchingBalls balls the cue ball was touching before the shot
@@ -14,12 +16,26 @@ export class SnookrShotData {
     constructor(private readonly _touchingBalls: SnookrBall[] = [], private readonly _pushedBall: SnookrBall | null = null) {
     }
 
-    update(timeFrameData: SnookrTimeFrameData): void {
+    /**
+     * @param balls the balls on the table after the frame, for the reach of every ball
+     */
+    update(timeFrameData: SnookrTimeFrameData, balls?: SnookrBallSet): void {
         if (this._firstTouched === null) {
             this._firstTouched = timeFrameData.getFirstTouched();
         }
 
         this._ballsPotted.add(timeFrameData.getBallsPotted());
+        this._log.add(timeFrameData.getEvents());
+        if (balls) {
+            this._log.track(balls);
+        }
+    }
+
+    /**
+     * All the events of the shot, in order.
+     */
+    getLog(): SnookrShotLog {
+        return this._log;
     }
 
     getFirstTouched(): SnookrBall | null {

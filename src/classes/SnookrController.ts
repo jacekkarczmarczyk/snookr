@@ -317,7 +317,7 @@ export class SnookrController {
         this.tableRenderer.advanceFrame(this.getGame().getBallSet());
         const alreadyPotted = !!shotData.getBallsPotted().count();
         const alreadyTouched = !!shotData.getFirstTouched();
-        shotData.update(timeFrameData);
+        shotData.update(timeFrameData, this.getGame().getBallSet().unpotted());
 
         if (timeFrameData.getBallHitsBallPower()) {
             this.audioPlayer.playBallHitsBall(timeFrameData.getBallHitsBallPower());
@@ -363,6 +363,7 @@ export class SnookrController {
         const cueBall = this.getGame().getCueBall();
         const touchingBalls = getTouchingBalls(cueBall, this.getGame().getBallSet());
         const shotData = new SnookrShotData(touchingBalls, getPushedBall(cueBall, touchingBalls, speed));
+        shotData.getLog().track(this.getGame().getBallSet().unpotted());
         this.tableRenderer.startShot(this.getGame().getBallSet());
         cueBall.setSpeed(speed);
         cueBall.setForwardSpin(forwardSpin);

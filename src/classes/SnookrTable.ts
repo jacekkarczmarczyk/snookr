@@ -1,7 +1,6 @@
 import type { Point } from './Point';
 import type { SnookrBall } from './SnookrBall';
-import type { Collision } from './SnookrBall';
-import type { SnookrTableBoundary } from './SnookrTableBoundary';
+import type { BoundaryTouch, SnookrTableBoundary } from './SnookrTableBoundary';
 import type { SnookrTablePots } from './SnookrTablePots';
 
 export class SnookrTable {
@@ -43,7 +42,7 @@ export class SnookrTable {
         return this.outerLength;
     }
 
-    calculateBoundaryTouch(ball: SnookrBall, tMax: number): Collision | null {
+    calculateBoundaryTouch(ball: SnookrBall, tMax: number): BoundaryTouch | null {
         if (!ball.getSpeed().getX() && !ball.getSpeed().getY()) {
             return null;
         }

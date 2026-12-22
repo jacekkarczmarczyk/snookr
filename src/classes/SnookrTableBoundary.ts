@@ -8,6 +8,12 @@ import { Vector } from './Vector';
 
 export type BoundaryElement = LineSegment | LineArc;
 
+/** A cushion hit: the collision and the index of the boundary element hit */
+export interface BoundaryTouch {
+    collision: Collision;
+    element: number;
+}
+
 export class SnookrTableBoundary {
     private _boundaryPoints: SnookrTableBoundaryPoint[] = [];
     private _boundaryElements: BoundaryElement[] = [];
@@ -53,8 +59,11 @@ export class SnookrTableBoundary {
         return this._boundaryElements;
     }
 
-    calculateBoundaryTouch(ball: SnookrBall, tMax: number): Collision | null {
-        let firstCollision: Collision | null = null;
+    /**
+     * The first cushion the ball hits within tMax, with the index of the boundary element.
+     */
+    calculateBoundaryTouch(ball: SnookrBall, tMax: number): BoundaryTouch | null {
+        let firstTouch: BoundaryTouch | null = null;
         const boundaryArcBalls = this._boundaryArcBalls;
 
         this.getBoundaryElements().forEach(function (boundaryElement, index) {
@@ -65,12 +74,12 @@ export class SnookrTableBoundary {
                 collision = ball.calculateLineArcCollision(boundaryArcBalls[index]!, tMax);
             }
 
-            if (collision && (firstCollision === null || collision.getCollisionTime() < firstCollision.getCollisionTime())) {
-                firstCollision = collision;
+            if (collision && (firstTouch === null || collision.getCollisionTime() < firstTouch.collision.getCollisionTime())) {
+                firstTouch = { collision, element: index };
             }
         });
 
-        return firstCollision;
+        return firstTouch;
     }
 
     static createLineSegment(p1: Point, p2: Point, startOffset = 0, endOffset = 0): LineSegment {

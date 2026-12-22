@@ -2,6 +2,7 @@ import { Point } from './Point';
 import { SnookrBall } from './SnookrBall';
 import type { BallCollision, Collision } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
+import type { ShotEvent } from './SnookrShotLog';
 import type { SnookrTableBoundary } from './SnookrTableBoundary';
 import type { SnookrTablePots } from './SnookrTablePots';
 import { SnookrTimeFrameData } from './SnookrTimeFrameData';
@@ -20,8 +21,8 @@ export interface PhysicsSettings {
 
 type PhysicsEvent =
     | { eventTime: number; eventType: 'end' }
-    | { eventTime: number; eventType: 'pot'; ball: SnookrBall }
-    | { eventTime: number; eventType: 'cushion'; ball: SnookrBall; collision: Collision }
+    | { eventTime: number; eventType: 'pot'; ball: SnookrBall; pot: number }
+    | { eventTime: number; eventType: 'cushion'; ball: SnookrBall; collision: Collision; element: number }
     | { eventTime: number; eventType: 'balls'; ball1: SnookrBall; ball2: SnookrBall; collision: BallCollision };
 
 export class SnookrPhysics {
@@ -64,13 +65,14 @@ export class SnookrPhysics {
         // Check whether any ball was pocketed
         //
         ballSet.forEach(function (ball) {
-            tablePots.getPots().forEach(function (pot) {
+            tablePots.getPots().forEach(function (pot, index) {
                 const potTime = pot.calculatePot(ball, frameLength);
                 if (potTime !== null && potTime < firstEvent.eventTime) {
                     firstEvent = {
                         eventTime: potTime,
                         eventType: 'pot',
-                        ball
+                        ball,
+                        pot: index
                     };
                 }
             });
@@ -79,13 +81,14 @@ export class SnookrPhysics {
         // Check whether any ball hits the cushion
         //
         ballSet.forEach(function (ball) {
-            const collision = tableBoundary.calculateBoundaryTouch(ball, frameLength);
-            if (collision !== null && collision.getCollisionTime() < firstEvent.eventTime) {
+            const touch = tableBoundary.calculateBoundaryTouch(ball, frameLength);
+            if (touch !== null && touch.collision.getCollisionTime() < firstEvent.eventTime) {
                 firstEvent = {
-                    eventTime: collision.getCollisionTime(),
+                    eventTime: touch.collision.getCollisionTime(),
                     eventType: 'cushion',
                     ball,
-                    collision
+                    collision: touch.collision,
+                    element: touch.element
                 };
             }
         });
@@ -122,6 +125,7 @@ export class SnookrPhysics {
         let ballHitsBallPower = 0.0;
         let firstTouched: SnookrBall | null = null;
         const ballsPotted: SnookrBall[] = [];
+        const events: ShotEvent[] = [];
         let ballsUnpotted = ballSet.unpotted();
         let timeLeft = frameLength;
 
@@ -134,12 +138,15 @@ export class SnookrPhysics {
                 firstEvent.ball.setPotted();
                 ballsPotted.push(firstEvent.ball);
                 ballsUnpotted = ballSet.unpotted();
+                events.push({ type: 'pot', ball: firstEvent.ball, pot: firstEvent.pot });
             } else if (firstEvent.eventType === 'cushion') {
+                events.push({ type: 'cushion', ball: firstEvent.ball, element: firstEvent.element, position: firstEvent.ball.getPosition() });
                 firstEvent.ball.setPosition(firstEvent.ball.getPosition().translate(firstEvent.ball.getSpeed(), -0.001 * firstEvent.collision.getCollisionTime()));
                 firstEvent.ball.setSpeed(firstEvent.collision.getCollisionSpeed());
                 firstEvent.ball.setForwardSpin(Vector.create());
                 firstEvent.ball.setSideSpin(0);
             } else if (firstEvent.eventType === 'balls') {
+                events.push({ type: 'balls', ball1: firstEvent.ball1, ball2: firstEvent.ball2, position1: firstEvent.ball1.getPosition(), position2: firstEvent.ball2.getPosition() });
                 firstEvent.ball1.setSpeed(firstEvent.collision.getCollisionSpeed(firstEvent.ball1));
                 firstEvent.ball2.setSpeed(firstEvent.collision.getCollisionSpeed(firstEvent.ball2));
 
@@ -159,7 +166,7 @@ export class SnookrPhysics {
 
         ballsUnpotted.forEach(ball => this.slowDown(ball, frameLength));
 
-        return new SnookrTimeFrameData(firstTouched, new SnookrBallSet(ballsPotted), ballHitsBallPower);
+        return new SnookrTimeFrameData(firstTouched, new SnookrBallSet(ballsPotted), ballHitsBallPower, events);
     }
 
     slowDown(ball: SnookrBall, timeDiff: number): SnookrBall {
