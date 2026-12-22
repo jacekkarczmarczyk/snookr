@@ -42,6 +42,8 @@ export interface ShotChoice<S extends FrameState> {
     restoreBalls?: boolean;
     /** The balls are racked again and the player of the state breaks */
     rerack?: boolean;
+    /** The potted balls are racked again, the balls on the table stay (14.1 after fourteen balls) */
+    rerackPotted?: boolean;
 }
 
 export interface ShotOutcome<S extends FrameState> {

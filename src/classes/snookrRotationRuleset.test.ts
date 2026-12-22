@@ -1,44 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { SnookrBall } from './SnookrBall';
 import { SnookrRotationRuleset, TEN_BALL_EARLY_TEN, WPA_NINE_BALL, WPA_TEN_BALL } from './SnookrRotationRuleset';
 import type { RotationOptions, RotationState } from './SnookrRotationRuleset';
-import type { RulesContext } from './SnookrRuleset';
-import type { ShotCall } from './SnookrShotData';
-import { ball, ballSet, shot } from './testing';
+import { poolBalls, poolShot, poolTable } from './testing';
 
 function table(options: RotationOptions) {
-    const cue = ball('white', 50, 20);
-    const balls = Array.from({ length: options.moneyBall }, (_, index) => ball('red', 5 + 6 * index, 150));
-    const numbers = new Map<SnookrBall, number>(balls.map((objectBall, index) => [objectBall, index + 1]));
-    const ruleset = new SnookrRotationRuleset(options, {
-        numberOf: objectBall => numbers.get(objectBall) ?? 0,
-        table: { along: point => point.getY(), length: 200 },
-    });
-    const n = (ballNumber: number): SnookrBall => balls[ballNumber - 1];
-    const context: RulesContext = { balls: ballSet(cue, ...balls), cueBall: cue, scores: [0, 0], names: ['Ala', 'Ola'] };
+    const { cue, n, numberOf, context } = poolBalls(options.moneyBall, 150);
+    const ruleset = new SnookrRotationRuleset(options, { numberOf, table: poolTable() });
     const start = ruleset.startFrame(0, context.balls);
     return { cue, n, ruleset, context, start };
 }
 
-interface PoolShot {
-    first?: SnookrBall | null;
-    potted?: SnookrBall[];
-    rails?: SnookrBall[];
-    call?: ShotCall;
-    pocket?: number;
-}
-
-function play(cue: SnookrBall, { first = null, potted = [], rails = [], call, pocket = 0 }: PoolShot) {
-    const shotData = shot({ firstTouched: first, potted });
-    const at = cue.getPosition();
-    shotData.getLog().add([
-        ...(first ? [{ type: 'balls' as const, ball1: cue, ball2: first, position1: at, position2: at }] : []),
-        ...rails.map(railBall => ({ type: 'cushion' as const, ball: railBall, element: 0, position: at })),
-        ...potted.map(pottedBall => ({ type: 'pot' as const, ball: pottedBall, pot: pocket })),
-    ]);
-    shotData.setCall(call ?? null);
-    return shotData;
-}
+const play = poolShot;
 
 function afterBreak(state: RotationState, ballOn = 1): RotationState {
     return { ...state, isBreak: false, inHand: null, ballOn };

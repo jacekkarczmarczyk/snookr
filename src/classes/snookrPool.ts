@@ -17,6 +17,14 @@ export interface PoolTableInfo {
     along(point: Point): number;
     /** Length of the playing surface */
     length: number;
+    /** The point is on the left half of the table, seen from the head cushion */
+    isLeftSide(point: Point): boolean;
+    /** The rail (one of the six cushions) of a boundary element; null for the curved jaws of the pockets */
+    railOf(element: number): number | null;
+    /** The rails next to the pocket: their contact as the ball drops does not count in a bank (WPA 13.5) */
+    railsNextTo(pocket: number): number[];
+    /** The foot pockets: left and right, seen from the head cushion */
+    footPockets: readonly [number, number];
 }
 
 export interface PoolEnvironment {

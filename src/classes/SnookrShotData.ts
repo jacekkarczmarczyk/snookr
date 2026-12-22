@@ -12,6 +12,8 @@ export interface ShotCall {
     pocket?: number;
     safety?: boolean;
     pushOut?: boolean;
+    /** Bank pool: the rails the called ball will hit, in order (PoolTableInfo.railOf) */
+    rails?: number[];
 }
 
 export class SnookrShotData {

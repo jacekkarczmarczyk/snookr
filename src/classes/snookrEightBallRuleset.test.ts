@@ -3,49 +3,19 @@ import { Point } from './Point';
 import type { SnookrBall } from './SnookrBall';
 import { ENGLISH_EIGHT_BALL, SnookrEightBallRuleset, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './SnookrEightBallRuleset';
 import type { EightBallOptions, EightBallState } from './SnookrEightBallRuleset';
-import type { RulesContext } from './SnookrRuleset';
-import type { ShotCall } from './SnookrShotData';
-import { ball, ballSet, shot } from './testing';
+import { poolBalls, poolShot, poolTable } from './testing';
 
 /**
  * A table 100 x 200, the head cushion (breaking end) at y = 0, the centre line at y = 100. The object balls stand
  * at y = 50 (before the centre line) unless a test moves them.
  */
 function table(options: EightBallOptions) {
-    const cue = ball('white', 50, 20);
-    const balls = Array.from({ length: 15 }, (_, index) => ball(index + 1 <= 7 ? 'red' : index + 1 === 8 ? 'black' : 'yellow', 5 + 6 * index, 50));
-    const numbers = new Map<SnookrBall, number>(balls.map((objectBall, index) => [objectBall, index + 1]));
-    const ruleset = new SnookrEightBallRuleset(options, {
-        numberOf: objectBall => numbers.get(objectBall) ?? 0,
-        table: { along: point => point.getY(), length: 200 },
-    });
-    const n = (ballNumber: number): SnookrBall => balls[ballNumber - 1];
-    const context: RulesContext = { balls: ballSet(cue, ...balls), cueBall: cue, scores: [0, 0], names: ['Ala', 'Ola'] };
+    const { cue, n, numberOf, context } = poolBalls(15);
+    const ruleset = new SnookrEightBallRuleset(options, { numberOf, table: poolTable() });
     return { cue, n, ruleset, context };
 }
 
-interface PoolShot {
-    first?: SnookrBall | null;
-    potted?: SnookrBall[];
-    /** balls reaching a cushion after the contact */
-    rails?: SnookrBall[];
-    pushed?: SnookrBall | null;
-    call?: ShotCall;
-    /** pocket of every potted ball */
-    pocket?: number;
-}
-
-function play(cue: SnookrBall, { first = null, potted = [], rails = [], pushed = null, call, pocket = 0 }: PoolShot) {
-    const shotData = shot({ firstTouched: first, potted, pushed, touching: pushed ? [pushed] : [] });
-    const at = cue.getPosition();
-    shotData.getLog().add([
-        ...(first ? [{ type: 'balls' as const, ball1: cue, ball2: first, position1: at, position2: at }] : []),
-        ...rails.map(railBall => ({ type: 'cushion' as const, ball: railBall, element: 0, position: at })),
-        ...potted.map(pottedBall => ({ type: 'pot' as const, ball: pottedBall, pot: pocket })),
-    ]);
-    shotData.setCall(call ?? null);
-    return shotData;
-}
+const play = poolShot;
 
 /** State after the break, table open, player 0 at the table */
 function open(state: EightBallState): EightBallState {

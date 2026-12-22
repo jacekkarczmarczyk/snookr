@@ -33,6 +33,7 @@ export interface BallReach {
 export class SnookrShotLog {
     private readonly events: ShotEvent[] = [];
     private readonly reach = new Map<SnookrBall, BallReach>();
+    private readonly start = new Map<SnookrBall, Point>();
 
     add(events: readonly ShotEvent[]): void {
         this.events.push(...events);
@@ -48,6 +49,7 @@ export class SnookrShotLog {
             const reach = this.reach.get(ball);
             if (!reach) {
                 this.reach.set(ball, { minX: x, maxX: x, minY: y, maxY: y });
+                this.start.set(ball, ball.getPosition());
                 return;
             }
             reach.minX = Math.min(reach.minX, x);
@@ -63,6 +65,13 @@ export class SnookrShotLog {
 
     getReach(ball: SnookrBall): BallReach | null {
         return this.reach.get(ball) ?? null;
+    }
+
+    /**
+     * Where the ball stood when the shot began (the first track).
+     */
+    getStart(ball: SnookrBall): Point | null {
+        return this.start.get(ball) ?? null;
     }
 
     /**
