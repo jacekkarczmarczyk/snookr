@@ -15,6 +15,11 @@ export interface ClaudeLevel {
     powerSigma: number;
     /** The error of the spin (standard deviation, in the units of the spin −1 … 1) */
     spinSigma: number;
+    /**
+     * How often a shot is clearly spoiled, as people now and then do (SNKR-77): the direction off by 6 – 12 of the
+     * everyday errors, the power by 15 – 35 %
+     */
+    blunderRate: number;
     /** The player may simulate shots (decided by the user: only the top level, SNKR-48) */
     simulate: boolean;
     /** How many balls ahead the player should plan (a hint for Claude) */
@@ -25,14 +30,15 @@ export interface ClaudeLevel {
  * Tuned on 10-ball (SNKR-44): clean pots from random places of the cue ball aimed at the ghost ball, the physics and
  * the rules of the game. Potted easy / medium / hard (cut < 20° and short / between / cut > 40° or long), 400 shots:
  * amateur 60 / 36 / 31 %, club 89 / 60 / 52 %, pro 100 / 73 / 70 %; the aim alone (efren) 100 / 85 / 86 %.
- * The pots are very sensitive to the aim: 0.03° already takes a tenth of them.
+ * The pots are very sensitive to the aim: 0.03° already takes a tenth of them. A clear miss now and then: the
+ * amateur one shot in 10, the club player in 25, the pro in 100 (asked by the user: "maybe even 100").
  */
 export const CLAUDE_LEVELS: Record<ClaudeLevelId, ClaudeLevel> = {
-    amateur: { id: 'amateur', aimSigma: 0.4, powerSigma: 0.12, spinSigma: 0.25, simulate: false, planDepth: 1 },
-    club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, simulate: false, planDepth: 2 },
-    pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, simulate: false, planDepth: 3 },
+    amateur: { id: 'amateur', aimSigma: 0.4, powerSigma: 0.12, spinSigma: 0.25, blunderRate: 1 / 10, simulate: false, planDepth: 1 },
+    club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, simulate: false, planDepth: 2 },
+    pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, simulate: false, planDepth: 3 },
     // "Efren Reyes?? c'mon he's just a kid lol!"
-    efren: { id: 'efren', aimSigma: 0, powerSigma: 0, spinSigma: 0, simulate: true, planDepth: 5 },
+    efren: { id: 'efren', aimSigma: 0, powerSigma: 0, spinSigma: 0, blunderRate: 0, simulate: true, planDepth: 5 },
 };
 
 export const CLAUDE_LEVEL_IDS = Object.keys(CLAUDE_LEVELS) as ClaudeLevelId[];
@@ -48,19 +54,25 @@ export function isClaudeLevelId(value: unknown): value is ClaudeLevelId {
  * @param random numbers 0 … 1 (seeded in the tests)
  */
 export function executeShot(level: ClaudeLevel, cueBall: XY, shot: ApiExecutedShot, random: () => number): ApiExecutedShot {
-    if (!level.aimSigma && !level.powerSigma && !level.spinSigma) {
+    if (!level.aimSigma && !level.powerSigma && !level.spinSigma && !level.blunderRate) {
         return { aimAt: { ...shot.aimAt }, power: shot.power, spin: { ...shot.spin } };
     }
     const side = Math.abs(shot.spin.side);
     const aimSigma = level.aimSigma * (1 + shot.power / 100) * (1 + side);
-    const angle = gaussian(random) * aimSigma * Math.PI / 180;
+    // the dice are always thrown, so that the same seed gives the same errors whatever the rate
+    const blunder = random() < level.blunderRate;
+    const sign = random() < 0.5 ? -1 : 1;
+    const size = random();
+    const missed = blunder ? sign * (6 + 6 * size) * aimSigma : 0;
+    const angle = (gaussian(random) * aimSigma + missed) * Math.PI / 180;
     const dx = shot.aimAt.x - cueBall.x;
     const dy = shot.aimAt.y - cueBall.y;
     const aimAt = {
         x: cueBall.x + dx * Math.cos(angle) - dy * Math.sin(angle),
         y: cueBall.y + dx * Math.sin(angle) + dy * Math.cos(angle),
     };
-    const power = Math.min(100, Math.max(0.5, shot.power * (1 + gaussian(random) * level.powerSigma)));
+    const powerMissed = blunder ? sign * (0.15 + 0.2 * size) : 0;
+    const power = Math.min(100, Math.max(0.5, shot.power * (1 + gaussian(random) * level.powerSigma + powerMissed)));
     let forward = shot.spin.forward + gaussian(random) * level.spinSigma;
     let sideSpin = shot.spin.side + gaussian(random) * level.spinSigma;
     const length = Math.hypot(forward, sideSpin);

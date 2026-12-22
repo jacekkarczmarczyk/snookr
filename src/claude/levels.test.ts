@@ -42,7 +42,8 @@ describe('the levels of Claude: the error of the shot', () => {
     });
 
     it.each(['amateur', 'club', 'pro'] as const)('%s: the spread of the direction, the power and the spin as the level says', id => {
-        const level = CLAUDE_LEVELS[id];
+        // the everyday error, without the rare clear misses
+        const level = { ...CLAUDE_LEVELS[id], blunderRate: 0 };
         const asked = shot(10);
         const executed = sample(level, asked);
 
@@ -55,13 +56,29 @@ describe('the levels of Claude: the error of the shot', () => {
     });
 
     it('errs more on a strong shot and with side spin', () => {
-        const level = CLAUDE_LEVELS.club;
+        const level = { ...CLAUDE_LEVELS.club, blunderRate: 0 };
         const soft = deviation(sample(level, shot(10)).map(each => angleOff(shot(10), each)));
         const strong = deviation(sample(level, shot(100)).map(each => angleOff(shot(100), each)));
         const side = deviation(sample(level, shot(10, 0.8)).map(each => angleOff(shot(10, 0.8), each)));
 
         expect(strong / soft).toBeCloseTo(2 / 1.1, 1);
         expect(side / soft).toBeCloseTo(1.8, 1);
+    });
+
+    it.each([['amateur', 1 / 10], ['club', 1 / 25], ['pro', 1 / 100]] as const)('%s: now and then a clear miss, about %f of the shots', (id, rate) => {
+        const level = CLAUDE_LEVELS[id];
+        expect(level.blunderRate).toBeCloseTo(rate, 9);
+        const asked = shot(10);
+        const executed = sample(level, asked, 20000);
+        // far outside of the everyday error: more than 5 of its sigmas
+        const clear = executed.filter(each => Math.abs(angleOff(asked, each)) > 5 * level.aimSigma * 1.1).length / executed.length;
+
+        expect(clear).toBeGreaterThan(rate * 0.6);
+        expect(clear).toBeLessThan(rate * 1.2);
+    });
+
+    it('Efren never misses', () => {
+        expect(CLAUDE_LEVELS.efren.blunderRate).toBe(0);
     });
 
     it('keeps the spin in the circle and the power in 0 – 100', () => {
