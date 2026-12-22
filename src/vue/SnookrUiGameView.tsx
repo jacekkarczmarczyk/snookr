@@ -7,7 +7,7 @@ import { SnookrUiChoiceDialog } from './SnookrUiChoiceDialog';
 import { SnookrUiMatchOver } from './SnookrUiMatchOver';
 import { SnookrUiTable } from './SnookrUiTable';
 
-export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number, reds: number) => Promise<void>;
+export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string) => Promise<void>;
 
 /**
  * The match of the game in the address (/game/snooker/regular). Opened directly (e.g. after a refresh) it starts a
@@ -21,6 +21,8 @@ export const SnookrUiGameView = defineComponent({
         game: { type: String, required: true },
         /** Number of reds from the address (?reds=6) */
         reds: { type: Number, required: true },
+        /** Table from the address (?table=9p) */
+        table: { type: String, required: true },
         onStart: { type: Function as PropType<LoadMatchHandler>, required: true },
         onChoose: { type: Function as PropType<(index: number) => void>, required: true },
         onConcede: { type: Function as PropType<() => void>, required: true },
@@ -32,14 +34,14 @@ export const SnookrUiGameView = defineComponent({
         const toMenu = (): void => void router.push({ name: 'welcome' });
         const menu = (): void => void props.onConfirmLeave().then(leave => leave && toMenu());
 
-        watch(() => [props.game, props.reds] as const, ([game, reds]) => {
-            if (props.gameState.game !== game || props.gameState.reds !== reds) {
+        watch(() => [props.game, props.reds, props.table] as const, ([game, reds, table]) => {
+            if (props.gameState.game !== game || props.gameState.reds !== reds || props.gameState.table !== table) {
                 const [player0, player1] = props.gameState.players;
-                void props.onStart(game, [player0.name, player1.name], props.gameState.raceTo, reds);
+                void props.onStart(game, [player0.name, player1.name], props.gameState.raceTo, reds, table);
             }
         }, { immediate: true });
 
-        return () => props.gameState.game === props.game && props.gameState.reds === props.reds && [
+        return () => props.gameState.game === props.game && props.gameState.reds === props.reds && props.gameState.table === props.table && [
             <SnookrUiTable gameId={props.gameId} />,
             <SnookrUiBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} />,
             props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} onSelect={props.onChoose} />,

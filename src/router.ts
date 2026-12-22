@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import type { Router } from 'vue-router';
 import type { SnookrController } from './classes/SnookrController';
-import { gameLocation, isPlayable, normalizeReds } from './vue/snookrGames';
+import { GAME_ALIASES, gameLocation, isPlayable, normalizeReds, normalizeTable } from './vue/snookrGames';
 import { SnookrUiGameView } from './vue/SnookrUiGameView';
 import { SnookrUiWelcomeView } from './vue/SnookrUiWelcomeView';
 
@@ -31,6 +31,7 @@ export function createSnookrRouter(controller: SnookrController): Router {
                     gameState,
                     game: route.params.game,
                     reds: normalizeReds(String(route.params.game), route.query.reds),
+                    table: normalizeTable(String(route.params.game), route.query.table),
                     onStart,
                     onChoose: controller.choose.bind(controller),
                     onConcede: controller.concede.bind(controller),
@@ -42,12 +43,19 @@ export function createSnookrRouter(controller: SnookrController): Router {
     });
 
     router.beforeEach(to => {
+        const renamed = GAME_ALIASES[String(to.params.game)];
+        if (to.name === 'game' && renamed) {
+            return { ...to, params: { ...to.params, game: renamed } };
+        }
         if (to.name === 'game' && !isPlayable(String(to.params.discipline), String(to.params.game))) {
             return { name: 'welcome' };
         }
 
         // the old addresses: /#regular
         const oldGame = /^#([a-z]+)$/.exec(to.hash)?.[1];
+        if (to.name === 'welcome' && oldGame && GAME_ALIASES[oldGame]) {
+            return gameLocation('snooker', GAME_ALIASES[oldGame]);
+        }
         if (to.name === 'welcome' && oldGame) {
             return isPlayable('snooker', oldGame) ? gameLocation('snooker', oldGame) : { name: 'welcome' };
         }

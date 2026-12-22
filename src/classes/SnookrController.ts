@@ -1,6 +1,6 @@
 import { reactive, watch } from 'vue';
 import { bus } from '../bus';
-import { DEFAULT_REDS, hasRedsOption } from '../vue/snookrGames';
+import { DEFAULT_REDS, DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../vue/snookrGames';
 import type { Point } from './Point';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
 import type { SnookrGame } from './SnookrGame';
@@ -61,6 +61,8 @@ export interface GameState {
     raceTo: number;
     /** Number of reds chosen for the match (used by the games with the choice, see hasRedsOption) */
     reds: number;
+    /** Table chosen for the match, e.g. 12 or 9p (used by the games with the choice, see hasTableOption) */
+    table: string;
     /** Index of the player who won the match, null while the match goes on */
     winner: number | null;
     /** Dialog waiting for the players' answer, null when there is none */
@@ -118,6 +120,7 @@ export class SnookrController {
             currentPlayer: -1,
             raceTo: DEFAULT_RACE_TO,
             reds: DEFAULT_REDS,
+            table: DEFAULT_TABLE,
             winner: null,
             choice: null,
             muted: this.audioPlayer.isMuted(),
@@ -127,12 +130,13 @@ export class SnookrController {
         this.initListeners();
     }
 
-    async startMatch(gameName: string, playerNames: [string, string], raceTo: number, reds: number): Promise<void> {
+    async startMatch(gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string): Promise<void> {
         this.gameState.players[0].name = playerNames[0];
         this.gameState.players[1].name = playerNames[1];
         this.gameState.raceTo = raceTo;
-        await this.resetTable(gameName, hasRedsOption(gameName) ? reds : undefined);
+        await this.resetTable(gameName, hasRedsOption(gameName) ? reds : undefined, hasTableOption(gameName) ? table : undefined);
         this.gameState.reds = reds;
+        this.gameState.table = table;
         this.gameState.game = gameName;
     }
 
@@ -254,8 +258,8 @@ export class SnookrController {
         this.resetGame();
     }
 
-    async resetTable(gameName: string, reds?: number): Promise<void> {
-        const game = await this.gameLoader.load(gameName, reds);
+    async resetTable(gameName: string, reds?: number, table?: string): Promise<void> {
+        const game = await this.gameLoader.load(gameName, reds, table);
         this.cancelChoice();
         this.snookr = game;
         this.stateManager = new SnookrGameStateManager(game.getBallSet());

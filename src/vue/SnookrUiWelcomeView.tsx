@@ -26,9 +26,9 @@ export const SnookrUiWelcomeView = defineComponent({
         return () => (
             <SnookrUiWelcome
                 gameState={props.gameState}
-                onStart={async (discipline, gameId, playerNames, raceTo, reds) => {
-                    await props.onStart(gameId, playerNames, raceTo, reds);
-                    await router.push(gameLocation(discipline, gameId, reds));
+                onStart={async (discipline, gameId, playerNames, raceTo, reds, table) => {
+                    await props.onStart(gameId, playerNames, raceTo, reds, table);
+                    await router.push(gameLocation(discipline, gameId, reds, table));
                 }}
             />
         );

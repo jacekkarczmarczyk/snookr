@@ -15,8 +15,9 @@ describe('triangle of reds', () => {
     it.each([15, 10, 6])('racks %i reds with the apex on the apex spot', count => {
         const rack = reds(withReds(balls, count));
         expect(rack).toHaveLength(count);
-        expect(rack[0].position).toEqual({ x: 37.867, y: 34.981 });
-        expect(Math.max(...rack.map(ball => ball.position.y))).toBe(34.981);
+        expect(rack[0].position.x).toBe(37.867);
+        expect(rack[0].position.y).toBeCloseTo(34.981, 6);
+        expect(Math.max(...rack.map(ball => ball.position.y))).toBeCloseTo(34.981, 6);
     });
 
     it('keeps the other balls and leaves no two balls overlapping', () => {

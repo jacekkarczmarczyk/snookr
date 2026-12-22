@@ -1,12 +1,15 @@
 import type { RouteLocationRaw } from 'vue-router';
+import { BASE_TABLE_SIZE, TABLE_LABELS, TABLE_SIZES } from '../classes/snookrTableSize';
 import type { SnookrUiGame } from './SnookrUiGameList';
+
+export { TABLE_LABELS, TABLE_SIZES };
+export const DEFAULT_TABLE = BASE_TABLE_SIZE;
 
 export type Discipline = 'snooker' | 'pool';
 
 export const GAMES: Record<Discipline, SnookrUiGame[]> = {
     snooker: [
-        { id: 'regular', name: 'Klasyczny', description: '15 czerwonych, standardowe bile' },
-        { id: 'real', name: 'Turniejowy', description: 'Małe bile w proporcjach prawdziwego stołu' },
+        { id: 'regular', name: 'Snooker', description: 'Bile i stół w proporcjach prawdziwego snookera' },
         { id: 'arcade', name: 'Arcade', description: '10 czerwonych, duże bile, dłużej się toczą' },
         { id: 'funky', name: 'Funky', description: 'Ogromne łuzy narożne, 10 czerwonych' },
         { id: 'black', name: 'Czarna bila', description: 'Tylko biała i czarna, pojedynek na jedną bilę' },
@@ -30,11 +33,30 @@ export const RED_COUNTS = [15, 10, 6];
 export const DEFAULT_REDS = 15;
 
 /** Games with the choice of the number of reds (the other games have it fixed in their configuration) */
-const GAMES_WITH_REDS_OPTION = ['regular', 'real'];
+const GAMES_WITH_REDS_OPTION = ['regular'];
 
 export function hasRedsOption(game: string): boolean {
     return GAMES_WITH_REDS_OPTION.includes(game);
 }
+
+/** Games with the choice of the table size (the other games have their table fixed in the configuration) */
+const GAMES_WITH_TABLE_OPTION = ['regular', 'black'];
+
+export function hasTableOption(game: string): boolean {
+    return GAMES_WITH_TABLE_OPTION.includes(game);
+}
+
+/**
+ * The table the game is played on: the requested one when the game allows the choice and it is one of TABLE_SIZES,
+ * otherwise the default (12 ft).
+ */
+export function normalizeTable(game: string, table: unknown): string {
+    const value = String(table);
+    return hasTableOption(game) && TABLE_SIZES.includes(value) ? value : DEFAULT_TABLE;
+}
+
+/** Renamed games: the old address leads to the game that replaced it */
+export const GAME_ALIASES: Record<string, string> = { real: 'regular' };
 
 /**
  * The number of reds the game is played with: the requested one when the game allows the choice and the number is
@@ -46,10 +68,16 @@ export function normalizeReds(game: string, reds: unknown): number {
 }
 
 /**
- * Address of a game, e.g. /game/snooker/regular or /game/snooker/regular?reds=6 (see router.ts).
+ * Address of a game, e.g. /game/snooker/regular or /game/snooker/regular?reds=6&table=10 (see router.ts).
  */
-export function gameLocation(discipline: string, game: string, reds: number = DEFAULT_REDS): RouteLocationRaw {
-    const query = hasRedsOption(game) && reds !== DEFAULT_REDS ? { reds: String(reds) } : {};
+export function gameLocation(discipline: string, game: string, reds: number = DEFAULT_REDS, table: string = DEFAULT_TABLE): RouteLocationRaw {
+    const query: Record<string, string> = {};
+    if (hasRedsOption(game) && reds !== DEFAULT_REDS) {
+        query.reds = String(reds);
+    }
+    if (hasTableOption(game) && table !== DEFAULT_TABLE) {
+        query.table = table;
+    }
     return { name: 'game', params: { discipline, game }, query };
 }
 

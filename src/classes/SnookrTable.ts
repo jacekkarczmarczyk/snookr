@@ -5,6 +5,8 @@ import type { SnookrTableBoundary } from './SnookrTableBoundary';
 import type { SnookrTablePots } from './SnookrTablePots';
 
 export class SnookrTable {
+    private spots: Point[] | null = null;
+
     constructor(
         private outerWidth: number,
         private outerLength: number,
@@ -77,5 +79,18 @@ export class SnookrTable {
 
     getDRadius(): number {
         return this.dRadius;
+    }
+
+    /**
+     * Spots marked on the cloth (blue, pink, black); null when the table does not say, then the renderer uses the
+     * spots of the table size.
+     */
+    setSpots(spots: Point[] | null): this {
+        this.spots = spots;
+        return this;
+    }
+
+    getSpots(): Point[] | null {
+        return this.spots;
     }
 }

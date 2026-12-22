@@ -7,6 +7,7 @@ import type { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrTable } from './SnookrTable';
 import { renderTableArtwork, TABLE_ARTWORK_CLOTH_RGB, TABLE_ARTWORK_MARGIN } from './SnookrTableArtwork';
 import type { SnookrTablePot } from './SnookrTablePot';
+import { getTableSpots } from './snookrTableSize';
 import { Vector } from './Vector';
 
 const BALL_STROKE_WIDTH = 0.3;
@@ -29,11 +30,6 @@ const BALL_COLORS: Record<PaintedBallType, string> = {
  * Color of the cloth reflected at the bottom of the balls (r, g, b).
  */
 const CLOTH_REFLECTION_RGB = TABLE_ARTWORK_CLOTH_RGB.join(', ');
-
-/**
- * Baulk line spots: green-brown-yellow are on the baulk line; these are blue, pink and black.
- */
-const SPOTS = [Point.create(4 + 33.867, 4 + 67.981), Point.create(4 + 33.867, 4 + 33.990), Point.create(4 + 33.867, 4 + 12.343)];
 
 const TABLE_ARTWORK_RESIZE_DELAY = 150;
 
@@ -318,6 +314,7 @@ export class SnookrRenderer {
         }
 
         const table = this.getTable();
+        const spots = getTableSpots(table.getTableWidth(), table.getTableLength());
         const pixelRatio = window.devicePixelRatio || 1;
         const widthPx = Math.round(this.canvasElement.width * pixelRatio);
         const heightPx = Math.round(this.canvasElement.height * pixelRatio);
@@ -328,7 +325,8 @@ export class SnookrRenderer {
             pots: table.getTablePots().getPots(),
             dCenter: table.getDCenter(),
             dRadius: table.getDRadius(),
-            spots: SPOTS,
+            // blue, pink and black (green-brown-yellow are on the baulk line)
+            spots: table.getSpots() ?? [spots.blueY, spots.pinkY, spots.blackY].map(y => Point.create(spots.centerX, y)),
         }, widthPx, heightPx, widthPx / this.getViewLength());
 
         const request = ++this.tableArtworkRequest;

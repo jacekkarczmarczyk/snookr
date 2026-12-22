@@ -5,7 +5,7 @@ import { SnookrGameConfigResolver } from '../classes/SnookrGameConfigResolver';
 import { SnookrGameLoader } from '../classes/SnookrGameLoader';
 import { SnookrRenderer } from '../classes/SnookrRenderer';
 import { Vector } from '../classes/Vector';
-import { hasRedsOption } from './snookrGames';
+import { hasRedsOption, hasTableOption } from './snookrGames';
 
 /**
  * The table of the game in real proportions: snooker games are drawn by the game renderer from their configuration
@@ -17,6 +17,8 @@ export const SnookrUiWelcomePreview = defineComponent({
         game: { type: String, required: true },
         /** Number of reds in the triangle (ignored by the games with the reds fixed) */
         reds: { type: Number, required: true },
+        /** Table, e.g. 12 or 9p (ignored by the games with the table fixed) */
+        table: { type: String, required: true },
     },
     setup(props) {
         const view = ref<HTMLElement>();
@@ -57,10 +59,10 @@ export const SnookrUiWelcomePreview = defineComponent({
                 return;
             }
 
-            const key = `${props.game}:${props.reds}`;
+            const key = `${props.game}:${props.reds}:${props.table}`;
             let gamePromise = games.get(key);
             if (!gamePromise) {
-                gamePromise = gameLoader.load(props.game, hasRedsOption(props.game) ? props.reds : undefined);
+                gamePromise = gameLoader.load(props.game, hasRedsOption(props.game) ? props.reds : undefined, hasTableOption(props.game) ? props.table : undefined);
                 games.set(key, gamePromise);
             }
             const game = await gamePromise;
@@ -84,7 +86,7 @@ export const SnookrUiWelcomePreview = defineComponent({
             void show();
         });
         onBeforeUnmount(() => window.removeEventListener('resize', onResize));
-        watch(() => [props.game, props.reds], () => void show());
+        watch(() => [props.game, props.reds, props.table], () => void show());
 
         return () => {
             // style objects only toggle display: the renderer sets the sizes of the elements itself
