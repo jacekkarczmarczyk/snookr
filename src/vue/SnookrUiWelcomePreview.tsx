@@ -5,6 +5,7 @@ import { SnookrGameConfigResolver } from '../classes/SnookrGameConfigResolver';
 import { SnookrGameLoader } from '../classes/SnookrGameLoader';
 import { SnookrRenderer } from '../classes/SnookrRenderer';
 import { Vector } from '../classes/Vector';
+import { hasRedsOption } from './snookrGames';
 
 /**
  * The table of the game in real proportions: snooker games are drawn by the game renderer from their configuration
@@ -14,6 +15,8 @@ export const SnookrUiWelcomePreview = defineComponent({
     name: 'SnookrUiWelcomePreview',
     props: {
         game: { type: String, required: true },
+        /** Number of reds in the triangle (ignored by the games with the reds fixed) */
+        reds: { type: Number, required: true },
     },
     setup(props) {
         const view = ref<HTMLElement>();
@@ -54,10 +57,11 @@ export const SnookrUiWelcomePreview = defineComponent({
                 return;
             }
 
-            let gamePromise = games.get(props.game);
+            const key = `${props.game}:${props.reds}`;
+            let gamePromise = games.get(key);
             if (!gamePromise) {
-                gamePromise = gameLoader.load(props.game);
-                games.set(props.game, gamePromise);
+                gamePromise = gameLoader.load(props.game, hasRedsOption(props.game) ? props.reds : undefined);
+                games.set(key, gamePromise);
             }
             const game = await gamePromise;
             if (currentRequest !== request || !view.value || !canvas.value || !background.value || !cue.value) {
@@ -80,7 +84,7 @@ export const SnookrUiWelcomePreview = defineComponent({
             void show();
         });
         onBeforeUnmount(() => window.removeEventListener('resize', onResize));
-        watch(() => props.game, () => void show());
+        watch(() => [props.game, props.reds], () => void show());
 
         return () => {
             // style objects only toggle display: the renderer sets the sizes of the elements itself

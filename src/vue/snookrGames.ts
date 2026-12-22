@@ -25,11 +25,32 @@ export const GAMES: Record<Discipline, SnookrUiGame[]> = {
 
 export const AVAILABLE: Record<Discipline, boolean> = { snooker: true, pool: false };
 
+/** Numbers of reds to choose from (15 is the full frame, 6 is six-red snooker) */
+export const RED_COUNTS = [15, 10, 6];
+export const DEFAULT_REDS = 15;
+
+/** Games with the choice of the number of reds (the other games have it fixed in their configuration) */
+const GAMES_WITH_REDS_OPTION = ['regular', 'real'];
+
+export function hasRedsOption(game: string): boolean {
+    return GAMES_WITH_REDS_OPTION.includes(game);
+}
+
 /**
- * Address of a game, e.g. /game/snooker/regular (see router.ts).
+ * The number of reds the game is played with: the requested one when the game allows the choice and the number is
+ * one of RED_COUNTS, otherwise the default.
  */
-export function gameLocation(discipline: string, game: string): RouteLocationRaw {
-    return { name: 'game', params: { discipline, game } };
+export function normalizeReds(game: string, reds: unknown): number {
+    const value = Number(reds);
+    return hasRedsOption(game) && RED_COUNTS.includes(value) ? value : DEFAULT_REDS;
+}
+
+/**
+ * Address of a game, e.g. /game/snooker/regular or /game/snooker/regular?reds=6 (see router.ts).
+ */
+export function gameLocation(discipline: string, game: string, reds: number = DEFAULT_REDS): RouteLocationRaw {
+    const query = hasRedsOption(game) && reds !== DEFAULT_REDS ? { reds: String(reds) } : {};
+    return { name: 'game', params: { discipline, game }, query };
 }
 
 /**

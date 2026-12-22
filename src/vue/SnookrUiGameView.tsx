@@ -7,7 +7,7 @@ import { SnookrUiChoiceDialog } from './SnookrUiChoiceDialog';
 import { SnookrUiMatchOver } from './SnookrUiMatchOver';
 import { SnookrUiTable } from './SnookrUiTable';
 
-export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number) => Promise<void>;
+export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number, reds: number) => Promise<void>;
 
 /**
  * The match of the game in the address (/game/snooker/regular). Opened directly (e.g. after a refresh) it starts a
@@ -19,6 +19,8 @@ export const SnookrUiGameView = defineComponent({
         gameId: { type: Number, required: true },
         gameState: { type: Object as PropType<GameState>, required: true },
         game: { type: String, required: true },
+        /** Number of reds from the address (?reds=6) */
+        reds: { type: Number, required: true },
         onStart: { type: Function as PropType<LoadMatchHandler>, required: true },
         onChoose: { type: Function as PropType<(index: number) => void>, required: true },
         onConcede: { type: Function as PropType<() => void>, required: true },
@@ -30,14 +32,14 @@ export const SnookrUiGameView = defineComponent({
         const toMenu = (): void => void router.push({ name: 'welcome' });
         const menu = (): void => void props.onConfirmLeave().then(leave => leave && toMenu());
 
-        watch(() => props.game, game => {
-            if (props.gameState.game !== game) {
+        watch(() => [props.game, props.reds] as const, ([game, reds]) => {
+            if (props.gameState.game !== game || props.gameState.reds !== reds) {
                 const [player0, player1] = props.gameState.players;
-                void props.onStart(game, [player0.name, player1.name], props.gameState.raceTo);
+                void props.onStart(game, [player0.name, player1.name], props.gameState.raceTo, reds);
             }
         }, { immediate: true });
 
-        return () => props.gameState.game === props.game && [
+        return () => props.gameState.game === props.game && props.gameState.reds === props.reds && [
             <SnookrUiTable gameId={props.gameId} />,
             <SnookrUiBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} />,
             props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} onSelect={props.onChoose} />,

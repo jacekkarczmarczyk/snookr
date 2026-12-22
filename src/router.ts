@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import type { Router } from 'vue-router';
 import type { SnookrController } from './classes/SnookrController';
-import { gameLocation, isPlayable } from './vue/snookrGames';
+import { gameLocation, isPlayable, normalizeReds } from './vue/snookrGames';
 import { SnookrUiGameView } from './vue/SnookrUiGameView';
 import { SnookrUiWelcomeView } from './vue/SnookrUiWelcomeView';
 
@@ -30,6 +30,7 @@ export function createSnookrRouter(controller: SnookrController): Router {
                     gameId: controller.getGameId(),
                     gameState,
                     game: route.params.game,
+                    reds: normalizeReds(String(route.params.game), route.query.reds),
                     onStart,
                     onChoose: controller.choose.bind(controller),
                     onConcede: controller.concede.bind(controller),

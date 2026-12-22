@@ -851,6 +851,12 @@ html, body {
     width: 100%;
 }
 
+.snookr-ui-welcome__reds {
+    flex: none;
+    width: 100%;
+    margin-top: calc(1.4 * var(--u));
+}
+
 .snookr-ui-welcome__list {
     flex: 1;
     min-height: 0;
