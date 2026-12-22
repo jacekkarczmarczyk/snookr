@@ -52,7 +52,7 @@ export interface UiTexts {
     callHintPocket: string;
     callHintBall: string;
     /** The menu of the sound: the game on or off, the crowd and the commentator each with its volume */
-    sound: { title: string; all: string; crowd: string; commentator: string; close: string };
+    sound: { title: string; all: string; crowd: string; commentator: string; voice: string; close: string };
     concedeFrame: string;
     menu: string;
     wins(player: string): string;
@@ -90,8 +90,6 @@ export interface UiTexts {
         comment: string;
         /** Who speaks the commentary of the match (SNKR-83) */
         commentator: string;
-        /** The choice of the voice of the commentator */
-        voice: string;
         debugLog(count: number): string;
         showPlans: string;
         breakScore(points: number): string;

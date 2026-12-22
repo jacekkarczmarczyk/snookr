@@ -99,6 +99,38 @@ html, body {
     color: #d8d8de;
 }
 
+.snookr-ui-sound-menu__voice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.snookr-ui-sound-menu__voice select {
+    flex: 1;
+    appearance: none;
+    padding: 8px 34px 8px 12px;
+    border: 1px solid rgba(201, 164, 58, .5);
+    border-radius: 6px;
+    /* the arrow drawn in gold */
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23f2c94c' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center,
+        linear-gradient(#26262b, #0e0e10);
+    color: #fff;
+    font: 600 15px var(--snookr-font);
+    cursor: pointer;
+}
+
+.snookr-ui-sound-menu__voice select:hover:not(:disabled),
+.snookr-ui-sound-menu__voice select:focus-visible {
+    border-color: #f2c94c;
+    outline: none;
+}
+
+.snookr-ui-sound-menu__voice option {
+    background: #1b1b1f;
+    color: #fff;
+}
+
 .snookr-ui-sound-menu__close {
     justify-content: center;
 }

@@ -3,8 +3,8 @@ import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { commentatorLevel } from '../classes/soundSettings';
 import { POOL_BALL_COLORS } from '../drawing';
-import { CLAUDE_API, CLAUDE_LOOKS, claudeView, setLook, setVoice } from '../claude/claudeView';
-import { commentatorVoice, silenceCommentary, speakCommentary, voicesOf } from '../claude/commentatorVoice';
+import { CLAUDE_API, CLAUDE_LOOKS, claudeView, setLook } from '../claude/claudeView';
+import { silenceCommentary, speakCommentary } from '../claude/commentatorVoice';
 import type { ApiMessage } from '../claude/types';
 import { getLocale, texts } from '../texts/i18n';
 import './snookrClaudePanel.css';
@@ -76,41 +76,6 @@ export const SnookrUiClaudePanel = defineComponent({
         });
         watch(() => props.gameState.muted || commentatorLevel() === 0, silent => silent && silenceCommentary());
         onBeforeUnmount(silenceCommentary);
-
-        /** The voices of the browser (they come a moment after the page loads) */
-        const voices = ref<{ name: string; lang: string }[]>([]);
-        const loadVoices = (): void => {
-            voices.value = typeof speechSynthesis === 'undefined' ? [] : speechSynthesis.getVoices().map(({ name, lang }) => ({ name, lang }));
-        };
-        onMounted(() => {
-            loadVoices();
-            if (typeof speechSynthesis !== 'undefined') {
-                speechSynthesis.addEventListener('voiceschanged', loadVoices);
-            }
-        });
-        onBeforeUnmount(() => {
-            if (typeof speechSynthesis !== 'undefined') {
-                speechSynthesis.removeEventListener('voiceschanged', loadVoices);
-            }
-        });
-
-        /** The voice of the commentator, of the language of the page (SNKR-83); shown with the commentator only */
-        const voiceChoice = () => {
-            const locale = getLocale();
-            const list = voicesOf(voices.value, locale);
-            if (!commentary.value || !list.length) {
-                return null;
-            }
-            const current = commentatorVoice(list, locale, claudeView.voice)?.name;
-            return (
-                <label class="snookr-ui-claude-panel__toggle">
-                    {texts().ui.claude.voice}
-                    <select value={current} onChange={(event: Event) => setVoice((event.target as HTMLSelectElement).value)}>
-                        {list.map(voice => <option key={voice.name} value={voice.name}>{voice.name}</option>)}
-                    </select>
-                </label>
-            );
-        };
 
         const name = (index: number | null): string => (index === null ? null : props.gameState.players[index]?.name) ?? 'Claude';
         const level = (index: number): string | null => {
@@ -194,7 +159,7 @@ export const SnookrUiClaudePanel = defineComponent({
             </div>
         );
 
-        const footer = () => <div class="snookr-ui-claude-panel__footer">{looks()}{showPlans()}{voiceChoice()}{log()}</div>;
+        const footer = () => <div class="snookr-ui-claude-panel__footer">{looks()}{showPlans()}{log()}</div>;
 
         const content = () => {
             const at = player.value;

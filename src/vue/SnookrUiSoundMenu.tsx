@@ -2,7 +2,9 @@ import { defineComponent, nextTick, ref } from 'vue';
 import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { soundSettings } from '../classes/soundSettings';
-import { texts } from '../texts/i18n';
+import { claudeView, setVoice } from '../claude/claudeView';
+import { commentatorVoice, voiceLabel, voicesOf } from '../claude/commentatorVoice';
+import { getLocale, texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
 
@@ -19,7 +21,10 @@ export const SnookrUiSoundMenu = defineComponent({
     setup(props) {
         const open = ref(false);
         const dialog = ref<HTMLDialogElement | null>(null);
+        /** The voices of the browser in the language of the page (read when the dialog opens: they come late) */
+        const voices = ref<{ name: string; lang: string }[]>([]);
         const show = async (): Promise<void> => {
+            voices.value = typeof speechSynthesis === 'undefined' ? [] : voicesOf(speechSynthesis.getVoices(), getLocale()).map(({ name, lang }) => ({ name, lang }));
             open.value = true;
             await nextTick();
             dialog.value?.showModal();
@@ -81,6 +86,18 @@ export const SnookrUiSoundMenu = defineComponent({
                                     <fieldset class="snookr-ui-sound-menu__group" disabled={muted}>
                                         {row(ui.sound.crowd, 'crowd', 'crowdVolume')}
                                         {row(ui.sound.commentator, 'commentator', 'commentatorVolume')}
+                                        {voices.value.length > 0 && (
+                                            <label class="snookr-ui-sound-menu__voice">
+                                                <span>{ui.sound.voice}</span>
+                                                <select
+                                                    value={commentatorVoice(voices.value, getLocale(), claudeView.voice)?.name}
+                                                    disabled={!soundSettings.commentator}
+                                                    onChange={(event: Event) => setVoice((event.target as HTMLSelectElement).value)}
+                                                >
+                                                    {voices.value.map(voice => <option key={voice.name} value={voice.name}>{voiceLabel(voice.name)}</option>)}
+                                                </select>
+                                            </label>
+                                        )}
                                     </fieldset>
                                 </div>
                                 <div class="snookr-ui-choice__options">

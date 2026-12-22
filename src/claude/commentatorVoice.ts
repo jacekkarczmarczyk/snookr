@@ -6,6 +6,19 @@ const MALE_VOICES: Record<Locale, RegExp[]> = {
     en: [/UK English Male/i, /George/i, /Ryan/i, /Daniel/i, /Guy/i, /David/i, /Mark/i, /Alex/i],
 };
 
+/**
+ * A short name of a voice for the choice: "Microsoft George - English (United Kingdom)" is George, "Google UK English
+ * Male" is Google UK Male, "Google polski" is Google.
+ */
+export function voiceLabel(name: string): string {
+    const microsoft = /^Microsoft (\S+)/.exec(name);
+    if (microsoft) {
+        return microsoft[1];
+    }
+    const short = name.replace(/\b(English|polski|Polish)\b/gi, '').replace(/\s+/g, ' ').trim();
+    return short || name;
+}
+
 /** The voices the browser has in the language of the page */
 export function voicesOf<V extends { lang: string }>(voices: readonly V[], locale: Locale): V[] {
     return voices.filter(voice => voice.lang.toLowerCase().startsWith(locale));
