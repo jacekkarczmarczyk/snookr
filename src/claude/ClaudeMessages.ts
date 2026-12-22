@@ -57,6 +57,11 @@ export class ClaudeMessages {
         this.playerAtTable = player;
     }
 
+    /** A new frame: the plans are gone */
+    clearPlans(): void {
+        this.state.plans = [null, null];
+    }
+
     /**
      * Removes the plans and the comments whose time is over.
      */

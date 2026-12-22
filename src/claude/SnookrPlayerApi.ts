@@ -1,4 +1,4 @@
-import { markRaw, toRaw, watch } from 'vue';
+import { markRaw, reactive, toRaw, watch } from 'vue';
 import { LineArc } from '../classes/LineArc';
 import { Point } from '../classes/Point';
 import type { SnookrBall } from '../classes/SnookrBall';
@@ -7,7 +7,9 @@ import type { SnookrGame } from '../classes/SnookrGame';
 import { railLines } from '../classes/snookrPoolTable';
 import type { Vector } from '../classes/Vector';
 import type { Ball, FrameState, RulesMessage, Shot, ShotCall, ShotOutcome } from '../rules';
+import type { PlanOnTable } from '../classes/SnookrRenderer';
 import { ClaudeMessages } from './ClaudeMessages';
+import { claudeView, PLAN_STYLES } from './claudeView';
 import type { ClaudeMessagesState } from './ClaudeMessages';
 import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, seededRandom } from './levels';
 import type { ClaudeLevel, ClaudeLevelId } from './levels';
@@ -38,6 +40,8 @@ export interface PlayerApiHost {
     setCall(call: ShotCall<SnookrBall> | null): void;
     /** Shows the cue aimed at the point (null: as the mouse leaves it) */
     showAim(target: Point | null): void;
+    /** Draws the plan of the player at the table (null: none) */
+    showPlan(plan: PlanOnTable | null): void;
     shotFired(data: { speed: Vector }): void;
     choose(index: number): void;
     extendShotClock(): void;
@@ -88,12 +92,13 @@ export class SnookrPlayerApi {
     private lastTurnKey = '';
     private lastQuestion: unknown = null;
     /** The levels of Claude playing for the players (null: no level, the shots exactly as given) */
-    private levels: [ClaudeLevelId | null, ClaudeLevelId | null] = [null, null];
+    private readonly levels: [ClaudeLevelId | null, ClaudeLevelId | null] = reactive([null, null]);
     private random: () => number = seededRandom(Date.now());
     /** The last shot of the API as played, for its shotCompleted (null: the shot of the mouse) */
     private executed: ApiExecutedShot | null = null;
     /** What Claude says (see say); the panel of the page shows it */
     private readonly messages = new ClaudeMessages();
+    private planTimer = 0;
 
     constructor(private readonly host: PlayerApiHost) {
         host.onShotCompleted((shot, outcome, player) => {
@@ -101,6 +106,7 @@ export class SnookrPlayerApi {
             this.executed = null;
         });
         host.onFrameCompleted(winner => {
+            this.messages.clearPlans();
             const [player0, player1] = host.getGameState().players;
             this.emit({ type: 'frameOver', winner, frames: [player0.framesWon ?? 0, player1.framesWon ?? 0] });
         });
@@ -109,6 +115,38 @@ export class SnookrPlayerApi {
             () => [gameState.currentGameState.shooting, gameState.currentGameState.settingCueBall, gameState.currentGameState.playing, gameState.currentPlayer, gameState.choice, gameState.winner] as const,
             () => this.observe(),
         );
+        watch(
+            () => [this.messages.state.plans, gameState.currentPlayer, claudeView.look, claudeView.showPlans] as const,
+            () => this.updatePlan(),
+            { deep: true },
+        );
+    }
+
+    /**
+     * Draws the plan of the player at the table (when the plans are shown), and removes it when its time is over.
+     */
+    private updatePlan(): void {
+        clearTimeout(this.planTimer);
+        const game = this.host.findGame();
+        const message = claudeView.showPlans ? this.messages.state.plans[this.host.getGameState().currentPlayer] : null;
+        if (!game || !message?.plan) {
+            this.host.showPlan(null);
+            return;
+        }
+        if (message.expiresAt !== null) {
+            this.planTimer = setTimeout(() => this.messages.expire(Date.now()), Math.max(0, message.expiresAt - Date.now()));
+        }
+        const balls = game.getBallSet().map(ball => ball);
+        this.host.showPlan({
+            style: PLAN_STYLES[claudeView.look],
+            steps: message.plan.map((step, index) => ({
+                number: index + 1,
+                ball: balls[step.ball],
+                pocket: step.pocket ?? null,
+                cueBallAt: step.cueBallAt ? Point.create(step.cueBallAt.x, step.cueBallAt.y) : null,
+            })),
+            cuePath: (message.cuePath ?? []).map(point => Point.create(point.x, point.y)),
+        });
     }
 
     // ---- the state ----
@@ -162,7 +200,8 @@ export class SnookrPlayerApi {
         if (!Array.isArray(levels) || levels.length !== 2 || !levels.every(level => level === null || isClaudeLevelId(level))) {
             return fail(`two levels: null or one of ${CLAUDE_LEVEL_IDS.join(', ')}`);
         }
-        this.levels = [levels[0], levels[1]];
+        this.levels[0] = levels[0];
+        this.levels[1] = levels[1];
         this.random = seededRandom(seed);
         return { ok: true };
     }
@@ -413,6 +452,13 @@ export class SnookrPlayerApi {
         const message = this.messages.add(checked, speaker, now);
         this.emit({ type: 'said', message });
         return { ok: true, message };
+    }
+
+    /**
+     * What the panel of the page shows (reactive, read only): the messages and the levels of the players.
+     */
+    panelState(): { messages: Readonly<ClaudeMessagesState>; levels: readonly (ClaudeLevelId | null)[] } {
+        return { messages: this.messages.state, levels: this.levels };
     }
 
     /** The messages now (the log, the plan and the comment of each player) */

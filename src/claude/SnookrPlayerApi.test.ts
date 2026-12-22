@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { Point } from '../classes/Point';
 import type { GameState } from '../classes/SnookrController';
+import type { PlanOnTable } from '../classes/SnookrRenderer';
+import { claudeView } from './claudeView';
 import { SpinPower } from '../classes/SpinPower';
 import type { Vector } from '../classes/Vector';
 import { BallSet, Shot } from '../rules';
@@ -38,6 +40,7 @@ function setup() {
     const frameState: FrameState = game.getRuleset().startFrame(0, BallSet.from(game.getBallSet()));
     const fired: Vector[] = [];
     const chosen: number[] = [];
+    const plans: (PlanOnTable | null)[] = [];
     const shotListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
     const host: PlayerApiHost = {
         findGame: () => game,
@@ -46,6 +49,7 @@ function setup() {
         placeCueBall: position => game.setCueBallPosition(position),
         setCall: call => gameState.call = call,
         showAim: () => undefined,
+        showPlan: plan => plans.push(plan),
         shotFired: ({ speed }) => fired.push(speed),
         choose: index => chosen.push(index),
         extendShotClock: () => undefined,
@@ -56,7 +60,7 @@ function setup() {
     const api = new SnookrPlayerApi(host);
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
-    return { game, gameState, api, fired, chosen, events, shotListeners };
+    return { game, gameState, api, fired, chosen, events, shotListeners, plans };
 }
 
 describe('the API of the player: the state', () => {
@@ -280,6 +284,35 @@ describe('the API of the player: what Claude says', () => {
         expect(api.getMessages().comments[1]).toBeNull();
         clock.mockRestore();
         expect(api.getMessages().log.map(message => message.text)).toEqual(['first', 'second', 'nice']);
+    });
+});
+
+describe('the API of the player: the plan on the table', () => {
+    it('draws the plan of the player at the table in the look of the panel, and no more when the other one comes', async () => {
+        const { api, game, gameState, plans } = setup();
+        api.say({ kind: 'plan', text: 'red, then blue', plan: [{ ball: 1, pocket: 0, cueBallAt: { x: 50, y: 60 } }, { ball: 4 }], cuePath: [{ x: 50, y: 165 }, { x: 50, y: 60 }] });
+        await nextTick();
+
+        const balls = game.getBallSet().map(ball => ball);
+        expect(plans.at(-1)).toMatchObject({ style: 'telestrator', steps: [{ number: 1, ball: balls[1], pocket: 0 }, { number: 2, ball: balls[4], pocket: null, cueBallAt: null }] });
+        expect(plans.at(-1)!.steps[0].cueBallAt!.getY()).toBe(60);
+        expect(plans.at(-1)!.cuePath).toHaveLength(2);
+
+        claudeView.look = 'game';
+        await nextTick();
+        expect(plans.at(-1)?.style).toBe('subtle');
+
+        claudeView.showPlans = false;
+        await nextTick();
+        expect(plans.at(-1)).toBeNull();
+        claudeView.showPlans = true;
+        claudeView.look = 'tv';
+        await nextTick();
+        expect(plans.at(-1)).not.toBeNull();
+
+        gameState.currentPlayer = 1;
+        await nextTick();
+        expect(plans.at(-1)).toBeNull();
     });
 });
 

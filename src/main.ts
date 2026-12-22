@@ -1,6 +1,7 @@
 import { createApp } from 'vue';
 import { SnookrController } from './classes/SnookrController';
 import { connectBridge } from './claude/bridge';
+import { CLAUDE_API } from './claude/claudeView';
 import { SnookrPlayerApi } from './claude/SnookrPlayerApi';
 import { createSnookrRouter } from './router';
 import { SnookrUiApp } from './vue/SnookrUiApp';
@@ -14,6 +15,9 @@ if (import.meta.env.DEV) {
     connectBridge(window.snookr);
 }
 
-createApp(SnookrUiApp)
-    .use(createSnookrRouter(controller))
-    .mount('#app1');
+const app = createApp(SnookrUiApp).use(createSnookrRouter(controller));
+if (window.snookr) {
+    // the panel of Claude (SnookrUiClaudePanel)
+    app.provide(CLAUDE_API, window.snookr);
+}
+app.mount('#app1');

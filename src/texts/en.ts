@@ -73,6 +73,16 @@ export const en: Texts = {
         concedeTitle: player => `${player} concedes the frame?`,
         concedeDescription: opponent => `${opponent} wins the frame, whatever the score.`,
         continue: 'Continue',
+
+        claude: {
+            levels: { amateur: 'amateur', club: 'club', pro: 'professional', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },
+            plan: 'Plan',
+            comment: 'Comment',
+            debugLog: count => `Debug log (${count})`,
+            showPlans: 'Plan on the table',
+            breakScore: points => `Break ${points}`,
+            pocket: (along, across) => `${across} ${along}`,
+        },
     },
 
     rules: {

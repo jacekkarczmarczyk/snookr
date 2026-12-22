@@ -84,6 +84,29 @@ export interface CallMarks {
     railHints: [XY, XY][];
 }
 
+/** How the plan of a player is drawn: thin half transparent lines, or as the pen of a TV commentator */
+export type PlanStyle = 'subtle' | 'telestrator';
+
+/**
+ * The plan of the game of a player (TableRenderer.paintPlan), in the order of play.
+ */
+export interface PlanMarks {
+    style: PlanStyle;
+    steps: {
+        /** The number of the step in the plan */
+        number: number;
+        ball: XY & { radius: number };
+        /** Index in TableGeometry.pockets */
+        pocket: number | null;
+        /** Where the cue ball should stop after the shot */
+        cueBallAt: XY | null;
+    }[];
+    /** The path of the cue ball (table units) */
+    cuePath: XY[];
+}
+
+const PLAN_YELLOW = '#ffd23f';
+
 const BALL_COLORS: Record<SnookerBallColor, string> = {
     white: '#f2eee3',
     red: '#c4122f',
@@ -791,6 +814,126 @@ export class TableRenderer {
     }
 
     /**
+     * The plan of a player: the balls in order with their numbers, the lines to the pockets, where the cue ball should
+     * stop and its path.
+     */
+    paintPlan(marks: PlanMarks): void {
+        if (!this.isMounted()) {
+            return;
+        }
+        const context = this.getContext();
+        context.save();
+        if (marks.style === 'subtle') {
+            this.paintPlanSubtle(context, marks);
+        } else {
+            this.paintPlanTelestrator(context, marks);
+        }
+        context.restore();
+    }
+
+    private paintPlanSubtle(context: CanvasRenderingContext2D, { steps, cuePath }: PlanMarks): void {
+        const geometry = this.getGeometry();
+        if (cuePath.length > 1) {
+            context.setLineDash([2, 4]);
+            context.lineWidth = 1.2;
+            context.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+            planLine(context, cuePath.map(point => this.getScreenPosition(point)));
+            context.stroke();
+            context.setLineDash([]);
+        }
+        steps.forEach(step => {
+            const ball = this.getScreenPosition(step.ball);
+            const radius = this.getScreenSize(step.ball.radius);
+            if (step.pocket !== null && geometry.pockets[step.pocket]) {
+                const pocket = geometry.pockets[step.pocket];
+                const pocketPosition = this.getScreenPosition(pocket);
+                context.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+                context.lineWidth = 1.5;
+                planLine(context, [towards(ball, pocketPosition, radius * 1.2), towards(pocketPosition, ball, this.getScreenSize(pocket.radius) * 0.6)]);
+                context.stroke();
+            }
+            if (step.cueBallAt) {
+                const at = this.getScreenPosition(step.cueBallAt);
+                context.setLineDash([3, 3]);
+                context.beginPath();
+                context.arc(at.x, at.y, radius, 0, 2 * Math.PI);
+                context.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+                context.lineWidth = 1.2;
+                context.stroke();
+                context.setLineDash([]);
+            }
+            planBadge(context, { x: ball.x + radius * 1.5, y: ball.y - radius * 1.5 }, String(step.number), 7, 'rgba(20, 22, 25, 0.8)', 'rgba(255, 255, 255, 0.8)', '#fff', '600 10px system-ui, sans-serif');
+        });
+    }
+
+    private paintPlanTelestrator(context: CanvasRenderingContext2D, { steps, cuePath }: PlanMarks): void {
+        const geometry = this.getGeometry();
+        context.shadowColor = 'rgba(255, 200, 40, 0.85)';
+        context.shadowBlur = 8;
+        context.lineCap = 'round';
+        context.lineJoin = 'round';
+        context.strokeStyle = PLAN_YELLOW;
+        context.fillStyle = PLAN_YELLOW;
+        if (cuePath.length > 1) {
+            const path = cuePath.map(point => this.getScreenPosition(point));
+            // the path stops before the cross of the place of the cue ball
+            path[path.length - 1] = towards(path[path.length - 1], path[path.length - 2], this.getScreenSize(2.2));
+            context.setLineDash([9, 7]);
+            context.lineWidth = 3;
+            planLine(context, path);
+            context.stroke();
+            context.setLineDash([]);
+            arrowHead(context, path[path.length - 2], path[path.length - 1], 11);
+        }
+        steps.forEach(step => {
+            const ball = this.getScreenPosition(step.ball);
+            const radius = this.getScreenSize(step.ball.radius);
+            const pocket = step.pocket !== null ? geometry.pockets[step.pocket] : undefined;
+            if (pocket) {
+                const pocketPosition = this.getScreenPosition(pocket);
+                const start = towards(ball, pocketPosition, radius * 1.6);
+                const end = towards(pocketPosition, ball, this.getScreenSize(pocket.radius) * 0.9);
+                // a little bow, as drawn by hand
+                const across = normalize({ x: -(end.y - start.y), y: end.x - start.x }, 0.06 * distance(start, end));
+                const middle = { x: (start.x + end.x) / 2 + across.x, y: (start.y + end.y) / 2 + across.y };
+                context.lineWidth = 4;
+                context.beginPath();
+                context.moveTo(start.x, start.y);
+                context.quadraticCurveTo(middle.x, middle.y, end.x, end.y);
+                context.stroke();
+                arrowHead(context, middle, end, 13);
+            }
+            if (step.cueBallAt) {
+                const at = this.getScreenPosition(step.cueBallAt);
+                const size = radius * 1.3;
+                context.lineWidth = 3;
+                context.beginPath();
+                context.moveTo(at.x - size, at.y - size);
+                context.lineTo(at.x + size, at.y + size);
+                context.moveTo(at.x + size, at.y - size);
+                context.lineTo(at.x - size, at.y + size);
+                context.stroke();
+            }
+        });
+        context.shadowBlur = 0;
+        steps.forEach(step => {
+            const ball = this.getScreenPosition(step.ball);
+            const radius = this.getScreenSize(step.ball.radius);
+            // beside the line to the pocket, on its upper side (straight up without a pocket)
+            const pocket = step.pocket !== null ? geometry.pockets[step.pocket] : undefined;
+            let side = { x: 0, y: -1 };
+            if (pocket) {
+                const pocketPosition = this.getScreenPosition(pocket);
+                side = normalize({ x: -(pocketPosition.y - ball.y), y: pocketPosition.x - ball.x }, 1);
+                if (side.y > 0) {
+                    side = { x: -side.x, y: -side.y };
+                }
+            }
+            planBadge(context, { x: ball.x + side.x * radius * 3.2, y: ball.y + side.y * radius * 3.2 }, String(step.number), 11, PLAN_YELLOW, null, '#1a1a1a', '800 15px system-ui, sans-serif');
+        });
+    }
+
+    /**
      * Table x grows up the screen, table y to the right; the table starts getMargin() units from the canvas edges.
      */
     getScreenPosition(tablePosition: XY): XY {
@@ -816,4 +959,44 @@ export class TableRenderer {
     getTableSize(screenSize: number): number {
         return screenSize / this.getScale();
     }
+}
+
+/** The path through the points (screen) */
+function planLine(context: CanvasRenderingContext2D, points: XY[]): void {
+    context.beginPath();
+    points.forEach((point, index) => index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y));
+}
+
+/** The point the distance from `from` towards `to` (screen) */
+function towards(from: XY, to: XY, distanceFrom: number): XY {
+    const direction = normalize({ x: to.x - from.x, y: to.y - from.y }, distanceFrom);
+    return { x: from.x + direction.x, y: from.y + direction.y };
+}
+
+function arrowHead(context: CanvasRenderingContext2D, from: XY, to: XY, size: number): void {
+    const direction = angle({ x: to.x - from.x, y: to.y - from.y });
+    context.beginPath();
+    context.moveTo(to.x, to.y);
+    context.lineTo(to.x - size * Math.cos(direction - 0.45), to.y - size * Math.sin(direction - 0.45));
+    context.lineTo(to.x - size * Math.cos(direction + 0.45), to.y - size * Math.sin(direction + 0.45));
+    context.closePath();
+    context.fill();
+}
+
+/** The number of a step of the plan in a circle */
+function planBadge(context: CanvasRenderingContext2D, at: XY, text: string, radius: number, fill: string, stroke: string | null, color: string, font: string): void {
+    context.beginPath();
+    context.arc(at.x, at.y, radius, 0, 2 * Math.PI);
+    context.fillStyle = fill;
+    context.fill();
+    if (stroke) {
+        context.strokeStyle = stroke;
+        context.lineWidth = 1;
+        context.stroke();
+    }
+    context.fillStyle = color;
+    context.font = font;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(text, at.x, at.y + 0.5);
 }
