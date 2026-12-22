@@ -140,9 +140,15 @@ graj z geometrii (niżej).
 - **Czysta droga:** żadna bila nie może leżeć bliżej niż `r_bili + r_białej` od odcinka biała→duch ani bliżej niż 2R
   od odcinka bila→łuza.
 - **Środkowe łuzy** przyjmują bilę tylko z przodu (pod małym kątem do bandy).
-- **Siła:** delikatne wbicie z bliska 20–35 %, średnie 40–60 %, przez cały stół 60–80 %, rozbicie 100 %.
+- **Siła — dużo słabiej, niż się wydaje.** Wolna biała toczy się ok. 0,65 · p² średnic bili (p w %): 5 % → ok. 16
+  średnic, 10 % → ok. 52 (ponad długość stołu), 20 % → kilka długości. Bila obiektowa dostaje ok. cos²(kąt cięcia)
+  energii białej. Wbicie z bliska 4–7 %, średnie 7–11 %, przez cały stół 11–16 %; powyżej 20 % tylko rozbicie
+  (90–100 %) i wyjątki. Odstawne 4–10 %.
+- **Rotacja przy słabych uderzeniach prawie nic nie zmienia** (zmierzone w grze: przy 4–15 % biała po pełnym
+  trafieniu staje w miejscu z każdą rotacją). Pozycję ustawiaj kątem cięcia i siłą, nie rotacją.
 - **Biała po zderzeniu:** bez spinu przy pełnej bili staje (stop), przy cięciu odchodzi ok. 90° od linii bili;
-  górny spin pcha ją dalej za bilą, dolny cofa. Odbicie od bandy: kąt padania ≈ kąt odbicia.
+  zatrzymuje ok. 40 % energii przypadającej na cięcie (sin²). Górny i dolny spin działają dopiero przy mocniejszych
+  uderzeniach. Odbicie od bandy: kąt padania ≈ kąt odbicia, banda zabiera ok. 1/3 pozostałej drogi.
 - **Najpierw pewne wbicie.** Bila stojąca przy łuzie idzie do tej łuzy, lekko — nie tniesz jej cienko do innej
   łuzy dla trochę lepszej pozycji. Wbicie z małym marginesem błędu przegrywa z pewnym, nawet gdy pozycja po nim jest
   gorsza.
