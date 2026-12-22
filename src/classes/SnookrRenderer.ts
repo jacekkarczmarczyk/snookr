@@ -15,6 +15,10 @@ import { Vector } from './Vector';
 const BALL_STROKE_WIDTH = 0.3;
 const BALL_STROKE_OFFSET = 0;
 
+/** The called ball and pocket (SnookrRenderer.paintCall) */
+const CALL_COLOR = '#f2c14e';
+const CALL_HINT_COLOR = 'rgba(242, 193, 78, 0.45)';
+
 type PaintedBallType = Exclude<BallType, 'cushion' | 'pool'>;
 
 export type BallLookProvider = (ball: SnookrBall) => BallLook | null;
@@ -702,6 +706,36 @@ export class SnookrRenderer {
         context.strokeStyle = '#000';
         context.lineWidth = BALL_STROKE_WIDTH;
         context.stroke();
+    }
+
+    /**
+     * The called ball and pocket: golden rings; while calling, the pockets to pick from are ringed faintly.
+     */
+    paintCall(ball: SnookrBall | null, pocket: number | null, calling: boolean): void {
+        if (!this.isMounted()) {
+            return;
+        }
+
+        const context = this.getContext();
+        const ring = (center: Point, radius: number, color: string, width: number): void => {
+            const position = this.getScreenPosition(center);
+            context.beginPath();
+            context.arc(position.getX(), position.getY(), this.getScreenSize(radius), 0, 2 * Math.PI, false);
+            context.strokeStyle = color;
+            context.lineWidth = width;
+            context.stroke();
+        };
+
+        this.getTable().getTablePots().getPots().forEach((pot, index) => {
+            if (index === pocket) {
+                ring(pot.getCenter(), pot.getRadius(), CALL_COLOR, 3);
+            } else if (calling) {
+                ring(pot.getCenter(), pot.getRadius(), CALL_HINT_COLOR, 1.5);
+            }
+        });
+        if (ball && !ball.isPotted()) {
+            ring(ball.getPosition(), ball.getBallRadius() * 1.35, CALL_COLOR, 2.5);
+        }
     }
 
     /**

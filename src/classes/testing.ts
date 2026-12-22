@@ -28,15 +28,20 @@ export interface ShotOutcome {
     potted?: SnookrBall[];
     touching?: SnookrBall[];
     pushed?: SnookrBall | null;
+    /** The ball nominated before the shot (snooker) */
+    nominated?: SnookrBall;
 }
 
 /**
  * Data of a played shot; potted balls are marked as potted.
  */
-export function shot({ firstTouched = null, potted = [], touching = [], pushed = null }: ShotOutcome = {}): SnookrShotData {
+export function shot({ firstTouched = null, potted = [], touching = [], pushed = null, nominated }: ShotOutcome = {}): SnookrShotData {
     const shotData = new SnookrShotData(touching, pushed);
     potted.forEach(pottedBall => pottedBall.setPotted());
     shotData.update(new SnookrTimeFrameData(firstTouched, new SnookrBallSet(potted), 0));
+    if (nominated) {
+        shotData.setCall({ ball: nominated });
+    }
     return shotData;
 }
 

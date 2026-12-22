@@ -41,6 +41,16 @@ describe('9-ball (WPA 5)', () => {
 
         expect(next).toMatchObject({ player: 1, pushOutAllowed: true, isBreak: false });
         expect(ruleset.getNotes(next, context, 'aiming')[1]).toContainEqual({ text: 'Można zagrać push out', tone: 'good' });
+        expect(ruleset.canPushOut(next)).toBe(true);
+        // WPA 5: 9-ball is not a call-shot game
+        expect(ruleset.callOptions(next)).toBeNull();
+    });
+
+    // WPA 6.5: in 10-ball the ball and the pocket are called, with no "safety" call; the break is not called
+    it('10-ball: the ball and the pocket are called after the break', () => {
+        const { ruleset, start } = table(WPA_TEN_BALL);
+        expect(ruleset.callOptions(start)).toBeNull();
+        expect(ruleset.callOptions(afterBreak(start))).toEqual({ pocket: true, safety: false });
     });
 
     // WPA 5.4: on a push out 3.2 and 3.3 are suspended; the other player chooses who shoots

@@ -1,11 +1,12 @@
 import type { BallColor, SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import { SnookrRule } from './SnookrRule';
+import { SnookrRuleExpectingAnyColor } from './SnookrRuleExpectingAnyColor';
 import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
 import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
 import { SnookrRuleFrameOver } from './SnookrRuleFrameOver';
 import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
-import type { BoardNote, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
+import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
 import type { SnookrShotData } from './SnookrShotData';
 import { getFoulOptions, MAX_MISSES } from './snookrFoulOptions';
 import { getPointsRemaining, getSnookersRequired, isFrameBall } from './snookrFrameInfo';
@@ -143,6 +144,14 @@ export class SnookrSnookerRuleset implements SnookrRuleset<SnookerState> {
 
     cueBallZone(): CueBallZone {
         return 'D';
+    }
+
+    /**
+     * The ball on is nominated after a red (any colour) and on a free ball (WPBSA S2 R12, S3 R12(a)); otherwise it
+     * is known.
+     */
+    callOptions(state: SnookerState): CallOptions | null {
+        return state.rule instanceof SnookrRuleExpectingAnyColor || state.rule instanceof SnookrRuleFreeBall ? { pocket: false, safety: false } : null;
     }
 
     /**

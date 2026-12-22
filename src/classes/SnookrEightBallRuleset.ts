@@ -1,6 +1,6 @@
 import type { SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
-import type { BoardNote, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
+import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
 import type { SnookrShotData } from './SnookrShotData';
 import { describeInHand, groupOf, objectNumbers, otherGroup } from './snookrPool';
 import type { PoolEnvironment, PoolGroup } from './snookrPool';
@@ -157,6 +157,13 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
 
     cueBallZone(state: EightBallState): CueBallZone {
         return state.inHand ?? 'anywhere';
+    }
+
+    /**
+     * WPA 4.6: the ball and the pocket, or "safety"; the break is not called.
+     */
+    callOptions(state: EightBallState): CallOptions | null {
+        return this.options.callShot && !state.isBreak ? { pocket: true, safety: true } : null;
     }
 
     getNotes(state: EightBallState, _context: RulesContext, phase: NotesPhase): [BoardNote[], BoardNote[]] {

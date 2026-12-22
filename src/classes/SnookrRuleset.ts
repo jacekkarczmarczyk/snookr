@@ -76,6 +76,16 @@ export interface BoardNote {
 }
 
 /**
+ * What the player may declare before the shot: always a ball, with these extras.
+ */
+export interface CallOptions {
+    /** The pocket of the called ball (pool); the snooker nomination is the ball only */
+    pocket: boolean;
+    /** "Safety" instead of a ball (WPA 1.7, 2.16) */
+    safety: boolean;
+}
+
+/**
  * Rules of a game (snooker, 8-ball, ...): one class per variant, see snookrRulesets.ts.
  */
 export interface SnookrRuleset<S extends FrameState> {
@@ -110,4 +120,9 @@ export interface SnookrRuleset<S extends FrameState> {
      * Whether the player may declare the shot a push out (WPA 5.4, 6.4); rules without push outs leave it out.
      */
     canPushOut?(state: S): boolean;
+
+    /**
+     * What the player may declare before the shot (null: nothing); rules without declarations leave it out.
+     */
+    callOptions?(state: S): CallOptions | null;
 }

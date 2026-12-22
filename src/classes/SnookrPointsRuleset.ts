@@ -1,6 +1,6 @@
 import type { SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
-import type { BoardNote, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
+import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
 import type { SnookrShotData } from './SnookrShotData';
 import { describeInHand } from './snookrPool';
 import type { PoolEnvironment } from './snookrPool';
@@ -109,6 +109,21 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
 
     cueBallZone(state: PointsState): CueBallZone {
         return state.inHand ?? 'kitchen';
+    }
+
+    /**
+     * 14.1: the ball and the pocket or "safety" (WPA 7.5), the break too when the player calls it (7.3); bank pool:
+     * the ball and the pocket (13.5); one-pocket: nothing, every player has their pocket (12.1).
+     */
+    callOptions(): CallOptions | null {
+        switch (this.options.game) {
+            case 'straight':
+                return { pocket: true, safety: true };
+            case 'bank':
+                return { pocket: true, safety: false };
+            default:
+                return null;
+        }
     }
 
     getNotes(state: PointsState, _context: RulesContext, _phase: NotesPhase): [BoardNote[], BoardNote[]] {

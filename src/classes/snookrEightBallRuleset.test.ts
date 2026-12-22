@@ -27,6 +27,15 @@ function withGroups(state: EightBallState, group0: 'low' | 'high'): EightBallSta
 }
 
 describe('8-ball WPA', () => {
+    // WPA 4.6: the ball and the pocket are called, or "safety"; the break is not called. WEPF and Old EPA: no calls
+    it('calls: the ball and the pocket or a safety after the break', () => {
+        const { ruleset } = table(WPA_EIGHT_BALL);
+        expect(ruleset.callOptions(ruleset.startFrame(0))).toBeNull();
+        expect(ruleset.callOptions(open(ruleset.startFrame(0)))).toEqual({ pocket: true, safety: true });
+        const english = table(ENGLISH_EIGHT_BALL).ruleset;
+        expect(english.callOptions(open(english.startFrame(0)))).toBeNull();
+    });
+
     // WPA 4.3(d): no pot and fewer than four object balls to the rails - accept, re-rack and break, or re-break
     it('an illegal break gives the incoming player three options', () => {
         const { cue, n, ruleset, context } = table(WPA_EIGHT_BALL);

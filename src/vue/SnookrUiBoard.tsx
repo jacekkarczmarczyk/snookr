@@ -2,6 +2,7 @@ import { defineComponent } from 'vue';
 import type { PropType, VNode } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import type { BoardNote } from '../classes/SnookrRuleset';
+import { ballName } from '../classes/snookrTexts';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiPlayerPanel } from './SnookrUiPlayerPanel';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
@@ -53,11 +54,49 @@ export const SnookrUiBoard = defineComponent({
                         type="button"
                         class={['snookr-ui-board__declare', { 'is-active': declared }]}
                         aria-pressed={declared}
-                        onClick={() => props.gameState.call = declared ? null : { pushOut: true }}
+                        onClick={() => {
+                            props.gameState.call = declared ? null : { pushOut: true };
+                            props.gameState.calling = false;
+                        }}
                     >
                         Push out
                     </button>,
                 );
+            }
+
+            const { callOptions, calling } = props.gameState;
+            if (player === currentPlayer && callOptions && currentGameState.shooting) {
+                const safety = !!call?.safety;
+                // the ball and the pocket are ringed on the table
+                const label = call?.ball
+                    ? `Zapowiedź: ${call.ball.getBallNumber() ?? ballName(call.ball)}${call.pocket !== undefined ? ' · łuza' : ''}`
+                    : (callOptions.pocket ? 'Zapowiedz' : 'Nominuj bilę');
+                items.push(
+                    <button
+                        type="button"
+                        class={['snookr-ui-board__declare', { 'is-active': calling }]}
+                        aria-pressed={calling}
+                        title={callOptions.pocket ? 'Kliknij bilę, potem łuzę' : 'Kliknij bilę'}
+                        onClick={() => props.gameState.calling = !calling}
+                    >
+                        {label}
+                    </button>,
+                );
+                if (callOptions.safety) {
+                    items.push(
+                        <button
+                            type="button"
+                            class={['snookr-ui-board__declare', { 'is-active': safety }]}
+                            aria-pressed={safety}
+                            onClick={() => {
+                                props.gameState.call = safety ? null : { safety: true };
+                                props.gameState.calling = false;
+                            }}
+                        >
+                            Safety
+                        </button>,
+                    );
+                }
             }
 
             return items;

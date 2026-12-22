@@ -16,6 +16,13 @@ function playing(state: PointsState, changes: Partial<PointsState> = {}): Points
 
 const play = poolShot;
 
+// WPA 7.5 (14.1: the ball and the pocket or "safety"), 13.5 (bank: the ball and the pocket), 12.1 (one-pocket: no calls)
+it('what is called in each game', () => {
+    expect(table(straightPool()).ruleset.callOptions()).toEqual({ pocket: true, safety: true });
+    expect(table(BANK_POOL_SHORT, 9).ruleset.callOptions()).toEqual({ pocket: true, safety: false });
+    expect(table(ONE_POCKET).ruleset.callOptions()).toBeNull();
+});
+
 describe('14.1 continuous (WPA 7)', () => {
     // WPA 7.3(b), 7.10: without a called ball the cue ball and two object balls must reach a rail - else -2 and a choice
     it('a breaking foul costs two points, the opponent accepts or has the breaker break again', () => {

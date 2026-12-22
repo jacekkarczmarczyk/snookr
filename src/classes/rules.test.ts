@@ -119,6 +119,44 @@ describe('ball on: a colour after a red', () => {
     it('potting another colour than the one hit is a foul of the higher value', () => {
         expect(new SnookrRuleExpectingAnyColor(0).getPoints(shot({ firstTouched: t.blue, potted: [t.pink] }))).toBe(-6);
     });
+
+    // WPBSA Section 2 Rule 12, Section 3 Rule 12(a): a ball is nominated after a red and on a free ball only
+    it('a colour is nominated after a red', () => {
+        const ruleset = new SnookrSnookerRuleset();
+        const start = ruleset.startFrame(0, t.all());
+        expect(ruleset.callOptions(start)).toBeNull();
+        expect(ruleset.callOptions({ ...start, rule: new SnookrRuleExpectingAnyColor(0) })).toEqual({ pocket: false, safety: false });
+        expect(ruleset.callOptions({ ...start, rule: new SnookrRuleFreeBall(0, 'red') })).toEqual({ pocket: false, safety: false });
+    });
+
+    // WPBSA Section 2 Rule 12: the nominated ball is the ball the striker undertakes to hit first
+    it('the nominated colour hit first and potted scores', () => {
+        const rule = new SnookrRuleExpectingAnyColor(0);
+        const shotData = shot({ nominated: t.pink, firstTouched: t.pink, potted: [t.pink] });
+        expect(rule.getPoints(shotData)).toBe(6);
+        expect(rule.isBallOnHitFirst(shotData)).toBe(true);
+    });
+
+    // WPBSA Section 3 Rule 11(b)(iv): first hitting a ball other than the nominated one, the higher value
+    it('hitting another colour than the nominated one is a foul of the higher value', () => {
+        const rule = new SnookrRuleExpectingAnyColor(0);
+        expect(rule.getPoints(shot({ nominated: t.blue, firstTouched: t.yellow }))).toBe(-5);
+        expect(rule.getPoints(shot({ nominated: t.yellow, firstTouched: t.black }))).toBe(-7);
+        expect(rule.isBallOnHitFirst(shot({ nominated: t.blue, firstTouched: t.yellow }))).toBe(false);
+    });
+
+    // WPBSA Section 3 Rule 11(a)(vi): no ball hit, the value of the ball on (the nominated colour)
+    it('missing every ball after nominating the black is a foul of 7', () => {
+        expect(new SnookrRuleExpectingAnyColor(0).getPoints(shot({ nominated: t.black }))).toBe(-7);
+    });
+
+    // WPBSA Section 3 Rule 11(b)(iii): potting a ball other than the nominated one
+    it('potting the pink after nominating and hitting the blue is a foul of 6', () => {
+        const rule = new SnookrRuleExpectingAnyColor(0);
+        const shotData = shot({ nominated: t.blue, firstTouched: t.blue, potted: [t.pink] });
+        expect(rule.getPoints(shotData)).toBe(-6);
+        expect(rule.isFoulPot(t.pink, shotData)).toBe(true);
+    });
 });
 
 describe('ball on: a colour in the clearance', () => {
@@ -194,6 +232,29 @@ describe('free ball', () => {
         const shotData = shot({ firstTouched: yellow, potted: [yellow], pushed: yellow, touching: [yellow] });
         expect(rule.getPoints(shotData)).toBeLessThan(0);
         expect(rule.getBallsToUnpot(shotData).first('yellow')).toBe(yellow);
+    });
+
+    // WPBSA Section 3 Rule 12(b)(i) and Rule 11(b)(iv): the nominated free ball must be hit first (or a ball on)
+    it('hitting another ball than the nominated free ball is a foul', () => {
+        const blue = ball('blue', 10, 0);
+        const pink = ball('pink', 0, 10);
+        const red = ball('red', 20, 0);
+        const rule = new SnookrRuleFreeBall(0, 'red');
+        const wrong = shot({ nominated: blue, firstTouched: pink });
+        expect(rule.getPoints(wrong)).toBe(-6);
+        expect(rule.isBallOnHitFirst(wrong)).toBe(false);
+        // a ball on hit first instead is legal
+        expect(rule.getPoints(shot({ nominated: blue, firstTouched: red }))).toBe(0);
+    });
+
+    // WPBSA Section 3 Rule 12(a)(ii), 12(c): the nominated free ball potted scores the value of the ball on
+    it('the called free ball potted scores, another ball potted is a foul', () => {
+        const blue = ball('blue', 10, 0);
+        const rule = new SnookrRuleFreeBall(0, 'yellow');
+        expect(rule.getPoints(shot({ nominated: blue, firstTouched: blue, potted: [blue] }))).toBe(2);
+        const black = ball('black', 0, 10);
+        const blue2 = ball('blue', 10, 0);
+        expect(rule.getPoints(shot({ nominated: blue2, firstTouched: blue2, potted: [black] }))).toBe(-7);
     });
 
     // WPBSA Section 3 Rule 12(b)(ii) and Rule 11(a)(viii): snookered by the nominated free ball

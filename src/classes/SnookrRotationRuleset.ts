@@ -1,6 +1,6 @@
 import type { SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
-import type { BoardNote, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
+import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
 import type { SnookrShotData } from './SnookrShotData';
 import { describeInHand, objectNumbers } from './snookrPool';
 import type { PoolEnvironment } from './snookrPool';
@@ -153,6 +153,13 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
 
     canPushOut(state: RotationState): boolean {
         return state.pushOutAllowed;
+    }
+
+    /**
+     * WPA 6.5: the ball and the pocket, no "safety" call at 10-ball; the break is not called.
+     */
+    callOptions(state: RotationState): CallOptions | null {
+        return this.options.callShot && !state.isBreak ? { pocket: true, safety: false } : null;
     }
 
     getNotes(state: RotationState, _context: RulesContext, phase: NotesPhase): [BoardNote[], BoardNote[]] {

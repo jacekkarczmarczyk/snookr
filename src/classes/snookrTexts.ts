@@ -17,7 +17,7 @@ const BALL_NAMES: Record<string, string> = {
     black: 'czarna',
 };
 
-function ballName(ball: SnookrBall): string {
+export function ballName(ball: SnookrBall): string {
     return BALL_NAMES[ball.getBallType()] ?? ball.getBallType();
 }
 

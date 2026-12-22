@@ -44,15 +44,25 @@ export class SnookrRuleFreeBall extends SnookrRule {
     }
 
     /**
-     * The nominated ball (hit first, not of the colour on) when it is not the ball on itself.
+     * The nominated free ball (WPBSA S3 R12(a)) when it is not the ball on itself: the called ball, without a call
+     * the ball hit first.
      */
     getNominatedBall(shotData: SnookrShotData): SnookrBall | null {
-        const firstTouched = shotData.getFirstTouched();
-        return firstTouched && firstTouched.getBallType() !== this._expectedColor ? firstTouched : null;
+        const nominated = shotData.getCall()?.ball ?? shotData.getFirstTouched();
+        return nominated && nominated.getBallType() !== this._expectedColor ? nominated : null;
+    }
+
+    /**
+     * With a nomination the cue ball must hit first the nominated ball or a ball on (WPBSA S3 R12(b)(i)).
+     */
+    isBallOnHitFirst(shotData: SnookrShotData): boolean {
+        const first = shotData.getFirstTouched();
+        const called = shotData.getCall()?.ball;
+        return !!first && (!called || first === called || first.getBallType() === this._expectedColor);
     }
 
     isFoulPot(ball: SnookrBall, shotData: SnookrShotData): boolean {
-        return ball.getBallType() !== this._expectedColor && ball !== shotData.getFirstTouched();
+        return ball.getBallType() !== this._expectedColor && ball !== this.getNominatedBall(shotData);
     }
 
     /**
@@ -86,17 +96,24 @@ export class SnookrRuleFreeBall extends SnookrRule {
 
     getPointsArray(shotData: SnookrShotData): number[] {
         const expectedColor = this._expectedColor;
-        const points = shotData.getFirstTouched() ? [] : [SnookrRule.getColorFaulValue(expectedColor)];
+        const first = shotData.getFirstTouched();
+        const nominated = this.getNominatedBall(shotData) ?? first;
+        const points = first ? [] : [SnookrRule.getColorFaulValue(expectedColor)];
+
+        if (first && !this.isBallOnHitFirst(shotData)) {
+            // WPBSA S3 R11(b)(iv): the value of the ball on or of the ball hit, whichever is higher
+            points.push(SnookrRule.getColorFaulValue(first), SnookrRule.getColorFaulValue(expectedColor));
+        }
 
         if (shotData.isFreeBallSnooker()) {
             points.push(SnookrRule.getColorFaulValue(expectedColor));
         }
 
         shotData.getBallsPotted().forEach(function (pottedBall) {
-            if (pottedBall.getBallType() !== expectedColor && pottedBall !== shotData.getFirstTouched()) {
+            if (pottedBall.getBallType() !== expectedColor && pottedBall !== nominated) {
                 points.push(SnookrRule.getColorFaulValue(pottedBall));
                 points.push(SnookrRule.getColorFaulValue(expectedColor));
-            } else if (expectedColor === 'red' || pottedBall === shotData.getFirstTouched()) {
+            } else if (expectedColor === 'red' || pottedBall === nominated) {
                 points.push(SnookrRule.getColorValue(expectedColor));
             }
         });
