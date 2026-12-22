@@ -4,6 +4,7 @@ import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, Rules
 import type { SnookrShotData } from './SnookrShotData';
 import { describeInHand, objectNumbers } from './snookrPool';
 import type { PoolEnvironment } from './snookrPool';
+import { TIME_FOUL } from './snookrTexts';
 
 /**
  * What differs between the rotation games (lowest ball first). Source: WPA Rules of Play (2026), sections 5
@@ -88,16 +89,7 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
             ({ points: [0, 0], ballsToRespot, winner: null, choices, question });
 
         if (foul) {
-            const fouls = withFouls(state.fouls, player, state.fouls[player] + 1);
-            if (fouls[player] >= 3) {
-                // WPA 5.8, 6.10: three fouls in a row lose the rack
-                return { ...result([choice('', next(incoming, null, fouls))]), winner: incoming };
-            }
-            // WPA 5.7, 6.9: the cue ball in hand anywhere
-            return result([choice('Graj', next(incoming, 'anywhere', fouls))], {
-                title: `Faul: ${foul}`,
-                description: `${incomingName} gra, ${describeInHand('anywhere')}${fouls[player] === 2 ? `. ${playerName} ma dwa faule z rzędu` : ''}`,
-            });
+            return this.afterFoul(state, foul, ballOn, ballsToRespot, context);
         }
 
         const fouls = withFouls(state.fouls, player, 0);
@@ -132,6 +124,37 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
         }
         // WPA 5.5, 6.7: a legal pot continues
         return result([choice('', next(player, null, fouls))]);
+    }
+
+    /**
+     * The shot clock ran out: a standard foul (WPA 3.14).
+     */
+    timeFoul(state: RotationState, context: RulesContext): ShotOutcome<RotationState> {
+        return this.afterFoul(state, TIME_FOUL, state.ballOn, new SnookrBallSet(), context);
+    }
+
+    /**
+     * WPA 5.7, 6.9: the incoming player has the cue ball in hand anywhere; WPA 5.8, 6.10: three fouls in a row lose
+     * the rack.
+     */
+    private afterFoul(state: RotationState, foul: string, ballOn: number, ballsToRespot: SnookrBallSet, context: RulesContext): ShotOutcome<RotationState> {
+        const player = state.player;
+        const incoming = 1 - player;
+        const fouls = withFouls(state.fouls, player, state.fouls[player] + 1);
+        const next = (inHand: CueBallZone | null): RotationState => ({ ...state, player: incoming, isBreak: false, ballOn, inHand, pushOutAllowed: false, fouls });
+        if (fouls[player] >= 3) {
+            return { points: [0, 0], ballsToRespot, winner: incoming, choices: [choice('', next(null))], question: null };
+        }
+        return {
+            points: [0, 0],
+            ballsToRespot,
+            winner: null,
+            choices: [choice('Graj', next('anywhere'))],
+            question: {
+                title: `Faul: ${foul}`,
+                description: `${context.names[incoming]} gra, ${describeInHand('anywhere')}${fouls[player] === 2 ? `. ${context.names[player]} ma dwa faule z rzędu` : ''}`,
+            },
+        };
     }
 
     judge(state: RotationState, shotData: SnookrShotData): 'scoring' | 'foul' | 'neutral' {

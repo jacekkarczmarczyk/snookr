@@ -4,6 +4,7 @@ import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, Rules
 import type { SnookrShotData } from './SnookrShotData';
 import { describeInHand } from './snookrPool';
 import type { PoolEnvironment } from './snookrPool';
+import { TIME_FOUL } from './snookrTexts';
 
 /**
  * The pool games played for points. Source: WPA Rules of Play (2026), sections 7 (14.1 Continuous), 12
@@ -127,6 +128,18 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
         }
     }
 
+    /**
+     * The shot clock ran out: a standard foul (WPA 3.14) of the game - one point in 14.1 (7.9), one point and a ball
+     * spotted or owed in bank pool and one-pocket (12.5, 13.6).
+     */
+    timeFoul(state: PointsState, context: RulesContext): ShotOutcome<PointsState> {
+        const shot: Shot = { cueBallPotted: false, potted: [], first: null };
+        if (this.options.game === 'straight') {
+            return this.straightFoul(state, TIME_FOUL, shot, context);
+        }
+        return this.foulWithPenalty(state, TIME_FOUL, shot, { points: [0, 0], held: copyHeld(state), owed: [...state.owed], spot: [...state.pendingSpot] }, context);
+    }
+
     getNotes(state: PointsState, _context: RulesContext, _phase: NotesPhase): [BoardNote[], BoardNote[]] {
         const notes: [BoardNote[], BoardNote[]] = [[], []];
         if (state.isBreak) {
@@ -179,15 +192,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
 
         const foul = this.standardFoul(state, shot, shotData);
         if (foul) {
-            const fouls = withCount(state.fouls, player, state.fouls[player] + 1);
-            if (fouls[player] >= 3) {
-                // WPA 7.11: the third foul costs one point and fifteen more; all balls re-racked, the offender breaks
-                return this.result({ points: perPlayer(player, -16), held: copyHeld(state), owed: [...state.owed], spot: [] }, [
-                    { ...choice('Graj', { ...this.startFrame(player), fouls: withCount(fouls, player, 0) }), rerack: true },
-                ], { title: `Faul: ${foul}`, description: `Trzeci faul z rzędu: ${playerName} −16, nowe ustawienie, ${playerName} rozbija.` });
-            }
-            // WPA 7.9: one point; the cue ball stays, after a scratch it is in hand above the head string
-            return this.foulResult(state, foul, shot, fouls, { points: perPlayer(player, -1), held: copyHeld(state), owed: [...state.owed], spot: shot.potted }, context);
+            return this.straightFoul(state, foul, shot, context);
         }
 
         const fouls = withCount(state.fouls, player, 0);
@@ -205,6 +210,22 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
         const next = this.turn(state, player, null, fouls);
         // WPA 7.4, 7.8: after fourteen balls (or all fifteen) the potted balls are racked again
         return this.result({ points, held: copyHeld(state), owed: [...state.owed], spot: [] }, [left <= 1 ? { ...choice('', next), rerackPotted: true } : choice('', next)]);
+    }
+
+    /**
+     * WPA 7.9: one point; the cue ball stays, after a scratch it is in hand above the head string. WPA 7.11: the third
+     * foul costs one point and fifteen more; all balls re-racked, the offender breaks.
+     */
+    private straightFoul(state: PointsState, foul: string, shot: Shot, context: RulesContext): ShotOutcome<PointsState> {
+        const player = state.player;
+        const playerName = context.names[player];
+        const fouls = withCount(state.fouls, player, state.fouls[player] + 1);
+        if (fouls[player] >= 3) {
+            return this.result({ points: perPlayer(player, -16), held: copyHeld(state), owed: [...state.owed], spot: [] }, [
+                { ...choice('Graj', { ...this.startFrame(player), fouls: withCount(fouls, player, 0) }), rerack: true },
+            ], { title: `Faul: ${foul}`, description: `Trzeci faul z rzędu: ${playerName} −16, nowe ustawienie, ${playerName} rozbija.` });
+        }
+        return this.foulResult(state, foul, shot, fouls, { points: perPlayer(player, -1), held: copyHeld(state), owed: [...state.owed], spot: shot.potted }, context);
     }
 
     // ---------------------------------------------------------------- bank pool

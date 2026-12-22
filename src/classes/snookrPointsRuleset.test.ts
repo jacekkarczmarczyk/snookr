@@ -29,6 +29,21 @@ it('what is called in each game', () => {
     expect(onePocket.ruleset.callOptions(playing(onePocket.start, { pockets: [4, 5] }))).toBeNull();
 });
 
+// WPA 3.14: exceeding the time limit is a standard foul of the game - 7.9 (14.1: one point, the cue ball stays),
+// 13.6 (bank: one point, a scored ball spotted or owed)
+it('the shot clock runs out: the standard foul of the game', () => {
+    const straight = table(straightPool());
+    const straightOutcome = straight.ruleset.timeFoul(playing(straight.start), straight.context);
+    expect(straightOutcome.points).toEqual([-1, 0]);
+    expect(straightOutcome.question?.title).toBe('Faul: Czas na uderzenie minął');
+    expect(straightOutcome.choices[0]).toMatchObject({ cueBallInHand: false, state: { player: 1, fouls: [1, 0] } });
+
+    const bank = table(BANK_POOL_SHORT, 9);
+    const bankOutcome = bank.ruleset.timeFoul(playing(bank.start), bank.context);
+    expect(bankOutcome.points).toEqual([-1, 0]);
+    expect(bankOutcome.choices[0].state).toMatchObject({ player: 1, owed: [1, 0] });
+});
+
 describe('14.1 continuous (WPA 7)', () => {
     // WPA 7.3(b), 7.10: without a called ball the cue ball and two object balls must reach a rail - else -2 and a choice
     it('a breaking foul costs two points, the opponent accepts or has the breaker break again', () => {

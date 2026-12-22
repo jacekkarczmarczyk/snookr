@@ -274,12 +274,9 @@ describe('8-ball WEPF International', () => {
         expect(outcome.winner).toBe(1);
     });
 
-    // WEPF 6j: 45 seconds a shot, one extension of 15 per frame; no shot in time is a standard foul (WPA: no clock)
+    // WEPF 6j: no shot within the time is a standard foul
     it('the shot clock runs out: a standard foul, the cue ball in hand', () => {
         const { ruleset, context } = table(WEPF_EIGHT_BALL);
-        expect(ruleset.shotClock).toEqual({ seconds: 45, extension: 15 });
-        expect(table(WPA_EIGHT_BALL).ruleset.shotClock).toBeUndefined();
-
         const outcome = ruleset.timeFoul(withGroups(ruleset.startFrame(0), 'low'), context);
 
         expect(outcome.question?.title).toBe('Faul: Czas na uderzenie minął');

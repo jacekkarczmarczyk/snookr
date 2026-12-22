@@ -12,7 +12,7 @@ import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks } from './SnookrRenderer';
-import type { BoardNote, CallOptions, FrameState, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
+import type { BoardNote, CallOptions, FrameState, RulesContext, ShotChoice, ShotClock, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
 import { SnookrShotData } from './SnookrShotData';
 import type { ShotCall } from './SnookrShotData';
 import { SnookrTableController } from './SnookrTableController';
@@ -55,6 +55,8 @@ export interface GameState {
     table: string;
     /** Variant of the rules chosen for the match, e.g. english for 8-ball ('' for the games without variants) */
     rules: string;
+    /** The pool match is played with the shot clock of its variant */
+    clock: boolean;
     /** Index of the player who won the match, null while the match goes on */
     winner: number | null;
     /** Dialog waiting for the players' answer, null when there is none */
@@ -67,8 +69,10 @@ export interface GameState {
     callOptions: CallOptions | null;
     /** A click on the table picks the called ball or pocket instead of aiming */
     calling: boolean;
-    /** The shot clock of the rules, null: the rules have none */
+    /** The shot clock of the shot, null: none */
     shotClock: ShotClockState | null;
+    /** Seconds left of the frame clock (Snooker Shootout), null: none, or the time is up */
+    frameClock: number | null;
     muted: boolean;
 }
 
@@ -101,6 +105,12 @@ export class SnookrController {
     private askingUndo = false;
     /** The interval counting the shot clock down */
     private clockTimer: number | null = null;
+    /** The shot clock the players chose for the pool match (the rules may have their own, see startShotClock) */
+    private matchClock: ShotClock | null = null;
+    /** Seconds of the frame played on the frame clock */
+    private frameElapsed = 0;
+    /** The frame clock runs: from the opening stroke until the time is up */
+    private frameClockRunning = false;
 
     constructor() {
         this.gameId = SnookrController.gameId = SnookrController.gameId + 1;
@@ -128,6 +138,7 @@ export class SnookrController {
             reds: DEFAULT_REDS,
             table: DEFAULT_TABLE,
             rules: '',
+            clock: false,
             winner: null,
             choice: null,
             call: null,
@@ -135,6 +146,7 @@ export class SnookrController {
             callOptions: null,
             calling: false,
             shotClock: null,
+            frameClock: null,
             muted: this.audioPlayer.isMuted(),
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
@@ -142,14 +154,17 @@ export class SnookrController {
         this.initListeners();
     }
 
-    async startMatch(gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules = ''): Promise<void> {
+    async startMatch(gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules = '', clock = false): Promise<void> {
         this.gameState.players[0].name = playerNames[0];
         this.gameState.players[1].name = playerNames[1];
         this.gameState.raceTo = raceTo;
+        // the clock of the variant, before the first frame starts
+        this.matchClock = clock ? getPoolVariant(gameName, rules)?.shotClock ?? null : null;
         await this.resetTable(gameName, hasRedsOption(gameName) ? reds : undefined, hasTableOption(gameName) ? table : undefined, rules);
         this.gameState.reds = reds;
         this.gameState.table = table;
         this.gameState.rules = rules;
+        this.gameState.clock = clock;
         this.gameState.game = gameName;
     }
 
@@ -157,7 +172,7 @@ export class SnookrController {
      * Ends the match (back to the welcome screen).
      */
     showWelcome(): void {
-        this.stopShotClock();
+        this.stopClocks();
         this.cancelChoice();
         this.snookr = null;
         this.gameState.currentGameState = {
@@ -261,7 +276,7 @@ export class SnookrController {
         this.getGame().resetGame();
         this.breakingPlayer = 1 - this.breakingPlayer;
         this.stateManager.reset();
-        this.resetShotClock();
+        this.resetClocks();
         this.startNextShot(this.getRuleset().startFrame(this.breakingPlayer, this.getGame().getBallSet()), true);
     }
 
@@ -431,47 +446,93 @@ export class SnookrController {
             settingCueBall
         });
         this.resetShot();
-        this.startShotClock();
+        this.startShotClock(nextState);
     }
 
     /**
-     * A new frame: the shot clock of the rules, nobody has taken the extension yet.
+     * A new frame: the frame clock of the rules (it starts with the opening stroke), nobody has taken the extension
+     * of the shot clock yet.
      */
-    private resetShotClock(): void {
-        const clock = this.getRuleset().shotClock;
-        this.gameState.shotClock = clock ? { remaining: clock.seconds, extension: clock.extension, extended: [false, false] } : null;
+    private resetClocks(): void {
+        this.stopClocks();
+        this.frameElapsed = 0;
+        this.frameClockRunning = false;
+        this.gameState.frameClock = this.getRuleset().frameSeconds ?? null;
+        this.gameState.shotClock = null;
     }
 
     /**
-     * The clock of the shot starts when the balls come to rest (WEPF 6j); it stops while a question is open.
+     * The shot clock starts when the balls come to rest (WEPF 6j, Snooker Shootout R4): the clock of the rules, or
+     * the one the players chose for the match.
      */
-    private startShotClock(): void {
-        this.stopShotClock();
-        const seconds = this.getRuleset().shotClock?.seconds;
-        const clock = this.gameState.shotClock;
-        if (!clock || seconds === undefined) {
+    private startShotClock(state: FrameState): void {
+        const clock = this.getRuleset().shotClock?.(state, this.frameElapsed) ?? this.matchClock;
+        const extended = this.gameState.shotClock?.extended ?? [false, false];
+        this.gameState.shotClock = clock ? { remaining: clock.seconds, extension: clock.extension, extended } : null;
+        if (this.clockTimer === null && (clock || this.gameState.frameClock !== null)) {
+            let last = performance.now();
+            this.clockTimer = window.setInterval(() => {
+                const now = performance.now();
+                this.tickClocks((now - last) / 1000);
+                last = now;
+            }, 100);
+        }
+    }
+
+    /**
+     * The clocks stop while a question is open; the shot clock runs only while the player may shoot, the frame clock
+     * also while the balls roll. When the frame time is up the stroke being played is completed (Snooker Shootout
+     * R11) and the frame ends once the balls are at rest.
+     */
+    private tickClocks(elapsed: number): void {
+        const { shotClock, frameClock, currentGameState, choice } = this.gameState;
+        if (choice || !this.snookr) {
             return;
         }
-        clock.remaining = seconds;
-        let last = performance.now();
-        this.clockTimer = window.setInterval(() => {
-            const now = performance.now();
-            const elapsed = (now - last) / 1000;
-            last = now;
-            if (!this.gameState.currentGameState.shooting || this.gameState.choice) {
+        if (frameClock !== null && this.frameClockRunning) {
+            this.frameElapsed += elapsed;
+            this.gameState.frameClock = Math.max(0, frameClock - elapsed);
+            if (this.gameState.frameClock === 0 && currentGameState.shooting) {
+                this.frameTimeUp();
                 return;
             }
-            clock.remaining = Math.max(0, clock.remaining - elapsed);
-            if (clock.remaining === 0) {
+        }
+        if (shotClock && currentGameState.shooting) {
+            shotClock.remaining = Math.max(0, shotClock.remaining - elapsed);
+            if (shotClock.remaining === 0) {
                 this.timeRanOut();
             }
-        }, 100);
+        }
     }
 
-    private stopShotClock(): void {
+    private stopClocks(): void {
         if (this.clockTimer !== null) {
             window.clearInterval(this.clockTimer);
             this.clockTimer = null;
+        }
+    }
+
+    /**
+     * The frame time is up (Snooker Shootout R1): the rules decide the frame, or a decider follows without the frame
+     * clock (R14).
+     */
+    private frameTimeUp(): void {
+        const ruleset = this.getRuleset();
+        this.gameState.frameClock = null;
+        this.frameClockRunning = false;
+        if (!ruleset.timeUp) {
+            return;
+        }
+        this.resetDeclarations(this.stateManager.getStateOrFail());
+        this.gameState.callOptions = null;
+        this.gameState.pushOutAllowed = false;
+        const outcome = ruleset.timeUp(this.stateManager.getStateOrFail(), this.getRulesContext());
+        this.getGame().unpotBalls(outcome.ballsToRespot);
+        this.stateManager.setResult(outcome.points);
+        if (outcome.winner !== null) {
+            this.announceWinner(outcome);
+        } else {
+            this.continuePlay(outcome);
         }
     }
 
@@ -492,7 +553,6 @@ export class SnookrController {
      * No shot within the time: a standard foul (WEPF 6j); it can be taken back like a shot.
      */
     private timeRanOut(): void {
-        this.stopShotClock();
         const ruleset = this.getRuleset();
         if (!ruleset.timeFoul) {
             return;
@@ -554,7 +614,8 @@ export class SnookrController {
     }
 
     shotFired({ speed }: { speed: Vector }): void {
-        this.stopShotClock();
+        // the frame clock starts with the opening stroke (Snooker Shootout R1)
+        this.frameClockRunning = this.gameState.frameClock !== null;
         this.stateManager.pushState();
 
         const physics = this.getGame().getPhysics();
@@ -693,7 +754,7 @@ export class SnookrController {
             playing: false,
             settingCueBall: false
         });
-        this.startShotClock();
+        this.startShotClock(this.stateManager.getStateOrFail());
         this.repaint();
     }
 
@@ -763,6 +824,26 @@ export class SnookrController {
     }
 
     /**
+     * The frame is decided: the message of the rules first, when there is one.
+     */
+    private announceWinner({ winner, question }: ShotOutcome<FrameState>): void {
+        if (winner === null) {
+            return;
+        }
+        if (!question) {
+            this.gameCompleted(winner);
+            return;
+        }
+        // nothing can be played until the players answer
+        this.gameState.currentGameState = {
+            playing: false,
+            shooting: false,
+            settingCueBall: false
+        };
+        void this.ask({ title: question.title, description: question.description, options: ['Dalej'] }).then(() => this.gameCompleted(winner));
+    }
+
+    /**
      * @param winner the player who gets the frame (by the rules or because the opponent conceded)
      */
     gameCompleted(winner: number): void {
@@ -771,7 +852,7 @@ export class SnookrController {
         player1.framesWon = (player1.framesWon ?? 0) + Number(winner === 1);
 
         if (Math.max(player0.framesWon, player1.framesWon) >= this.gameState.raceTo) {
-            this.stopShotClock();
+            this.stopClocks();
             // the match result is shown over the table until the player goes back to the menu
             this.gameState.currentGameState = {
                 playing: false,

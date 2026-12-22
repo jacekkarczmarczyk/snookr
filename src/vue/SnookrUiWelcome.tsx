@@ -3,7 +3,7 @@ import type { PropType } from 'vue';
 import { DEFAULT_PLAYER_NAMES } from '../classes/SnookrController';
 import type { GameState } from '../classes/SnookrController';
 import { SnookrUiBar } from './SnookrUiBar';
-import { AVAILABLE, GAMES, hasRedsOption, hasTableOption, normalizeReds, normalizeRules, normalizeTable, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
+import { AVAILABLE, clockOptions, GAMES, hasRedsOption, hasTableOption, normalizeClock, normalizeReds, normalizeRules, normalizeTable, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
 import type { Discipline } from './snookrGames';
 import { SnookrUiGameList } from './SnookrUiGameList';
 import { SnookrUiGoldButton } from './SnookrUiGoldButton';
@@ -11,7 +11,7 @@ import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
 import { SnookrUiTabs } from './SnookrUiTabs';
 import { SnookrUiWelcomePreview } from './SnookrUiWelcomePreview';
 
-export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string) => Promise<void>;
+export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean) => Promise<void>;
 
 const DISCIPLINE_TABS: { value: Discipline; label: string }[] = [
     { value: 'snooker', label: 'Snooker' },
@@ -43,6 +43,9 @@ export const SnookrUiWelcome = defineComponent({
         const tables = reactive<Record<Discipline, string>>({ snooker: props.gameState.table, pool: props.gameState.table });
         const rules = ref(props.gameState.rules);
         const tableOf = (gameId: string): string => normalizeTable(gameId, tables[discipline.value], normalizeRules(gameId, rules.value));
+        // null: as the variant plays it by default
+        const clock = ref<boolean | null>(null);
+        const clockOf = (gameId: string): boolean => normalizeClock(gameId, normalizeRules(gameId, rules.value), clock.value ?? undefined);
         const names = reactive<[string, string]>([props.gameState.players[0].name, props.gameState.players[1].name]);
         const hovered = ref<string | null>(null);
         const starting = ref(false);
@@ -77,7 +80,7 @@ export const SnookrUiWelcome = defineComponent({
                 names[0].trim() || DEFAULT_PLAYER_NAMES[0],
                 names[1].trim() || DEFAULT_PLAYER_NAMES[1],
             ];
-            props.onStart(discipline.value, gameId, playerNames, raceTo[discipline.value], normalizeReds(gameId, reds.value), tableOf(gameId), normalizeRules(gameId, rules.value)).finally(() => starting.value = false);
+            props.onStart(discipline.value, gameId, playerNames, raceTo[discipline.value], normalizeReds(gameId, reds.value), tableOf(gameId), normalizeRules(gameId, rules.value), clockOf(gameId)).finally(() => starting.value = false);
         };
 
         const renderPlayer = (index: 0 | 1) => (
@@ -159,9 +162,18 @@ export const SnookrUiWelcome = defineComponent({
                                 value={normalizeRules(selectedGame, rules.value)}
                                 onSelect={(value) => {
                                     rules.value = value;
-                                    // the table the variant is usually played on
+                                    // the table and the clock the variant is usually played with
                                     tables[discipline.value] = '';
+                                    clock.value = null;
                                 }}
+                            />
+                        )}
+                        {selectedGame && clockOptions(selectedGame, normalizeRules(selectedGame, rules.value)).length > 0 && (
+                            <SnookrUiTabs
+                                class="snookr-ui-welcome__reds"
+                                tabs={clockOptions(selectedGame, normalizeRules(selectedGame, rules.value))}
+                                value={clockOf(selectedGame) ? '1' : '0'}
+                                onSelect={value => clock.value = value === '1'}
                             />
                         )}
                         {selectedGame && hasTableOption(selectedGame) && (

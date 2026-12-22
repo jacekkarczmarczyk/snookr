@@ -131,19 +131,34 @@ export interface SnookrRuleset<S extends FrameState> {
     callOptions?(state: S): CallOptions | null;
 
     /**
-     * The time limit of a shot; rules without a shot clock leave it out.
+     * The shot clock the rules always have (Snooker Shootout R3: 15 seconds, 10 in the last five minutes), by the
+     * seconds of the frame played; rules without one leave it out (a pool match may still be played with a clock,
+     * see PoolVariant.shotClock).
      */
-    readonly shotClock?: ShotClock;
+    shotClock?(state: S, frameSeconds: number): ShotClock | null;
 
     /**
-     * The shot clock ran out before the shot: a standard foul (WEPF 6j). Given by the rules with a shot clock.
+     * The shot clock ran out before the shot: a standard foul (WEPF 6j, WPA 3.14, Snooker Shootout R16). Given by
+     * the rules that can be played with a shot clock.
      */
     timeFoul?(state: S, context: RulesContext): ShotOutcome<S>;
+
+    /**
+     * Seconds of the frame clock, which starts with the opening stroke (Snooker Shootout R1); rules without one leave
+     * it out.
+     */
+    readonly frameSeconds?: number;
+
+    /**
+     * The frame clock ran out, the balls at rest: the result of the frame (Snooker Shootout R1, R11, R14). Given with
+     * frameSeconds.
+     */
+    timeUp?(state: S, context: RulesContext): ShotOutcome<S>;
 }
 
 /**
  * The shot clock: the seconds for each shot, counted from the moment the balls come to rest, and the seconds of the
- * extension, which each player may take once per frame (WEPF 6j).
+ * extension, which each player may take once per frame (WEPF 6j); 0: no extension.
  */
 export interface ShotClock {
     seconds: number;

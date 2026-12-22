@@ -16,6 +16,19 @@ function afterBreak(state: RotationState, ballOn = 1): RotationState {
     return { ...state, isBreak: false, inHand: null, ballOn };
 }
 
+// WPA 3.14, 5.7: exceeding the time limit is a standard foul, the cue ball in hand anywhere; 5.8: it counts as one
+// of three fouls in a row
+it('the shot clock runs out: a foul, the cue ball in hand', () => {
+    const { ruleset, context, start } = table(WPA_NINE_BALL);
+    const outcome = ruleset.timeFoul(afterBreak(start, 3), context);
+
+    expect(outcome.question?.title).toBe('Faul: Czas na uderzenie minął');
+    expect(outcome.choices[0]).toMatchObject({ cueBallInHand: true, state: { player: 1, inHand: 'anywhere', ballOn: 3, fouls: [1, 0] } });
+
+    const third = ruleset.timeFoul({ ...afterBreak(start), fouls: [2, 0] }, context);
+    expect(third.winner).toBe(1);
+});
+
 describe('9-ball (WPA 5)', () => {
     // WPA 5.3(a): the break from the kitchen, the 1 is the ball on
     it('the break starts in the kitchen with the 1 on', () => {

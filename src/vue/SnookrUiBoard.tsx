@@ -50,8 +50,8 @@ export const SnookrUiBoard = defineComponent({
             if (player === currentPlayer && shotClock && currentGameState.shooting) {
                 // WEPF 6j: the last five seconds are counted aloud
                 const seconds = Math.ceil(shotClock.remaining);
-                items.push(<span class={['snookr-ui-board__clock', { [NOTE_CLASSES.warning]: seconds <= 5 }]}>Czas <b>{seconds}</b></span>);
-                if (!shotClock.extended[player]) {
+                items.push(<span class={{ [NOTE_CLASSES.warning]: seconds <= 5 }}>Czas <b>{seconds}</b></span>);
+                if (shotClock.extension > 0 && !shotClock.extended[player]) {
                     items.push(
                         <button
                             type="button"
@@ -131,7 +131,8 @@ export const SnookrUiBoard = defineComponent({
         }
 
         return () => {
-            const { players, currentPlayer, raceTo, spinPower, muted, currentGameState, winner } = props.gameState;
+            const { players, currentPlayer, raceTo, spinPower, muted, currentGameState, winner, frameClock } = props.gameState;
+            const frameSeconds = frameClock === null ? 0 : Math.ceil(frameClock);
 
             return (
                 <div class="snookr-ui-board">
@@ -141,7 +142,10 @@ export const SnookrUiBoard = defineComponent({
                             <div class="snookr-ui-board__frames">
                                 <span>{players[0].framesWon}</span>
                                 {/* best of: the number of frames that decides the match */}
-                                <small>({2 * raceTo - 1})</small>
+                                {frameClock === null
+                                    ? <small>({2 * raceTo - 1})</small>
+                                    // Snooker Shootout R1: the time left of the frame
+                                    : <small class={{ [NOTE_CLASSES.warning]: frameSeconds <= 60 }}>{Math.floor(frameSeconds / 60)}:{String(frameSeconds % 60).padStart(2, '0')}</small>}
                                 <span>{players[1].framesWon}</span>
                             </div>
                             <SnookrUiPlayerPanel player={players[1]} current={currentPlayer === 1} right />

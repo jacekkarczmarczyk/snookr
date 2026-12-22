@@ -94,6 +94,27 @@ export function normalizeRules(game: string, rules: unknown): string {
     return getPoolVariant(game, String(rules))?.id ?? '';
 }
 
+/**
+ * The choice of the shot clock: pool games (snooker has none, the Shoot Out has its own in the rules); the labels
+ * give its seconds.
+ */
+export function clockOptions(game: string, rules: string): { value: string; label: string }[] {
+    const clock = getPoolVariant(game, rules)?.shotClock;
+    return clock ? [{ value: '0', label: 'Bez zegara' }, { value: '1', label: `Zegar ${clock.seconds} s` }] : [];
+}
+
+/**
+ * Whether the match is played with the shot clock: as requested ('1' or '0') in a pool game, otherwise as the
+ * variant plays it by default (WEPF 6j: with the clock).
+ */
+export function normalizeClock(game: string, rules: string, clock: unknown): boolean {
+    const variant = getPoolVariant(game, rules);
+    if (!variant) {
+        return false;
+    }
+    return clock === '1' || clock === true ? true : clock === '0' || clock === false ? false : !!variant.clockByDefault;
+}
+
 /** Renamed games: the old address leads to the game that replaced it */
 export const GAME_ALIASES: Record<string, string> = { real: 'regular' };
 
@@ -108,9 +129,9 @@ export function normalizeReds(game: string, reds: unknown): number {
 
 /**
  * Address of a game, e.g. /game/snooker/regular, /game/snooker/regular?reds=6&table=10 or
- * /game/pool/8ball?rules=english (see router.ts); the defaults are left out.
+ * /game/pool/8ball?rules=english&clock=1 (see router.ts); the defaults are left out.
  */
-export function gameLocation(discipline: string, game: string, reds: number = DEFAULT_REDS, table?: string, rules = ''): RouteLocationRaw {
+export function gameLocation(discipline: string, game: string, reds: number = DEFAULT_REDS, table?: string, rules = '', clock?: boolean): RouteLocationRaw {
     const query: Record<string, string> = {};
     const variant = normalizeRules(game, rules);
     if (hasRedsOption(game) && reds !== DEFAULT_REDS) {
@@ -121,6 +142,9 @@ export function gameLocation(discipline: string, game: string, reds: number = DE
     }
     if (table !== undefined && hasTableOption(game) && table !== defaultTable(game, variant)) {
         query.table = table;
+    }
+    if (clock !== undefined && isPoolGame(game) && clock !== normalizeClock(game, variant, undefined)) {
+        query.clock = clock ? '1' : '0';
     }
     return { name: 'game', params: { discipline, game }, query };
 }

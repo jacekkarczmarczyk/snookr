@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getPoolVariant } from '../classes/snookrPoolGames';
-import { gameLocation, isPlayable, normalizeRules, normalizeTable, rulesOptions, tableOptions } from './snookrGames';
+import { clockOptions, gameLocation, isPlayable, normalizeClock, normalizeRules, normalizeTable, rulesOptions, tableOptions } from './snookrGames';
 
 describe('games and their addresses', () => {
     it('all the pool games are playable', () => {
@@ -43,6 +43,22 @@ describe('games and their addresses', () => {
         expect(normalizeTable('8ball', '12', 'english')).toBe('7e');
         expect(normalizeTable('8ball', undefined, 'wpa')).toBe('9');
         expect(normalizeTable('regular', '7e')).toBe('12');
+    });
+
+    // WEPF 6j: International 8-ball is played with 45 seconds a shot; the other pool games may be (30 s), snooker not
+    it('the shot clock can be chosen in pool, International 8-ball has it by default', () => {
+        expect(getPoolVariant('8ball', 'wepf')).toMatchObject({ shotClock: { seconds: 45, extension: 15 }, clockByDefault: true });
+        expect(getPoolVariant('9ball', '')).toMatchObject({ shotClock: { seconds: 30, extension: 30 } });
+        expect(clockOptions('8ball', 'wepf').map(option => option.label)).toEqual(['Bez zegara', 'Zegar 45 s']);
+        expect(clockOptions('regular', '')).toEqual([]);
+        expect(normalizeClock('8ball', 'wepf', undefined)).toBe(true);
+        expect(normalizeClock('8ball', 'wepf', '0')).toBe(false);
+        expect(normalizeClock('9ball', 'wpa', undefined)).toBe(false);
+        expect(normalizeClock('9ball', 'wpa', '1')).toBe(true);
+        expect(normalizeClock('regular', '', '1')).toBe(false);
+        expect(gameLocation('pool', '9ball', 15, '9', 'wpa', true)).toMatchObject({ query: { clock: '1' } });
+        expect(gameLocation('pool', '8ball', 15, '7e', 'wepf', true)).toMatchObject({ query: { rules: 'wepf' } });
+        expect(gameLocation('pool', '8ball', 15, '7e', 'wepf', false)).toMatchObject({ query: { rules: 'wepf', clock: '0' } });
     });
 
     it('the address leaves the defaults out', () => {

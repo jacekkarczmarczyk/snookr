@@ -7,7 +7,7 @@ import { SnookrUiChoiceDialog } from './SnookrUiChoiceDialog';
 import { SnookrUiMatchOver } from './SnookrUiMatchOver';
 import { SnookrUiTable } from './SnookrUiTable';
 
-export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string) => Promise<void>;
+export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean) => Promise<void>;
 
 /**
  * The match of the game in the address (/game/snooker/regular). Opened directly (e.g. after a refresh) it starts a
@@ -25,6 +25,8 @@ export const SnookrUiGameView = defineComponent({
         table: { type: String, required: true },
         /** Variant of the rules from the address (?rules=english) */
         rules: { type: String, required: true },
+        /** The match is played with the shot clock (?clock=1, pool games) */
+        clock: { type: Boolean, required: true },
         onStart: { type: Function as PropType<LoadMatchHandler>, required: true },
         onChoose: { type: Function as PropType<(index: number) => void>, required: true },
         onConcede: { type: Function as PropType<() => void>, required: true },
@@ -38,12 +40,12 @@ export const SnookrUiGameView = defineComponent({
         const menu = (): void => void props.onConfirmLeave().then(leave => leave && toMenu());
 
         const isLoaded = (): boolean => props.gameState.game === props.game && props.gameState.reds === props.reds
-            && props.gameState.table === props.table && props.gameState.rules === props.rules;
+            && props.gameState.table === props.table && props.gameState.rules === props.rules && props.gameState.clock === props.clock;
 
-        watch(() => [props.game, props.reds, props.table, props.rules] as const, ([game, reds, table, rules]) => {
+        watch(() => [props.game, props.reds, props.table, props.rules, props.clock] as const, ([game, reds, table, rules, clock]) => {
             if (!isLoaded()) {
                 const [player0, player1] = props.gameState.players;
-                void props.onStart(game, [player0.name, player1.name], props.gameState.raceTo, reds, table, rules);
+                void props.onStart(game, [player0.name, player1.name], props.gameState.raceTo, reds, table, rules, clock);
             }
         }, { immediate: true });
 

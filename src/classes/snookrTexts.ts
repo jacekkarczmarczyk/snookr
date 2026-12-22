@@ -17,6 +17,9 @@ const BALL_NAMES: Record<string, string> = {
     black: 'czarna',
 };
 
+/** The foul when the shot clock runs out (WEPF 6j, WPA 3.14, Snooker Shootout R16) */
+export const TIME_FOUL = 'Czas na uderzenie minął';
+
 export function ballName(ball: SnookrBall): string {
     return BALL_NAMES[ball.getBallType()] ?? ball.getBallType();
 }
