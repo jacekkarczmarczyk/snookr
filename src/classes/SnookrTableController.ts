@@ -1,4 +1,6 @@
 import { Point } from './Point';
+import { addCueSample, getStrokePower } from './snookrCueStroke';
+import type { CueSample } from './snookrCueStroke';
 import type { SnookrBall } from './SnookrBall';
 import type { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrRenderer } from './SnookrRenderer';
@@ -12,7 +14,7 @@ export interface CurrentGameState {
 
 type DragData =
     | { mode: 'cueBall'; startPosition: Point; dragOffset: Vector; centerOffset: Vector }
-    | { mode: 'cue'; startPosition: Point; dragOffset: Vector };
+    | { mode: 'cue'; startPosition: Point; dragOffset: Vector; samples: CueSample[] };
 
 export class SnookrTableController {
     private shotFiredCallback: (data: { speed: Vector }) => void = () => null;
@@ -82,6 +84,7 @@ export class SnookrTableController {
                 mode: 'cue',
                 startPosition: this.ghostScreenPosition,
                 dragOffset: Vector.create(),
+                samples: [{ time: event.timeStamp, x: event.clientX, y: event.clientY }],
             };
         }
     }
@@ -122,14 +125,18 @@ export class SnookrTableController {
     }
 
     handleCueDrag(event: MouseEvent, tableRenderer: SnookrRenderer, cueBall: SnookrBall): void {
-        const dragData = this.dragData!;
-        const previousOffset = dragData.dragOffset.getY();
+        const dragData = this.dragData;
+        if (dragData?.mode !== 'cue') {
+            return;
+        }
         const initialCueScreenDistance = tableRenderer.getScreenSize(cueBall.getBallRadius());
         dragData.dragOffset = dragData.startPosition.createVectorTo(Point.create(event.layerX, event.layerY));
+        dragData.samples = addCueSample(dragData.samples, { time: event.timeStamp, x: event.clientX, y: event.clientY });
 
         if (dragData.dragOffset.getY() + initialCueScreenDistance < 0) {
+            // the power from the hand speed at the end of the stroke, not from the pixels of the last mouse event
             this.shotFiredCallback({
-                speed: cueBall.getPosition().createVectorTo(tableRenderer.getTablePosition(dragData.startPosition)).normalize(tableRenderer.getTableSize(previousOffset - dragData.dragOffset.getY()))
+                speed: cueBall.getPosition().createVectorTo(tableRenderer.getTablePosition(dragData.startPosition)).normalize(getStrokePower(dragData.samples))
             });
             this.dragData = null;
             this.cueScreenDistance = initialCueScreenDistance;
