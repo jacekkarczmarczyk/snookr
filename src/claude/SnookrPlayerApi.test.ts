@@ -104,6 +104,14 @@ describe('the API of the player: a position set up for a test', () => {
         expect(snapshot).toMatchObject({ state: { player: 1 }, inHand: false, score: [3, 1], breakScore: [0, 0] });
     });
 
+    it('takes the cue ball as number 0, whatever its id', () => {
+        const { api, game, restored } = setup();
+        const { cueId } = ids(game);
+
+        expect(api.setUp({ balls: [{ number: 0, x: 40, y: 100 }], player: 0 })).toMatchObject({ ok: true });
+        expect(restored[0].balls[cueId]).toEqual({ x: 40, y: 100, potted: false });
+    });
+
     it('changes the state of the rules when asked', () => {
         const { api, game, restored } = setup();
         const { cueId } = ids(game);

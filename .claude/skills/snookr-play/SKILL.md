@@ -146,8 +146,9 @@ graj z geometrii (niżej).
   wartości, nie limit. Siłę licz z drogi, którą biała ma przejechać po zderzeniu (z bandami: każda zabiera ok. 1/3):
   gdy biała ma po wbiciu dojechać daleko albo coś rozbić, trzeba dużo mocniej — 25–45 %. Rozbicie 90–100 %.
 - **Bila, której nie da się wbić (zasłonięta, w skupisku):** najpierw szukaj „wbij i rozbij” — wbijasz bilę „na” tak,
-  żeby biała po drodze (wprost albo od bandy) uwolniła tamtą. Dopiero gdy się nie da, odstawna. Odstawna oddaje
-  stół; rozbicie przy wbiciu zostawia podejście przy tobie. Przykład zmierzony w grze: 2 przy lewej dolnej narożnej,
+  żeby biała po drodze (wprost albo od bandy) uwolniła tamtą. Kolejność: (1) wbij i rozbij — zostaje kontynuacja,
+  szansa na runout; (2) wbij tak, żeby w następnym ruchu mieć dobrą odstawną (pełny snooker, biała blisko za inną
+  bilą); (3) dopiero wtedy odstawna od razu — oddaje stół. Przykład zmierzony w grze: 2 przy lewej dolnej narożnej,
   skupisko 3-4-10 na środku lewej połowy — 14–20 % nie dojeżdża, 30 % z górnym 0,9 rozbija i 3 staje do wbicia.
 - **Rotacja przy słabych uderzeniach prawie nic nie zmienia** (zmierzone w grze: przy 4–15 % biała po pełnym
   trafieniu staje w miejscu z każdą rotacją). Pozycję ustawiaj kątem cięcia i siłą, nie rotacją.
@@ -183,8 +184,9 @@ zagrać — `asked` — i co wyszło po błędzie ręki — `executed`) i wynik.
 Do testów (nie w czasie gry — to nie jest uczciwe zagranie):
 
 - `node scripts/claude.mjs restore ID N` — stół i reguły jak przed uderzeniem N z zapisu;
-- `node scripts/claude.mjs setup '[{"id":0,"x":28,"y":60},{"id":6,"x":7.5,"y":8}]' --player P [--state '{...}']` —
-  podane bile w tych miejscach (biała obowiązkowo), pozostałe wbite; gra gracz P, bez rozbicia i bez białej z ręki,
+- `node scripts/claude.mjs setup '[{"number":0,"x":28,"y":60},{"number":9,"x":7.5,"y":8}]' --player P [--state '{...}']` —
+  podane bile w tych miejscach (biała obowiązkowo), pozostałe wbite; w bilardzie podawaj bile po numerze
+  (`number`, biała 0) — `id` zależy od rozstawienia i zmienia się z każdym nowym rackiem (np. po przeładowaniu strony); gra gracz P, bez rozbicia i bez białej z ręki,
   w bilardzie rotacyjnym „na” najniższa bila; `--state` zmienia stan reguł (np. `{"ballOn":{"kind":"red"}}`).
   Wynik i frejmy zostają. Tak odtwarzasz sytuację, którą opisze użytkownik; potem zrzut do potwierdzenia.
 

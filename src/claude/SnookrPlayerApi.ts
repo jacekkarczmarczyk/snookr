@@ -562,8 +562,10 @@ export class SnookrPlayerApi {
      * Sets the balls up for a test (SNKR-61; not for playing): the balls given go there, the others are potted, the
      * player plays from the position; the state of the rules is the one now with the player, no break, no cue ball in
      * hand, no push out, the lowest ball on (rotation), changed by `state` when given. The score and frames stay.
+     * A ball is given by its id or by its number (pool; the ids follow the rack, they change with every new rack),
+     * `number: 0` the cue ball.
      */
-    setUp(setup: { balls: { id: number; x: number; y: number }[]; player: number; state?: Record<string, unknown> }): ApiResult<{ state: ApiState }> {
+    setUp(setup: { balls: { id?: number; number?: number; x: number; y: number }[]; player: number; state?: Record<string, unknown> }): ApiResult<{ state: ApiState }> {
         const snapshot = this.host.snapshot?.() ?? null;
         const game = this.host.findGame();
         if (!snapshot || !game || !this.host.restore) {
@@ -572,15 +574,18 @@ export class SnookrPlayerApi {
         if (setup?.player !== 0 && setup?.player !== 1) {
             return fail('player is 0 or 1');
         }
-        const given = Array.isArray(setup.balls) ? setup.balls : [];
         const all = game.getBallSet().map(ball => ball);
         const cueId = all.indexOf(game.getCueBall());
+        const idOf = (ball: { id?: number; number?: number }): number => ball.number === undefined
+            ? Number(ball.id)
+            : ball.number === 0 ? cueId : all.findIndex(each => each !== game.getCueBall() && each.getBallNumber() === ball.number);
+        const given = (Array.isArray(setup.balls) ? setup.balls : []).map(ball => ({ ...ball, id: idOf(ball) }));
         if (!given.some(ball => ball.id === cueId)) {
             return fail(`the cue ball (id ${cueId}) must be among the balls`);
         }
         for (const ball of given) {
             if (!Number.isInteger(ball.id) || ball.id < 0 || ball.id >= all.length || !isXY(ball)) {
-                return fail(`a ball is { id: 0 – ${all.length - 1}, x, y }`);
+                return fail(`a ball is { id: 0 – ${all.length - 1}, x, y } or { number, x, y } (0: the cue ball)`);
             }
             const touching = given.find(other => other !== ball && Math.hypot(other.x - ball.x, other.y - ball.y) < all[ball.id].getBallRadius() + all[other.id].getBallRadius() - EPSILON);
             if (touching) {
