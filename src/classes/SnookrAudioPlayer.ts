@@ -24,6 +24,16 @@ export class SnookrAudioPlayer {
     private muted = SnookrAudioPlayer.loadMuted();
     private backgroundLoop = 0;
 
+    /** The sounds of the crowd: the murmur of the hall, the applause, the groan (their own volume, SNKR-83) */
+    private crowdClips(): AudioClip[] {
+        return [...this.clips.applause, this.clips.background, this.clips.disappointment];
+    }
+
+    /** The volume of the crowd, 0 – 1 (0: not heard); at once also for the sound playing now */
+    setCrowdVolume(volume: number): void {
+        this.crowdClips().forEach(clip => clip.setScale(volume));
+    }
+
     /**
      * Sound is muted unless the user turned it on (the setting is remembered in localStorage).
      */

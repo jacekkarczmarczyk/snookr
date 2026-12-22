@@ -1,6 +1,7 @@
 import { computed, defineComponent, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
+import { commentatorLevel } from '../classes/soundSettings';
 import { POOL_BALL_COLORS } from '../drawing';
 import { CLAUDE_API, CLAUDE_LOOKS, claudeView, setLook, setVoice } from '../claude/claudeView';
 import { commentatorVoice, silenceCommentary, speakCommentary, voicesOf } from '../claude/commentatorVoice';
@@ -69,11 +70,11 @@ export const SnookrUiClaudePanel = defineComponent({
 
         // the commentator is heard (SNKR-83): only his words, not the plans, unless the sound of the game is muted
         watch(() => commentary.value?.id, id => {
-            if (id !== undefined && commentary.value && !props.gameState.muted && claudeView.look !== 'none') {
-                speakCommentary(commentary.value.text, getLocale(), claudeView.voice);
+            if (id !== undefined && commentary.value && !props.gameState.muted && commentatorLevel() > 0 && claudeView.look !== 'none') {
+                speakCommentary(commentary.value.text, getLocale(), claudeView.voice, commentatorLevel());
             }
         });
-        watch(() => props.gameState.muted, muted => muted && silenceCommentary());
+        watch(() => props.gameState.muted || commentatorLevel() === 0, silent => silent && silenceCommentary());
         onBeforeUnmount(silenceCommentary);
 
         /** The voices of the browser (they come a moment after the page loads) */

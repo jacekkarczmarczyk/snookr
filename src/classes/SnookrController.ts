@@ -3,6 +3,7 @@ import { bus } from '../bus';
 import { DEFAULT_REDS, DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../vue/snookrGames';
 import { Point } from './Point';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
+import { crowdLevel } from './soundSettings';
 import { cueLaunch } from './snookrCueLaunch';
 import type { SnookrBall } from './SnookrBall';
 import type { SnookrGame } from './SnookrGame';
@@ -180,6 +181,7 @@ export class SnookrController {
             muted: this.audioPlayer.isMuted(),
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
+        watch(() => crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
 
         this.initListeners();
     }

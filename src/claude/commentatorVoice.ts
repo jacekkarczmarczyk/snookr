@@ -30,23 +30,59 @@ export function commentatorVoice<V extends { name: string; lang: string }>(voice
     return ofLanguage[0] ?? null;
 }
 
+interface Words {
+    text: string;
+    locale: Locale;
+    chosen: string | null;
+    volume: number;
+}
+
+/** Said now, and the words waiting for it (only the newest: the older ones are late already) */
+let speaking = false;
+let waiting: Words | null = null;
+
+function say(words: Words): void {
+    const utterance = new SpeechSynthesisUtterance(words.text);
+    utterance.lang = words.locale === 'pl' ? 'pl-PL' : 'en-GB';
+    utterance.voice = commentatorVoice(speechSynthesis.getVoices(), words.locale, words.chosen);
+    utterance.volume = words.volume;
+    const next = (): void => {
+        speaking = false;
+        const then = waiting;
+        waiting = null;
+        if (then) {
+            say(then);
+        }
+    };
+    utterance.onend = next;
+    utterance.onerror = next;
+    speaking = true;
+    speechSynthesis.speak(utterance);
+}
+
 /**
- * Reads the words of the commentator aloud in the language of the page; the words before are cut short. Nothing
- * where the browser cannot speak.
+ * Reads the words of the commentator aloud in the language of the page. The sentence being said is never cut:
+ * the new words wait for it, and of the words that wait only the newest are said. Nothing where the browser cannot
+ * speak.
+ *
+ * @param volume 0 – 1
  */
-export function speakCommentary(text: string, locale: Locale, chosen: string | null = null): void {
+export function speakCommentary(text: string, locale: Locale, chosen: string | null = null, volume = 1): void {
     if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
         return;
     }
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = locale === 'pl' ? 'pl-PL' : 'en-GB';
-    utterance.voice = commentatorVoice(speechSynthesis.getVoices(), locale, chosen);
-    speechSynthesis.cancel();
-    speechSynthesis.speak(utterance);
+    const words = { text, locale, chosen, volume };
+    if (speaking) {
+        waiting = words;
+    } else {
+        say(words);
+    }
 }
 
 /** Stops the commentator in the middle of a word (the sound muted) */
 export function silenceCommentary(): void {
+    waiting = null;
+    speaking = false;
     if (typeof speechSynthesis !== 'undefined') {
         speechSynthesis.cancel();
     }
