@@ -78,7 +78,7 @@ export const en: Texts = {
         claude: {
             levels: { amateur: 'amateur', club: 'club', pro: 'professional', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },
             levelHints: {
-                amateur: 'misses often, plays one ball ahead',
+                amateur: 'pots fairly well, little control of the cue ball, plays one ball ahead',
                 club: 'a steady hand, plans two balls ahead',
                 pro: 'rarely misses, plans three balls ahead',
                 efren: 'no errors, simulates the shots before playing',

@@ -78,7 +78,7 @@ export const pl: Texts = {
         claude: {
             levels: { amateur: 'amator', club: 'klub', pro: 'zawodowiec', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },
             levelHints: {
-                amateur: 'myli się często, gra jedną bilę naprzód',
+                amateur: 'wbija nieźle, słabo prowadzi białą, gra jedną bilę naprzód',
                 club: 'pewna ręka, plan na dwie bile',
                 pro: 'rzadko pudłuje, plan na trzy bile',
                 efren: 'bez błędów, symuluje uderzenia przed grą',

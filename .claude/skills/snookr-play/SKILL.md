@@ -116,13 +116,19 @@ prosty plan. `extend` (przedłużenie) tylko w trudnej pozycji, raz na frejm. Po
 
 | poziom | błąd kierunku | `simulate` | `planDepth` |
 |---|---|---|---|
-| amateur | 0,4° | nie | 1 |
+| amateur | 0,18° | nie | 1 |
 | club | 0,1° | nie | 2 |
 | pro | 0,03° | nie | 3 |
 | efren | 0 | tak | 5 |
 
-Błąd kierunku rośnie z siłą i z bocznym spinem. Gra psuje też siłę (amator ok. ±12 %, klub ±6 %, pro ±3 %) i spin
-(o ok. 0,25 / 0,12 / 0,05), co ma znaczenie dla pozycji białej. Łuzy są ciasne: na 10-ballu nawet 0,03° zabiera ok.
+Błąd kierunku rośnie z siłą i z bocznym spinem. Gra psuje też siłę (amator ok. ±25 %, klub ±6 %, pro ±3 %) i spin
+(o ok. 0,45 / 0,12 / 0,05), co ma znaczenie dla pozycji białej. Raz na jakiś czas uderzenie wyraźnie nie wychodzi
+(amator co 10., klub co 25., pro co 100.).
+
+**Grając jako amator** myśl jak amator: wbijasz w miarę dobrze, ale pozycję planujesz tylko na następną bilę i
+z grubsza („gdzieś tam”). Nie sprawdzasz dokładnie, czy biała po drodze nie zahaczy innej bili, chętnie dokładasz
+boczny spin i mocniejsze uderzenie „dla pozycji”. Gra i tak rozrzuci siłę i spin, więc biała często ląduje po złej
+stronie następnej bili — to jest w porządku, tak gra amator. Łuzy są ciasne: na 10-ballu nawet 0,03° zabiera ok.
 1/10 wbić.
 Dlatego licz celowanie dokładnie (ułamki) i unikaj zbędnego bocznego spinu i pełnej siły. Na poziomach bez symulacji
 graj z geometrii (niżej).
@@ -137,6 +143,9 @@ graj z geometrii (niżej).
 - **Siła:** delikatne wbicie z bliska 20–35 %, średnie 40–60 %, przez cały stół 60–80 %, rozbicie 100 %.
 - **Biała po zderzeniu:** bez spinu przy pełnej bili staje (stop), przy cięciu odchodzi ok. 90° od linii bili;
   górny spin pcha ją dalej za bilą, dolny cofa. Odbicie od bandy: kąt padania ≈ kąt odbicia.
+- **Najpierw pewne wbicie.** Bila stojąca przy łuzie idzie do tej łuzy, lekko — nie tniesz jej cienko do innej
+  łuzy dla trochę lepszej pozycji. Wbicie z małym marginesem błędu przegrywa z pewnym, nawet gdy pozycja po nim jest
+  gorsza.
 - **Najprostsze uderzenie, które wystarcza.** Graj jak człowiek: jeśli lekkie uderzenie bez rotacji zostawia
   białą przyzwoicie pod następną bilę, wybierz je, nawet gdy mocne z rotacją i objazdem stołu dałoby pozycję odrobinę
   lepszą. Pełna siła, mocny boczny spin, biała po kilku bandach i kombinacje tylko wtedy, gdy naprawdę trzeba albo na

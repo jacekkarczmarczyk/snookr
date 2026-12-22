@@ -37,9 +37,14 @@ export interface ClaudeLevel {
  * amateur 60 / 36 / 31 %, club 89 / 60 / 52 %, pro 100 / 73 / 70 %; the aim alone (efren) 100 / 85 / 86 %.
  * The pots are very sensitive to the aim: 0.03° already takes a tenth of them. A clear miss now and then: the
  * amateur one shot in 10, the club player in 25, the pro in 100 (asked by the user: "maybe even 100").
+ *
+ * The amateur pots fairly well but controls the cue ball badly (SNKR-81): the power and the spin are off much more
+ * than the aim. Measured on 300 pots with position spin, with the clear misses: amateur potted 37 %, the cue ball
+ * over 4 diameters off its place 80 % (median 11.8); club 49 %, 66 % (7.6). The old amateur (0.4°, 12 %, 0.25) potted
+ * 31 % without the clear misses.
  */
 export const CLAUDE_LEVELS: Record<ClaudeLevelId, ClaudeLevel> = {
-    amateur: { id: 'amateur', aimSigma: 0.4, powerSigma: 0.12, spinSigma: 0.25, blunderRate: 1 / 10, rehearse: 3.5, simulate: false, planDepth: 1 },
+    amateur: { id: 'amateur', aimSigma: 0.18, powerSigma: 0.25, spinSigma: 0.45, blunderRate: 1 / 10, rehearse: 3.5, simulate: false, planDepth: 1 },
     club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, rehearse: 2, simulate: false, planDepth: 2 },
     pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, rehearse: 1.2, simulate: false, planDepth: 3 },
     // "Efren Reyes?? c'mon he's just a kid lol!"
