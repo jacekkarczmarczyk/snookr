@@ -1,10 +1,10 @@
-import type { SnookrBall } from './SnookrBall';
-import { SnookrBallSet } from './SnookrBallSet';
-import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
-import type { SnookrShotData } from './SnookrShotData';
-import { describeInHand } from './snookrPool';
-import type { PoolEnvironment } from './snookrPool';
-import { TIME_FOUL } from './snookrTexts';
+import type { Ball } from '../ball';
+import { BallSet } from '../BallSet';
+import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, Ruleset } from '../Ruleset';
+import type { Shot } from '../Shot';
+import { describeInHand } from './pool';
+import type { PoolEnvironment } from './pool';
+import { TIME_FOUL } from '../texts';
 
 /**
  * The pool games played for points. Source: WPA Rules of Play (2026), sections 7 (14.1 Continuous), 12
@@ -37,33 +37,33 @@ export interface PointsState extends FrameState {
     /** Standard fouls in a row of each player (WPA 3.13) */
     readonly fouls: readonly [number, number];
     /** Balls scored by each player, kept as the markers of the score (WPA 12.5, 13.6) */
-    readonly held: readonly [readonly SnookrBall[], readonly SnookrBall[]];
+    readonly held: readonly [readonly Ball[], readonly Ball[]];
     /** Balls owed by each player for fouls without a scored ball to spot (WPA 12.5, 13.6) */
     readonly owed: readonly [number, number];
     /** Balls to spot at the end of the turn (WPA 12.6, 13.7) */
-    readonly pendingSpot: readonly SnookrBall[];
+    readonly pendingSpot: readonly Ball[];
     /** One-pocket: the foot pocket of each player (WPA 12.3) */
     readonly pockets: readonly [number, number] | null;
 }
 
-interface Shot {
+interface ShotSummary {
     cueBallPotted: boolean;
-    potted: SnookrBall[];
-    first: SnookrBall | null;
+    potted: Ball[];
+    first: Ball | null;
 }
 
 /** What the shot changes before the turn goes on or passes */
 interface Tally {
     points: [number, number];
-    held: [SnookrBall[], SnookrBall[]];
+    held: [Ball[], Ball[]];
     owed: [number, number];
-    spot: SnookrBall[];
+    spot: Ball[];
 }
 
 /**
  * Rules of the pool games for points: 14.1, bank pool, one-pocket.
  */
-export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
+export class PointsRuleset implements Ruleset<PointsState> {
     constructor(private readonly options: PointsOptions, private readonly env: PoolEnvironment) {
     }
 
@@ -82,7 +82,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
         };
     }
 
-    evaluate(state: PointsState, shotData: SnookrShotData, context: RulesContext): ShotOutcome<PointsState> {
+    evaluate(state: PointsState, shotData: Shot, context: RulesContext): ShotOutcome<PointsState> {
         const shot = this.readShot(shotData, context);
         const pocketed = this.options.game === 'onePocket' && !state.pockets ? { ...state, pockets: this.choosePockets(state.player, shotData, context) } : state;
         switch (this.options.game) {
@@ -95,7 +95,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
         }
     }
 
-    judge(_state: PointsState, shotData: SnookrShotData): 'scoring' | 'foul' | 'neutral' {
+    judge(_state: PointsState, shotData: Shot): 'scoring' | 'foul' | 'neutral' {
         const potted = shotData.getBallsPotted().map(this.env.numberOf);
         if (potted.includes(0)) {
             return 'foul';
@@ -103,7 +103,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
         return potted.length ? 'scoring' : 'neutral';
     }
 
-    isBallOn(_state: PointsState, ball: SnookrBall): boolean {
+    isBallOn(_state: PointsState, ball: Ball): boolean {
         // any object ball may be played (WPA 3.2 is not a foul in these games)
         return this.env.numberOf(ball) !== 0;
     }
@@ -133,7 +133,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
      * spotted or owed in bank pool and one-pocket (12.5, 13.6).
      */
     timeFoul(state: PointsState, context: RulesContext): ShotOutcome<PointsState> {
-        const shot: Shot = { cueBallPotted: false, potted: [], first: null };
+        const shot: ShotSummary = { cueBallPotted: false, potted: [], first: null };
         if (this.options.game === 'straight') {
             return this.straightFoul(state, TIME_FOUL, shot, context);
         }
@@ -166,7 +166,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
      * WPA 7: one point for the called ball and one for every other ball potted with it; balls pocketed on fouls,
      * safeties or without the called ball are spotted; after fourteen balls the rack is formed again.
      */
-    private straight(state: PointsState, shot: Shot, shotData: SnookrShotData, context: RulesContext): ShotOutcome<PointsState> {
+    private straight(state: PointsState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<PointsState> {
         const player = state.player;
         const incoming = 1 - player;
         const [playerName, incomingName] = [context.names[player], context.names[incoming]];
@@ -216,7 +216,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
      * WPA 7.9: one point; the cue ball stays, after a scratch it is in hand above the head string. WPA 7.11: the third
      * foul costs one point and fifteen more; all balls re-racked, the offender breaks.
      */
-    private straightFoul(state: PointsState, foul: string, shot: Shot, context: RulesContext): ShotOutcome<PointsState> {
+    private straightFoul(state: PointsState, foul: string, shot: ShotSummary, context: RulesContext): ShotOutcome<PointsState> {
         const player = state.player;
         const playerName = context.names[player];
         const fouls = withCount(state.fouls, player, state.fouls[player] + 1);
@@ -233,7 +233,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
     /**
      * WPA 13: a point for each valid bank; other potted balls are spotted after the turn.
      */
-    private bank(state: PointsState, shot: Shot, shotData: SnookrShotData, context: RulesContext): ShotOutcome<PointsState> {
+    private bank(state: PointsState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<PointsState> {
         const player = state.player;
         const incoming = 1 - player;
         const [playerName, incomingName] = [context.names[player], context.names[incoming]];
@@ -270,7 +270,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
      * ball and the cue ball only once, reaches the called rails in order (rails next to the pocket as it drops
      * do not count) and goes into the called pocket. Without a call: the first ball hit, banked off any rail.
      */
-    private validBank(shot: Shot, shotData: SnookrShotData, context: RulesContext): SnookrBall | null {
+    private validBank(shot: ShotSummary, shotData: Shot, context: RulesContext): Ball | null {
         const log = shotData.getLog();
         const call = shotData.getCall();
         const target = call?.ball ?? shot.first;
@@ -307,7 +307,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
      * WPA 12: a point for each ball in the own foot pocket; a ball in the opponent's pocket counts for the
      * opponent, also on a foul (unless the only foul is the scratch); balls in the other pockets are spotted.
      */
-    private onePocket(state: PointsState, shot: Shot, shotData: SnookrShotData, context: RulesContext): ShotOutcome<PointsState> {
+    private onePocket(state: PointsState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<PointsState> {
         const player = state.player;
         const opponent = 1 - player;
         const pockets = state.pockets!;
@@ -350,7 +350,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
      * WPA 12.3: the breaker chooses a foot pocket (the called pocket of the break); otherwise the pocket on the
      * other side than the cue ball was placed.
      */
-    private choosePockets(breaker: number, shotData: SnookrShotData, context: RulesContext): [number, number] {
+    private choosePockets(breaker: number, shotData: Shot, context: RulesContext): [number, number] {
         const [left, right] = this.env.table.footPockets;
         const called = shotData.getCall()?.pocket;
         const cueBallStart = shotData.getLog().getStart(context.cueBall) ?? context.cueBall.getPosition();
@@ -363,7 +363,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
 
     // ---------------------------------------------------------------- common
 
-    private readShot(shotData: SnookrShotData, context: RulesContext): Shot {
+    private readShot(shotData: Shot, context: RulesContext): ShotSummary {
         const potted = shotData.getLog().getPotted().filter(ball => ball !== context.cueBall);
         shotData.getBallsPotted().forEach(ball => {
             if (ball !== context.cueBall && !potted.includes(ball)) {
@@ -380,7 +380,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
     /**
      * Standard fouls: the cue ball potted (WPA 3.1), no ball hit or no rail after the contact without a pot (3.3).
      */
-    private standardFoul(state: PointsState, shot: Shot, shotData: SnookrShotData): string | null {
+    private standardFoul(state: PointsState, shot: ShotSummary, shotData: Shot): string | null {
         if (shot.cueBallPotted) {
             return 'Biała w łuzie';
         }
@@ -396,7 +396,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
     /**
      * The called ball went into the called pocket; without a call any pot counts as called (WPA 1.7).
      */
-    private calledShotMade(shot: Shot, shotData: SnookrShotData): boolean {
+    private calledShotMade(shot: ShotSummary, shotData: Shot): boolean {
         const call = shotData.getCall();
         if (!call?.ball) {
             return shot.potted.length > 0;
@@ -408,7 +408,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
     /**
      * A ball scored: it cancels an owed ball (and is spotted) or is kept as a marker (WPA 12.5, 13.6).
      */
-    private score(tally: Tally, player: number, ball: SnookrBall): void {
+    private score(tally: Tally, player: number, ball: Ball): void {
         tally.points[player]++;
         if (tally.owed[player] > 0) {
             tally.owed[player]--;
@@ -422,7 +422,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
      * A foul in bank pool and one-pocket: one point - a scored ball is spotted, or the ball is owed (WPA 12.5,
      * 12.8, 13.6, 13.9); three fouls in a row lose the rack (12.9, 13.10).
      */
-    private foulWithPenalty(state: PointsState, foul: string, shot: Shot, tally: Tally, context: RulesContext): ShotOutcome<PointsState> {
+    private foulWithPenalty(state: PointsState, foul: string, shot: ShotSummary, tally: Tally, context: RulesContext): ShotOutcome<PointsState> {
         const player = state.player;
         const fouls = withCount(state.fouls, player, state.fouls[player] + 1);
         tally.points[player]--;
@@ -438,7 +438,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
         return this.foulResult(state, foul, shot, fouls, tally, context);
     }
 
-    private foulResult(state: PointsState, foul: string, shot: Shot, fouls: [number, number], tally: Tally, context: RulesContext): ShotOutcome<PointsState> {
+    private foulResult(state: PointsState, foul: string, shot: ShotSummary, fouls: [number, number], tally: Tally, context: RulesContext): ShotOutcome<PointsState> {
         const incoming = 1 - state.player;
         const inHand = shot.cueBallPotted ? 'kitchen' : null;
         const next = { ...this.turn(state, incoming, inHand, fouls), pendingSpot: [] };
@@ -472,7 +472,7 @@ export class SnookrPointsRuleset implements SnookrRuleset<PointsState> {
     private result(tally: Tally, choices: ShotChoice<PointsState>[], question: ShotOutcome<PointsState>['question'] = null): ShotOutcome<PointsState> {
         return {
             points: tally.points,
-            ballsToRespot: new SnookrBallSet(tally.spot),
+            ballsToRespot: new BallSet(tally.spot),
             winner: null,
             choices: choices.map(next => next.rerack ? next : { ...next, state: { ...next.state, held: tally.held, owed: tally.owed } }),
             question,
@@ -492,7 +492,7 @@ function withCount(counts: readonly [number, number], player: number, count: num
     return result;
 }
 
-function copyHeld(state: PointsState): [SnookrBall[], SnookrBall[]] {
+function copyHeld(state: PointsState): [Ball[], Ball[]] {
     return [[...state.held[0]], [...state.held[1]]];
 }
 

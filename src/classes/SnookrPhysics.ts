@@ -2,7 +2,7 @@ import { Point } from './Point';
 import { SnookrBall } from './SnookrBall';
 import type { BallCollision, Collision } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
-import type { ShotEvent } from './SnookrShotLog';
+import type { ShotEvent } from '../rules';
 import type { SnookrTableBoundary } from './SnookrTableBoundary';
 import type { SnookrTablePots } from './SnookrTablePots';
 import { SnookrTimeFrameData } from './SnookrTimeFrameData';
@@ -125,7 +125,7 @@ export class SnookrPhysics {
         let ballHitsBallPower = 0.0;
         let firstTouched: SnookrBall | null = null;
         const ballsPotted: SnookrBall[] = [];
-        const events: ShotEvent[] = [];
+        const events: ShotEvent<SnookrBall>[] = [];
         let ballsUnpotted = ballSet.unpotted();
         let timeLeft = frameLength;
 

@@ -1,24 +1,23 @@
-import type { Point } from './Point';
-import type { SnookrBall } from './SnookrBall';
-import type { SnookrBallSet } from './SnookrBallSet';
-import type { CueBallZone } from './SnookrRuleset';
+import type { Ball, Position } from '../ball';
+import type { BallSet } from '../BallSet';
+import type { CueBallZone } from '../Ruleset';
 
 /**
  * Pool rules see the balls by their numbers: 0 is the cue ball, 1-15 the object balls (in English pool 1-7 are
  * the reds and 9-15 the yellows). The game gives the mapping, so the rules do not care how the balls look.
  */
-export type BallNumberOf = (ball: SnookrBall) => number;
+export type BallNumberOf = (ball: Ball) => number;
 
 /**
  * What the pool rules need to know about the table.
  */
 export interface PoolTableInfo {
     /** Distance of the point from the head cushion (the end the players break from), along the table */
-    along(point: Point): number;
+    along(point: Position): number;
     /** Length of the playing surface */
     length: number;
     /** The point is on the left half of the table, seen from the head cushion */
-    isLeftSide(point: Point): boolean;
+    isLeftSide(point: Position): boolean;
     /** The rail (one of the six cushions) of a boundary element; null for the curved jaws of the pockets */
     railOf(element: number): number | null;
     /** The rails next to the pocket: their contact as the ball drops does not count in a bank (WPA 13.5) */
@@ -52,7 +51,7 @@ export function otherGroup(group: PoolGroup): PoolGroup {
 /**
  * Numbers of the object balls of the set (without the cue ball).
  */
-export function objectNumbers(balls: SnookrBallSet, numberOf: BallNumberOf): number[] {
+export function objectNumbers(balls: BallSet, numberOf: BallNumberOf): number[] {
     return balls.map(numberOf).filter(ballNumber => ballNumber !== 0);
 }
 

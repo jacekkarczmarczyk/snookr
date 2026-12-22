@@ -1,30 +1,30 @@
-import type { SnookrBallSet } from './SnookrBallSet';
-import { SnookrRule } from './SnookrRule';
-import { SnookrRuleExpectingAnyColor } from './SnookrRuleExpectingAnyColor';
-import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
-import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
-import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
+import type { BallSet } from '../BallSet';
+import { Rule } from './Rule';
+import { RuleExpectingAnyColor } from './RuleExpectingAnyColor';
+import { RuleExpectingColor } from './RuleExpectingColor';
+import { RuleExpectingRed } from './RuleExpectingRed';
+import { RuleFreeBall } from './RuleFreeBall';
 
 /** Points a snooker brings at least (the lowest foul) */
 const SNOOKER_VALUE = 4;
-const MAX_COLOR_VALUE = SnookrRule.getColorValue('black');
+const MAX_COLOR_VALUE = Rule.getColorValue('black');
 
 /**
  * The most points the players can still score in the frame, with the ball on of the rule.
  */
-export function getPointsRemaining(rule: SnookrRule, ballsLeft: SnookrBallSet): number {
+export function getPointsRemaining(rule: Rule, ballsLeft: BallSet): number {
     const reds = ballsLeft.only('red').count();
-    const colors = ballsLeft.not('red').not('white').reduce((sum, ball) => sum + SnookrRule.getColorValue(ball), 0);
+    const colors = ballsLeft.not('red').not('white').reduce((sum, ball) => sum + Rule.getColorValue(ball), 0);
     // every red can be followed by the black
     const points = reds * (1 + MAX_COLOR_VALUE) + colors;
 
-    if (rule instanceof SnookrRuleExpectingAnyColor) {
+    if (rule instanceof RuleExpectingAnyColor) {
         // the colour after the potted red
         return points + MAX_COLOR_VALUE;
     }
-    if (rule instanceof SnookrRuleFreeBall) {
+    if (rule instanceof RuleFreeBall) {
         // the nominated ball counts as one more ball on
-        return points + (rule.getExpectedColor() === 'red' ? 1 + MAX_COLOR_VALUE : SnookrRule.getColorValue(rule.getExpectedColor()));
+        return points + (rule.getExpectedColor() === 'red' ? 1 + MAX_COLOR_VALUE : Rule.getColorValue(rule.getExpectedColor()));
     }
     return points;
 }
@@ -40,16 +40,16 @@ export function getSnookersRequired(score: number, opponentScore: number, points
 /**
  * The value of the ball on and the points left after it is potted (the lowest when the player chooses the colour).
  */
-function getBallOnPot(rule: SnookrRule, pointsRemaining: number): { value: number; pointsLeft: number } | null {
-    if (rule instanceof SnookrRuleExpectingRed || (rule instanceof SnookrRuleFreeBall && rule.getExpectedColor() === 'red')) {
+function getBallOnPot(rule: Rule, pointsRemaining: number): { value: number; pointsLeft: number } | null {
+    if (rule instanceof RuleExpectingRed || (rule instanceof RuleFreeBall && rule.getExpectedColor() === 'red')) {
         // the colour after the red is the player's chance only
         return { value: 1, pointsLeft: pointsRemaining - 1 - MAX_COLOR_VALUE };
     }
-    if (rule instanceof SnookrRuleExpectingAnyColor) {
-        return { value: SnookrRule.getColorValue('yellow'), pointsLeft: pointsRemaining - MAX_COLOR_VALUE };
+    if (rule instanceof RuleExpectingAnyColor) {
+        return { value: Rule.getColorValue('yellow'), pointsLeft: pointsRemaining - MAX_COLOR_VALUE };
     }
-    if (rule instanceof SnookrRuleExpectingColor || rule instanceof SnookrRuleFreeBall) {
-        const value = SnookrRule.getColorValue(rule.getExpectedColor());
+    if (rule instanceof RuleExpectingColor || rule instanceof RuleFreeBall) {
+        const value = Rule.getColorValue(rule.getExpectedColor());
         return { value, pointsLeft: pointsRemaining - value };
     }
     return null;
@@ -58,7 +58,7 @@ function getBallOnPot(rule: SnookrRule, pointsRemaining: number): { value: numbe
 /**
  * Frame ball: after potting the ball on the opponent needs snookers (and does not need them yet).
  */
-export function isFrameBall(rule: SnookrRule, score: number, opponentScore: number, pointsRemaining: number): boolean {
+export function isFrameBall(rule: Rule, score: number, opponentScore: number, pointsRemaining: number): boolean {
     const pot = getBallOnPot(rule, pointsRemaining);
     if (!pot || getSnookersRequired(opponentScore, score, pointsRemaining) > 0) {
         return false;

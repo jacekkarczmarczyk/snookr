@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { getFoulOptions, MAX_MISSES } from './snookrFoulOptions';
-import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
-import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
-import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
-import { ball, R, shot } from './testing';
+import { getFoulOptions, MAX_MISSES } from './foulOptions';
+import { RuleExpectingColor } from './RuleExpectingColor';
+import { RuleExpectingRed } from './RuleExpectingRed';
+import { RuleFreeBall } from './RuleFreeBall';
+import { ball, R, shot } from '../testing';
 
 /**
  * The choice after a foul: player 0 committed it, player 1 decides.
  */
 describe('options after a foul', () => {
-    const rule = new SnookrRuleExpectingRed(0);
-    const nextRule = new SnookrRuleExpectingRed(1);
+    const rule = new RuleExpectingRed(0);
+    const nextRule = new RuleExpectingRed(1);
 
     // WPBSA Section 3 Rule 10(h)(ii) (offender plays again if requested) and Rule 14(b) (after a miss: from the position left or the original position)
     it('a miss: the other player plays, the offender plays again, or the balls are put back', () => {
@@ -20,7 +20,7 @@ describe('options after a foul', () => {
 
         const [incoming, offenderAgain, restore] = options;
         expect(incoming.rule).toBe(nextRule);
-        expect(offenderAgain.rule).toBeInstanceOf(SnookrRuleExpectingRed);
+        expect(offenderAgain.rule).toBeInstanceOf(RuleExpectingRed);
         expect(offenderAgain.rule.getPlayer()).toBe(0);
         // the offender plays the same shot again from the position before it
         expect(restore.rule).toBe(rule);
@@ -51,14 +51,14 @@ describe('options after a foul', () => {
 
     // WPBSA Section 3 Rule 12(f): the free ball option becomes void when the offender is asked to play again
     it('a free ball goes with the other player only, the offender plays the ball on', () => {
-        const freeBall = new SnookrRuleFreeBall(1, 'pink');
-        const options = getFoulOptions(new SnookrRuleExpectingColor(0, 'pink'), shot(), freeBall, false, 0);
+        const freeBall = new RuleFreeBall(1, 'pink');
+        const options = getFoulOptions(new RuleExpectingColor(0, 'pink'), shot(), freeBall, false, 0);
         expect(options[0].rule).toBe(freeBall);
-        expect(options[1].rule.toString()).toBe('SnookrRuleExpectingColor: pink');
+        expect(options[1].rule.toString()).toBe('RuleExpectingColor: pink');
         expect(options[1].rule.getPlayer()).toBe(0);
 
-        const freeBallOnRed = getFoulOptions(rule, shot(), new SnookrRuleFreeBall(1, 'red'), false, 0)[1].rule;
-        expect(freeBallOnRed).toBeInstanceOf(SnookrRuleExpectingRed);
+        const freeBallOnRed = getFoulOptions(rule, shot(), new RuleFreeBall(1, 'red'), false, 0)[1].rule;
+        expect(freeBallOnRed).toBeInstanceOf(RuleExpectingRed);
         expect(freeBallOnRed.getPlayer()).toBe(0);
     });
 
@@ -73,9 +73,9 @@ describe('options after a foul', () => {
         for (let missCount = 0; missCount < 4; missCount++) {
             expect(getFoulOptions(rule, shot(), nextRule, false, missCount, false, 5, true).map(option => option.kind)).toEqual(['incoming', 'offenderAgain', 'restore']);
         }
-        const fifth = getFoulOptions(rule, shot(), new SnookrRuleFreeBall(1, 'red'), false, 4, false, 5, true);
+        const fifth = getFoulOptions(rule, shot(), new RuleFreeBall(1, 'red'), false, 4, false, 5, true);
         expect(fifth.map(option => option.kind)).toEqual(['incoming', 'offenderAgain', 'anywhere']);
-        expect(fifth[2].rule).toBeInstanceOf(SnookrRuleExpectingRed);
+        expect(fifth[2].rule).toBeInstanceOf(RuleExpectingRed);
         expect(fifth[2].rule.getPlayer()).toBe(1);
         expect(fifth[2].settingCueBall).toBe(true);
         // not when a player needs penalty points

@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { Point } from './Point';
-import { BANK_POOL_SHORT, ONE_POCKET, SnookrPointsRuleset, straightPool } from './SnookrPointsRuleset';
-import type { PointsOptions, PointsState } from './SnookrPointsRuleset';
-import { poolBalls, poolShot, poolTable } from './testing';
+import { BANK_POOL_SHORT, ONE_POCKET, PointsRuleset, straightPool } from './PointsRuleset';
+import type { PointsOptions, PointsState } from './PointsRuleset';
+import { poolBalls, poolShot, poolTable, position } from '../testing';
 
 function table(options: PointsOptions, count = 15, railsNextTo: Record<number, number[]> = {}) {
     const setup = poolBalls(count, 150);
-    const ruleset = new SnookrPointsRuleset(options, { numberOf: setup.numberOf, table: poolTable(railsNextTo) });
+    const ruleset = new PointsRuleset(options, { numberOf: setup.numberOf, table: poolTable(railsNextTo) });
     return { ...setup, ruleset, start: ruleset.startFrame(0) };
 }
 
@@ -241,7 +240,7 @@ describe('one-pocket (WPA 12)', () => {
     // WPA 12.3: without a chosen pocket the breaker gets the foot pocket on the other side than the cue ball
     it('the pockets: the other side than the cue ball on the break', () => {
         const { cue, n, ruleset, context, start } = table(ONE_POCKET);
-        cue.setPosition(Point.create(30, 20));
+        cue.setPosition(position(30, 20));
         const shotData = play(cue, { first: n(1), rails: [n(1)] });
         shotData.getLog().track(context.balls);
         const outcome = ruleset.evaluate(start, shotData, context);

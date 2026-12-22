@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Point } from './Point';
-import type { SnookrBall } from './SnookrBall';
-import { ENGLISH_EIGHT_BALL, SnookrEightBallRuleset, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './SnookrEightBallRuleset';
-import type { EightBallOptions, EightBallState } from './SnookrEightBallRuleset';
-import { poolBalls, poolShot, poolTable } from './testing';
+import { ENGLISH_EIGHT_BALL, EightBallRuleset, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './EightBallRuleset';
+import type { EightBallOptions, EightBallState } from './EightBallRuleset';
+import { poolBalls, poolShot, poolTable, position } from '../testing';
+import type { TestBall } from '../testing';
 
 /**
  * A table 100 x 200, the head cushion (breaking end) at y = 0, the centre line at y = 100. The object balls stand
@@ -11,7 +10,7 @@ import { poolBalls, poolShot, poolTable } from './testing';
  */
 function table(options: EightBallOptions) {
     const { cue, n, numberOf, context } = poolBalls(15);
-    const ruleset = new SnookrEightBallRuleset(options, { numberOf, table: poolTable() });
+    const ruleset = new EightBallRuleset(options, { numberOf, table: poolTable() });
     return { cue, n, ruleset, context };
 }
 
@@ -398,6 +397,6 @@ describe('8-ball English (Old EPA)', () => {
     });
 });
 
-function moveTo(objectBall: SnookrBall, y: number): void {
-    objectBall.setPosition(Point.create(objectBall.getPosition().getX(), y));
+function moveTo(objectBall: TestBall, y: number): void {
+    objectBall.setPosition(position(objectBall.getPosition().getX(), y));
 }

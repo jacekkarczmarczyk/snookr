@@ -1,5 +1,5 @@
 import type { BallData } from './SnookrGameStateManager';
-import type { FrameState } from './SnookrRuleset';
+import type { FrameState } from '../rules';
 
 export class SnookrHistoryEntry {
     private readonly _score: [number, number];

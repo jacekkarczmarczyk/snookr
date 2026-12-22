@@ -1,8 +1,8 @@
-import type { SnookrRule } from './SnookrRule';
-import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
-import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
-import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
-import type { SnookrShotData } from './SnookrShotData';
+import type { Rule } from './Rule';
+import { RuleExpectingColor } from './RuleExpectingColor';
+import { RuleExpectingRed } from './RuleExpectingRed';
+import { RuleFreeBall } from './RuleFreeBall';
+import type { Shot } from '../Shot';
 
 /** After this many misses in a row the balls are no longer put back */
 export const MAX_MISSES = 3;
@@ -20,7 +20,7 @@ export type FoulOptionKind =
 export interface FoulOption {
     kind: FoulOptionKind;
     /** Rule of the next shot */
-    rule: SnookrRule;
+    rule: Rule;
     /** Whether the player has the cue ball in hand */
     settingCueBall: boolean;
 }
@@ -29,12 +29,12 @@ export interface FoulOption {
  * The ball on of the rule without the free ball: the free ball is only for the player who was fouled (WPBSA
  * Section 3 Rule 12(f)).
  */
-export function withoutFreeBall(rule: SnookrRule): SnookrRule {
-    if (!(rule instanceof SnookrRuleFreeBall)) {
+export function withoutFreeBall(rule: Rule): Rule {
+    if (!(rule instanceof RuleFreeBall)) {
         return rule;
     }
     const color = rule.getExpectedColor();
-    return color === 'red' ? new SnookrRuleExpectingRed(rule.getPlayer()) : new SnookrRuleExpectingColor(rule.getPlayer(), color);
+    return color === 'red' ? new RuleExpectingRed(rule.getPlayer()) : new RuleExpectingColor(rule.getPlayer(), color);
 }
 
 /**
@@ -49,7 +49,7 @@ export function withoutFreeBall(rule: SnookrRule): SnookrRule {
  * @param lastMissAnywhere Six Reds Snooker (WPBSA S3 R19(a), (b)): the last of the misses is not put back, the other
  *     player may play the cue ball from anywhere instead
  */
-export function getFoulOptions(rule: SnookrRule, shotData: SnookrShotData, nextRule: SnookrRule, settingCueBall: boolean, missCount: number, penaltyPointsRequired = false, maxMisses = MAX_MISSES, lastMissAnywhere = false): FoulOption[] {
+export function getFoulOptions(rule: Rule, shotData: Shot, nextRule: Rule, settingCueBall: boolean, missCount: number, penaltyPointsRequired = false, maxMisses = MAX_MISSES, lastMissAnywhere = false): FoulOption[] {
     const options: FoulOption[] = [
         { kind: 'incoming', rule: nextRule, settingCueBall },
         { kind: 'offenderAgain', rule: withoutFreeBall(nextRule).forPlayer(rule.getPlayer()), settingCueBall },

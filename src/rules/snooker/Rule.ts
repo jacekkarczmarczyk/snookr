@@ -1,9 +1,9 @@
-import { SnookrBall } from './SnookrBall';
-import type { BallColor, BallType } from './SnookrBall';
-import type { SnookrBallSet } from './SnookrBallSet';
-import type { SnookrShotData } from './SnookrShotData';
+import type { Ball, BallColor, BallType } from '../ball';
+import type { BallSet } from '../BallSet';
+import { isPartiallyHiddenBehind } from '../geometry';
+import type { Shot } from '../Shot';
 
-export abstract class SnookrRule {
+export abstract class Rule {
     /**
      * Explicit name - constructor.name is mangled by the minifier in the production build
      */
@@ -20,22 +20,22 @@ export abstract class SnookrRule {
      * Rule of the next shot when the next player plays from the position left (after a foul the controller offers
      * the alternatives: the offender plays again, or the position is restored after a miss).
      */
-    abstract getFollowingRule(shotData: SnookrShotData, ballsLeft: SnookrBallSet): SnookrRule;
+    abstract getFollowingRule(shotData: Shot, ballsLeft: BallSet): Rule;
 
     /**
      * The same ball on, played by the given player.
      */
-    abstract forPlayer(player: number): SnookrRule;
+    abstract forPlayer(player: number): Rule;
 
     /**
      * Whether the ball may be hit first.
      */
-    abstract isBallOn(ball: SnookrBall): boolean;
+    abstract isBallOn(ball: Ball): boolean;
 
     /**
      * Whether the cue ball hit a ball on first; false means a miss.
      */
-    isBallOnHitFirst(shotData: SnookrShotData): boolean {
+    isBallOnHitFirst(shotData: Shot): boolean {
         const firstTouched = shotData.getFirstTouched();
         return !!firstTouched && this.isBallOn(firstTouched);
     }
@@ -43,28 +43,28 @@ export abstract class SnookrRule {
     /**
      * Whether potting this ball in this shot is a foul.
      */
-    abstract isFoulPot(ball: SnookrBall, shotData: SnookrShotData): boolean;
+    abstract isFoulPot(ball: Ball, shotData: Shot): boolean;
 
-    abstract getBallsToUnpot(shotData: SnookrShotData): SnookrBallSet;
+    abstract getBallsToUnpot(shotData: Shot): BallSet;
 
-    getPoints(shotData: SnookrShotData): number {
+    getPoints(shotData: Shot): number {
         const pointsArray = [...this.getPointsArray(shotData), ...this.getPushStrokePoints(shotData)];
         return Math.min(0, ...pointsArray.filter(x => x < 0)) || pointsArray.reduce((carry, item) => carry + item, 0);
     }
 
-    abstract getPointsArray(shotData: SnookrShotData): number[];
+    abstract getPointsArray(shotData: Shot): number[];
 
     /**
      * Penalty of a foul on the ball on (negative), e.g. when the cue ball hits nothing.
      */
-    abstract getBallOnFoulValue(shotData: SnookrShotData): number;
+    abstract getBallOnFoulValue(shotData: Shot): number;
 
     /**
      * Moving the ball touching the cue ball: the value of the ball on or of the touching ball, whichever is higher.
      */
-    private getPushStrokePoints(shotData: SnookrShotData): number[] {
+    private getPushStrokePoints(shotData: Shot): number[] {
         const pushedBall = shotData.getPushedBall();
-        return pushedBall ? [this.getBallOnFoulValue(shotData), SnookrRule.getColorFaulValue(pushedBall)] : [];
+        return pushedBall ? [this.getBallOnFoulValue(shotData), Rule.getColorFaulValue(pushedBall)] : [];
     }
 
     toString(): string {
@@ -83,9 +83,9 @@ export abstract class SnookrRule {
         };
     }
 
-    static getColorValue(ball: SnookrBall | BallType): number {
-        const ballType = ball instanceof SnookrBall ? ball.getBallType() : ball;
-        const colorValue = SnookrRule.getColorValues()[ballType as BallColor];
+    static getColorValue(ball: Ball | BallType): number {
+        const ballType = typeof ball === 'string' ? ball : ball.getBallType();
+        const colorValue = Rule.getColorValues()[ballType as BallColor];
 
         if (colorValue !== void 0) {
             return colorValue;
@@ -94,17 +94,17 @@ export abstract class SnookrRule {
         throw new Error('Invalid ball type');
     }
 
-    static getColorFaulValue(ball: SnookrBall | BallType | null): number {
-        const ballType = ball instanceof SnookrBall ? ball.getBallType() : ball;
+    static getColorFaulValue(ball: Ball | BallType | null): number {
+        const ballType = ball === null || typeof ball === 'string' ? ball : ball.getBallType();
         if (ballType === 'white') {
             return -4;
         }
 
-        return Math.min(-4, -SnookrRule.getColorValue(ballType!));
+        return Math.min(-4, -Rule.getColorValue(ballType!));
     }
 
-    static isFreeBall(unpottedBalls: SnookrBallSet, expectedColor: BallColor): boolean {
-        return SnookrRule.isSnookered(unpottedBalls, unpottedBalls.only(expectedColor));
+    static isFreeBall(unpottedBalls: BallSet, expectedColor: BallColor): boolean {
+        return Rule.isSnookered(unpottedBalls, unpottedBalls.only(expectedColor));
     }
 
     /**
@@ -113,14 +113,14 @@ export abstract class SnookrRule {
      *
      * @param ballsOn the unpotted balls on
      */
-    static isSnookered(unpottedBalls: SnookrBallSet, ballsOn: SnookrBallSet): boolean {
+    static isSnookered(unpottedBalls: BallSet, ballsOn: BallSet): boolean {
         const cueBall = unpottedBalls.only('white').first();
         if (!cueBall) {
             return false;
         }
         const hidingBalls = unpottedBalls.not(cueBall).filter(ball => !ballsOn.only(ball).count());
         return ballsOn.reduce<boolean>(
-            (snookered, objectBall) => snookered && hidingBalls.reduce<boolean>((hidden, hidingBall) => hidden || objectBall.isPartiallyHiddenBehind(cueBall, hidingBall), false),
+            (snookered, objectBall) => snookered && hidingBalls.reduce<boolean>((hidden, hidingBall) => hidden || isPartiallyHiddenBehind(objectBall, cueBall, hidingBall), false),
             true,
         );
     }

@@ -2,7 +2,7 @@ import { LineSegment } from './LineSegment';
 import type { Point } from './Point';
 import type { SnookrBall } from './SnookrBall';
 import type { PoolLayout } from './snookrPoolTable';
-import type { CueBallZone } from './SnookrRuleset';
+import type { CueBallZone } from '../rules';
 import type { BoundaryTouch, SnookrTableBoundary } from './SnookrTableBoundary';
 import type { SnookrTablePots } from './SnookrTablePots';
 

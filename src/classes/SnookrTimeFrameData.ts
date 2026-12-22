@@ -1,13 +1,13 @@
 import type { SnookrBall } from './SnookrBall';
 import type { SnookrBallSet } from './SnookrBallSet';
-import type { ShotEvent } from './SnookrShotLog';
+import type { ShotEvent } from '../rules';
 
 export class SnookrTimeFrameData {
     constructor(
         private readonly _firstTouched: SnookrBall | null,
         private readonly _ballsPotted: SnookrBallSet,
         private readonly _ballHitsBallPower: number,
-        private readonly _events: readonly ShotEvent[] = [],
+        private readonly _events: readonly ShotEvent<SnookrBall>[] = [],
     ) {
     }
 
@@ -26,7 +26,7 @@ export class SnookrTimeFrameData {
     /**
      * The physics events of the frame, in order.
      */
-    getEvents(): readonly ShotEvent[] {
+    getEvents(): readonly ShotEvent<SnookrBall>[] {
         return this._events;
     }
 }

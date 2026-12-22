@@ -1,10 +1,10 @@
-import type { SnookrBall } from './SnookrBall';
-import { SnookrBallSet } from './SnookrBallSet';
-import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
-import type { SnookrShotData } from './SnookrShotData';
-import { describeInHand, groupOf, objectNumbers, otherGroup } from './snookrPool';
-import type { PoolEnvironment, PoolGroup } from './snookrPool';
-import { TIME_FOUL } from './snookrTexts';
+import type { Ball } from '../ball';
+import { BallSet } from '../BallSet';
+import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, Ruleset } from '../Ruleset';
+import type { Shot } from '../Shot';
+import { describeInHand, groupOf, objectNumbers, otherGroup } from './pool';
+import type { PoolEnvironment, PoolGroup } from './pool';
+import { TIME_FOUL } from '../texts';
 
 /**
  * What differs between the 8-ball rules. Sources: WPA Rules of Play (2026) section 4 and the general rules,
@@ -100,7 +100,7 @@ export interface EightBallState extends FrameState {
     readonly freeShot: boolean;
 }
 
-interface Shot {
+interface ShotSummary {
     cueBallPotted: boolean;
     potted: number[];
     firstNumber: number | null;
@@ -110,7 +110,7 @@ interface Shot {
 /**
  * Rules of 8-ball: groups, the 8 last; the variants differ by the options.
  */
-export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
+export class EightBallRuleset implements Ruleset<EightBallState> {
     constructor(private readonly options: EightBallOptions, private readonly env: PoolEnvironment) {
     }
 
@@ -125,7 +125,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
         return breakState(breaker, this.options.breakZone);
     }
 
-    evaluate(state: EightBallState, shotData: SnookrShotData, context: RulesContext): ShotOutcome<EightBallState> {
+    evaluate(state: EightBallState, shotData: Shot, context: RulesContext): ShotOutcome<EightBallState> {
         const shot = this.readShot(shotData, context);
         const result = state.isBreak ? this.afterBreak(state, shot, shotData, context) : this.afterShot(state, shot, shotData, context);
         // who plays the 8 now; a re-rack starts from scratch
@@ -135,7 +135,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
         };
     }
 
-    judge(state: EightBallState, shotData: SnookrShotData): 'scoring' | 'foul' | 'neutral' {
+    judge(state: EightBallState, shotData: Shot): 'scoring' | 'foul' | 'neutral' {
         const { numberOf } = this.env;
         const first = shotData.getFirstTouched();
         const potted = shotData.getBallsPotted().map(numberOf);
@@ -146,7 +146,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
         return potted.some(ballNumber => ballNumber !== 0 && (!own || groupOf(ballNumber) === own || state.cleared[state.player])) ? 'scoring' : 'neutral';
     }
 
-    isBallOn(state: EightBallState, ball: SnookrBall): boolean {
+    isBallOn(state: EightBallState, ball: Ball): boolean {
         const ballNumber = this.env.numberOf(ball);
         if (ballNumber === 0) {
             return false;
@@ -197,7 +197,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
         return notes;
     }
 
-    private readShot(shotData: SnookrShotData, context: RulesContext): Shot {
+    private readShot(shotData: Shot, context: RulesContext): ShotSummary {
         const { numberOf } = this.env;
         const pottedBalls = shotData.getLog().getPotted().filter(ball => ball !== context.cueBall);
         // balls potted without a log entry (e.g. in tests) come after the logged ones
@@ -216,13 +216,13 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
         };
     }
 
-    private eightBall(context: RulesContext): SnookrBallSet {
+    private eightBall(context: RulesContext): BallSet {
         return context.balls.filter(ball => this.env.numberOf(ball) === 8);
     }
 
     // ---------------------------------------------------------------- the break
 
-    private afterBreak(state: EightBallState, shot: Shot, shotData: SnookrShotData, context: RulesContext): ShotOutcome<EightBallState> {
+    private afterBreak(state: EightBallState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<EightBallState> {
         switch (this.options.break) {
             case 'wpa':
                 return this.afterWpaBreak(state, shot, shotData, context);
@@ -236,7 +236,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
     /**
      * WPA 4.3: a pot or four object balls to the rails (a pocketed ball counts as driven to a rail, WPA 2.7).
      */
-    private afterWpaBreak(state: EightBallState, shot: Shot, shotData: SnookrShotData, context: RulesContext): ShotOutcome<EightBallState> {
+    private afterWpaBreak(state: EightBallState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<EightBallState> {
         const breaker = state.player;
         const incoming = 1 - breaker;
         const [breakerName, incomingName] = [context.names[breaker], context.names[incoming]];
@@ -281,7 +281,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
     /**
      * WEPF 4f-4j: three points - one for a potted object ball, one for an object ball over the centre line.
      */
-    private afterWepfBreak(state: EightBallState, shot: Shot, context: RulesContext): ShotOutcome<EightBallState> {
+    private afterWepfBreak(state: EightBallState, shot: ShotSummary, context: RulesContext): ShotOutcome<EightBallState> {
         const breaker = state.player;
         const incoming = 1 - breaker;
         const [breakerName, incomingName] = [context.names[breaker], context.names[incoming]];
@@ -299,7 +299,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
         }
 
         // WEPF 4i: the 8 is always re-spotted
-        const respot = shot.eightPotted ? this.eightBall(context) : new SnookrBallSet();
+        const respot = shot.eightPotted ? this.eightBall(context) : new BallSet();
         if (shot.cueBallPotted) {
             // WEPF 4j(1): in-off on a legal break - loss of turn, the cue ball in hand in baulk
             return { ...foulOutcome('Biała w łuzie na rozbiciu', incomingName, [choice(`${incomingName} gra, ${describeInHand('baulk')}`, playState(state, incoming, 'baulk'))]), ballsToRespot: respot };
@@ -312,7 +312,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
     /**
      * Old EPA 4: a pot or two object balls to a cushion; the 8 on the break re-racks.
      */
-    private afterEnglishBreak(state: EightBallState, shot: Shot, shotData: SnookrShotData, context: RulesContext): ShotOutcome<EightBallState> {
+    private afterEnglishBreak(state: EightBallState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<EightBallState> {
         const breaker = state.player;
         const incoming = 1 - breaker;
         const [breakerName, incomingName] = [context.names[breaker], context.names[incoming]];
@@ -345,7 +345,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
 
     // ---------------------------------------------------------------- shots after the break
 
-    private afterShot(state: EightBallState, shot: Shot, shotData: SnookrShotData, context: RulesContext): ShotOutcome<EightBallState> {
+    private afterShot(state: EightBallState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<EightBallState> {
         const player = state.player;
         const foul = this.findFoul(state, shot, shotData);
 
@@ -376,7 +376,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
      * The foul of the shot, or null: no ball hit, a wrong ball first, the cue ball potted, playing into a touching
      * ball, no rail after contact, a ball of the opponent potted.
      */
-    private findFoul(state: EightBallState, shot: Shot, shotData: SnookrShotData): string | null {
+    private findFoul(state: EightBallState, shot: ShotSummary, shotData: Shot): string | null {
         const first = shotData.getFirstTouched();
         if (!first) {
             return 'Nie trafiono żadnej bili';
@@ -405,7 +405,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
     /**
      * The 8 potted after the break: the frame is won or lost (WPA 4.8, WEPF 6f, Old EPA 7).
      */
-    private eightPotted(state: EightBallState, shot: Shot, shotData: SnookrShotData, foul: string | null, context: RulesContext): ShotOutcome<EightBallState> {
+    private eightPotted(state: EightBallState, shot: ShotSummary, shotData: Shot, foul: string | null, context: RulesContext): ShotOutcome<EightBallState> {
         const player = state.player;
         const lost = (): ShotOutcome<EightBallState> => ({ ...single(state), winner: 1 - player });
         if (foul || !state.cleared[player]) {
@@ -428,7 +428,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
      * The player goes on after a legal shot: the called ball potted (WPA 4.5), a ball of the own group potted
      * (WEPF 6b, Old EPA 4), any ball potted on the free shot (Old EPA 6(C)).
      */
-    private continues(state: EightBallState, shot: Shot, shotData: SnookrShotData): boolean {
+    private continues(state: EightBallState, shot: ShotSummary, shotData: Shot): boolean {
         const call = shotData.getCall();
         if (this.options.callShot && call) {
             if (call.safety || !call.ball) {
@@ -449,7 +449,7 @@ export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
      * The groups after a legal pot on an open table; with balls of both groups the options decide (WPA 4.4 the
      * called ball, WEPF 6a(4) the group hit first, Old EPA 4(E) the player chooses).
      */
-    private withGroups(state: EightBallState, shot: Shot, context: RulesContext, next: (groups: Record<number, PoolGroup>) => ShotOutcome<EightBallState>, shotData?: SnookrShotData): ShotOutcome<EightBallState> {
+    private withGroups(state: EightBallState, shot: ShotSummary, context: RulesContext, next: (groups: Record<number, PoolGroup>) => ShotOutcome<EightBallState>, shotData?: Shot): ShotOutcome<EightBallState> {
         const player = state.player;
         const pottedGroups = [...new Set(shot.potted.map(groupOf).filter((group): group is PoolGroup => group !== null))];
         const assign = (group: PoolGroup): Record<number, PoolGroup> => ({ [player]: group, [1 - player]: otherGroup(group) });
@@ -532,7 +532,7 @@ function rerack(label: string, state: EightBallState): ShotChoice<EightBallState
     return { ...choice(label, state), rerack: true };
 }
 
-function outcome(choices: ShotChoice<EightBallState>[], question: ShotOutcome<EightBallState>['question'], ballsToRespot = new SnookrBallSet()): ShotOutcome<EightBallState> {
+function outcome(choices: ShotChoice<EightBallState>[], question: ShotOutcome<EightBallState>['question'], ballsToRespot = new BallSet()): ShotOutcome<EightBallState> {
     return { points: [0, 0], ballsToRespot, winner: null, choices, question };
 }
 

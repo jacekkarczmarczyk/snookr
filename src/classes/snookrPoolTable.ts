@@ -1,6 +1,6 @@
 import { Point } from './Point';
 import type { SnookrGameConfig } from './SnookrGameLoader';
-import type { PoolTableInfo } from './snookrPool';
+import type { PoolTableInfo } from '../rules';
 import type { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
 
 /**

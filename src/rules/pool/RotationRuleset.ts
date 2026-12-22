@@ -1,10 +1,10 @@
-import type { SnookrBall } from './SnookrBall';
-import { SnookrBallSet } from './SnookrBallSet';
-import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
-import type { SnookrShotData } from './SnookrShotData';
-import { describeInHand, objectNumbers } from './snookrPool';
-import type { PoolEnvironment } from './snookrPool';
-import { TIME_FOUL } from './snookrTexts';
+import type { Ball } from '../ball';
+import { BallSet } from '../BallSet';
+import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, Ruleset } from '../Ruleset';
+import type { Shot } from '../Shot';
+import { describeInHand, objectNumbers } from './pool';
+import type { PoolEnvironment } from './pool';
+import { TIME_FOUL } from '../texts';
 
 /**
  * What differs between the rotation games (lowest ball first). Source: WPA Rules of Play (2026), sections 5
@@ -41,10 +41,10 @@ export interface RotationState extends FrameState {
     readonly fouls: readonly [number, number];
 }
 
-interface Shot {
+interface ShotSummary {
     cueBallPotted: boolean;
     potted: number[];
-    first: SnookrBall | null;
+    first: Ball | null;
     moneyBallPotted: boolean;
     /** Object balls on the table before the shot */
     before: number[];
@@ -53,11 +53,11 @@ interface Shot {
 /**
  * Rules of the rotation games: 9-ball and 10-ball.
  */
-export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
+export class RotationRuleset implements Ruleset<RotationState> {
     constructor(private readonly options: RotationOptions, private readonly env: PoolEnvironment) {
     }
 
-    startFrame(breaker: number, balls: SnookrBallSet): RotationState {
+    startFrame(breaker: number, balls: BallSet): RotationState {
         return {
             player: breaker,
             breaker,
@@ -70,13 +70,13 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
         };
     }
 
-    evaluate(state: RotationState, shotData: SnookrShotData, context: RulesContext): ShotOutcome<RotationState> {
+    evaluate(state: RotationState, shotData: Shot, context: RulesContext): ShotOutcome<RotationState> {
         const shot = this.readShot(shotData, context);
         const foul = this.findFoul(state, shot, shotData);
         const pushOut = state.pushOutAllowed && !!shotData.getCall()?.pushOut;
         // WPA 5.6, 6.8: the money ball is spotted when pocketed on a foul or a push out, or not as the winning ball
         const respotMoneyBall = shot.moneyBallPotted && !this.wins(state, shot, shotData, foul, pushOut);
-        const ballsToRespot = respotMoneyBall ? context.balls.filter(ball => this.env.numberOf(ball) === this.options.moneyBall) : new SnookrBallSet();
+        const ballsToRespot = respotMoneyBall ? context.balls.filter(ball => this.env.numberOf(ball) === this.options.moneyBall) : new BallSet();
         const left = objectNumbers(context.balls.unpotted().add(ballsToRespot), this.env.numberOf);
         const ballOn = left.length ? Math.min(...left) : this.options.moneyBall;
         const next = (player: number, inHand: CueBallZone | null, fouls: readonly [number, number]): RotationState => ({
@@ -130,14 +130,14 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
      * The shot clock ran out: a standard foul (WPA 3.14).
      */
     timeFoul(state: RotationState, context: RulesContext): ShotOutcome<RotationState> {
-        return this.afterFoul(state, TIME_FOUL, state.ballOn, new SnookrBallSet(), context);
+        return this.afterFoul(state, TIME_FOUL, state.ballOn, new BallSet(), context);
     }
 
     /**
      * WPA 5.7, 6.9: the incoming player has the cue ball in hand anywhere; WPA 5.8, 6.10: three fouls in a row lose
      * the rack.
      */
-    private afterFoul(state: RotationState, foul: string, ballOn: number, ballsToRespot: SnookrBallSet, context: RulesContext): ShotOutcome<RotationState> {
+    private afterFoul(state: RotationState, foul: string, ballOn: number, ballsToRespot: BallSet, context: RulesContext): ShotOutcome<RotationState> {
         const player = state.player;
         const incoming = 1 - player;
         const fouls = withFouls(state.fouls, player, state.fouls[player] + 1);
@@ -157,7 +157,7 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
         };
     }
 
-    judge(state: RotationState, shotData: SnookrShotData): 'scoring' | 'foul' | 'neutral' {
+    judge(state: RotationState, shotData: Shot): 'scoring' | 'foul' | 'neutral' {
         const potted = shotData.getBallsPotted().map(this.env.numberOf);
         const first = shotData.getFirstTouched();
         if (potted.includes(0) || (first && !this.isBallOn(state, first) && !shotData.getCall()?.pushOut)) {
@@ -166,7 +166,7 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
         return potted.length ? 'scoring' : 'neutral';
     }
 
-    isBallOn(state: RotationState, ball: SnookrBall): boolean {
+    isBallOn(state: RotationState, ball: Ball): boolean {
         return this.env.numberOf(ball) === state.ballOn;
     }
 
@@ -205,7 +205,7 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
         return notes;
     }
 
-    private readShot(shotData: SnookrShotData, context: RulesContext): Shot {
+    private readShot(shotData: Shot, context: RulesContext): ShotSummary {
         const { numberOf } = this.env;
         const pottedBalls = shotData.getBallsPotted().not(context.cueBall);
         const potted = pottedBalls.map(numberOf);
@@ -223,7 +223,7 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
      * without a pot (3.3), a break without a pot and four balls to the rails (5.3(b), 6.3(b)). On a push out 3.2
      * and 3.3 are suspended (5.4, 6.4).
      */
-    private findFoul(state: RotationState, shot: Shot, shotData: SnookrShotData): string | null {
+    private findFoul(state: RotationState, shot: ShotSummary, shotData: Shot): string | null {
         if (shot.cueBallPotted) {
             return 'Biała w łuzie';
         }
@@ -250,7 +250,7 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
     /**
      * The money ball legally pocketed: at any time (WPA 5.5), or on a called shot as the last ball (WPA 6.7).
      */
-    private wins(state: RotationState, shot: Shot, shotData: SnookrShotData, foul: string | null, pushOut: boolean): boolean {
+    private wins(state: RotationState, shot: ShotSummary, shotData: Shot, foul: string | null, pushOut: boolean): boolean {
         if (!shot.moneyBallPotted || foul || pushOut) {
             return false;
         }
@@ -273,7 +273,7 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
      * The called ball went into the called pocket; without a call the shot is taken as called (an obvious shot,
      * WPA 1.7).
      */
-    private calledShotMade(shot: Shot, shotData: SnookrShotData): boolean {
+    private calledShotMade(shot: ShotSummary, shotData: Shot): boolean {
         const call = shotData.getCall();
         if (!call?.ball) {
             return true;

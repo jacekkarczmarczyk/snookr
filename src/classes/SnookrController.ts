@@ -4,6 +4,7 @@ import { DEFAULT_REDS, DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../v
 import { Point } from './Point';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
 import type { SnookrBall } from './SnookrBall';
+import { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrGame } from './SnookrGame';
 import { SnookrGameConfigResolver } from './SnookrGameConfigResolver';
 import { SnookrGameLoader } from './SnookrGameLoader';
@@ -12,12 +13,10 @@ import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks } from './SnookrRenderer';
-import type { BoardNote, CallOptions, FrameState, RulesContext, ShotChoice, ShotClock, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
-import { SnookrShotData } from './SnookrShotData';
-import type { ShotCall } from './SnookrShotData';
+import { BallSet, Shot, getPushedBall, getTouchingBalls } from '../rules';
+import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotOutcome } from '../rules';
 import { SnookrTableController } from './SnookrTableController';
 import type { CurrentGameState } from './SnookrTableController';
-import { getPushedBall, getTouchingBalls } from './snookrTouchingBall';
 import { SpinPower } from './SpinPower';
 import type { Vector } from './Vector';
 
@@ -62,7 +61,7 @@ export interface GameState {
     /** Dialog waiting for the players' answer, null when there is none */
     choice: SnookrChoice | null;
     /** What the player declared for the next shot (e.g. a push out), null when nothing */
-    call: ShotCall | null;
+    call: ShotCall<SnookrBall> | null;
     /** The next shot may be declared a push out (WPA 5.4) */
     pushOutAllowed: boolean;
     /** What the player may call before the next shot (null: nothing) */
@@ -277,17 +276,25 @@ export class SnookrController {
         this.breakingPlayer = 1 - this.breakingPlayer;
         this.stateManager.reset();
         this.resetClocks();
-        this.startNextShot(this.getRuleset().startFrame(this.breakingPlayer, this.getGame().getBallSet()), true);
+        this.startNextShot(this.getRuleset().startFrame(this.breakingPlayer, BallSet.from(this.getGame().getBallSet())), true);
     }
 
-    private getRuleset(): SnookrRuleset<FrameState> {
+    private getRuleset(): Ruleset<FrameState> {
         return this.getGame().getRuleset();
+    }
+
+    /**
+     * The balls of the game the rules returned (the same objects, in the order of the rules).
+     */
+    private gameBalls(balls: BallSet): SnookrBallSet {
+        const own = this.getGame().getBallSet();
+        return new SnookrBallSet(balls.map(ball => own.filter(gameBall => gameBall === ball).first()).filter((ball): ball is SnookrBall => !!ball));
     }
 
     private getRulesContext(): RulesContext {
         const [score0, score1] = this.stateManager.getScore();
         return {
-            balls: this.getGame().getBallSet(),
+            balls: BallSet.from(this.getGame().getBallSet()),
             cueBall: this.getGame().getCueBall(),
             scores: [score0, score1],
             names: [this.gameState.players[0].name, this.gameState.players[1].name],
@@ -396,7 +403,7 @@ export class SnookrController {
         const layout = game.getTable().getPoolLayout();
         const rail = options.rails && layout ? railAt(layout, position, game.getCueBall().getBallRadius() * 3) : null;
         // a ball called instead of a safety or a push out
-        const call: ShotCall = this.gameState.call?.safety || this.gameState.call?.pushOut ? {} : { ...this.gameState.call };
+        const call: ShotCall<SnookrBall> = this.gameState.call?.safety || this.gameState.call?.pushOut ? {} : { ...this.gameState.call };
         if (ball) {
             call.ball = markRaw(ball);
             // the rails of another ball are called again
@@ -527,7 +534,7 @@ export class SnookrController {
         this.gameState.callOptions = null;
         this.gameState.pushOutAllowed = false;
         const outcome = ruleset.timeUp(this.stateManager.getStateOrFail(), this.getRulesContext());
-        this.getGame().unpotBalls(outcome.ballsToRespot);
+        this.getGame().unpotBalls(this.gameBalls(outcome.ballsToRespot));
         this.stateManager.setResult(outcome.points);
         if (outcome.winner !== null) {
             this.announceWinner(outcome);
@@ -568,7 +575,7 @@ export class SnookrController {
         this.continuePlay(outcome);
     }
 
-    nextTimeFrame(shotData: SnookrShotData): void {
+    nextTimeFrame(shotData: Shot): void {
         this.repaint();
 
         if (!this.gameState.currentGameState.playing) {
@@ -628,7 +635,7 @@ export class SnookrController {
 
         const cueBall = this.getGame().getCueBall();
         const touchingBalls = getTouchingBalls(cueBall, this.getGame().getBallSet());
-        const shotData = new SnookrShotData(touchingBalls, getPushedBall(cueBall, touchingBalls, speed));
+        const shotData = new Shot(touchingBalls, getPushedBall(cueBall, touchingBalls, speed));
         // the raw call: the rules compare the called ball with the balls of the game
         shotData.setCall(this.gameState.call && toRaw(this.gameState.call));
         this.gameState.pushOutAllowed = false;
@@ -646,13 +653,13 @@ export class SnookrController {
         this.nextTimeFrame(shotData);
     }
 
-    shotCompleted(shotData: SnookrShotData): void {
+    shotCompleted(shotData: Shot): void {
         const outcome = this.getRuleset().evaluate(this.stateManager.getStateOrFail(), shotData, this.getRulesContext());
         if (!shotData.getFirstTouched()) {
             this.audioPlayer.playDisappointment();
         }
 
-        this.getGame().unpotBalls(outcome.ballsToRespot);
+        this.getGame().unpotBalls(this.gameBalls(outcome.ballsToRespot));
         this.stateManager.setResult(outcome.points);
 
         if (outcome.winner !== null) {
@@ -676,7 +683,7 @@ export class SnookrController {
             }
             if (choice.respotOnly) {
                 this.getGame().getBallSet().forEach(ball => ball.setPotted());
-                this.getGame().unpotBalls(choice.respotOnly);
+                this.getGame().unpotBalls(this.gameBalls(choice.respotOnly));
             }
             let cueBallInHand = choice.cueBallInHand;
             if (choice.rerackPotted) {

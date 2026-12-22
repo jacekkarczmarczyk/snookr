@@ -1,8 +1,8 @@
 import { defineComponent } from 'vue';
 import type { PropType, VNode } from 'vue';
 import type { GameState } from '../classes/SnookrController';
-import type { BoardNote } from '../classes/SnookrRuleset';
-import { ballName } from '../classes/snookrTexts';
+import { ballName } from '../rules';
+import type { BoardNote } from '../rules';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiPlayerPanel } from './SnookrUiPlayerPanel';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';

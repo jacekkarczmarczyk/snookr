@@ -1,6 +1,6 @@
-import type { SnookrBall } from './SnookrBall';
-import type { SnookrBallSet } from './SnookrBallSet';
-import type { SnookrShotData } from './SnookrShotData';
+import type { Ball } from './ball';
+import type { BallSet } from './BallSet';
+import type { Shot } from './Shot';
 
 /**
  * Where the player may put the cue ball in hand: the D (snooker), anywhere on the table, behind the head string
@@ -22,8 +22,8 @@ export interface FrameState {
  */
 export interface RulesContext {
     /** Balls of the game (potted ones included) */
-    balls: SnookrBallSet;
-    cueBall: SnookrBall;
+    balls: BallSet;
+    cueBall: Ball;
     /** Score of the frame before the shot */
     scores: [number, number];
     names: [string, string];
@@ -45,14 +45,14 @@ export interface ShotChoice<S extends FrameState> {
     /** The potted balls are racked again, the balls on the table stay (14.1 after fourteen balls) */
     rerackPotted?: boolean;
     /** The table is cleared and only these balls are spotted (the blue ball decider, Snooker Shootout R14) */
-    respotOnly?: SnookrBallSet;
+    respotOnly?: BallSet;
 }
 
 export interface ShotOutcome<S extends FrameState> {
     /** Points the players get for the shot */
     points: [number, number];
     /** Potted balls that come back to the table, the cue ball last (after a foul: in hand) */
-    ballsToRespot: SnookrBallSet;
+    ballsToRespot: BallSet;
     /** The frame is over: the winner; the choices are ignored */
     winner: number | null;
     /** How the play goes on; with one choice and no question it is played at once */
@@ -92,28 +92,28 @@ export interface CallOptions {
 }
 
 /**
- * Rules of a game (snooker, 8-ball, ...): one class per variant, see snookrRulesets.ts.
+ * Rules of a game (snooker, 8-ball, ...): one class per variant, see rulesets.ts.
  */
-export interface SnookrRuleset<S extends FrameState> {
+export interface Ruleset<S extends FrameState> {
     /**
      * State of the first shot of the frame (the breaking player has the cue ball in hand).
      */
-    startFrame(breaker: number, balls: SnookrBallSet): S;
+    startFrame(breaker: number, balls: BallSet): S;
 
     /**
      * Result of the shot, called when the balls stop (the potted balls are still potted).
      */
-    evaluate(state: S, shotData: SnookrShotData, context: RulesContext): ShotOutcome<S>;
+    evaluate(state: S, shotData: Shot, context: RulesContext): ShotOutcome<S>;
 
     /**
      * How the shot goes so far, while the balls are rolling (for the sounds).
      */
-    judge(state: S, shotData: SnookrShotData): 'scoring' | 'foul' | 'neutral';
+    judge(state: S, shotData: Shot): 'scoring' | 'foul' | 'neutral';
 
     /**
      * Whether the ball may be hit first.
      */
-    isBallOn(state: S, ball: SnookrBall): boolean;
+    isBallOn(state: S, ball: Ball): boolean;
 
     cueBallZone(state: S): CueBallZone;
 
@@ -134,8 +134,8 @@ export interface SnookrRuleset<S extends FrameState> {
 
     /**
      * The shot clock the rules always have (Snooker Shootout R3: 15 seconds, 10 in the last five minutes), by the
-     * seconds of the frame played; rules without one leave it out (a pool match may still be played with a clock,
-     * see PoolVariant.shotClock).
+     * seconds of the frame played; rules without one leave it out (a pool match may still be played with a clock of
+     * the game).
      */
     shotClock?(state: S, frameSeconds: number): ShotClock | null;
 

@@ -7,8 +7,8 @@ import type { PhysicsSettings } from './SnookrPhysics';
 import { isInRackArea, rackOrder, rackPlaces } from './snookrPoolTable';
 import type { PoolLayout, RackSpec } from './snookrPoolTable';
 import type { BallLookProvider } from './SnookrRenderer';
-import type { CueBallZone, FrameState, SnookrRuleset } from './SnookrRuleset';
-import { createRuleset } from './snookrRulesets';
+import { createRuleset } from '../rules';
+import type { CueBallZone, FrameState, Ruleset } from '../rules';
 import { SnookrTable } from './SnookrTable';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
 import type { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
@@ -28,7 +28,7 @@ export class SnookrGame {
     private readonly _ballSet = new SnookrBallSet();
     private _cueBall: SnookrBall | null = null;
     private _resourceLoader: ResourceLoader | null = null;
-    private _ruleset: SnookrRuleset<FrameState> = createRuleset();
+    private _ruleset: Ruleset<FrameState> = createRuleset();
     private _cueBallZone: CueBallZone = 'D';
     private _poolRack: RackSpec | null = null;
     private _ballLook: BallLookProvider | null = null;
@@ -146,12 +146,12 @@ export class SnookrGame {
         return this._table;
     }
 
-    setRuleset(ruleset: SnookrRuleset<FrameState>): this {
+    setRuleset(ruleset: Ruleset<FrameState>): this {
         this._ruleset = ruleset;
         return this;
     }
 
-    getRuleset(): SnookrRuleset<FrameState> {
+    getRuleset(): Ruleset<FrameState> {
         return this._ruleset;
     }
 

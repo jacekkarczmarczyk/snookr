@@ -1,32 +1,32 @@
 import { getFreeBallRule } from './getFreeBallRule';
-import type { SnookrBall } from './SnookrBall';
-import { SnookrBallSet } from './SnookrBallSet';
-import { SnookrRule } from './SnookrRule';
-import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
-import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
-import type { SnookrShotData } from './SnookrShotData';
+import type { Ball } from '../ball';
+import { BallSet } from '../BallSet';
+import { Rule } from './Rule';
+import { RuleExpectingColor } from './RuleExpectingColor';
+import { RuleExpectingRed } from './RuleExpectingRed';
+import type { Shot } from '../Shot';
 
-export class SnookrRuleExpectingAnyColor extends SnookrRule {
-    protected readonly ruleName = 'SnookrRuleExpectingAnyColor';
+export class RuleExpectingAnyColor extends Rule {
+    protected readonly ruleName = 'RuleExpectingAnyColor';
 
-    getFollowingRule(shotData: SnookrShotData, ballsLeft: SnookrBallSet): SnookrRule {
+    getFollowingRule(shotData: Shot, ballsLeft: BallSet): Rule {
         const points = this.getPoints(shotData);
         const ballsToUnpot = shotData.getBallsPotted().not('red');
-        return this.getNextRule(points, (new SnookrBallSet).add(ballsLeft).add(ballsToUnpot));
+        return this.getNextRule(points, (new BallSet).add(ballsLeft).add(ballsToUnpot));
     }
 
-    forPlayer(player: number): SnookrRule {
-        return new SnookrRuleExpectingAnyColor(player);
+    forPlayer(player: number): Rule {
+        return new RuleExpectingAnyColor(player);
     }
 
-    isBallOn(ball: SnookrBall): boolean {
+    isBallOn(ball: Ball): boolean {
         return ball.getBallType() !== 'red' && ball.getBallType() !== 'white';
     }
 
     /**
      * The nominated colour (WPBSA S2 R12); without a nomination the ball hit first acts as the nominated ball.
      */
-    getNominated(shotData: SnookrShotData): SnookrBall | null {
+    getNominated(shotData: Shot): Ball | null {
         const called = shotData.getCall()?.ball;
         return called && this.isBallOn(called) ? called : shotData.getFirstTouched();
     }
@@ -34,7 +34,7 @@ export class SnookrRuleExpectingAnyColor extends SnookrRule {
     /**
      * The cue ball hit the nominated colour first (WPBSA S2 R21(a)).
      */
-    isBallOnHitFirst(shotData: SnookrShotData): boolean {
+    isBallOnHitFirst(shotData: Shot): boolean {
         const first = shotData.getFirstTouched();
         return !!first && this.isBallOn(first) && first === this.getNominated(shotData);
     }
@@ -42,9 +42,9 @@ export class SnookrRuleExpectingAnyColor extends SnookrRule {
     /**
      * The value of the nominated colour; 4 when no colour was nominated nor hit first.
      */
-    getBallOnFoulValue(shotData: SnookrShotData): number {
+    getBallOnFoulValue(shotData: Shot): number {
         const nominated = this.getNominated(shotData);
-        return nominated && this.isBallOn(nominated) ? SnookrRule.getColorFaulValue(nominated) : -4;
+        return nominated && this.isBallOn(nominated) ? Rule.getColorFaulValue(nominated) : -4;
     }
 
     /**
@@ -54,7 +54,7 @@ export class SnookrRuleExpectingAnyColor extends SnookrRule {
      * @param ballsLeft unpotted balls after the shot
      * @param nextRule rule of the opponent's shot
      */
-    leavesSnookerBehindNominatedBall(shotData: SnookrShotData, ballsLeft: SnookrBallSet, nextRule: SnookrRule): boolean {
+    leavesSnookerBehindNominatedBall(shotData: Shot, ballsLeft: BallSet, nextRule: Rule): boolean {
         const nominated = this.getNominated(shotData);
         if (!nominated || !this.isBallOn(nominated) || nominated.isPotted() || this.getPoints(shotData) !== 0) {
             return false;
@@ -62,15 +62,15 @@ export class SnookrRuleExpectingAnyColor extends SnookrRule {
 
         const ballsOn = ballsLeft.filter(ball => ball.getBallType() !== 'white' && nextRule.isBallOn(ball));
         return ballsOn.count() > 0
-            && SnookrRule.isSnookered(ballsLeft, ballsOn)
-            && !SnookrRule.isSnookered(ballsLeft.not(nominated), ballsOn);
+            && Rule.isSnookered(ballsLeft, ballsOn)
+            && !Rule.isSnookered(ballsLeft.not(nominated), ballsOn);
     }
 
-    isFoulPot(ball: SnookrBall, shotData: SnookrShotData): boolean {
+    isFoulPot(ball: Ball, shotData: Shot): boolean {
         return ball !== this.getNominated(shotData);
     }
 
-    getBallsToUnpot(shotData: SnookrShotData): SnookrBallSet {
+    getBallsToUnpot(shotData: Shot): BallSet {
         return shotData.getBallsPotted().not('red');
     }
 
@@ -79,16 +79,16 @@ export class SnookrRuleExpectingAnyColor extends SnookrRule {
      * colour or of the ball hit, whichever is higher (b)(iv); no ball hit - the value of the ball on (a)(vi); a ball
      * other than the nominated one potted - the higher of the two (b)(iii).
      */
-    getPointsArray(shotData: SnookrShotData): number[] {
+    getPointsArray(shotData: Shot): number[] {
         const points: number[] = [];
         const first = shotData.getFirstTouched();
         const nominated = this.getNominated(shotData);
-        const nominatedFoulValue = nominated && this.isBallOn(nominated) ? SnookrRule.getColorFaulValue(nominated) : -4;
+        const nominatedFoulValue = nominated && this.isBallOn(nominated) ? Rule.getColorFaulValue(nominated) : -4;
 
         if (!first) {
             points.push(nominatedFoulValue);
         } else if (!this.isBallOnHitFirst(shotData)) {
-            points.push(SnookrRule.getColorFaulValue(first), nominatedFoulValue);
+            points.push(Rule.getColorFaulValue(first), nominatedFoulValue);
         }
 
         // WPBSA S3 R11(a)(ix): the value of the ball on
@@ -98,23 +98,23 @@ export class SnookrRuleExpectingAnyColor extends SnookrRule {
 
         shotData.getBallsPotted().forEach(function (pottedBall) {
             if (pottedBall === nominated) {
-                points.push(SnookrRule.getColorValue(pottedBall));
+                points.push(Rule.getColorValue(pottedBall));
             } else {
                 points.push(nominatedFoulValue);
-                points.push(SnookrRule.getColorFaulValue(pottedBall));
+                points.push(Rule.getColorFaulValue(pottedBall));
             }
         });
 
         return points;
     }
 
-    getNextRule(points: number, ballsAfterUnpot: SnookrBallSet): SnookrRule {
+    getNextRule(points: number, ballsAfterUnpot: BallSet): Rule {
         if (points < 0) {
             return getFreeBallRule(this, ballsAfterUnpot, 'yellow');
         } else if (ballsAfterUnpot.only('red').count()) {
-            return new SnookrRuleExpectingRed(points ? this.getPlayer() : (1 - this.getPlayer()));
+            return new RuleExpectingRed(points ? this.getPlayer() : (1 - this.getPlayer()));
         } else {
-            return new SnookrRuleExpectingColor(points ? this.getPlayer() : (1 - this.getPlayer()), 'yellow');
+            return new RuleExpectingColor(points ? this.getPlayer() : (1 - this.getPlayer()), 'yellow');
         }
     }
 }

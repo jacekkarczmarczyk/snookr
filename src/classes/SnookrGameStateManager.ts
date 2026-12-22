@@ -2,7 +2,7 @@ import type { Point } from './Point';
 import type { SnookrBallSet } from './SnookrBallSet';
 import { SnookrHistory } from './SnookrHistory';
 import { SnookrHistoryEntry } from './SnookrHistoryEntry';
-import type { FrameState } from './SnookrRuleset';
+import type { FrameState } from '../rules';
 import type { Vector } from './Vector';
 
 export interface BallData {

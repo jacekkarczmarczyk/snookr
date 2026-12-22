@@ -10,7 +10,7 @@ import { SnookrGame } from './SnookrGame';
 import type { PoolVariant } from './snookrPoolGames';
 import { createPoolTable, createPoolTableInfo, poolBalls } from './snookrPoolTable';
 import type { PoolTableSize } from './snookrPoolTable';
-import { createRuleset } from './snookrRulesets';
+import { createRuleset } from '../rules';
 import type { PhysicsSettings } from './SnookrPhysics';
 import { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
 import { SnookrTablePot } from './SnookrTablePot';

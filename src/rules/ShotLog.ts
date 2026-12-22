@@ -1,19 +1,17 @@
-import type { Point } from './Point';
-import type { SnookrBall } from './SnookrBall';
-import type { SnookrBallSet } from './SnookrBallSet';
+import type { Ball, BallCollection, Position } from './ball';
 
 /**
  * One physics event of a shot, in the order they happened.
  *
  * - balls: two balls hit each other (positions at the moment of contact)
- * - cushion: a ball hit the cushion; element is the index in SnookrTableBoundary.getBoundaryElements() (straight
- *   cushions and the curved pocket jaws)
- * - pot: a ball went into the pocket with the index in SnookrTablePots.getPots()
+ * - cushion: a ball hit the cushion; element is the index of the boundary element of the table (straight cushions
+ *   and the curved pocket jaws)
+ * - pot: a ball went into the pocket with the index
  */
-export type ShotEvent =
-    | { type: 'balls'; ball1: SnookrBall; ball2: SnookrBall; position1: Point; position2: Point }
-    | { type: 'cushion'; ball: SnookrBall; element: number; position: Point }
-    | { type: 'pot'; ball: SnookrBall; pot: number };
+export type ShotEvent<B extends Ball = Ball> =
+    | { type: 'balls'; ball1: B; ball2: B; position1: Position; position2: Position }
+    | { type: 'cushion'; ball: B; element: number; position: Position }
+    | { type: 'pot'; ball: B; pot: number };
 
 /**
  * How far a ball got during the shot: the extreme coordinates of its centre.
@@ -30,20 +28,20 @@ export interface BallReach {
  * and the balls potted (rail after contact, balls driven to a rail on the break, the pocket of a ball, the cushions
  * of a bank, balls crossing a line).
  */
-export class SnookrShotLog {
-    private readonly events: ShotEvent[] = [];
-    private readonly reach = new Map<SnookrBall, BallReach>();
-    private readonly start = new Map<SnookrBall, Point>();
+export class ShotLog<B extends Ball = Ball> {
+    private readonly events: ShotEvent<B>[] = [];
+    private readonly reach = new Map<B, BallReach>();
+    private readonly start = new Map<B, Position>();
 
-    add(events: readonly ShotEvent[]): void {
+    add(events: readonly ShotEvent<B>[]): void {
         this.events.push(...events);
     }
 
     /**
      * Notes the current positions of the balls (call before the shot and after every physics frame).
      */
-    track(balls: SnookrBallSet): void {
-        balls.forEach(ball => {
+    track(balls: BallCollection<B>): void {
+        balls.map(ball => {
             const x = ball.getPosition().getX();
             const y = ball.getPosition().getY();
             const reach = this.reach.get(ball);
@@ -59,25 +57,25 @@ export class SnookrShotLog {
         });
     }
 
-    getEvents(): readonly ShotEvent[] {
+    getEvents(): readonly ShotEvent<B>[] {
         return this.events;
     }
 
-    getReach(ball: SnookrBall): BallReach | null {
+    getReach(ball: B): BallReach | null {
         return this.reach.get(ball) ?? null;
     }
 
     /**
      * Where the ball stood when the shot began (the first track).
      */
-    getStart(ball: SnookrBall): Point | null {
+    getStart(ball: B): Position | null {
         return this.start.get(ball) ?? null;
     }
 
     /**
      * The first contact of the cue ball with another ball, with the object ball and where the cue ball was.
      */
-    getFirstContact(): { ball: SnookrBall; cueBallPosition: Point; index: number } | null {
+    getFirstContact(): { ball: B; cueBallPosition: Position; index: number } | null {
         for (let index = 0; index < this.events.length; index++) {
             const event = this.events[index];
             if (event.type !== 'balls') {
@@ -96,7 +94,7 @@ export class SnookrShotLog {
     /**
      * Cushion hits after the first contact of the cue ball (any ball, the cue ball too).
      */
-    getCushionsAfterContact(): Extract<ShotEvent, { type: 'cushion' }>[] {
+    getCushionsAfterContact(): Extract<ShotEvent<B>, { type: 'cushion' }>[] {
         const contact = this.getFirstContact();
         if (!contact) {
             return [];
@@ -114,8 +112,8 @@ export class SnookrShotLog {
     /**
      * Object balls that hit a cushion during the shot, each once, in the order of their first hit.
      */
-    getObjectBallsToCushion(): SnookrBall[] {
-        const balls: SnookrBall[] = [];
+    getObjectBallsToCushion(): B[] {
+        const balls: B[] = [];
         this.events.forEach(event => {
             if (event.type === 'cushion' && event.ball.getBallType() !== 'white' && !balls.includes(event.ball)) {
                 balls.push(event.ball);
@@ -127,15 +125,15 @@ export class SnookrShotLog {
     /**
      * The cushions a ball hit, in order (element indexes).
      */
-    getCushionsOf(ball: SnookrBall): number[] {
+    getCushionsOf(ball: B): number[] {
         return this.events.flatMap(event => event.type === 'cushion' && event.ball === ball ? [event.element] : []);
     }
 
     /**
      * Balls the given ball touched, in order (a ball may repeat).
      */
-    getContactsOf(ball: SnookrBall): SnookrBall[] {
-        const contacts: SnookrBall[] = [];
+    getContactsOf(ball: B): B[] {
+        const contacts: B[] = [];
         this.events.forEach(event => {
             if (event.type !== 'balls') {
                 return;
@@ -152,14 +150,14 @@ export class SnookrShotLog {
     /**
      * The pocket a ball went into, or null.
      */
-    getPocketOf(ball: SnookrBall): number | null {
+    getPocketOf(ball: B): number | null {
         return this.events.flatMap(event => event.type === 'pot' && event.ball === ball ? [event.pot] : [])[0] ?? null;
     }
 
     /**
      * Balls potted, in order.
      */
-    getPotted(): SnookrBall[] {
+    getPotted(): B[] {
         return this.events.flatMap(event => event.type === 'pot' ? [event.ball] : []);
     }
 }

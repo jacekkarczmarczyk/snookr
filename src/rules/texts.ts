@@ -1,10 +1,10 @@
-import type { SnookrBall } from './SnookrBall';
-import type { SnookrRule } from './SnookrRule';
-import { SnookrRuleExpectingAnyColor } from './SnookrRuleExpectingAnyColor';
-import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
-import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
-import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
-import type { SnookrShotData } from './SnookrShotData';
+import type { Ball } from './ball';
+import type { Shot } from './Shot';
+import type { Rule } from './snooker/Rule';
+import { RuleExpectingAnyColor } from './snooker/RuleExpectingAnyColor';
+import { RuleExpectingColor } from './snooker/RuleExpectingColor';
+import { RuleExpectingRed } from './snooker/RuleExpectingRed';
+import { RuleFreeBall } from './snooker/RuleFreeBall';
 
 const BALL_NAMES: Record<string, string> = {
     white: 'biała',
@@ -20,24 +20,24 @@ const BALL_NAMES: Record<string, string> = {
 /** The foul when the shot clock runs out (WEPF 6j, WPA 3.14, Snooker Shootout R16) */
 export const TIME_FOUL = 'Czas na uderzenie minął';
 
-export function ballName(ball: SnookrBall): string {
+export function ballName(ball: Ball): string {
     return BALL_NAMES[ball.getBallType()] ?? ball.getBallType();
 }
 
 /**
  * The ball on of the rule, e.g. "czerwona", "kolor", "free ball (żółta)".
  */
-export function describeBallOn(rule: SnookrRule): string {
-    if (rule instanceof SnookrRuleExpectingRed) {
+export function describeBallOn(rule: Rule): string {
+    if (rule instanceof RuleExpectingRed) {
         return BALL_NAMES.red;
     }
-    if (rule instanceof SnookrRuleExpectingAnyColor) {
+    if (rule instanceof RuleExpectingAnyColor) {
         return 'kolor';
     }
-    if (rule instanceof SnookrRuleExpectingColor) {
+    if (rule instanceof RuleExpectingColor) {
         return BALL_NAMES[rule.getExpectedColor()];
     }
-    if (rule instanceof SnookrRuleFreeBall) {
+    if (rule instanceof RuleFreeBall) {
         return `free ball (${BALL_NAMES[rule.getExpectedColor()]})`;
     }
     return rule.toString();
@@ -46,7 +46,7 @@ export function describeBallOn(rule: SnookrRule): string {
 /**
  * What the foul was, e.g. "Biała nie trafiła żadnej bili, biała wpadła do łuzy".
  */
-export function describeFoul(rule: SnookrRule, shotData: SnookrShotData): string {
+export function describeFoul(rule: Rule, shotData: Shot): string {
     const parts: string[] = [];
     const firstTouched = shotData.getFirstTouched();
 
@@ -62,7 +62,7 @@ export function describeFoul(rule: SnookrRule, shotData: SnookrShotData): string
     }
 
     if (shotData.isFreeBallSnooker() && firstTouched) {
-        parts.push(rule instanceof SnookrRuleFreeBall
+        parts.push(rule instanceof RuleFreeBall
             ? `free ball (${ballName(firstTouched)}) zasnookerował przeciwnika`
             : `zgłoszona bila (${ballName(firstTouched)}) zasnookerowała przeciwnika`);
     }
