@@ -1,3 +1,4 @@
+import { commentatorStatus, dropWaitingCommentary } from './commentatorVoice';
 import type { SnookrPlayerApi } from './SnookrPlayerApi';
 import type { ApiResult } from './types';
 
@@ -59,8 +60,16 @@ async function run(api: SnookrPlayerApi, { cmd, args, player }: BridgeCommand): 
             return api.extendShotClock(player);
         case 'concede':
             return api.concede(player);
-        case 'say':
-            return api.say(data, player);
+        case 'say': {
+            // what the voice said and kept waiting when these words came (SNKR-84): read before the words are spoken
+            const voice = commentatorStatus();
+            const said = api.say(data, player);
+            return said.ok && said.message.kind === 'commentary' ? { ...said, voice } : said;
+        }
+        case 'voice': {
+            const dropped = (args as { drop?: boolean } | undefined)?.drop ? dropWaitingCommentary() : null;
+            return { ok: true, voice: commentatorStatus(), ...(dropped === null ? {} : { dropped }) };
+        }
         case 'messages':
             return { ok: true, messages: api.getMessages() };
         case 'records':
@@ -74,6 +83,6 @@ async function run(api: SnookrPlayerApi, { cmd, args, player }: BridgeCommand): 
             return api.restoreRecord(String(id ?? ''), Number(n));
         }
         default:
-            return { ok: false, error: `unknown command ${cmd}: getState, placeCueBall, call, callSafety, callPushOut, aim, shoot, simulate, choose, extendShotClock, concede, say, messages, records, record, setUp, restoreRecord` };
+            return { ok: false, error: `unknown command ${cmd}: getState, placeCueBall, call, callSafety, callPushOut, aim, shoot, simulate, choose, extendShotClock, concede, say, voice, messages, records, record, setUp, restoreRecord` };
     }
 }

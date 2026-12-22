@@ -198,3 +198,32 @@ i `say debug` pisz krótko, **dlaczego** wybierasz to uderzenie — to zostaje w
 
 `say comment "…"` — komentarz sportowy na panelu, gdy użytkownik o niego poprosi (krótko, po ważnym uderzeniu).
 `say debug "…"` — liczby i uzasadnienia do logu. Wygląd panelu (bez / gra / TV) wybiera użytkownik w panelu.
+
+### Komentator meczu (`say commentary`)
+
+Komentator nie jest graczem (bez `--player`); jego słowa są na panelu i czytane na głos w języku strony
+(`getState` → język strony; teraz zwykle angielski). Zdarzenia meczu bierz z `watch` przez Monitor.
+
+**Głos nie może zostawać w tyle za grą.** Strona nigdy nie urywa zdania w połowie, a z czekających mówi tylko
+najnowsze — więc opóźnienie robisz ty, gdy mówisz za długo albo za często. Zasady:
+
+- **Krótko:** w trakcie partii jedno zdanie, do ~10 słów (~3–4 s). Dłużej tylko w przerwie: koniec frejma, przed
+  rozbiciem, przy długim namyśle zawodnika.
+- **Odpowiedź `say commentary` ma `voice`** — stan głosu w chwili, gdy przyszły twoje słowa:
+  - `speaking: null` — mówisz od razu;
+  - `speaking.left` — za ile sekund (mniej więcej) skończy się bieżące zdanie; tyle czekają twoje słowa;
+  - `waiting` — słowa, które czekały i **właśnie zastąpiłeś swoimi** (nie zostaną powiedziane).
+- **Zanim powiesz, sprawdź `voice`** (`node scripts/claude.mjs voice`), gdy od ostatnich słów minęło mniej niż kilka
+  sekund:
+  - głos milczy → mów;
+  - głos mówi o poprzedniej bili, a `left` > ~2 s → poczekaj albo powiedz krótko, ale **jednym zdaniem o obu
+    zdarzeniach** („Two and three, both in the corner”), nie dwoma zdaniami po kolei;
+  - coś czeka i jest już nieaktualne (po nim było kolejne uderzenie) → twoje nowe słowa i tak je zastąpią; połącz w
+    nich oba zdarzenia. Gdy nie masz nic nowego, a czekające jest już nieaktualne: `voice --drop 1`.
+- **Nie komentuj każdego uderzenia.** Seria prostych wbić to jedno zdanie co 2–3 bile („He's racing through the
+  stripes”). Mów przy tym, co ważne: faul, pudło, pech (szczęka łuzy), świetne wyjście, odstawna, ostatnia bila, koniec
+  frejma i meczu.
+- **Gdy zawodnik myśli** (zdarzenie `thinking`) mów tylko, gdy głos milczy — o sytuacji na stole, nie o planie
+  zawodnika słowo w słowo.
+- Słowa komentatora odnoszą się do tego, co już się stało albo co widać na stole — nigdy nie zapowiadaj wyniku
+  uderzenia, zanim padnie.

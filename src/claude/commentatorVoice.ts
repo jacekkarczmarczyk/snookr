@@ -50,9 +50,40 @@ interface Words {
     volume: number;
 }
 
-/** Said now, and the words waiting for it (only the newest: the older ones are late already) */
-let speaking = false;
+/** Said now (since when), and the words waiting for it (only the newest: the older ones are late already) */
+let speaking: { words: Words; since: number } | null = null;
 let waiting: Words | null = null;
+
+/** About how many characters the voices say in a second (Chrome, the rate 1), for the time left of the sentence */
+const CHARACTERS_A_SECOND = 14;
+
+export interface CommentatorStatus {
+    /** The sentence said now: how long it is said and about how long it still takes (s) */
+    speaking: { text: string; seconds: number; left: number } | null;
+    /** The words waiting for it: the next words of the commentator take their place */
+    waiting: string | null;
+}
+
+/** What the commentator says now and what waits (SNKR-84): the commentator keeps up with the game by it */
+export function commentatorStatus(now = Date.now()): CommentatorStatus {
+    const round = (seconds: number): number => Math.round(seconds * 10) / 10;
+    const seconds = speaking ? (now - speaking.since) / 1000 : 0;
+    return {
+        speaking: speaking && {
+            text: speaking.words.text,
+            seconds: round(seconds),
+            left: round(Math.max(0, speaking.words.text.length / CHARACTERS_A_SECOND - seconds)),
+        },
+        waiting: waiting?.text ?? null,
+    };
+}
+
+/** Takes away the words waiting (late already), the sentence said now ends; what was taken away */
+export function dropWaitingCommentary(): string | null {
+    const dropped = waiting?.text ?? null;
+    waiting = null;
+    return dropped;
+}
 
 function say(words: Words): void {
     const utterance = new SpeechSynthesisUtterance(words.text);
@@ -60,7 +91,7 @@ function say(words: Words): void {
     utterance.voice = commentatorVoice(speechSynthesis.getVoices(), words.locale, words.chosen);
     utterance.volume = words.volume;
     const next = (): void => {
-        speaking = false;
+        speaking = null;
         const then = waiting;
         waiting = null;
         if (then) {
@@ -69,7 +100,7 @@ function say(words: Words): void {
     };
     utterance.onend = next;
     utterance.onerror = next;
-    speaking = true;
+    speaking = { words, since: Date.now() };
     speechSynthesis.speak(utterance);
 }
 
@@ -95,7 +126,7 @@ export function speakCommentary(text: string, locale: Locale, chosen: string | n
 /** Stops the commentator in the middle of a word (the sound muted) */
 export function silenceCommentary(): void {
     waiting = null;
-    speaking = false;
+    speaking = null;
     if (typeof speechSynthesis !== 'undefined') {
         speechSynthesis.cancel();
     }

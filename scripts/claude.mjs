@@ -12,7 +12,10 @@
 //   node scripts/claude.mjs simulate '[{"aimAt":{"x":50,"y":41},"power":40}, ...]'   what the shots would give
 //   node scripts/claude.mjs say debug|plan|comment|commentary "text"   (commentary: the commentator, read aloud)
 // [--plan '[{"ball":3,"pocket":1,"cueBallAt":{"x":50,"y":60}}]']
-//                           [--path '[{"x":..,"y":..}, ...]'] [--ttl ms]   what Claude says (plain text)
+//                           [--path '[{"x":..,"y":..}, ...]'] [--ttl ms]   what Claude says (plain text);
+//                                  with commentary also "voice": what was said and waiting when the words came
+//   node scripts/claude.mjs voice [--drop 1]                       what the commentator says now (left: s) and what
+//                                                                  waits; --drop 1 takes away the words waiting
 //   node scripts/claude.mjs messages                               the log, the plans and the comments now
 //   node scripts/claude.mjs records                                the recorded games (the last 20, in the browser)
 //   node scripts/claude.mjs record ID [--out file.json]            a game shot by shot: the game before, what was
@@ -207,6 +210,9 @@ switch (command) {
             ...(options.ttl === undefined ? {} : { ttl: Number(options.ttl) }),
         });
         break;
+    case 'voice':
+        await cmd('voice', { drop: options.drop !== undefined && options.drop !== '0' });
+        break;
     case 'messages':
         await cmd('messages');
         break;
@@ -288,5 +294,5 @@ switch (command) {
         await waitTurn();
         break;
     default:
-        fail('commands: state, shoot, aim, simulate, say, messages, place, call, safety, pushout, extend, concede, choose, cmd, events, watch, wait-turn (see the top of scripts/claude.mjs)');
+        fail('commands: state, shoot, aim, simulate, say, voice, messages, place, call, safety, pushout, extend, concede, choose, cmd, events, watch, wait-turn (see the top of scripts/claude.mjs)');
 }
