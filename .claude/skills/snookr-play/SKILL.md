@@ -150,6 +150,7 @@ graj z geometrii (niżej).
   szansa na runout; (2) wbij tak, żeby w następnym ruchu mieć dobrą odstawną (pełny snooker, biała blisko za inną
   bilą); (3) dopiero wtedy odstawna od razu — oddaje stół. Przykład zmierzony w grze: 2 przy lewej dolnej narożnej,
   skupisko 3-4-10 na środku lewej połowy — 14–20 % nie dojeżdża, 30 % z górnym 0,9 rozbija i 3 staje do wbicia.
+  Przy wbij i rozbij dawaj pełny górny (`--spin 1,0`): biała ma po wbiciu jechać dalej, nie hamować.
 - **Rotacja przy słabych uderzeniach prawie nic nie zmienia** (zmierzone w grze: przy 4–15 % biała po pełnym
   trafieniu staje w miejscu z każdą rotacją). Pozycję ustawiaj kątem cięcia i siłą, nie rotacją.
 - **Biała po zderzeniu:** bez spinu przy pełnej bili staje (stop), przy cięciu odchodzi ok. 90° od linii bili
