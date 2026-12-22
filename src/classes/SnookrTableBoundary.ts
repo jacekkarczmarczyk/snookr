@@ -18,6 +18,8 @@ export class SnookrTableBoundary {
     private _boundaryPoints: SnookrTableBoundaryPoint[] = [];
     private _boundaryElements: BoundaryElement[] = [];
     private _boundaryArcBalls: (SnookrBall | null)[] = [];
+    /** The side of every segment the table is on (see SnookrBall.calculateLineSegmentCollision) */
+    private _inside = 1;
 
     constructor(points: SnookrTableBoundaryPoint[] = []) {
         this.setBoundaryPoints(points);
@@ -46,6 +48,14 @@ export class SnookrTableBoundary {
             this._boundaryElements.push(SnookrTableBoundary.createLineSegment(p2, p3, startOffset, endOffset));
         }
 
+        // the segments go round the table in the order of the points: anticlockwise (a positive area) has the table on
+        // the left of every segment
+        const area = points.reduce((sum, point, i) => {
+            const next = points[(i + 1) % points.length];
+            return sum + point.getX() * next.getY() - next.getX() * point.getY();
+        }, 0);
+        this._inside = area < 0 ? -1 : 1;
+
         this._boundaryArcBalls = this._boundaryElements.map(function (arc) {
             if (arc instanceof LineArc) {
                 return new SnookrBall(arc.getRadius(), 'cushion', arc.getCenter());
@@ -65,11 +75,12 @@ export class SnookrTableBoundary {
     calculateBoundaryTouch(ball: SnookrBall, tMax: number): BoundaryTouch | null {
         let firstTouch: BoundaryTouch | null = null;
         const boundaryArcBalls = this._boundaryArcBalls;
+        const inside = this._inside;
 
         this.getBoundaryElements().forEach(function (boundaryElement, index) {
             let collision: Collision | null = null;
             if (boundaryElement instanceof LineSegment) {
-                collision = ball.calculateLineSegmentCollision(boundaryElement, tMax);
+                collision = ball.calculateLineSegmentCollision(boundaryElement, tMax, inside);
             } else if (boundaryElement instanceof LineArc) {
                 collision = ball.calculateLineArcCollision(boundaryArcBalls[index]!, tMax);
             }

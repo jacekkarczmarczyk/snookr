@@ -1,4 +1,4 @@
-import { LineSegment } from './LineSegment';
+import type { LineSegment } from './LineSegment';
 import { Point } from './Point';
 import { Vector } from './Vector';
 
@@ -316,72 +316,12 @@ export class SnookrBall {
         };
     }
 
-    calculateStaticBallCollision(ball2: SnookrBall, tMax: number): Collision | null {
-        const speed1 = this.getSpeed();
-        const position1 = this.getPosition();
-        const position2 = ball2.getPosition();
-
-        const dx = position2.getX() - position1.getX();
-        const dy = position2.getY() - position1.getY();
-        const v1x = speed1.getX();
-        const v1y = speed1.getY();
-
-        // Wersja 1
-        //
-        // ((x1 + vX1 * t) - (x2 + vX2 * t)) ^ 2 + ((y1 + vY1 * t) - (y2 + vY2 * t)) ^ 2 = (r1 + r2) ^ 2
-        // (dX + dvX * t) ^ 2 + (dY + dvY * t) ^ 2 = (r1 + r2) ^ 2;
-        // dX^2 + 2 * dX*dvX * t + dvX^2 * t^2 + dY^2 + 2 * dY*dvY * t + dvY^2 * t^2 = rSumSquared;
-        // dX^2 + 2 * dX*dvX * t + dY^2 + 2 * dY*dvY * t + = rSumSquared;
-        // (dvX^2 + dvY^2) * t^2 + 2*(dX*dvX+dY*dvY) * t + (dX^2+dY^2)-rSumSquared = 0;
-        // a * t^2 + b * t + c  = 0
-        // delta = b^2 - 4*a*c
-        // t1 = (-b - sqrt(delta)) / 2 a
-        // t2 = (-b + sqrt(delta)) / 2 a
-        //
-        const rSum = this.getBallRadius() + ball2.getBallRadius();
-        const aDoubled = 2 * (v1x * v1x + v1y * v1y);
-        const b = 2 * (-dx * v1x - dy * v1y);
-        const c = dx * dx + dy * dy - rSum * rSum;
-        const delta = b * b - 2 * aDoubled * c;
-        const sqrtDelta = delta <= 0 ? -1 : Math.sqrt(delta);
-
-        const tCandidate = aDoubled ? ((-b - sqrtDelta) / aDoubled) : -1;
-        const t = (sqrtDelta > 0 && aDoubled && tCandidate > 0 && tCandidate < tMax) ? tCandidate : null;
-
-        if (!t) {
-            return null;
-        }
-
-        let ballSpeed: Vector | null = null;
-
-        const getCollisionSpeed = function (): Vector {
-            if (ballSpeed === null) {
-                const dtx = dx - t * v1x;
-                const dty = dy - t * v1y;
-                const sin2 = dty ** 2;
-                const cos2 = dtx ** 2;
-                const d2 = sin2 + cos2;
-                const sincos = dtx * dty;
-                const mx = -v1x * sincos;
-                const my = -v1y * sincos;
-                ballSpeed = Vector.create(
-                    (v1x * sin2 + my) / d2,
-                    (v1y * cos2 + mx) / d2
-                );
-            }
-
-            return ballSpeed;
-        };
-
-        const getCollisionTime = () => t;
-
-        return {
-            getCollisionTime,
-            getCollisionSpeed,
-        };
-    }
-
-    calculateLineSegmentCollision(l: LineSegment, tMax: number): Collision | null {
+    /**
+     * @param inside the side of the segment the table is on: 1 on the left of the vector from p1 to p2, -1 on the
+     * right. The cushion stops only a ball moving towards it; a ball already overlapping it (even with its centre past
+     * the line) is stopped at once when moving into it and goes free when moving back onto the table.
+     */
+    calculateLineSegmentCollision(l: LineSegment, tMax: number, inside: number): Collision | null {
         const p1 = l.getP1();
         const p2 = l.getP2();
         const W = l.getVector();
@@ -397,7 +337,11 @@ export class SnookrBall {
         // Predkosc pozioma bili w obroconym ukladzie odniesienia
         //
         const vy = speed.getX() * sin + speed.getY() * cos;
-        if (!vy) {
+
+        // Predkosc w strone bandy (od strony stolu)
+        //
+        const vOut = -inside * vy;
+        if (vOut <= 0) {
             return null;
         }
 
@@ -417,16 +361,22 @@ export class SnookrBall {
         const x0 = x * cos - y * sin;
         const y0 = x * sin + y * cos;
 
-        // Moment styku bili z odcinkiem lub jego przedluzeniem
+        // Moment styku bili z odcinkiem lub jego przedluzeniem (od razu, gdy bila juz na nia nachodzi)
         //
-        const t = (p1y - y0 - Math.sign(p1y - y0) * this.getBallRadius()) / vy;
-        if (t < 0 || t >= tMax) {
+        // a ball whose centre is further than its radius past the line does not touch the cushion: it is on the other
+        // side (the line of a short cushion of a pocket crosses the table)
+        const distance = inside * (y0 - p1y);
+        if (distance <= -this.getBallRadius()) {
+            return null;
+        }
+        const t = Math.max(0, (distance - this.getBallRadius()) / vOut);
+        if (t >= tMax) {
             return null;
         }
 
         // Predkosc pozioma bili w obroconym ukladzie odniesienia
         //
-        let vx = speed.getX() * cos - speed.getY() * sin;
+        const vx = speed.getX() * cos - speed.getY() * sin;
 
         // Pozycja x styku bili z odcinkiem lub jego przeduzeniem
         //
@@ -435,6 +385,52 @@ export class SnookrBall {
             return null;
         }
 
+        return this.createCushionCollision(t, W);
+    }
+
+    /**
+     * A rounded cushion (the jaws of the pockets): the circle of arcBall, hit from outside. Like a straight cushion it
+     * stops only a ball moving towards it, at once when the ball already overlaps it.
+     */
+    calculateLineArcCollision(arcBall: SnookrBall, tMax: number): Collision | null {
+        const speed = this.getSpeed();
+        const toCenter = this.getPosition().createVectorTo(arcBall.getPosition());
+        const approach = speed.getX() * toCenter.getX() + speed.getY() * toCenter.getY();
+        if (approach <= 0) {
+            return null;
+        }
+
+        // |toCenter - speed * t| = rSum: a * t^2 - 2 * approach * t + c = 0
+        //
+        const rSum = this.getBallRadius() + arcBall.getBallRadius();
+        const a = speed.getX() ** 2 + speed.getY() ** 2;
+        const c = toCenter.getX() ** 2 + toCenter.getY() ** 2 - rSum ** 2;
+        let t = 0;
+        if (c > 0) {
+            const delta = approach ** 2 - a * c;
+            if (delta <= 0) {
+                return null;
+            }
+            t = (approach - Math.sqrt(delta)) / a;
+        }
+        if (t >= tMax) {
+            return null;
+        }
+
+        // Styczna w punkcie styku, skierowana tak jak dawniej (wektor do srodka obrocony o -90 stopni), od niej
+        // zalezy kierunek dzialania podkretki
+        //
+        const centerVector = this.getPosition().translate(speed, t).createVectorTo(arcBall.getPosition());
+        return this.createCushionCollision(t, centerVector.rotate(-Math.PI / 2));
+    }
+
+    /**
+     * The bounce off a cushion along W: the speed across W is reversed, the side spin changes the speed along W.
+     */
+    private createCushionCollision(t: number, W: Vector): Collision {
+        const speed = this.getSpeed();
+        const sin = -W.getSin();
+        const cos = W.getCos();
         const sideSpin = this.getSideSpin();
         let collisionSpeed: Vector | null = null;
 
@@ -442,11 +438,9 @@ export class SnookrBall {
 
         const getCollisionSpeed = function (): Vector {
             if (collisionSpeed === null) {
-                vx -= sideSpin * speed.getLength();
+                const vy = speed.getX() * sin + speed.getY() * cos;
+                const vx = speed.getX() * cos - speed.getY() * sin - sideSpin * speed.getLength();
                 collisionSpeed = Vector.create(vx * cos - vy * sin, -vy * cos - vx * sin);
-                // [vx, vy] = [vx - sideSpin * speed.getLength(), -vy];
-                // [vx, vy] = [vx * cos + vy * sin, vy * cos - vx * sin];
-                // collisionSpeed = Vector.create(vx, vy);
             }
 
             return collisionSpeed;
@@ -456,21 +450,5 @@ export class SnookrBall {
             getCollisionTime,
             getCollisionSpeed
         };
-    }
-
-    calculateLineArcCollision(arcBall: SnookrBall, tMax: number): Collision | null {
-        const ballCollision = this.calculateStaticBallCollision(arcBall, tMax);
-
-        if (!ballCollision) {
-            return null;
-        }
-
-        const ballPositionOnCollision = this.getPosition().translate(this.getSpeed().clone().scale(0.999 * ballCollision.getCollisionTime()));
-        const centerVector = ballPositionOnCollision.createVectorTo(arcBall.getPosition());
-        const centerVectorScaled = centerVector.clone().normalize(1.001 * this.getBallRadius());
-        const touchPoint = ballPositionOnCollision.translate(centerVectorScaled);
-        const p1 = touchPoint.translate(centerVector.clone().rotate(Math.PI / 2));
-        const p2 = touchPoint.translate(centerVector.clone().rotate(-Math.PI / 2));
-        return this.calculateLineSegmentCollision(new LineSegment(p1, p2), tMax);
     }
 }
