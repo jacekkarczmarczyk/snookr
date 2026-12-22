@@ -42,15 +42,16 @@ export interface ClaudeLevel {
  * amateur one shot in 10, the club player in 25, the pro in 100 (asked by the user: "maybe even 100").
  *
  * The amateur pots fairly well but controls the cue ball badly (SNKR-81): the power and the spin are off much more
- * than the aim. Measured on 300 pots with position spin, with the clear misses: amateur potted 37 %, the cue ball
- * over 4 diameters off its place 80 % (median 11.8); club 49 %, 66 % (7.6). The old amateur (0.4°, 12 %, 0.25) potted
- * 31 % without the clear misses.
+ * than the aim. Measured on 600 pots through the mouth of the pocket with position spin, with the clear misses
+ * (headless, 23.12): potted easy / all, the cue ball over 4 diameters off its place (median): amateur 78 / 50 %,
+ * 91 % (13.6); club 87 / 57 %, 81 % (10.7); pro 89 / 78 %, 69 % (7.8); master 92 / 82 %, 58 % (5.9); the aim alone
+ * (efren) 93 / 85 %. The amateur before (0.18°, 25 %, 0.45) potted 77 / 42 %.
  *
  * The simulations a shot (SNKR-65): amateur 1, club 10, pro 100, Efren 1000 — the user's example. The master (SNKR-80)
  * simulates nothing: he knows from experience how the balls run, with the hand surer than the pro's.
  */
 export const CLAUDE_LEVELS: Record<ClaudeLevelId, ClaudeLevel> = {
-    amateur: { id: 'amateur', aimSigma: 0.18, powerSigma: 0.25, spinSigma: 0.45, blunderRate: 1 / 10, rehearse: 3.5, simulations: 1, planDepth: 1 },
+    amateur: { id: 'amateur', aimSigma: 0.12, powerSigma: 0.35, spinSigma: 0.6, blunderRate: 1 / 10, rehearse: 3.5, simulations: 1, planDepth: 1 },
     club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, rehearse: 2, simulations: 10, planDepth: 2 },
     pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, rehearse: 1.2, simulations: 100, planDepth: 3 },
     master: { id: 'master', aimSigma: 0.015, powerSigma: 0.02, spinSigma: 0.03, blunderRate: 1 / 200, rehearse: 0.9, simulations: 0, planDepth: 4 },

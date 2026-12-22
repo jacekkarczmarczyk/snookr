@@ -129,14 +129,15 @@ prosty plan. `extend` (przedłużenie) tylko w trudnej pozycji, raz na frejm. Po
 
 | poziom | błąd kierunku | symulacje na uderzenie | `planDepth` |
 |---|---|---|---|
-| amateur | 0,18° | 1 | 1 |
+| amateur | 0,12° | 1 | 1 |
 | club | 0,1° | 10 | 2 |
 | pro | 0,03° | 100 | 3 |
 | master (mistrz) | 0,015° | 0 | 4 |
 | efren | 0 | 1000 | 5 |
 
-Błąd kierunku rośnie z siłą i z bocznym spinem. Gra psuje też siłę (amator ok. ±25 %, klub ±6 %, pro ±3 %, mistrz
-±2 %) i spin (o ok. 0,45 / 0,12 / 0,05 / 0,03), co ma znaczenie dla pozycji białej. Raz na jakiś czas uderzenie
+Błąd kierunku rośnie z siłą i z bocznym spinem. Gra psuje też siłę (amator ok. ±35 %, klub ±6 %, pro ±3 %, mistrz
+±2 %) i spin (o ok. 0,6 / 0,12 / 0,05 / 0,03), co ma znaczenie dla pozycji białej: amator wbija łatwe bile prawie
+jak klub, ale biała ląduje u niego daleko od planu wyraźnie częściej (SNKR-81). Raz na jakiś czas uderzenie
 wyraźnie nie wychodzi (amator co 10., klub co 25., pro co 100., mistrz co 200.).
 
 **Grając jako mistrz** (SNKR-80) nie symulujesz nic: grasz z doświadczenia, z geometrii (rozdział 7) — bila-duch,

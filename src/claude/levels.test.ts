@@ -60,7 +60,10 @@ describe('the levels of Claude: the error of the shot', () => {
         // a soft shot without side spin: aimSigma × (1 + 0.1)
         expect(deviation(executed.map(each => angleOff(asked, each)))).toBeCloseTo(level.aimSigma * 1.1, 1);
         expect(deviation(executed.map(each => each.power / 10 - 1))).toBeCloseTo(level.powerSigma, 2);
-        expect(deviation(executed.map(each => each.spin.forward))).toBeCloseTo(level.spinSigma, 1);
+        // the spin stays on the cue ball (|spin| ≤ 1): a wide spread (the amateur) is cut at the edge
+        const spin = deviation(executed.map(each => each.spin.forward));
+        expect(spin).toBeLessThanOrEqual(level.spinSigma + 0.02);
+        expect(spin).toBeGreaterThan(level.spinSigma * 0.8);
         // the distance to the aimed point stays the same: only the direction turns
         expect(Math.hypot(executed[0].aimAt.x - CUE.x, executed[0].aimAt.y - CUE.y)).toBeCloseTo(100, 9);
     });
