@@ -41,7 +41,17 @@ describe('the levels of Claude: the error of the shot', () => {
         expect(sample(CLAUDE_LEVELS.efren, asked, 10).every(each => JSON.stringify(each) === JSON.stringify(asked))).toBe(true);
     });
 
-    it.each(['amateur', 'club', 'pro'] as const)('%s: the spread of the direction, the power and the spin as the level says', id => {
+    it('goes up in the hand and in the simulations, the master without any (SNKR-65, SNKR-80)', () => {
+        const order = ['amateur', 'club', 'pro', 'master', 'efren'] as const;
+        expect(Object.keys(CLAUDE_LEVELS)).toEqual(order);
+        for (let i = 1; i < order.length; i++) {
+            expect(CLAUDE_LEVELS[order[i]].aimSigma).toBeLessThan(CLAUDE_LEVELS[order[i - 1]].aimSigma);
+            expect(CLAUDE_LEVELS[order[i]].blunderRate).toBeLessThan(CLAUDE_LEVELS[order[i - 1]].blunderRate);
+        }
+        expect(order.map(id => CLAUDE_LEVELS[id].simulations)).toEqual([1, 10, 100, 0, 1000]);
+    });
+
+    it.each(['amateur', 'club', 'pro', 'master'] as const)('%s: the spread of the direction, the power and the spin as the level says', id => {
         // the everyday error, without the rare clear misses
         const level = { ...CLAUDE_LEVELS[id], blunderRate: 0 };
         const asked = shot(10);

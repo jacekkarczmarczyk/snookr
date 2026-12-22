@@ -2,10 +2,10 @@ import type { ApiExecutedShot, XY } from './types';
 
 /**
  * The levels of Claude as a player. The thinking of Claude happens outside of the game, so the level is kept by the
- * game: it spoils the execution of every shot of the player (the cue does not go exactly where it was aimed), and
- * only the top level may simulate shots.
+ * game: it spoils the execution of every shot of the player (the cue does not go exactly where it was aimed), and it
+ * gives how many shots the player may simulate before a shot (SNKR-65: the level is the budget and the hand together).
  */
-export type ClaudeLevelId = 'amateur' | 'club' | 'pro' | 'efren';
+export type ClaudeLevelId = 'amateur' | 'club' | 'pro' | 'master' | 'efren';
 
 export interface ClaudeLevel {
     id: ClaudeLevelId;
@@ -25,8 +25,11 @@ export interface ClaudeLevel {
      * chance of one more), so the amateur tries more and often, the pro only before a hard shot
      */
     rehearse: number;
-    /** The player may simulate shots (decided by the user: only the top level, SNKR-48) */
-    simulate: boolean;
+    /**
+     * How many shots the player may simulate before one shot (SNKR-65, decided by the user: the budget and the error
+     * of the hand together); 0: the player plays from experience only (the master, SNKR-80)
+     */
+    simulations: number;
     /** How many balls ahead the player should plan (a hint for Claude) */
     planDepth: number;
 }
@@ -42,13 +45,17 @@ export interface ClaudeLevel {
  * than the aim. Measured on 300 pots with position spin, with the clear misses: amateur potted 37 %, the cue ball
  * over 4 diameters off its place 80 % (median 11.8); club 49 %, 66 % (7.6). The old amateur (0.4°, 12 %, 0.25) potted
  * 31 % without the clear misses.
+ *
+ * The simulations a shot (SNKR-65): amateur 1, club 10, pro 100, Efren 1000 — the user's example. The master (SNKR-80)
+ * simulates nothing: he knows from experience how the balls run, with the hand surer than the pro's.
  */
 export const CLAUDE_LEVELS: Record<ClaudeLevelId, ClaudeLevel> = {
-    amateur: { id: 'amateur', aimSigma: 0.18, powerSigma: 0.25, spinSigma: 0.45, blunderRate: 1 / 10, rehearse: 3.5, simulate: false, planDepth: 1 },
-    club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, rehearse: 2, simulate: false, planDepth: 2 },
-    pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, rehearse: 1.2, simulate: false, planDepth: 3 },
+    amateur: { id: 'amateur', aimSigma: 0.18, powerSigma: 0.25, spinSigma: 0.45, blunderRate: 1 / 10, rehearse: 3.5, simulations: 1, planDepth: 1 },
+    club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, rehearse: 2, simulations: 10, planDepth: 2 },
+    pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, rehearse: 1.2, simulations: 100, planDepth: 3 },
+    master: { id: 'master', aimSigma: 0.015, powerSigma: 0.02, spinSigma: 0.03, blunderRate: 1 / 200, rehearse: 0.9, simulations: 0, planDepth: 4 },
     // "Efren Reyes?? c'mon he's just a kid lol!"
-    efren: { id: 'efren', aimSigma: 0, powerSigma: 0, spinSigma: 0, blunderRate: 0, rehearse: 0.6, simulate: true, planDepth: 5 },
+    efren: { id: 'efren', aimSigma: 0, powerSigma: 0, spinSigma: 0, blunderRate: 0, rehearse: 0.6, simulations: 1000, planDepth: 5 },
 };
 
 export const CLAUDE_LEVEL_IDS = Object.keys(CLAUDE_LEVELS) as ClaudeLevelId[];

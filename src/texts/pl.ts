@@ -75,14 +75,15 @@ export const pl: Texts = {
         waitingFor: player => `Czeka na decyzję: ${player}`,
 
         claude: {
-            levels: { amateur: 'amator', club: 'klub', pro: 'zawodowiec', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },
+            levels: { amateur: 'amator', club: 'klub', pro: 'zawodowiec', master: 'mistrz', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },
             levelHints: {
-                amateur: 'wbija nieźle, słabo prowadzi białą, gra jedną bilę naprzód',
-                club: 'pewna ręka, plan na dwie bile',
-                pro: 'rzadko pudłuje, plan na trzy bile',
-                efren: 'bez błędów, symuluje uderzenia przed grą',
+                amateur: 'wbija nieźle, słabo prowadzi białą, jedna bila naprzód, sprawdza 1 uderzenie',
+                club: 'pewna ręka, plan na dwie bile, sprawdza do 10 uderzeń',
+                pro: 'rzadko pudłuje, plan na trzy bile, sprawdza do 100 uderzeń',
+                master: 'gra z doświadczenia, niczego nie sprawdza, ręka pewniejsza niż u zawodowca',
+                efren: 'bez błędów, sprawdza do 1000 uderzeń',
             },
-            levelShort: { amateur: 'amator', club: 'klub', pro: 'pro', efren: 'Efren' },
+            levelShort: { amateur: 'amator', club: 'klub', pro: 'pro', master: 'mistrz', efren: 'Efren' },
             humanPlays: 'Gra człowiek (kliknij: Claude)',
             claudePlays: 'Gra Claude (kliknij: człowiek)',
             name: number => number === null ? 'Claude' : `Claude ${number}`,

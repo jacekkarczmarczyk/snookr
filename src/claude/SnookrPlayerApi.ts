@@ -107,6 +107,8 @@ export class SnookrPlayerApi {
     private lastQuestion: unknown = null;
     /** The levels of Claude playing for the players (null: no level, the shots exactly as given) */
     private readonly levels: [ClaudeLevelId | null, ClaudeLevelId | null] = reactive([null, null]);
+    /** The shots each player has simulated before the shot to come (the budget of the level, SNKR-65) */
+    private simulated: [number, number] = [0, 0];
     private random: () => number = seededRandom(Date.now());
     /** The last shot of the API as played, for its shotCompleted (null: the shot of the mouse) */
     private executed: ApiExecutedShot | null = null;
@@ -226,6 +228,7 @@ export class SnookrPlayerApi {
         }
         this.levels[0] = levels[0];
         this.levels[1] = levels[1];
+        this.simulated = [0, 0];
         this.random = seededRandom(seed);
         return { ok: true };
     }
@@ -371,6 +374,8 @@ export class SnookrPlayerApi {
         executed.spin = this.setSpin(executed.spin);
         const speed = cueBall.createVectorTo(Point.create(executed.aimAt.x, executed.aimAt.y)).normalize(executed.power / 100 * game.getPhysics().getSetting('maxShotPower'));
         this.emit({ type: 'shotStarted', player: shooter });
+        // the next shot has its own simulations
+        this.simulated[shooter] = 0;
         this.host.showAim(null);
         this.executed = executed;
         this.recorder?.apiShotFired({ asked, executed });
@@ -493,20 +498,27 @@ export class SnookrPlayerApi {
     /**
      * Plays the shots on copies of the balls (nothing changes on the table): what each of them would give without
      * the error of the player. At most MAX_SIMULATIONS shots, and as many as fit in SIMULATION_TIME. With the
-     * levels set only a player of a level with simulate may (the player must be given).
+     * levels set the player must be given, and the level gives how many shots it may simulate before one shot
+     * (SNKR-65): the shots over that are left out (truncated), simulationsLeft says how many are left.
      */
-    simulate(shots: SimulatedShot[], player?: number): ApiResult<{ results: SimulationResult[]; truncated: boolean }> {
+    simulate(shots: SimulatedShot[], player?: number): ApiResult<{ results: SimulationResult[]; truncated: boolean; simulationsLeft?: number }> {
         const game = this.host.findGame();
         const frameState = this.host.getFrameState();
         if (!game || !frameState) {
             return fail('no match is played');
         }
+        let budget = Infinity;
         if (this.levels.some(level => level !== null)) {
             if (player !== 0 && player !== 1) {
                 return fail('say which player simulates (player 0 or 1)');
             }
-            if (!this.levelOf(player)?.simulate) {
+            const simulations = this.levelOf(player)?.simulations ?? 0;
+            if (!simulations) {
                 return fail('the level of the player does not let simulate shots');
+            }
+            budget = simulations - this.simulated[player];
+            if (budget <= 0) {
+                return fail(`no simulations left before this shot: the level gives ${simulations} a shot`);
             }
         }
         if (!Array.isArray(shots) || !shots.length || shots.length > MAX_SIMULATIONS) {
@@ -521,12 +533,16 @@ export class SnookrPlayerApi {
         const start = performance.now();
         const results: SimulationResult[] = [];
         for (const shot of shots) {
-            if (results.length && performance.now() - start > SIMULATION_TIME) {
+            if (results.length >= budget || results.length && performance.now() - start > SIMULATION_TIME) {
                 break;
             }
             results.push(simulateShot(game, frameState, scores, shot));
         }
-        return { ok: true, results, truncated: results.length < shots.length };
+        if (budget === Infinity) {
+            return { ok: true, results, truncated: results.length < shots.length };
+        }
+        this.simulated[player!] += results.length;
+        return { ok: true, results, truncated: results.length < shots.length, simulationsLeft: budget - results.length };
     }
 
     // ---- what Claude says ----
@@ -753,7 +769,7 @@ export class SnookrPlayerApi {
             if (key !== this.lastTurnKey) {
                 this.lastTurnKey = key;
                 const level = this.levelOf(gameState.currentPlayer);
-                this.emit({ type: 'turn', player: gameState.currentPlayer, phase, level: level?.id ?? null, planDepth: level?.planDepth ?? null });
+                this.emit({ type: 'turn', player: gameState.currentPlayer, phase, level: level?.id ?? null, planDepth: level?.planDepth ?? null, simulations: level?.simulations ?? null });
             }
         } else {
             this.lastTurnKey = '';

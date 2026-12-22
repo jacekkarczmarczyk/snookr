@@ -75,14 +75,15 @@ export const en: Texts = {
         waitingFor: player => `Waiting for ${player} to decide`,
 
         claude: {
-            levels: { amateur: 'amateur', club: 'club', pro: 'professional', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },
+            levels: { amateur: 'amateur', club: 'club', pro: 'professional', master: 'master', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },
             levelHints: {
-                amateur: 'pots fairly well, little control of the cue ball, plays one ball ahead',
-                club: 'a steady hand, plans two balls ahead',
-                pro: 'rarely misses, plans three balls ahead',
-                efren: 'no errors, simulates the shots before playing',
+                amateur: 'pots fairly well, little control of the cue ball, one ball ahead, tries 1 shot first',
+                club: 'a steady hand, two balls ahead, tries up to 10 shots first',
+                pro: 'rarely misses, three balls ahead, tries up to 100 shots first',
+                master: 'plays from experience, tries nothing first, a surer hand than the pro',
+                efren: 'no errors, tries up to 1000 shots first',
             },
-            levelShort: { amateur: 'amateur', club: 'club', pro: 'pro', efren: 'Efren' },
+            levelShort: { amateur: 'amateur', club: 'club', pro: 'pro', master: 'master', efren: 'Efren' },
             humanPlays: 'A human plays (click: Claude)',
             claudePlays: 'Claude plays (click: a human)',
             name: number => number === null ? 'Claude' : `Claude ${number}`,

@@ -196,8 +196,11 @@ export type ApiResult<T extends object = {}> = ({ ok: true } & T) | { ok: false;
 export type ApiRulesMessage = Record<string, unknown> & { kind: RulesMessage['kind'] };
 
 export type ApiEvent =
-    /** level and planDepth: of the player at the table (null: no level), how many balls ahead to plan */
-    | { type: 'turn'; player: number; phase: 'aiming' | 'inHand'; level: ClaudeLevelId | null; planDepth: number | null }
+    /**
+     * level, planDepth and simulations: of the player at the table (null: no level), how many balls ahead to plan and
+     * how many shots may be simulated before this shot (SNKR-65)
+     */
+    | { type: 'turn'; player: number; phase: 'aiming' | 'inHand'; level: ClaudeLevelId | null; planDepth: number | null; simulations: number | null }
     | { type: 'question'; question: ApiQuestion }
     | { type: 'shotStarted'; player: number }
     | {

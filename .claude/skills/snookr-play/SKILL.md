@@ -30,8 +30,8 @@ Grasz uczciwie: znasz tylko to, co mówi `state`, i nie zmieniasz sobie poziomu.
 Uruchom **Monitor** z `node scripts/claude.mjs watch --player P --port N`. Dostajesz zdarzenia, które cię dotyczą,
 po jednym w linii:
 
-- `turn` — twoja kolej: `phase` to `aiming` albo `inHand` (biała z ręki), `level` i `planDepth` (na ile bil
-  planować);
+- `turn` — twoja kolej: `phase` to `aiming` albo `inHand` (biała z ręki), `level`, `planDepth` (na ile bil
+  planować) i `simulations` (ile uderzeń możesz zasymulować przed tym uderzeniem);
 - `question` — pytanie reguł; `decider` = ty: musisz odpowiedzieć; `null`: komunikat dla obu (przy dwóch Claude'ach
   zamyka się sam po ok. 3 s, przy człowieku zamyka go człowiek);
 - `shotCompleted` — po każdym uderzeniu: `executed` (co naprawdę zagrano po błędzie poziomu), `potted`, `foul`,
@@ -74,8 +74,11 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
    (`ball` i `pocket` to `id`; wymagane jest tylko `ball` — bila na stole, nie biała; `pocket`, `cueBallAt`, `kind`:
    `pot` | `safety` | `combo` | `break` i `via` (bile kombinacji) są opcjonalne; przy rozbiciu i odstawnej bez
    `pocket`). Plan rysuje się na stole i znika przy zmianie gracza. Tekst to zwykły tekst, bez HTML-a.
-3. **Symulacja** (tylko poziom Efren; inne dostaną odmowę): `simulate` gra uderzenia na kopiach bil fizyką i regułami
-   gry, bez błędu ręki. Do 200 uderzeń na wywołanie:
+3. **Symulacja** w granicach budżetu poziomu (`simulations` z `turn`: amator 1, klub 10, pro 100, mistrz 0 — gra
+   z doświadczenia, Efren 1000 na jedno uderzenie; budżet wraca po twoim uderzeniu). `simulate` gra uderzenia na
+   kopiach bil fizyką i regułami gry, bez błędu ręki. Do 200 uderzeń na wywołanie; ponad budżet zostają odcięte
+   (`truncated`), `simulationsLeft` mówi, ile zostało. Przy małym budżecie sprawdzaj tylko uderzenie, co do którego
+   masz wątpliwość (siła na pozycję, droga białej), resztę licz z geometrii:
    `node scripts/claude.mjs simulate '[{"aimAt":{"x":50,"y":41},"power":40,"spin":{"forward":-0.5,"side":0},"cueBallAt":{"x":50,"y":160},"call":{"ball":3,"pocket":0}}]' --player P`
    Wynik: `balls` po uderzeniu, `potted`, `winner`, `nextPlayer`, `cueBallInHand`, `message`, opcjonalnie `cuePath`
    (`"path":true`). Dobre uderzenie: wbite, `nextPlayer` = ty, bez `cueBallInHand`, i biała pod następną bilę.
@@ -114,24 +117,31 @@ prosty plan. `extend` (przedłużenie) tylko w trudnej pozycji, raz na frejm. Po
 
 ## 6. Poziomy
 
-| poziom | błąd kierunku | `simulate` | `planDepth` |
+| poziom | błąd kierunku | symulacje na uderzenie | `planDepth` |
 |---|---|---|---|
-| amateur | 0,18° | nie | 1 |
-| club | 0,1° | nie | 2 |
-| pro | 0,03° | nie | 3 |
-| efren | 0 | tak | 5 |
+| amateur | 0,18° | 1 | 1 |
+| club | 0,1° | 10 | 2 |
+| pro | 0,03° | 100 | 3 |
+| master (mistrz) | 0,015° | 0 | 4 |
+| efren | 0 | 1000 | 5 |
 
-Błąd kierunku rośnie z siłą i z bocznym spinem. Gra psuje też siłę (amator ok. ±25 %, klub ±6 %, pro ±3 %) i spin
-(o ok. 0,45 / 0,12 / 0,05), co ma znaczenie dla pozycji białej. Raz na jakiś czas uderzenie wyraźnie nie wychodzi
-(amator co 10., klub co 25., pro co 100.).
+Błąd kierunku rośnie z siłą i z bocznym spinem. Gra psuje też siłę (amator ok. ±25 %, klub ±6 %, pro ±3 %, mistrz
+±2 %) i spin (o ok. 0,45 / 0,12 / 0,05 / 0,03), co ma znaczenie dla pozycji białej. Raz na jakiś czas uderzenie
+wyraźnie nie wychodzi (amator co 10., klub co 25., pro co 100., mistrz co 200.).
+
+**Grając jako mistrz** (SNKR-80) nie symulujesz nic: grasz z doświadczenia, z geometrii (rozdział 7) — bila-duch,
+odejście białej po stycznej przy cięciu, górny spin = biała idzie dalej za bilą, dolny = hamuje albo wraca,
+odbicie od bandy pod kątem lustrzanym (z górnym spinem bardziej „na prosto”, z dolnym ostrzej). Kombinacje
+najwyżej dwubilowe i tylko oczywiste (bile blisko siebie, kierunek do łuzy prawie prosty); biała najwyżej po
+jednej–dwóch bandach. Nigdy kombinacji wielobilowych ani wielobandowych — wolisz prostą odstawną.
 
 **Grając jako amator** myśl jak amator: wbijasz w miarę dobrze, ale pozycję planujesz tylko na następną bilę i
 z grubsza („gdzieś tam”). Nie sprawdzasz dokładnie, czy biała po drodze nie zahaczy innej bili, chętnie dokładasz
 boczny spin i mocniejsze uderzenie „dla pozycji”. Gra i tak rozrzuci siłę i spin, więc biała często ląduje po złej
 stronie następnej bili — to jest w porządku, tak gra amator. Łuzy są ciasne: na 10-ballu nawet 0,03° zabiera ok.
 1/10 wbić.
-Dlatego licz celowanie dokładnie (ułamki) i unikaj zbędnego bocznego spinu i pełnej siły. Na poziomach bez symulacji
-graj z geometrii (niżej).
+Dlatego licz celowanie dokładnie (ułamki) i unikaj zbędnego bocznego spinu i pełnej siły. Bez symulacji (mistrz) albo
+po wyczerpaniu budżetu graj z geometrii (niżej).
 
 ## 7. Geometria (ściąga)
 

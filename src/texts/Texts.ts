@@ -72,11 +72,11 @@ export interface UiTexts {
 
     /** The panel of Claude playing (src/claude) */
     claude: {
-        levels: Record<'amateur' | 'club' | 'pro' | 'efren', string>;
+        levels: Record<'amateur' | 'club' | 'pro' | 'master' | 'efren', string>;
         /** What the level means, under its name in the list of the welcome screen */
-        levelHints: Record<'amateur' | 'club' | 'pro' | 'efren', string>;
+        levelHints: Record<'amateur' | 'club' | 'pro' | 'master' | 'efren', string>;
         /** The short name of the level, in the chip under the name of the player */
-        levelShort: Record<'amateur' | 'club' | 'pro' | 'efren', string>;
+        levelShort: Record<'amateur' | 'club' | 'pro' | 'master' | 'efren', string>;
         /** The switch of the welcome screen: who plays now, and what a click makes of it */
         humanPlays: string;
         claudePlays: string;

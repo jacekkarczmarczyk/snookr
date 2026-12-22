@@ -274,7 +274,7 @@ describe('the API of the player: the commands', () => {
         const result = await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, spin: { forward: 0.2, side: 0 }, showFor: 0 });
         shotListeners.forEach(listener => listener(new ShotRecorder([], null), { points: [0, 0], winner: null, message: null, choices: [] } as unknown as ShotOutcome<FrameState>, 1));
 
-        expect(events.find(event => event.type === 'turn')).toMatchObject({ player: 1, level: 'efren', planDepth: 5 });
+        expect(events.find(event => event.type === 'turn')).toMatchObject({ player: 1, level: 'efren', planDepth: 5, simulations: 1000 });
         // Efren: exactly the shot asked
         expect(result).toEqual({ ok: true, executed: { aimAt: { x: 50, y: 41 }, power: 50, spin: { forward: 0.2, side: 0 } } });
         expect(events.find(event => event.type === 'shotCompleted')).toMatchObject({ executed: { aimAt: { x: 50, y: 41 }, power: 50 } });
@@ -344,9 +344,27 @@ describe('the API of the player: the simulation', () => {
         expect(game.getBallSet().map(ball => [ball.getPosition().getX(), ball.getPosition().getY(), ball.isPotted()])).toEqual(before);
     });
 
+    it('gives each level its simulations a shot, again after the shot of the player (SNKR-65)', async () => {
+        const { api } = setup();
+        const shot = { aimAt: { x: 50, y: 41 }, power: 40 };
+        api.setLevels(['club', 'amateur'], 1);
+        // the club player: 10 a shot, in as many calls as he likes
+        expect(api.simulate(Array.from({ length: 6 }, () => shot), 0)).toMatchObject({ ok: true, truncated: false, simulationsLeft: 4 });
+        const over = api.simulate(Array.from({ length: 6 }, () => shot), 0);
+        expect(over).toMatchObject({ ok: true, truncated: true, simulationsLeft: 0 });
+        expect(over.ok && over.results).toHaveLength(4);
+        expect(api.simulate([shot], 0)).toEqual({ ok: false, error: 'no simulations left before this shot: the level gives 10 a shot' });
+        // the amateur has his own one
+        expect(api.simulate([shot, shot], 1)).toMatchObject({ ok: true, truncated: true, simulationsLeft: 0 });
+        // after his shot the club player has 10 again
+        expect(await api.shoot({ ...shot, showFor: 0 }, 0)).toMatchObject({ ok: true });
+        expect(api.simulate([shot], 0)).toMatchObject({ ok: true, simulationsLeft: 9 });
+    });
+
     it('refuses the simulation when the level does not allow it, and wrong shots', () => {
         const levels = setup().api;
-        levels.setLevels(['pro', 'efren'], 1);
+        // the master plays from experience only (SNKR-80)
+        levels.setLevels(['master', 'efren'], 1);
         expect(levels.simulate([{ aimAt: { x: 50, y: 41 }, power: 40 }], 0)).toEqual({ ok: false, error: 'the level of the player does not let simulate shots' });
         expect(levels.simulate([{ aimAt: { x: 50, y: 41 }, power: 40 }])).toMatchObject({ ok: false, error: 'say which player simulates (player 0 or 1)' });
         expect(levels.simulate([{ aimAt: { x: 50, y: 41 }, power: 40 }], 1)).toMatchObject({ ok: true });
