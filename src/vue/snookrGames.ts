@@ -18,7 +18,7 @@ export const GAMES: Record<Discipline, SnookrUiGame[]> = {
     // soon: not implemented yet, shown as "coming soon"
     pool: [
         { id: '8ball', name: '8-ball', description: 'Pełne kontra połówki, na koniec ósemka' },
-        { id: '9ball', name: '9-ball', description: 'Najpierw zawsze najniższa, wygrywa dziewiątka', soon: true },
+        { id: '9ball', name: '9-ball', description: 'Najpierw zawsze najniższa, wygrywa dziewiątka' },
         { id: '10ball', name: '10-ball', description: 'Jak 9-ball, ale z zapowiadaniem uderzeń', soon: true },
         { id: '10ball-ne', name: 'No early ten', description: '10-ball: wcześnie wbita dziesiątka wraca na stół', soon: true },
         { id: 'onepocket', name: 'One pocket', description: 'Każdy gracz wbija tylko do swojej łuzy', soon: true },

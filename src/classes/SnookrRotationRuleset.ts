@@ -151,6 +151,10 @@ export class SnookrRotationRuleset implements SnookrRuleset<RotationState> {
         return state.inHand ?? 'anywhere';
     }
 
+    canPushOut(state: RotationState): boolean {
+        return state.pushOutAllowed;
+    }
+
     getNotes(state: RotationState, _context: RulesContext, phase: NotesPhase): [BoardNote[], BoardNote[]] {
         const notes: [BoardNote[], BoardNote[]] = [[], []];
         const current = notes[state.player];

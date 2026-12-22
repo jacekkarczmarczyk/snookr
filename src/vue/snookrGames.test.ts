@@ -3,9 +3,10 @@ import { getPoolVariant } from '../classes/snookrPoolGames';
 import { gameLocation, isPlayable, normalizeRules, normalizeTable, rulesOptions, tableOptions } from './snookrGames';
 
 describe('games and their addresses', () => {
-    it('8-ball is playable, the other pool games are coming soon', () => {
+    it('8-ball and 9-ball are playable, the other pool games are coming soon', () => {
         expect(isPlayable('pool', '8ball')).toBe(true);
-        expect(isPlayable('pool', '9ball')).toBe(false);
+        expect(isPlayable('pool', '9ball')).toBe(true);
+        expect(isPlayable('pool', '10ball')).toBe(false);
         expect(isPlayable('snooker', 'regular')).toBe(true);
     });
 
@@ -23,6 +24,9 @@ describe('games and their addresses', () => {
         expect(getPoolVariant('8ball', 'wepf')).toMatchObject({ defaultTable: '7e', skin: 'numbered' });
         expect(getPoolVariant('8ball', 'english')).toMatchObject({ defaultTable: '7e', skin: 'redYellow' });
         expect(getPoolVariant('regular', '')).toBeNull();
+        // one set of rules: no choice
+        expect(getPoolVariant('9ball', '')).toMatchObject({ id: 'wpa', defaultTable: '9', skin: 'numbered' });
+        expect(rulesOptions('9ball')).toEqual([]);
     });
 
     it('pool games are played on pool tables', () => {

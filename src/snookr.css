@@ -472,6 +472,28 @@ html, body {
     color: #7cf29a;
 }
 
+/* A declaration before the shot (push out): pressed while declared */
+.snookr-ui-board__declare {
+    margin: -3px 0 -2px;
+    padding: 2px 8px;
+    border: 1px solid var(--snookr-frame);
+    border-radius: 4px;
+    background: transparent;
+    color: #eee;
+    font: inherit;
+    cursor: pointer;
+}
+
+.snookr-ui-board__declare:hover {
+    border-color: var(--snookr-gold-text);
+}
+
+.snookr-ui-board__declare.is-active {
+    background: var(--snookr-gold-text);
+    border-color: var(--snookr-gold-text);
+    color: #111;
+}
+
 .snookr-ui-board__warning {
     color: #ff9a7a;
 }

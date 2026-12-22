@@ -44,6 +44,22 @@ export const SnookrUiBoard = defineComponent({
                 );
             });
 
+            const { pushOutAllowed, currentGameState, call } = props.gameState;
+            if (player === currentPlayer && pushOutAllowed && currentGameState.shooting) {
+                const declared = !!call?.pushOut;
+                // WPA 5.4: the player declares the push out before the shot
+                items.push(
+                    <button
+                        type="button"
+                        class={['snookr-ui-board__declare', { 'is-active': declared }]}
+                        aria-pressed={declared}
+                        onClick={() => props.gameState.call = declared ? null : { pushOut: true }}
+                    >
+                        Push out
+                    </button>,
+                );
+            }
+
             return items;
         }
 

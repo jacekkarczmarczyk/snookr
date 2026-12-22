@@ -1,7 +1,8 @@
 import type { PoolBallSkin } from './snookrBallPainter';
 import { ENGLISH_EIGHT_BALL, SnookrEightBallRuleset, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './SnookrEightBallRuleset';
 import type { PoolEnvironment } from './snookrPool';
-import { EIGHT_BALL_RACK, ENGLISH_EIGHT_BALL_RACK } from './snookrPoolTable';
+import { EIGHT_BALL_RACK, ENGLISH_EIGHT_BALL_RACK, NINE_BALL_RACK } from './snookrPoolTable';
+import { SnookrRotationRuleset, WPA_NINE_BALL } from './SnookrRotationRuleset';
 import type { PoolTableSize, RackSpec } from './snookrPoolTable';
 import type { FrameState, SnookrRuleset } from './SnookrRuleset';
 
@@ -27,6 +28,10 @@ export const POOL_GAMES: Record<string, PoolVariant[]> = {
         // WEPF 5: the 8 on the eight-ball spot
         { id: 'wepf', label: 'International', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'numbered', defaultTable: '7e', createRuleset: env => new SnookrEightBallRuleset(WEPF_EIGHT_BALL, env) },
         { id: 'english', label: 'English', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'redYellow', defaultTable: '7e', createRuleset: env => new SnookrEightBallRuleset(ENGLISH_EIGHT_BALL, env) },
+    ],
+    // WPA 5.2: the 1 at the apex, the 9 in the middle
+    '9ball': [
+        { id: 'wpa', label: 'WPA', rack: NINE_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new SnookrRotationRuleset(WPA_NINE_BALL, env) },
     ],
 };
 

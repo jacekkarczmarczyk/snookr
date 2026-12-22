@@ -105,4 +105,9 @@ export interface SnookrRuleset<S extends FrameState> {
      * Notes under the panels of the players.
      */
     getNotes(state: S, context: RulesContext, phase: NotesPhase): [BoardNote[], BoardNote[]];
+
+    /**
+     * Whether the player may declare the shot a push out (WPA 5.4, 6.4); rules without push outs leave it out.
+     */
+    canPushOut?(state: S): boolean;
 }

@@ -1,4 +1,4 @@
-import { reactive, watch } from 'vue';
+import { reactive, toRaw, watch } from 'vue';
 import { bus } from '../bus';
 import { DEFAULT_REDS, DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../vue/snookrGames';
 import type { Point } from './Point';
@@ -12,6 +12,7 @@ import { isPoolTableSize } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { BoardNote, FrameState, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
 import { SnookrShotData } from './SnookrShotData';
+import type { ShotCall } from './SnookrShotData';
 import { SnookrTableController } from './SnookrTableController';
 import type { CurrentGameState } from './SnookrTableController';
 import { getPushedBall, getTouchingBalls } from './snookrTouchingBall';
@@ -56,6 +57,10 @@ export interface GameState {
     winner: number | null;
     /** Dialog waiting for the players' answer, null when there is none */
     choice: SnookrChoice | null;
+    /** What the player declared for the next shot (e.g. a push out), null when nothing */
+    call: ShotCall | null;
+    /** The next shot may be declared a push out (WPA 5.4) */
+    pushOutAllowed: boolean;
     muted: boolean;
 }
 
@@ -106,6 +111,8 @@ export class SnookrController {
             rules: '',
             winner: null,
             choice: null,
+            call: null,
+            pushOutAllowed: false,
             muted: this.audioPlayer.isMuted(),
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
@@ -309,6 +316,8 @@ export class SnookrController {
             this.getGame().setCueBallZone(this.getRuleset().cueBallZone(nextState));
         }
         this.stateManager.setState(nextState);
+        this.gameState.call = null;
+        this.gameState.pushOutAllowed = this.getRuleset().canPushOut?.(nextState) ?? false;
         this.updateGameState({
             playing: false,
             shooting: true,
@@ -376,6 +385,9 @@ export class SnookrController {
         const cueBall = this.getGame().getCueBall();
         const touchingBalls = getTouchingBalls(cueBall, this.getGame().getBallSet());
         const shotData = new SnookrShotData(touchingBalls, getPushedBall(cueBall, touchingBalls, speed));
+        // the raw call: the rules compare the called ball with the balls of the game
+        shotData.setCall(this.gameState.call && toRaw(this.gameState.call));
+        this.gameState.pushOutAllowed = false;
         shotData.getLog().track(this.getGame().getBallSet().unpotted());
         this.tableRenderer.startShot(this.getGame().getBallSet());
         cueBall.setSpeed(speed);
@@ -484,6 +496,8 @@ export class SnookrController {
     private undo(): void {
         this.cancelChoice();
         this.stateManager.popState();
+        this.gameState.call = null;
+        this.gameState.pushOutAllowed = this.getRuleset().canPushOut?.(this.stateManager.getStateOrFail()) ?? false;
         this.resetShot();
         this.updateGameState({
             shooting: true,
