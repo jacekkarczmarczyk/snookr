@@ -233,6 +233,31 @@ export function rackPlaces(spec: RackSpec, spot: Point, radius: number): Point[]
 }
 
 /**
+ * WPA 7.2, 7.8: whether a ball lies within or overlaps the outline of the triangle rack (the outline around the
+ * outer balls; its corners are taken as rounded).
+ */
+export function isInRackArea(spec: RackSpec, spot: Point, radius: number, position: Point, ballRadius: number): boolean {
+    const places = rackPlaces(spec, spot, radius);
+    const rows = rowLengths(spec);
+    const corners = [places[0], places[places.length - rows[rows.length - 1]], places[places.length - 1]];
+    return distanceToTriangle(position, corners) < radius * RACK_GAP + ballRadius;
+}
+
+function distanceToTriangle(point: Point, [a, b, c]: Point[]): number {
+    const side = (p: Point, q: Point): number => (q.getX() - p.getX()) * (point.getY() - p.getY()) - (q.getY() - p.getY()) * (point.getX() - p.getX());
+    const [s1, s2, s3] = [side(a, b), side(b, c), side(c, a)];
+    if ((s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0)) {
+        return 0;
+    }
+    return Math.min(...[[a, b], [b, c], [c, a]].map(([p, q]) => {
+        const dx = q.getX() - p.getX();
+        const dy = q.getY() - p.getY();
+        const t = Math.max(0, Math.min(1, ((point.getX() - p.getX()) * dx + (point.getY() - p.getY()) * dy) / (dx * dx + dy * dy)));
+        return point.getDistance(Point.create(p.getX() + t * dx, p.getY() + t * dy));
+    }));
+}
+
+/**
  * Which ball goes to which place: the fixed balls, one ball of each group in the back corners when asked, the rest
  * shuffled ("without purposeful or intentional pattern", WPA 4.2, 6.2, 12.2).
  */

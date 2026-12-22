@@ -485,7 +485,12 @@ export class SnookrController {
             if (choice.rerack) {
                 this.getGame().resetGame();
             }
-            this.startNextShot(choice.state, choice.cueBallInHand);
+            let cueBallInHand = choice.cueBallInHand;
+            if (choice.rerackPotted) {
+                // 14.1: the cue ball in the way of the new rack may be in hand above the head string (WPA 7.8)
+                cueBallInHand = this.getGame().rerackPotted() || cueBallInHand;
+            }
+            this.startNextShot(choice.state, cueBallInHand);
             this.repaint();
         };
 

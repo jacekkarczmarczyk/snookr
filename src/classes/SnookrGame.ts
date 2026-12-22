@@ -4,7 +4,7 @@ import type { SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import { SnookrPhysics } from './SnookrPhysics';
 import type { PhysicsSettings } from './SnookrPhysics';
-import { rackOrder, rackPlaces } from './snookrPoolTable';
+import { isInRackArea, rackOrder, rackPlaces } from './snookrPoolTable';
 import type { PoolLayout, RackSpec } from './snookrPoolTable';
 import type { BallLookProvider } from './SnookrRenderer';
 import type { CueBallZone, FrameState, SnookrRuleset } from './SnookrRuleset';
@@ -209,6 +209,50 @@ export class SnookrGame {
         ballsToUnpot.forEach(ball => ball.setPotted());
         ballsToUnpot.not('white').forEach(ballToUnpot => this.unpotBall(ballToUnpot));
         ballsToUnpot.only('white').forEach(ballToUnpot => this.unpotBall(ballToUnpot));
+    }
+
+    /**
+     * 14.1 (WPA 7.2, 7.8): the potted object balls are racked again without the apex ball; all fifteen when the
+     * fifteenth ball was potted too, or when both it and the cue ball are in the way of the rack. The fifteenth ball
+     * in the way goes on the head spot (the centre spot when the cue ball stands there). The cue ball in the way is
+     * spotted on the head spot (the centre spot) when the fifteenth ball is above the head string, otherwise it is in
+     * hand above the head string. Returns whether the cue ball is in hand.
+     */
+    rerackPotted(): boolean {
+        const layout = this.getTable().getPoolLayout();
+        const rack = this._poolRack;
+        if (!layout || !rack) {
+            return false;
+        }
+        const cueBall = this.getCueBall();
+        const objectBalls = this._ballSet.not(cueBall);
+        const fifteenth = objectBalls.unpotted().first();
+        const inTheWay = (ball: SnookrBall): boolean => isInRackArea(rack, layout.footSpot, layout.objectBallRadius, ball.getPosition(), ball.getBallRadius());
+        const cueBallInTheWay = inTheWay(cueBall);
+        const fifteenthInTheWay = !!fifteenth && inTheWay(fifteenth);
+        const all = !fifteenth || (fifteenthInTheWay && cueBallInTheWay);
+
+        // the order of the balls does not matter in 14.1 (WPA 7.2)
+        const racked = (all ? objectBalls : objectBalls.filter(ball => ball.isPotted())).map(ball => ball);
+        for (let index = racked.length - 1; index > 0; index--) {
+            const other = Math.floor(Math.random() * (index + 1));
+            [racked[index], racked[other]] = [racked[other], racked[index]];
+        }
+        const places = rackPlaces(rack, layout.footSpot, layout.objectBallRadius).slice(all ? 0 : 1);
+        racked.forEach((ball, index) => ball.setPotted(false).setPosition(places[index]));
+
+        const free = (position: Point, ball: SnookrBall): boolean => this._ballSet.isPositionFree(position, ball);
+        if (fifteenth && fifteenthInTheWay && !all) {
+            fifteenth.setPosition(free(layout.headSpot, fifteenth) ? layout.headSpot : layout.centerSpot);
+        }
+        if (!cueBallInTheWay) {
+            return false;
+        }
+        if (fifteenth && !all && fifteenth.getPosition().getY() > layout.headStringY) {
+            cueBall.setPosition(free(layout.headSpot, cueBall) ? layout.headSpot : layout.centerSpot);
+            return false;
+        }
+        return true;
     }
 
     unpotBall(ballToUnpot: SnookrBall): void {

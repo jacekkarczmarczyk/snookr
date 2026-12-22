@@ -18,7 +18,7 @@ import {
     rackPlaces,
     TEN_BALL_RACK,
 } from './snookrPoolTable';
-import type { PoolTable, PoolTableSize } from './snookrPoolTable';
+import type { PoolLayout, PoolTable, PoolTableSize } from './snookrPoolTable';
 import { SnookrShotData } from './SnookrShotData';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
 import { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
@@ -257,6 +257,67 @@ describe('cue ball in hand and spotting', () => {
         expect(other.getPosition().getX()).toBe(layout.footSpot.getX());
         expect(other.getPosition().getY()).toBeLessThan(layout.footSpot.getY());
         expect(other.getPosition().getDistance(ball.getPosition())).toBeLessThan(2 * layout.objectBallRadius + 0.03);
+    });
+
+    describe('14.1: racking the potted balls again (WPA 7.2, 7.8)', () => {
+        /** Fourteen balls potted; the fifteenth and the cue ball where the test puts them */
+        function afterFourteen(fifteenthAt: (layout: PoolLayout) => Point, cueBallAt: (layout: PoolLayout) => Point) {
+            const game = gameOn('9').setPoolRack(FIFTEEN_BALL_RACK);
+            const layout = game.getTable().getPoolLayout()!;
+            const [fifteenth, ...potted] = game.getBallSet().only('pool').map(ball => ball);
+            potted.forEach(ball => ball.setPotted());
+            fifteenth.setPosition(fifteenthAt(layout));
+            game.getCueBall().setPosition(cueBallAt(layout));
+            const places = rackPlaces(FIFTEEN_BALL_RACK, layout.footSpot, layout.objectBallRadius);
+            return { game, layout, fifteenth, potted, places, inHand: game.rerackPotted() };
+        }
+        const aside = (layout: PoolLayout) => Point.create(layout.x0 + 3, layout.centerSpot.getY());
+        const kitchen = (layout: PoolLayout) => Point.create(layout.x0 + 3, layout.headStringY + 5);
+        const inTheRack = (layout: PoolLayout) => layout.footSpot.translate(Vector.create(0, -3));
+
+        // WPA 7.2: fourteen balls in the triangle without the apex ball
+        it('the fourteen balls go into the rack without the apex', () => {
+            const { layout, fifteenth, potted, places, inHand } = afterFourteen(aside, each => each.headSpot);
+            expect(inHand).toBe(false);
+            expect(potted.every(ball => !ball.isPotted())).toBe(true);
+            expect(potted.map(ball => places.findIndex(place => place.getDistance(ball.getPosition()) < 1e-9)).sort((a, b) => a - b))
+                .toEqual(Array.from({ length: 14 }, (_, index) => index + 1));
+            expect(fifteenth.getPosition()).toEqual(aside(layout));
+        });
+
+        // WPA 7.8(a): the fifteenth ball potted with the fourteenth - all fifteen are racked
+        it('all fifteen when the last one was potted too', () => {
+            const { game, places } = afterFourteen(aside, layout => layout.headSpot);
+            game.getBallSet().only('pool').forEach(ball => ball.setPotted());
+            expect(game.rerackPotted()).toBe(false);
+            expect(game.getBallSet().only('pool').map(ball => places.findIndex(place => place.getDistance(ball.getPosition()) < 1e-9)).sort((a, b) => a - b))
+                .toEqual(Array.from({ length: 15 }, (_, index) => index));
+        });
+
+        // WPA 7.8(b): both in the way - all fifteen racked, the cue ball in hand above the head string
+        it('both in the way', () => {
+            const { fifteenth, places, inHand } = afterFourteen(layout => layout.footSpot, inTheRack);
+            expect(inHand).toBe(true);
+            expect(places.some(place => place.getDistance(fifteenth.getPosition()) < 1e-9)).toBe(true);
+        });
+
+        // WPA 7.8(c): only the object ball in the way - on the head spot, on the centre spot when the cue ball is there
+        it('the fifteenth ball in the way', () => {
+            const free = afterFourteen(layout => layout.footSpot, aside);
+            expect(free.fifteenth.getPosition()).toEqual(free.layout.headSpot);
+            expect(free.inHand).toBe(false);
+            const blocked = afterFourteen(layout => layout.footSpot, layout => layout.headSpot);
+            expect(blocked.fifteenth.getPosition()).toEqual(blocked.layout.centerSpot);
+        });
+
+        // WPA 7.8(d): only the cue ball in the way - in hand above the head string, or on the head spot when the
+        // object ball is above the head string
+        it('the cue ball in the way', () => {
+            expect(afterFourteen(aside, inTheRack).inHand).toBe(true);
+            const above = afterFourteen(kitchen, inTheRack);
+            expect(above.inHand).toBe(false);
+            expect(above.game.getCueBall().getPosition()).toEqual(above.layout.headSpot);
+        });
     });
 
     it('the cue ball comes back on the head spot', () => {
