@@ -182,6 +182,11 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
   energii białej. Wbicie z bliska 4–7 %, średnie 7–11 %, przez cały stół 11–16 %, odstawne 4–10 % — to typowe
   wartości, nie limit. Siłę licz z drogi, którą biała ma przejechać po zderzeniu (z bandami: każda zabiera ok. 1/3):
   gdy biała ma po wbiciu dojechać daleko albo coś rozbić, trzeba dużo mocniej — 25–45 %. Rozbicie 90–100 %.
+- **Wbicie nigdy „na styk”.** Bila obiektowa ma dojechać do łuzy z zapasem: licz drogę do wylotu plus ok. 10 średnic,
+  a całość jeszcze o ok. 15 % dłużej, bo błąd ręki (`powerSigma` poziomu) zabiera siłę. Bila, która stanie przed
+  wylotem i nie dotknie bandy, to w bilardzie faul (brak bandy po kontakcie, biała z ręki dla rywala) — w meczach
+  zdarzało się to po wbiciach, które w symulacji ledwo wpadały (SNKR-95). W symulacji wybieraj wersję, po której
+  bila wpada pewnie, nie najsłabszą, która jeszcze wpada.
 - **Bila, której nie da się wbić (zasłonięta, w skupisku):** najpierw szukaj „wbij i rozbij” — wbijasz bilę „na” tak,
   żeby biała po drodze (wprost albo od bandy) uwolniła tamtą. Kolejność: (1) wbij i rozbij — zostaje kontynuacja,
   szansa na runout; (2) wbij tak, żeby w następnym ruchu mieć dobrą odstawną (pełny snooker, biała blisko za inną
