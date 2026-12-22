@@ -116,7 +116,7 @@ describe('ball on: a colour after a red', () => {
     // WPBSA Section 2 Rule 12, Section 3 Rule 12(a): a ball is nominated after a red and on a free ball only
     it('a colour is nominated after a red', () => {
         const ruleset = new SnookerRuleset();
-        const start = ruleset.startFrame(0, t.all());
+        const start = ruleset.startFrame(0, t.all().toArray());
         expect(ruleset.callOptions(start)).toBeNull();
         expect(ruleset.callOptions({ ...start, ballOn: ANY_COLOR })).toEqual({ pocket: false, safety: false });
         expect(ruleset.callOptions({ ...start, ballOn: freeBallOn('red') })).toEqual({ pocket: false, safety: false });
@@ -187,13 +187,13 @@ describe('initial ball on', () => {
 
     // WPBSA Section 3 Rule 3(g): until all Reds are off the table, Red is the ball on for the first stroke of a turn
     it('a frame with reds starts with a red', () => {
-        const start = ruleset.startFrame(1, ballSet(ball('white'), ball('red', 10), ball('black', 20)));
+        const start = ruleset.startFrame(1, [ball('white'), ball('red', 10), ball('black', 20)]);
         expect(start).toMatchObject(turn(1, RED));
     });
 
     // WPBSA Section 3 Rule 3(h)(iii): without reds the colours are on in ascending order of their value
     it('the black ball game starts with the black', () => {
-        expect(ruleset.startFrame(0, ballSet(ball('white'), ball('black', 20))).ballOn).toEqual(colorOn('black'));
+        expect(ruleset.startFrame(0, [ball('white'), ball('black', 20)]).ballOn).toEqual(colorOn('black'));
     });
 });
 

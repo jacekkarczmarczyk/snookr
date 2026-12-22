@@ -1,4 +1,5 @@
 import type { Ball } from '../ball';
+import { BallSet } from '../BallSet';
 import type { Foul } from '../messages';
 import { isBallOnHitFirst, isFoulPot } from './ballOn';
 import type { SnookerBallOn, SnookerShot } from './ballOn';
@@ -26,7 +27,7 @@ export function getFouls(ballOn: SnookerBallOn, shotData: SnookerShot): Foul[] {
         fouls.push({ kind: 'snookeredBehindNominated', ball: firstTouched, freeBall: ballOn.kind === 'freeBall' });
     }
 
-    const potted = shotData.getBallsPotted();
+    const potted = new BallSet(shotData.getBallsPotted());
     if (potted.first('white')) {
         fouls.push({ kind: 'cueBallPotted' });
     }

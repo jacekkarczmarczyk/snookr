@@ -28,7 +28,7 @@ export class SnookrGame {
     private readonly _ballSet = new SnookrBallSet();
     private _cueBall: SnookrBall | null = null;
     private _resourceLoader: ResourceLoader | null = null;
-    private _ruleset: Ruleset<FrameState> = createSnookerRuleset();
+    private _ruleset: Ruleset<FrameState, SnookrBall> = createSnookerRuleset();
     private _cueBallZone: CueBallZone = 'D';
     private _poolRack: RackSpec | null = null;
     private _ballLook: BallLookProvider | null = null;
@@ -146,12 +146,12 @@ export class SnookrGame {
         return this._table;
     }
 
-    setRuleset(ruleset: Ruleset<FrameState>): this {
+    setRuleset(ruleset: Ruleset<FrameState, SnookrBall>): this {
         this._ruleset = ruleset;
         return this;
     }
 
-    getRuleset(): Ruleset<FrameState> {
+    getRuleset(): Ruleset<FrameState, SnookrBall> {
         return this._ruleset;
     }
 
@@ -205,7 +205,8 @@ export class SnookrGame {
      * Puts the balls back on the table (the cue ball last, in hand); balls still on the table are taken off first,
      * so that e.g. the cue ball does not stand in the way of the re-spotted black.
      */
-    unpotBalls(ballsToUnpot: SnookrBallSet): void {
+    unpotBalls(balls: readonly SnookrBall[]): void {
+        const ballsToUnpot = new SnookrBallSet([...balls]);
         ballsToUnpot.forEach(ball => ball.setPotted());
         ballsToUnpot.not('white').forEach(ballToUnpot => this.unpotBall(ballToUnpot));
         ballsToUnpot.only('white').forEach(ballToUnpot => this.unpotBall(ballToUnpot));

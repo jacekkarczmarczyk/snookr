@@ -4,13 +4,13 @@ import { SnookrBall } from '../classes/SnookrBall';
 import { SnookrBallSet } from '../classes/SnookrBallSet';
 import { cueLaunch } from '../classes/snookrCueLaunch';
 import type { SnookrGame } from '../classes/SnookrGame';
-import { BallSet, RotationRuleset, WPA_NINE_BALL } from '../rules';
+import { RotationRuleset, WPA_NINE_BALL } from '../rules';
 import type { FrameState } from '../rules';
 import { simulateShot } from './simulateShot';
 import { snookerGame } from './testing';
 
 function start(game: SnookrGame): FrameState {
-    return game.getRuleset().startFrame(0, BallSet.from(game.getBallSet()));
+    return game.getRuleset().startFrame(0, game.getBallSet().map(ball => ball));
 }
 
 /**
@@ -62,9 +62,9 @@ describe('the simulation of a shot', () => {
             new SnookrBall(1, 'yellow', Point.create(70, 60), 2),
             new SnookrBall(1, 'yellow', Point.create(30, 60), 9),
         ]));
-        const ruleset = new RotationRuleset(WPA_NINE_BALL);
+        const ruleset = new RotationRuleset<SnookrBall>(WPA_NINE_BALL);
         game.setRuleset(ruleset);
-        const state = { ...ruleset.startFrame(0, BallSet.from(game.getBallSet())), isBreak: false, inHand: null, ballOn: 1 };
+        const state = { ...ruleset.startFrame(0, game.getBallSet().map(ball => ball)), isBreak: false, inHand: null, ballOn: 1 };
 
         const foul = simulateShot(game, state, [0, 0], { aimAt: { x: 70, y: 60 }, power: 30 });
         expect(foul.firstTouched).toBe(2);

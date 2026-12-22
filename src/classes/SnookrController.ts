@@ -5,7 +5,6 @@ import { Point } from './Point';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
 import { cueLaunch } from './snookrCueLaunch';
 import type { SnookrBall } from './SnookrBall';
-import { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrGame } from './SnookrGame';
 import { SnookrGameConfigResolver } from './SnookrGameConfigResolver';
 import { SnookrGameLoader } from './SnookrGameLoader';
@@ -16,7 +15,7 @@ import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks } from './SnookrRenderer';
-import { BallSet, ShotRecorder, getPushedBall, getTouchingBalls, messageDecider } from '../rules';
+import { ShotRecorder, getPushedBall, getTouchingBalls, messageDecider } from '../rules';
 import type { Shot } from '../rules';
 import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotJudgment, ShotOutcome } from '../rules';
 import { SnookrTableController } from './SnookrTableController';
@@ -342,25 +341,17 @@ export class SnookrController {
         this.breakingPlayer = 1 - this.breakingPlayer;
         this.stateManager.reset();
         this.resetClocks();
-        this.startNextShot(this.getRuleset().startFrame(this.breakingPlayer, BallSet.from(this.getGame().getBallSet())), true);
+        this.startNextShot(this.getRuleset().startFrame(this.breakingPlayer, this.getGame().getBallSet().map(ball => ball)), true);
     }
 
-    private getRuleset(): Ruleset<FrameState> {
+    private getRuleset(): Ruleset<FrameState, SnookrBall> {
         return this.getGame().getRuleset();
     }
 
-    /**
-     * The balls of the game the rules returned (the same objects, in the order of the rules).
-     */
-    private gameBalls(balls: BallSet): SnookrBallSet {
-        const own = this.getGame().getBallSet();
-        return new SnookrBallSet(balls.map(ball => own.filter(gameBall => gameBall === ball).first()).filter((ball): ball is SnookrBall => !!ball));
-    }
-
-    private getRulesContext(): RulesContext {
+    private getRulesContext(): RulesContext<SnookrBall> {
         const [score0, score1] = this.stateManager.getScore();
         return {
-            balls: BallSet.from(this.getGame().getBallSet()),
+            balls: this.getGame().getBallSet().map(ball => ball),
             cueBall: this.getGame().getCueBall(),
             scores: [score0, score1],
             random: Math.random,
@@ -610,7 +601,7 @@ export class SnookrController {
         this.gameState.callOptions = null;
         this.gameState.pushOutAllowed = false;
         const outcome = ruleset.timeUp(this.stateManager.getStateOrFail(), this.getRulesContext());
-        this.getGame().unpotBalls(this.gameBalls(outcome.ballsToRespot));
+        this.getGame().unpotBalls(outcome.ballsToRespot);
         this.stateManager.setResult(outcome.points);
         if (outcome.winner !== null) {
             this.announceWinner(outcome);
@@ -655,7 +646,7 @@ export class SnookrController {
      * One frame of the screen: the physics steps due by the real time (the same pace on every monitor), then the
      * table is painted.
      */
-    nextTimeFrame(shotData: ShotRecorder): void {
+    nextTimeFrame(shotData: ShotRecorder<SnookrBall>): void {
         if (!this.gameState.currentGameState.playing) {
             this.repaint();
             return;
@@ -670,12 +661,12 @@ export class SnookrController {
         window.requestAnimationFrame(() => this.nextTimeFrame(shotData));
     }
 
-    private physicsStep(shotData: ShotRecorder): void {
+    private physicsStep(shotData: ShotRecorder<SnookrBall>): void {
         const state = this.stateManager.getStateOrFail();
         const judge = (): ShotJudgment => this.getRuleset().judge(state, shotData);
         const timeFrameData = this.getGame().getPhysics().recalculatePositions(this.getGame().getBallSet(), 1);
         this.tableRenderer.advanceFrame(this.getGame().getBallSet());
-        const alreadyPotted = !!shotData.getBallsPotted().count();
+        const alreadyPotted = shotData.getBallsPotted().length > 0;
         const alreadyTouched = !!shotData.getFirstTouched();
         shotData.update(timeFrameData, this.getGame().getBallSet().unpotted());
 
@@ -720,7 +711,7 @@ export class SnookrController {
 
         const cueBall = this.getGame().getCueBall();
         const touchingBalls = getTouchingBalls(cueBall, this.getGame().getBallSet());
-        const shotData = new ShotRecorder(touchingBalls, getPushedBall(cueBall, touchingBalls, launch.shot));
+        const shotData = new ShotRecorder<SnookrBall>(touchingBalls, getPushedBall(cueBall, touchingBalls, launch.shot));
         // the raw call: the rules compare the called ball with the balls of the game
         shotData.setCall(this.gameState.call && toRaw(this.gameState.call));
         this.gameState.pushOutAllowed = false;
@@ -739,7 +730,7 @@ export class SnookrController {
         this.nextTimeFrame(shotData);
     }
 
-    shotCompleted(shotData: Shot): void {
+    shotCompleted(shotData: Shot<SnookrBall>): void {
         const player = this.stateManager.getPlayer();
         const state = this.stateManager.getStateOrFail();
         const outcome = this.getRuleset().evaluate(state, shotData, this.getRulesContext());
@@ -748,7 +739,7 @@ export class SnookrController {
             this.audioPlayer.playDisappointment();
         }
 
-        this.getGame().unpotBalls(this.gameBalls(outcome.ballsToRespot));
+        this.getGame().unpotBalls(outcome.ballsToRespot);
         this.stateManager.setResult(outcome.points);
         this.shotCompletedListeners.forEach(listener => listener(shotData, outcome, player));
 
@@ -763,8 +754,8 @@ export class SnookrController {
      * The next shot: at once, or after the players answer the question of the rules (e.g. who plays after a foul).
      * A question with one choice is a message: its state is shown while it is open.
      */
-    private continuePlay({ choices, message }: ShotOutcome<FrameState>): void {
-        const play = (choice: ShotChoice<FrameState>): void => {
+    private continuePlay({ choices, message }: ShotOutcome<FrameState, SnookrBall>): void {
+        const play = (choice: ShotChoice<FrameState, SnookrBall>): void => {
             if (choice.restoreBalls) {
                 this.stateManager.restoreBallsBeforeShot();
             }
@@ -773,7 +764,7 @@ export class SnookrController {
             }
             if (choice.respotOnly) {
                 this.getGame().getBallSet().forEach(ball => ball.setPotted());
-                this.getGame().unpotBalls(this.gameBalls(choice.respotOnly));
+                this.getGame().unpotBalls(choice.respotOnly);
             }
             let cueBallInHand = choice.cueBallInHand;
             if (choice.rerackPotted) {

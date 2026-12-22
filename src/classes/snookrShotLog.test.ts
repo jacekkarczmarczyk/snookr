@@ -55,7 +55,7 @@ describe('shot log from the physics', () => {
         expect(shotData.getLog().getPotted()).toEqual([red]);
         expect(shotData.getLog().getPocketOf(red)).toBe(1);
         expect(shotData.getLog().getPocketOf(white)).toBeNull();
-        expect(shotData.getBallsPotted().count()).toBe(1);
+        expect(shotData.getBallsPotted()).toHaveLength(1);
     });
 
     it('tracks how far every ball got', () => {

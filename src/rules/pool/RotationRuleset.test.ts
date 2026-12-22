@@ -92,7 +92,7 @@ describe('9-ball (WPA 5)', () => {
         const outcome = ruleset.evaluate({ ...afterBreak(start), pushOutAllowed: true }, play(cue, { first: n(4), potted: [n(9)], call: { pushOut: true } }), context);
 
         expect(outcome.winner).toBeNull();
-        expect(outcome.ballsToRespot.map(respotted => respotted)).toEqual([n(9)]);
+        expect(outcome.ballsToRespot).toEqual([n(9)]);
     });
 
     // WPA 5.5: any legal pot continues; the next ball on is the lowest left
@@ -121,7 +121,7 @@ describe('9-ball (WPA 5)', () => {
         const outcome = ruleset.evaluate(afterBreak(start), play(cue, { first: n(3), potted: [n(9)] }), context);
 
         expect(outcome.winner).toBeNull();
-        expect(outcome.ballsToRespot.count()).toBe(1);
+        expect(outcome.ballsToRespot.length).toBe(1);
         expect(outcome.choices[0].state).toMatchObject({ player: 1, inHand: 'anywhere', ballOn: 1 });
     });
 
@@ -167,7 +167,7 @@ describe('10-ball (WPA 6)', () => {
 
         expect(outcome.message).toBeNull();
         expect(outcome.choices[0].state).toMatchObject({ player: 0, ballOn: 2 });
-        expect(outcome.ballsToRespot.count()).toBe(0);
+        expect(outcome.ballsToRespot.length).toBe(0);
     });
 
     // WPA 6.7, 6.8: the 10 wins only as the last ball; pocketed earlier it is spotted (no early ten)
@@ -176,7 +176,7 @@ describe('10-ball (WPA 6)', () => {
         const outcome = ruleset.evaluate(afterBreak(start), play(cue, { first: n(1), potted: [n(10)], pocket: 1, call: { ball: n(10), pocket: 1 } }), context);
 
         expect(outcome.winner).toBeNull();
-        expect(outcome.ballsToRespot.map(respotted => respotted)).toEqual([n(10)]);
+        expect(outcome.ballsToRespot).toEqual([n(10)]);
         expect(outcome.choices[0].state.player).toBe(0);
     });
 
@@ -195,7 +195,7 @@ describe('10-ball (WPA 6)', () => {
         const outcome = ruleset.evaluate(start, play(cue, { first: n(1), potted: [n(10)] }), context);
 
         expect(outcome.winner).toBeNull();
-        expect(outcome.ballsToRespot.count()).toBe(1);
+        expect(outcome.ballsToRespot.length).toBe(1);
         expect(outcome.choices[0].state).toMatchObject({ player: 0, pushOutAllowed: true });
     });
 

@@ -166,6 +166,6 @@ export function poolBalls(count: number, y = 50) {
     const cue = new TestBall('white', position(50, 20), R, 0);
     const balls = Array.from({ length: count }, (_, index) => new TestBall('pool', position(5 + 6 * index, y), R, index + 1));
     const n = (ballNumber: number): TestBall => balls[ballNumber - 1];
-    const context: RulesContext = { balls: ballSet(cue, ...balls), cueBall: cue, scores: [0, 0], random: () => 0 };
+    const context: RulesContext<TestBall> = { balls: [cue, ...balls], cueBall: cue, scores: [0, 0], random: () => 0 };
     return { cue, balls, n, context };
 }

@@ -39,7 +39,7 @@ export type ReadonlyShotLog<B extends Ball = Ball> = Omit<ShotLog<B>, 'add' | 't
 export interface Shot<B extends Ball = Ball> {
     getCall(): ShotCall<B> | null;
     getFirstTouched(): B | null;
-    getBallsPotted(): BallSet<B>;
+    getBallsPotted(): readonly B[];
     /** Balls the cue ball was touching before the shot */
     getTouchingBalls(): readonly B[];
     /** The touching ball the cue ball was played into (a foul) */
@@ -87,8 +87,8 @@ export class ShotRecorder<B extends Ball = Ball> implements Shot<B> {
         return this._firstTouched;
     }
 
-    getBallsPotted(): BallSet<B> {
-        return this._ballsPotted;
+    getBallsPotted(): readonly B[] {
+        return this._ballsPotted.toArray();
     }
 
     getCall(): ShotCall<B> | null {

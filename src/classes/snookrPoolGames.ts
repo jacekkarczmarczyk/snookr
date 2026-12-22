@@ -3,6 +3,7 @@ import { BANK_POOL_FULL, BANK_POOL_SHORT, ENGLISH_EIGHT_BALL, EightBallRuleset, 
 import type { FrameState, PoolEnvironment, Ruleset, ShotClock } from '../rules';
 import { EIGHT_BALL_RACK, ENGLISH_EIGHT_BALL_RACK, FIFTEEN_BALL_RACK, NINE_BALL_DIAMOND_RACK, NINE_BALL_RACK, TEN_BALL_RACK } from './snookrPoolTable';
 import type { PoolTableSize, RackSpec } from './snookrPoolTable';
+import type { SnookrBall } from './SnookrBall';
 
 /**
  * A variant of the rules of a pool game: the rules, the rack, the look of the balls and the table it is usually
@@ -14,7 +15,7 @@ export interface PoolVariant {
     rack: RackSpec;
     skin: PoolBallSkin;
     defaultTable: PoolTableSize;
-    createRuleset(env: PoolEnvironment): Ruleset<FrameState>;
+    createRuleset(env: PoolEnvironment): Ruleset<FrameState, SnookrBall>;
     /** The shot clock when the match is played with one */
     shotClock: ShotClock;
     /** The match is played with the shot clock unless the players turn it off */

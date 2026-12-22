@@ -72,7 +72,7 @@ describe('14.1 continuous (WPA 7)', () => {
         const outcome = ruleset.evaluate(start, play(cue, { first: n(1), potted: [n(3)], rails: [n(1), n(2), cue] }), context);
 
         expect(outcome.points).toEqual([0, 0]);
-        expect(outcome.ballsToRespot.map(spotted => spotted)).toEqual([n(3)]);
+        expect(outcome.ballsToRespot).toEqual([n(3)]);
         expect(outcome.choices[0].state.player).toBe(1);
     });
 
@@ -82,7 +82,7 @@ describe('14.1 continuous (WPA 7)', () => {
         const outcome = ruleset.evaluate(playing(start), play(cue, { first: n(4), potted: [n(4), n(9)], pocket: 2, call: { ball: n(4), pocket: 2 } }), context);
 
         expect(outcome.points).toEqual([2, 0]);
-        expect(outcome.ballsToRespot.count()).toBe(0);
+        expect(outcome.ballsToRespot.length).toBe(0);
         expect(outcome.choices[0].state.player).toBe(0);
     });
 
@@ -92,7 +92,7 @@ describe('14.1 continuous (WPA 7)', () => {
         const outcome = ruleset.evaluate(playing(start), play(cue, { first: n(4), potted: [n(4)], call: { safety: true } }), context);
 
         expect(outcome.points).toEqual([0, 0]);
-        expect(outcome.ballsToRespot.count()).toBe(1);
+        expect(outcome.ballsToRespot.length).toBe(1);
         expect(outcome.choices[0].state.player).toBe(1);
     });
 
@@ -155,11 +155,11 @@ describe('bank pool (WPA 13)', () => {
         const outcome = ruleset.evaluate(start, play(cue, { first: n(1), potted: [n(5)] }), context);
 
         expect(outcome.points).toEqual([0, 0]);
-        expect(outcome.ballsToRespot.count()).toBe(0);
+        expect(outcome.ballsToRespot.length).toBe(0);
         expect(outcome.choices[0].state).toMatchObject({ player: 0, pendingSpot: [5] });
 
         const next = ruleset.evaluate(outcome.choices[0].state, play(cue, { first: n(2), rails: [n(2)] }), context);
-        expect(next.ballsToRespot.map(spotted => spotted)).toEqual([n(5)]);
+        expect(next.ballsToRespot).toEqual([n(5)]);
         expect(next.choices[0].state).toMatchObject({ player: 1, pendingSpot: [] });
     });
 
@@ -178,7 +178,7 @@ describe('bank pool (WPA 13)', () => {
         const direct = straightIn.ruleset.evaluate(playing(straightIn.start), play(straightIn.cue, { first: straightIn.n(3), rails: [straightIn.n(3)], potted: [straightIn.n(3)], pocket: 1, call: { ball: straightIn.n(3), pocket: 1, rails: [3] } }), straightIn.context);
         expect(direct.points).toEqual([0, 0]);
         expect(direct.choices[0].state.player).toBe(1);
-        expect(direct.ballsToRespot.count()).toBe(1);
+        expect(direct.ballsToRespot.length).toBe(1);
 
         const kissed = table(BANK_POOL_SHORT, 9);
         const kiss = kissed.ruleset.evaluate(playing(kissed.start), play(kissed.cue, { first: kissed.n(3), contacts: [[kissed.n(3), kissed.n(4)]], rails: [[kissed.n(3), 3]], potted: [kissed.n(3)], pocket: 1 }), kissed.context);
@@ -204,7 +204,7 @@ describe('bank pool (WPA 13)', () => {
         const holding = playing(start, { held: [[7], []] });
         const paid = ruleset.evaluate(holding, play(cue, { first: n(2), potted: [cue] }), context);
         expect(paid.points).toEqual([-1, 0]);
-        expect(paid.ballsToRespot.map(spotted => spotted)).toContain(n(7));
+        expect(paid.ballsToRespot).toContain(n(7));
         expect(paid.choices[0].state).toMatchObject({ held: [[], []], owed: [0, 0], inHand: 'kitchen' });
 
         const owing = table(BANK_POOL_SHORT, 9);
@@ -275,7 +275,7 @@ describe('one-pocket (WPA 12)', () => {
         const outcome = ruleset.evaluate(playing(start, { pockets: [4, 5] }), play(cue, { first: n(1), potted: [n(3)], pocket: 1 }), context);
 
         expect(outcome.choices[0].state.player).toBe(1);
-        expect(outcome.ballsToRespot.map(spotted => spotted)).toEqual([n(3)]);
+        expect(outcome.ballsToRespot).toEqual([n(3)]);
     });
 
     // WPA 12.5: on a foul a ball in the opponent's pocket counts for the opponent, unless the only foul is the scratch
@@ -284,7 +284,7 @@ describe('one-pocket (WPA 12)', () => {
         // a ball potted in the own pocket on a foul is spotted; here the foul is no rail - nothing potted in the own pocket
         const scratch = noRail.ruleset.evaluate(playing(noRail.start, { pockets: [4, 5] }), play(noRail.cue, { first: noRail.n(1), potted: [noRail.n(2), noRail.cue], pocket: 5 }), noRail.context);
         expect(scratch.points).toEqual([-1, 0]);
-        expect(scratch.ballsToRespot.map(spotted => spotted)).toContain(noRail.n(2));
+        expect(scratch.ballsToRespot).toContain(noRail.n(2));
 
         const missed = table(ONE_POCKET);
         const pockets = new Map([[missed.n(2), 5], [missed.cue, 1]]);

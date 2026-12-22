@@ -263,10 +263,10 @@ describe('cue ball in hand and spotting', () => {
         const layout = game.getTable().getPoolLayout()!;
         const [ball, other] = game.getBallSet().only('pool').map(ball => ball);
         game.getBallSet().only('pool').forEach(each => each.setPotted());
-        game.unpotBalls(new SnookrBallSet([ball]));
+        game.unpotBalls([ball]);
         expect(ball.getPosition()).toEqual(layout.footSpot);
 
-        game.unpotBalls(new SnookrBallSet([other]));
+        game.unpotBalls([other]);
         expect(other.getPosition().getX()).toBe(layout.footSpot.getX());
         expect(other.getPosition().getY()).toBeLessThan(layout.footSpot.getY());
         expect(other.getPosition().getDistance(ball.getPosition())).toBeLessThan(2 * layout.objectBallRadius + 0.03);
@@ -336,7 +336,7 @@ describe('cue ball in hand and spotting', () => {
     it('the cue ball comes back on the head spot', () => {
         const game = gameOn('9');
         game.getCueBall().setPosition(Point.create(10, 10));
-        game.unpotBalls(new SnookrBallSet([game.getCueBall()]));
+        game.unpotBalls([game.getCueBall()]);
         expect(game.getCueBall().getPosition()).toEqual(game.getTable().getPoolLayout()!.headSpot);
     });
 });

@@ -4,7 +4,7 @@ import { Point } from '../classes/Point';
 import type { GameState } from '../classes/SnookrController';
 import { SpinPower } from '../classes/SpinPower';
 import type { Vector } from '../classes/Vector';
-import { BallSet, ShotRecorder } from '../rules';
+import { ShotRecorder } from '../rules';
 import type { FrameState, Shot, ShotOutcome } from '../rules';
 import { SnookrPlayerApi } from './SnookrPlayerApi';
 import type { PlayerApiHost } from './SnookrPlayerApi';
@@ -35,7 +35,7 @@ function setup() {
         frameClock: null,
         muted: true,
     }) as GameState;
-    const frameState: FrameState = game.getRuleset().startFrame(0, BallSet.from(game.getBallSet()));
+    const frameState: FrameState = game.getRuleset().startFrame(0, game.getBallSet().map(ball => ball));
     const fired: Vector[] = [];
     const chosen: number[] = [];
     const shotListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
@@ -246,7 +246,7 @@ describe('the API of the player: the events', () => {
         shot.update({ getFirstTouched: () => balls[4], getBallsPotted: () => [balls[1]], getEvents: () => [] });
         const outcome = {
             points: [0, 5],
-            ballsToRespot: new BallSet(),
+            ballsToRespot: [],
             winner: null,
             choices: [],
             message: { kind: 'snookerFoul', offender: 0, fouls: [{ kind: 'wrongBallFirst', hit: balls[4] }], penalty: 5, decides: true, inHandAnywhere: false, missWarning: false },

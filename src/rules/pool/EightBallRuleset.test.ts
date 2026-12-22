@@ -67,7 +67,7 @@ describe('8-ball WPA', () => {
         const { cue, n, ruleset, context } = table(WPA_EIGHT_BALL);
         const outcome = ruleset.evaluate(ruleset.startFrame(0), play(cue, { first: n(1), potted: [n(8)] }), context);
 
-        expect(outcome.ballsToRespot.map(respotted => respotted)).toEqual([n(8)]);
+        expect(outcome.ballsToRespot).toEqual([n(8)]);
         expect(outcome.choices.map(next => [next.state.player, !!next.rerack])).toEqual([[0, false], [0, true]]);
         expect(outcome.winner).toBeNull();
     });
@@ -78,7 +78,7 @@ describe('8-ball WPA', () => {
         const outcome = ruleset.evaluate(ruleset.startFrame(0), play(cue, { first: n(1), potted: [n(8), cue] }), context);
 
         expect(outcome.choices.map(next => [next.state.player, next.state.inHand, !!next.rerack])).toEqual([[1, 'kitchen', false], [1, 'kitchen', true]]);
-        expect(outcome.ballsToRespot.count()).toBe(1);
+        expect(outcome.ballsToRespot.length).toBe(1);
     });
 
     // WPA 4.3(a), 4.3(h): break from the kitchen; a scratch on a legal break gives the cue ball in hand behind the head string
@@ -212,13 +212,13 @@ describe('8-ball WEPF International', () => {
         const alone = table(WEPF_EIGHT_BALL);
         [9, 10].forEach(ballNumber => moveTo(alone.n(ballNumber), 150));
         const onlyEight = alone.ruleset.evaluate(alone.ruleset.startFrame(0), play(alone.cue, { first: alone.n(1), potted: [alone.n(8)] }), alone.context);
-        expect(onlyEight.ballsToRespot.map(respotted => respotted)).toEqual([alone.n(8)]);
+        expect(onlyEight.ballsToRespot).toEqual([alone.n(8)]);
         expect(onlyEight.choices[0].state.player).toBe(1);
 
         const withOthers = table(WEPF_EIGHT_BALL);
         moveTo(withOthers.n(9), 150);
         const more = withOthers.ruleset.evaluate(withOthers.ruleset.startFrame(0), play(withOthers.cue, { first: withOthers.n(1), potted: [withOthers.n(8), withOthers.n(2)] }), withOthers.context);
-        expect(more.ballsToRespot.count()).toBe(1);
+        expect(more.ballsToRespot.length).toBe(1);
         expect(more.choices[0].state).toMatchObject({ player: 0, groups: null });
     });
 

@@ -1,5 +1,4 @@
 import type { Ball } from './ball';
-import type { BallSet } from './BallSet';
 import type { BoardNote, ChoiceOption, RulesMessage } from './messages';
 import type { Shot } from './Shot';
 
@@ -19,12 +18,13 @@ export interface FrameState {
 }
 
 /**
- * What the rules get to know about the match besides the balls.
+ * What the rules get to know about the match besides the balls; B is the ball of the game (the rules give back
+ * the same objects).
  */
-export interface RulesContext {
+export interface RulesContext<B extends Ball = Ball> {
     /** Balls of the game (potted ones included) */
-    balls: BallSet;
-    cueBall: Ball;
+    balls: readonly B[];
+    cueBall: B;
     /** Score of the frame before the shot */
     scores: [number, number];
     /** A random number in [0, 1): the draws of the rules (who plays the re-spotted black, who starts the decider) */
@@ -34,7 +34,7 @@ export interface RulesContext {
 /**
  * How the next shot can be played; after a foul the other player usually chooses one of a few.
  */
-export interface ShotChoice<S extends FrameState> {
+export interface ShotChoice<S extends FrameState, B extends Ball = Ball> {
     /** What the choice is, for the players; given when the players are told about it */
     option?: ChoiceOption;
     state: S;
@@ -47,18 +47,18 @@ export interface ShotChoice<S extends FrameState> {
     /** The potted balls are racked again, the balls on the table stay (14.1 after fourteen balls) */
     rerackPotted?: boolean;
     /** The table is cleared and only these balls are spotted (the blue ball decider, Snooker Shootout R14) */
-    respotOnly?: BallSet;
+    respotOnly?: readonly B[];
 }
 
-export interface ShotOutcome<S extends FrameState> {
+export interface ShotOutcome<S extends FrameState, B extends Ball = Ball> {
     /** Points the players get for the shot */
     points: [number, number];
     /** Potted balls that come back to the table, the cue ball last (after a foul: in hand) */
-    ballsToRespot: BallSet;
+    ballsToRespot: readonly B[];
     /** The frame is over: the winner; the choices are ignored */
     winner: number | null;
     /** How the play goes on; with one choice and no message it is played at once */
-    choices: ShotChoice<S>[];
+    choices: ShotChoice<S, B>[];
     /** What the players are told before the play goes on; they choose when there are several choices */
     message: RulesMessage | null;
 }
@@ -88,36 +88,37 @@ export interface CallOptions {
 }
 
 /**
- * Rules of a game (snooker, 8-ball, ...): one class per variant, see rulesets.ts.
+ * Rules of a game (snooker, 8-ball, ...): one class per family of games, the variant in its options. B is the ball
+ * of the game.
  */
-export interface Ruleset<S extends FrameState> {
+export interface Ruleset<S extends FrameState, B extends Ball = Ball> {
     /**
      * State of the first shot of the frame (the breaking player has the cue ball in hand).
      */
-    startFrame(breaker: number, balls: BallSet): S;
+    startFrame(breaker: number, balls: readonly B[]): S;
 
     /**
      * Result of the shot, called when the balls stop (the potted balls are still potted). Depends only on the
      * arguments and changes none of them.
      */
-    evaluate(state: S, shotData: Shot, context: RulesContext): ShotOutcome<S>;
+    evaluate(state: S, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<S, B>;
 
     /**
      * How the shot goes so far, while the balls are rolling (for the sounds).
      */
-    judge(state: S, shotData: Shot): ShotJudgment;
+    judge(state: S, shotData: Shot<B>): ShotJudgment;
 
     /**
      * Whether the ball may be hit first.
      */
-    isBallOn(state: S, ball: Ball): boolean;
+    isBallOn(state: S, ball: B): boolean;
 
     cueBallZone(state: S): CueBallZone;
 
     /**
      * Notes under the panels of the players.
      */
-    getNotes(state: S, context: RulesContext, phase: NotesPhase): [BoardNote[], BoardNote[]];
+    getNotes(state: S, context: RulesContext<B>, phase: NotesPhase): [BoardNote[], BoardNote[]];
 
     /**
      * Whether the player may declare the shot a push out (WPA 5.4, 6.4); rules without push outs leave it out.
@@ -140,7 +141,7 @@ export interface Ruleset<S extends FrameState> {
      * The shot clock ran out before the shot: a standard foul (WEPF 6j, WPA 3.14, Snooker Shootout R16). Given by
      * the rules that can be played with a shot clock.
      */
-    timeFoul?(state: S, context: RulesContext): ShotOutcome<S>;
+    timeFoul?(state: S, context: RulesContext<B>): ShotOutcome<S, B>;
 
     /**
      * Seconds of the frame clock, which starts with the opening stroke (Snooker Shootout R1); rules without one leave
@@ -152,7 +153,7 @@ export interface Ruleset<S extends FrameState> {
      * The frame clock ran out, the balls at rest: the result of the frame (Snooker Shootout R1, R11, R14). Given with
      * frameSeconds.
      */
-    timeUp?(state: S, context: RulesContext): ShotOutcome<S>;
+    timeUp?(state: S, context: RulesContext<B>): ShotOutcome<S, B>;
 }
 
 /**

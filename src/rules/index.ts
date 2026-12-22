@@ -6,7 +6,6 @@
 
 // the balls and the shot, as the rules see them
 export type { Ball, BallCollection, BallColor, BallType, Position } from './ball';
-export { BallSet } from './BallSet';
 export { ShotRecorder } from './Shot';
 export type { ReadonlyShotLog, Shot, ShotCall, ShotFrame } from './Shot';
 export type { BallReach, ShotEvent, ShotLog } from './ShotLog';

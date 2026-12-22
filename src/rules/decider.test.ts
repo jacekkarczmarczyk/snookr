@@ -7,7 +7,7 @@ import { RotationRuleset, WPA_NINE_BALL, WPA_TEN_BALL } from './pool/RotationRul
 import type { RotationOptions } from './pool/RotationRuleset';
 import type { ShotOutcome } from './Ruleset';
 import { SnookerRuleset } from './snooker/SnookerRuleset';
-import { ball, ballSet, poolBalls, poolShot, poolTable, shot } from './testing';
+import { ball, poolBalls, poolShot, poolTable, shot } from './testing';
 
 function decider(outcome: ShotOutcome<{ player: number }>): number | null {
     return outcome.message && messageDecider(outcome.message);
@@ -26,7 +26,7 @@ describe('who answers the message of the rules', () => {
         const white = ball('white', 0, 0);
         const red = ball('red', 50, 0);
         const blue = ball('blue', 0, 50);
-        const balls = ballSet(white, red, blue);
+        const balls = [white, red, blue];
         const outcome = new SnookerRuleset().evaluate({ player: 0, ballOn: { kind: 'red' }, missCount: 0 }, shot({ firstTouched: blue }), { balls, cueBall: white, scores: [0, 0], random: () => 0 });
 
         expect(outcome.choices.length).toBeGreaterThan(1);

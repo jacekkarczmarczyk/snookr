@@ -11,16 +11,17 @@ interface PoolState extends FrameState {
 }
 
 /**
- * The next shot in the state; the player has the cue ball in hand when the state says so.
+ * The next shot in the state; the player has the cue ball in hand when the state says so. Without balls to spot
+ * (never), the choice fits the rules of any ball.
  */
-export function choice<S extends PoolState>(state: S, option?: ChoiceOption): ShotChoice<S> {
+export function choice<S extends PoolState>(state: S, option?: ChoiceOption): ShotChoice<S, never> {
     return { option, state, cueBallInHand: state.inHand !== null };
 }
 
 /**
  * The balls racked again, the player of the state breaks.
  */
-export function rerack<S extends PoolState>(state: S): ShotChoice<S> {
+export function rerack<S extends PoolState>(state: S): ShotChoice<S, never> {
     return { ...choice(state, { kind: 'rerack', breaker: state.player }), rerack: true };
 }
 
@@ -37,7 +38,7 @@ export function withValue<T>(values: readonly [T, T], player: number, value: T):
  * The object balls potted, in the order they dropped (balls potted without a pot event, e.g. in the tests, after
  * the others).
  */
-export function pottedObjectBalls(shotData: Shot, cueBall: Ball): Ball[] {
+export function pottedObjectBalls<B extends Ball>(shotData: Shot<B>, cueBall: Ball): B[] {
     const potted = shotData.getLog().getPotted().filter(ball => ball !== cueBall);
     shotData.getBallsPotted().forEach(ball => {
         if (ball !== cueBall && !potted.includes(ball)) {
@@ -48,5 +49,5 @@ export function pottedObjectBalls(shotData: Shot, cueBall: Ball): Ball[] {
 }
 
 export function isCueBallPotted(shotData: Shot, cueBall: Ball): boolean {
-    return shotData.getBallsPotted().filter(ball => ball === cueBall).count() > 0;
+    return shotData.getBallsPotted().includes(cueBall);
 }

@@ -106,14 +106,14 @@ interface ShotSummary {
 /**
  * Rules of 8-ball: groups, the 8 last; the variants differ by the options.
  */
-export class EightBallRuleset implements Ruleset<EightBallState> {
+export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBallState, B> {
     constructor(private readonly options: EightBallOptions, private readonly env: PoolEnvironment) {
     }
 
     /**
      * The shot clock ran out: a standard foul (WEPF 6j, WPA 3.14); the cue ball has not moved.
      */
-    timeFoul(state: EightBallState): ShotOutcome<EightBallState> {
+    timeFoul(state: EightBallState): ShotOutcome<EightBallState, B> {
         return this.foulChoices(state, { kind: 'time' }, false);
     }
 
@@ -121,7 +121,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
         return breakState(breaker, this.options.breakZone);
     }
 
-    evaluate(state: EightBallState, shotData: Shot, context: RulesContext): ShotOutcome<EightBallState> {
+    evaluate(state: EightBallState, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<EightBallState, B> {
         const shot = this.readShot(shotData, context);
         const result = state.isBreak ? this.afterBreak(state, shot, shotData, context) : this.afterShot(state, shot, shotData, context);
         // who plays the 8 now; a re-rack starts from scratch
@@ -131,7 +131,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
         };
     }
 
-    judge(state: EightBallState, shotData: Shot): ShotJudgment {
+    judge(state: EightBallState, shotData: Shot<B>): ShotJudgment {
         const first = shotData.getFirstTouched();
         const potted = shotData.getBallsPotted().map(numberOf);
         if (potted.includes(0) || (first && !state.isBreak && !this.isBallOn(state, first))) {
@@ -169,7 +169,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
         return this.options.callShot && !state.isBreak ? { pocket: true, safety: true } : null;
     }
 
-    getNotes(state: EightBallState, _context: RulesContext, phase: NotesPhase): [BoardNote[], BoardNote[]] {
+    getNotes(state: EightBallState, _context: RulesContext<B>, phase: NotesPhase): [BoardNote[], BoardNote[]] {
         const notes: [BoardNote[], BoardNote[]] = [[], []];
         const { groups } = state;
         if (groups) {
@@ -191,7 +191,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
         return notes;
     }
 
-    private readShot(shotData: Shot, context: RulesContext): ShotSummary {
+    private readShot(shotData: Shot<B>, context: RulesContext<B>): ShotSummary {
         const potted = pottedObjectBalls(shotData, context.cueBall).map(numberOf);
         const first = shotData.getFirstTouched();
         return {
@@ -202,13 +202,13 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
         };
     }
 
-    private eightBall(context: RulesContext): BallSet {
+    private eightBall(context: RulesContext<B>): B[] {
         return context.balls.filter(ball => numberOf(ball) === 8);
     }
 
     // ---------------------------------------------------------------- the break
 
-    private afterBreak(state: EightBallState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<EightBallState> {
+    private afterBreak(state: EightBallState, shot: ShotSummary, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<EightBallState, B> {
         switch (this.options.break) {
             case 'wpa':
                 return this.afterWpaBreak(state, shot, shotData, context);
@@ -222,10 +222,10 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
     /**
      * WPA 4.3: a pot or four object balls to the rails (a pocketed ball counts as driven to a rail, WPA 2.7).
      */
-    private afterWpaBreak(state: EightBallState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<EightBallState> {
+    private afterWpaBreak(state: EightBallState, shot: ShotSummary, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<EightBallState, B> {
         const breaker = state.player;
         const incoming = 1 - breaker;
-        const toRails = new Set([...shotData.getLog().getObjectBallsToCushion(), ...shotData.getBallsPotted().not(context.cueBall).map(ball => ball)]).size;
+        const toRails = new Set([...shotData.getLog().getObjectBallsToCushion(), ...shotData.getBallsPotted().filter(ball => ball !== context.cueBall)]).size;
         const kitchen = 'kitchen';
 
         if (!shot.potted.length && toRails < 4) {
@@ -267,12 +267,12 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
     /**
      * WEPF 4f-4j: three points - one for a potted object ball, one for an object ball over the centre line.
      */
-    private afterWepfBreak(state: EightBallState, shot: ShotSummary, context: RulesContext): ShotOutcome<EightBallState> {
+    private afterWepfBreak(state: EightBallState, shot: ShotSummary, context: RulesContext<B>): ShotOutcome<EightBallState, B> {
         const breaker = state.player;
         const incoming = 1 - breaker;
         const { table } = this.env;
-        const overCentre = context.balls.unpotted().not(context.cueBall)
-            .filter(ball => table.along(ball.getPosition()) - ball.getBallRadius() > table.length / 2).count();
+        const overCentre = context.balls.filter(ball => ball !== context.cueBall && !ball.isPotted()
+            && table.along(ball.getPosition()) - ball.getBallRadius() > table.length / 2).length;
         const points = shot.potted.length + overCentre;
 
         if (points < 3) {
@@ -284,7 +284,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
         }
 
         // WEPF 4i: the 8 is always re-spotted
-        const respot = shot.eightPotted ? this.eightBall(context) : new BallSet();
+        const respot = shot.eightPotted ? this.eightBall(context) : [];
         if (shot.cueBallPotted) {
             // WEPF 4j(1): in-off on a legal break - loss of turn, the cue ball in hand in baulk
             return { ...foulOutcome({ kind: 'cueBallPotted', onBreak: true }, breaker, [incomingTurn(state, 'baulk')]), ballsToRespot: respot };
@@ -297,7 +297,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
     /**
      * Old EPA 4: a pot or two object balls to a cushion; the 8 on the break re-racks.
      */
-    private afterEnglishBreak(state: EightBallState, shot: ShotSummary, shotData: Shot): ShotOutcome<EightBallState> {
+    private afterEnglishBreak(state: EightBallState, shot: ShotSummary, shotData: Shot<B>): ShotOutcome<EightBallState, B> {
         const breaker = state.player;
         const incoming = 1 - breaker;
 
@@ -330,7 +330,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
 
     // ---------------------------------------------------------------- shots after the break
 
-    private afterShot(state: EightBallState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<EightBallState> {
+    private afterShot(state: EightBallState, shot: ShotSummary, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<EightBallState, B> {
         const player = state.player;
         const foul = this.findFoul(state, shot, shotData);
 
@@ -361,7 +361,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
      * The foul of the shot, or null: no ball hit, a wrong ball first, the cue ball potted, playing into a touching
      * ball, no rail after contact, a ball of the opponent potted.
      */
-    private findFoul(state: EightBallState, shot: ShotSummary, shotData: Shot): Foul | null {
+    private findFoul(state: EightBallState, shot: ShotSummary, shotData: Shot<B>): Foul | null {
         const first = shotData.getFirstTouched();
         if (!first) {
             return { kind: 'noBallHit' };
@@ -391,14 +391,14 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
     /**
      * The 8 potted after the break: the frame is won or lost (WPA 4.8, WEPF 6f, Old EPA 7).
      */
-    private eightPotted(state: EightBallState, shot: ShotSummary, shotData: Shot, foul: Foul | null, context: RulesContext): ShotOutcome<EightBallState> {
+    private eightPotted(state: EightBallState, shot: ShotSummary, shotData: Shot<B>, foul: Foul | null, context: RulesContext<B>): ShotOutcome<EightBallState, B> {
         const player = state.player;
-        const lost = (): ShotOutcome<EightBallState> => ({ ...single(state), winner: 1 - player });
+        const lost = (): ShotOutcome<EightBallState, B> => ({ ...single(state), winner: 1 - player });
         if (foul || !state.cleared[player]) {
             return lost();
         }
         const call = shotData.getCall();
-        const eight = this.eightBall(context).first();
+        const eight = this.eightBall(context)[0];
         if (this.options.callShot && call?.pocket !== undefined && eight && shotData.getLog().getPocketOf(eight) !== call.pocket) {
             return lost();
         }
@@ -414,7 +414,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
      * The player goes on after a legal shot: the called ball potted (WPA 4.5), a ball of the own group potted
      * (WEPF 6b, Old EPA 4), any ball potted on the free shot (Old EPA 6(C)).
      */
-    private continues(state: EightBallState, shot: ShotSummary, shotData: Shot): boolean {
+    private continues(state: EightBallState, shot: ShotSummary, shotData: Shot<B>): boolean {
         const call = shotData.getCall();
         if (this.options.callShot && call) {
             if (call.safety || !call.ball) {
@@ -435,7 +435,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
      * The groups after a legal pot on an open table; with balls of both groups the options decide (WPA 4.4 the
      * called ball, WEPF 6a(4) the group hit first, Old EPA 4(E) the player chooses).
      */
-    private withGroups(state: EightBallState, shot: ShotSummary, next: (groups: Record<number, PoolGroup>) => ShotOutcome<EightBallState>, shotData?: Shot): ShotOutcome<EightBallState> {
+    private withGroups(state: EightBallState, shot: ShotSummary, next: (groups: Record<number, PoolGroup>) => ShotOutcome<EightBallState, B>, shotData?: Shot<B>): ShotOutcome<EightBallState, B> {
         const player = state.player;
         const pottedGroups = [...new Set(shot.potted.map(groupOf).filter((group): group is PoolGroup => group !== null))];
         const assign = (group: PoolGroup): Record<number, PoolGroup> => ({ [player]: group, [1 - player]: otherGroup(group) });
@@ -460,7 +460,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
     /**
      * No pot, no foul: the second visit (Old EPA 6) or the other player.
      */
-    private endOfVisit(state: EightBallState): ShotOutcome<EightBallState> {
+    private endOfVisit(state: EightBallState): ShotOutcome<EightBallState, B> {
         if (state.visits > 1) {
             return single({ ...state, isBreak: false, inHand: null, visits: state.visits - 1, freeShot: false });
         }
@@ -471,7 +471,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
      * After a foul the other player: the cue ball in hand (WPA 4.9, WEPF 6e), or two visits with a free shot and
      * the cue ball where it lies or in baulk (Old EPA 6).
      */
-    private foulChoices(state: EightBallState, foul: Foul, cueBallPotted: boolean): ShotOutcome<EightBallState> {
+    private foulChoices(state: EightBallState, foul: Foul, cueBallPotted: boolean): ShotOutcome<EightBallState, B> {
         const incoming = 1 - state.player;
         const zone = this.options.inHandZone;
         if (this.options.foulPenalty === 'ballInHand') {
@@ -486,12 +486,12 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
     /**
      * Who has potted their whole group, after the shot.
      */
-    private cleared(state: EightBallState, context: RulesContext): [boolean, boolean] {
+    private cleared(state: EightBallState, context: RulesContext<B>): [boolean, boolean] {
         const groups = state.groups;
         if (!groups) {
             return [false, false];
         }
-        const left = objectNumbers(context.balls.unpotted());
+        const left = objectNumbers(new BallSet(context.balls).unpotted());
         return [0, 1].map(player => !left.some(ballNumber => groupOf(ballNumber) === groups[player])) as [boolean, boolean];
     }
 }
@@ -511,19 +511,19 @@ function playState(state: EightBallState, player: number, inHand: CueBallZone | 
 /**
  * The other player plays with the cue ball in hand.
  */
-function incomingTurn(state: EightBallState, zone: CueBallZone): ShotChoice<EightBallState> {
+function incomingTurn<B extends Ball>(state: EightBallState, zone: CueBallZone): ShotChoice<EightBallState, B> {
     const incoming = 1 - state.player;
     return choice(playState(state, incoming, zone), { kind: 'turn', player: incoming, how: 'plays', inHand: zone });
 }
 
-function outcome(choices: ShotChoice<EightBallState>[], message: RulesMessage | null, ballsToRespot = new BallSet()): ShotOutcome<EightBallState> {
+function outcome<B extends Ball>(choices: ShotChoice<EightBallState, B>[], message: RulesMessage | null, ballsToRespot: readonly B[] = []): ShotOutcome<EightBallState, B> {
     return { points: [0, 0], ballsToRespot, winner: null, choices, message };
 }
 
-function single(state: EightBallState): ShotOutcome<EightBallState> {
+function single<B extends Ball>(state: EightBallState): ShotOutcome<EightBallState, B> {
     return outcome([choice(state)], null);
 }
 
-function foulOutcome(foul: Foul, offender: number, choices: ShotChoice<EightBallState>[]): ShotOutcome<EightBallState> {
+function foulOutcome<B extends Ball>(foul: Foul, offender: number, choices: ShotChoice<EightBallState, B>[]): ShotOutcome<EightBallState, B> {
     return outcome(choices, { kind: 'poolFoul', offender, foul, decides: choices.length > 1 ? 1 - offender : null });
 }

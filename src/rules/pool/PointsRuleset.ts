@@ -1,5 +1,4 @@
 import type { Ball } from '../ball';
-import { BallSet } from '../BallSet';
 import type { BoardNote, Foul, RulesMessage } from '../messages';
 import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotJudgment, ShotOutcome, Ruleset } from '../Ruleset';
 import type { Shot } from '../Shot';
@@ -47,25 +46,25 @@ export interface PointsState extends FrameState {
     readonly pockets: readonly [number, number] | null;
 }
 
-interface ShotSummary {
+interface ShotSummary<B extends Ball> {
     cueBallPotted: boolean;
-    potted: Ball[];
-    first: Ball | null;
+    potted: B[];
+    first: B | null;
 }
 
 /** What the shot changes before the turn goes on or passes */
-interface Tally {
+interface Tally<B extends Ball> {
     points: [number, number];
     held: [number[], number[]];
     owed: [number, number];
     /** The balls to spot */
-    spot: Ball[];
+    spot: B[];
 }
 
 /**
  * Rules of the pool games for points: 14.1, bank pool, one-pocket.
  */
-export class PointsRuleset implements Ruleset<PointsState> {
+export class PointsRuleset<B extends Ball = Ball> implements Ruleset<PointsState, B> {
     constructor(private readonly options: PointsOptions, private readonly env: PoolEnvironment) {
     }
 
@@ -84,7 +83,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
         };
     }
 
-    evaluate(state: PointsState, shotData: Shot, context: RulesContext): ShotOutcome<PointsState> {
+    evaluate(state: PointsState, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<PointsState, B> {
         const shot = this.readShot(shotData, context);
         const pocketed = this.options.game === 'onePocket' && !state.pockets ? { ...state, pockets: this.choosePockets(state.player, shotData, context) } : state;
         switch (this.options.game) {
@@ -97,7 +96,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
         }
     }
 
-    judge(_state: PointsState, shotData: Shot): ShotJudgment {
+    judge(_state: PointsState, shotData: Shot<B>): ShotJudgment {
         const potted = shotData.getBallsPotted().map(numberOf);
         if (potted.includes(0)) {
             return 'foul';
@@ -134,15 +133,15 @@ export class PointsRuleset implements Ruleset<PointsState> {
      * The shot clock ran out: a standard foul (WPA 3.14) of the game - one point in 14.1 (7.9), one point and a ball
      * spotted or owed in bank pool and one-pocket (12.5, 13.6).
      */
-    timeFoul(state: PointsState, context: RulesContext): ShotOutcome<PointsState> {
-        const shot: ShotSummary = { cueBallPotted: false, potted: [], first: null };
+    timeFoul(state: PointsState, context: RulesContext<B>): ShotOutcome<PointsState, B> {
+        const shot: ShotSummary<B> = { cueBallPotted: false, potted: [], first: null };
         if (this.options.game === 'straight') {
             return this.straightFoul(state, { kind: 'time' }, shot);
         }
         return this.foulWithPenalty(state, { kind: 'time' }, shot, this.tally(state, context), context);
     }
 
-    getNotes(state: PointsState, _context: RulesContext, _phase: NotesPhase): [BoardNote[], BoardNote[]] {
+    getNotes(state: PointsState, _context: RulesContext<B>, _phase: NotesPhase): [BoardNote[], BoardNote[]] {
         const notes: [BoardNote[], BoardNote[]] = [[], []];
         if (state.isBreak) {
             notes[state.player].push({ kind: 'break' });
@@ -168,7 +167,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
      * WPA 7: one point for the called ball and one for every other ball potted with it; balls pocketed on fouls,
      * safeties or without the called ball are spotted; after fourteen balls the rack is formed again.
      */
-    private straight(state: PointsState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<PointsState> {
+    private straight(state: PointsState, shot: ShotSummary<B>, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<PointsState, B> {
         const player = state.player;
         const incoming = 1 - player;
         const call = shotData.getCall();
@@ -208,7 +207,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
         if (context.scores[player] + points[player] >= this.options.target) {
             return { ...this.result({ points, held: copyHeld(state), owed: [...state.owed], spot: [] }, [choice(this.turn(state, player, null, fouls))]), winner: player };
         }
-        const left = context.balls.unpotted().not(context.cueBall).count();
+        const left = objectBallsLeft(context);
         const next = this.turn(state, player, null, fouls);
         // WPA 7.4, 7.8: after fourteen balls (or all fifteen) the potted balls are racked again
         return this.result({ points, held: copyHeld(state), owed: [...state.owed], spot: [] }, [left <= 1 ? { ...choice(next), rerackPotted: true } : choice(next)]);
@@ -218,7 +217,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
      * WPA 7.9: one point; the cue ball stays, after a scratch it is in hand above the head string. WPA 7.11: the third
      * foul costs one point and fifteen more; all balls re-racked, the offender breaks.
      */
-    private straightFoul(state: PointsState, foul: Foul, shot: ShotSummary): ShotOutcome<PointsState> {
+    private straightFoul(state: PointsState, foul: Foul, shot: ShotSummary<B>): ShotOutcome<PointsState, B> {
         const player = state.player;
         const fouls = withValue(state.fouls, player, state.fouls[player] + 1);
         if (fouls[player] >= 3) {
@@ -234,7 +233,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
     /**
      * WPA 13: a point for each valid bank; other potted balls are spotted after the turn.
      */
-    private bank(state: PointsState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<PointsState> {
+    private bank(state: PointsState, shot: ShotSummary<B>, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<PointsState, B> {
         const player = state.player;
         const incoming = 1 - player;
         const tally = this.tally(state, context);
@@ -270,7 +269,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
      * ball and the cue ball only once, reaches the called rails in order (rails next to the pocket as it drops
      * do not count) and goes into the called pocket. Without a call: the first ball hit, banked off any rail.
      */
-    private validBank(shot: ShotSummary, shotData: Shot, context: RulesContext): Ball | null {
+    private validBank(shot: ShotSummary<B>, shotData: Shot<B>, context: RulesContext<B>): B | null {
         const log = shotData.getLog();
         const call = shotData.getCall();
         const target = call?.ball ?? shot.first;
@@ -307,7 +306,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
      * WPA 12: a point for each ball in the own foot pocket; a ball in the opponent's pocket counts for the
      * opponent, also on a foul (unless the only foul is the scratch); balls in the other pockets are spotted.
      */
-    private onePocket(state: PointsState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<PointsState> {
+    private onePocket(state: PointsState, shot: ShotSummary<B>, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<PointsState, B> {
         const player = state.player;
         const opponent = 1 - player;
         const pockets = state.pockets!;
@@ -350,7 +349,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
      * WPA 12.3: the breaker chooses a foot pocket (the called pocket of the break); otherwise the pocket on the
      * other side than the cue ball was placed.
      */
-    private choosePockets(breaker: number, shotData: Shot, context: RulesContext): [number, number] {
+    private choosePockets(breaker: number, shotData: Shot<B>, context: RulesContext<B>): [number, number] {
         const [left, right] = this.env.table.footPockets;
         const called = shotData.getCall()?.pocket;
         const cueBallStart = shotData.getLog().getStart(context.cueBall) ?? context.cueBall.getPosition();
@@ -363,7 +362,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
 
     // ---------------------------------------------------------------- common
 
-    private readShot(shotData: Shot, context: RulesContext): ShotSummary {
+    private readShot(shotData: Shot<B>, context: RulesContext<B>): ShotSummary<B> {
         return {
             cueBallPotted: isCueBallPotted(shotData, context.cueBall),
             potted: pottedObjectBalls(shotData, context.cueBall),
@@ -374,7 +373,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
     /**
      * Standard fouls: the cue ball potted (WPA 3.1), no ball hit or no rail after the contact without a pot (3.3).
      */
-    private standardFoul(state: PointsState, shot: ShotSummary, shotData: Shot): Foul | null {
+    private standardFoul(state: PointsState, shot: ShotSummary<B>, shotData: Shot<B>): Foul | null {
         if (shot.cueBallPotted) {
             return { kind: 'cueBallPotted' };
         }
@@ -390,7 +389,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
     /**
      * The called ball went into the called pocket; without a call any pot counts as called (WPA 1.7).
      */
-    private calledShotMade(shot: ShotSummary, shotData: Shot): boolean {
+    private calledShotMade(shot: ShotSummary<B>, shotData: Shot<B>): boolean {
         const call = shotData.getCall();
         if (!call?.ball) {
             return shot.potted.length > 0;
@@ -402,7 +401,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
     /**
      * A ball scored: it cancels an owed ball (and is spotted) or is kept as a marker (WPA 12.5, 13.6).
      */
-    private score(tally: Tally, player: number, ball: Ball): void {
+    private score(tally: Tally<B>, player: number, ball: B): void {
         tally.points[player]++;
         if (tally.owed[player] > 0) {
             tally.owed[player]--;
@@ -416,7 +415,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
      * A foul in bank pool and one-pocket: one point - a scored ball is spotted, or the ball is owed (WPA 12.5,
      * 12.8, 13.6, 13.9); three fouls in a row lose the rack (12.9, 13.10).
      */
-    private foulWithPenalty(state: PointsState, foul: Foul, shot: ShotSummary, tally: Tally, context: RulesContext): ShotOutcome<PointsState> {
+    private foulWithPenalty(state: PointsState, foul: Foul, shot: ShotSummary<B>, tally: Tally<B>, context: RulesContext<B>): ShotOutcome<PointsState, B> {
         const player = state.player;
         const fouls = withValue(state.fouls, player, state.fouls[player] + 1);
         tally.points[player]--;
@@ -432,7 +431,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
         return this.foulResult(state, foul, shot, fouls, tally);
     }
 
-    private foulResult(state: PointsState, foul: Foul, shot: ShotSummary, fouls: [number, number], tally: Tally): ShotOutcome<PointsState> {
+    private foulResult(state: PointsState, foul: Foul, shot: ShotSummary<B>, fouls: [number, number], tally: Tally<B>): ShotOutcome<PointsState, B> {
         const offender = state.player;
         const incoming = 1 - offender;
         const inHand = shot.cueBallPotted ? 'kitchen' : null;
@@ -446,11 +445,10 @@ export class PointsRuleset implements Ruleset<PointsState> {
      * The turn goes on or passes; the balls to spot are spotted when it passes, or when the table is cleared
      * (WPA 12.6, 13.7).
      */
-    private goOn(state: PointsState, tally: Tally, continues: boolean, fouls: [number, number], context: RulesContext): ShotOutcome<PointsState> {
+    private goOn(state: PointsState, tally: Tally<B>, continues: boolean, fouls: [number, number], context: RulesContext<B>): ShotOutcome<PointsState, B> {
         const player = state.player;
         const winner = context.scores[player] + tally.points[player] >= this.options.target ? player : null;
-        const objectBallsLeft = context.balls.unpotted().not(context.cueBall).count();
-        const spotNow = !continues || objectBallsLeft === 0;
+        const spotNow = !continues || objectBallsLeft(context) === 0;
         const next = this.turn(state, continues ? player : 1 - player, null, fouls);
         return {
             ...this.result({ ...tally, spot: spotNow ? tally.spot : [] }, [choice({ ...next, pendingSpot: spotNow ? [] : tally.spot.map(numberOf) })]),
@@ -461,7 +459,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
     /**
      * The tally of a shot in bank pool and one-pocket: the balls still to spot from the turn so far.
      */
-    private tally(state: PointsState, context: RulesContext): Tally {
+    private tally(state: PointsState, context: RulesContext<B>): Tally<B> {
         return { points: [0, 0], held: copyHeld(state), owed: [...state.owed], spot: ballsNumbered(context, state.pendingSpot) };
     }
 
@@ -469,10 +467,10 @@ export class PointsRuleset implements Ruleset<PointsState> {
         return { ...state, player, isBreak: false, inHand, fouls };
     }
 
-    private result(tally: Tally, choices: ShotChoice<PointsState>[], message: RulesMessage | null = null): ShotOutcome<PointsState> {
+    private result(tally: Tally<B>, choices: ShotChoice<PointsState, B>[], message: RulesMessage | null = null): ShotOutcome<PointsState, B> {
         return {
             points: tally.points,
-            ballsToRespot: new BallSet(tally.spot),
+            ballsToRespot: tally.spot,
             winner: null,
             choices: choices.map(next => next.rerack ? next : { ...next, state: { ...next.state, held: tally.held, owed: tally.owed } }),
             message,
@@ -488,6 +486,10 @@ function copyHeld(state: PointsState): [number[], number[]] {
     return [[...state.held[0]], [...state.held[1]]];
 }
 
-function ballsNumbered(context: RulesContext, numbers: readonly number[]): Ball[] {
-    return numbers.map(ballNumber => context.balls.filter(ball => numberOf(ball) === ballNumber).first()).filter((ball): ball is Ball => !!ball);
+function ballsNumbered<B extends Ball>(context: RulesContext<B>, numbers: readonly number[]): B[] {
+    return numbers.map(ballNumber => context.balls.find(ball => numberOf(ball) === ballNumber)).filter((ball): ball is B => !!ball);
+}
+
+function objectBallsLeft(context: RulesContext): number {
+    return context.balls.filter(ball => ball !== context.cueBall && !ball.isPotted()).length;
 }

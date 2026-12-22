@@ -23,7 +23,7 @@ export interface Turn {
 /**
  * The shot as the snooker rules judge it.
  */
-export interface SnookerShot extends Shot {
+export interface SnookerShot<B extends Ball = Ball> extends Shot<B> {
     /** The opponent was left snookered behind the nominated ball (a foul: WPBSA S3 R12(b)(ii), Six Reds R19(d)) */
     readonly snookeredBehindNominated?: boolean;
 }
@@ -32,7 +32,7 @@ export interface SnookerShot extends Shot {
  * The shot judged on the ball on: playing away from a touching ball on without hitting another ball counts as
  * hitting it (WPBSA S3 R8(c)(i)).
  */
-export function judgedShot(shot: Shot, ballOn: SnookerBallOn, snookeredBehindNominated = false): SnookerShot {
+export function judgedShot<B extends Ball>(shot: Shot<B>, ballOn: SnookerBallOn, snookeredBehindNominated = false): SnookerShot<B> {
     const firstTouched = getFirstTouchedPlayingAway(shot, ball => isBallOn(ballOn, ball));
     return {
         getCall: () => shot.getCall(),

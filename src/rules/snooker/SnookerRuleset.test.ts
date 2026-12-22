@@ -12,7 +12,7 @@ import { ANY_COLOR, ball, ballSet, colorOn, freeBallOn, position, R, RED, shot }
 const ruleset = new SnookerRuleset();
 
 function context(balls: BallSet, scores: [number, number] = [0, 0]): RulesContext {
-    return { balls, cueBall: balls.first('white') as Ball, scores, random: () => 0 };
+    return { balls: balls.toArray(), cueBall: balls.first('white') as Ball, scores, random: () => 0 };
 }
 
 function state(player: number, ballOn: SnookerBallOn, missCount = 0): SnookerState {
@@ -65,7 +65,7 @@ describe('snooker ruleset: the shot', () => {
     it('after an in-off the cue ball comes back in hand', () => {
         const t = openTable();
         const outcome = ruleset.evaluate(state(0, RED), shot({ firstTouched: t.red, potted: [t.white] }), context(t.balls));
-        expect(outcome.ballsToRespot.first('white')).toBe(t.white);
+        expect(outcome.ballsToRespot).toContain(t.white);
         expect(outcome.choices.every(choice => choice.cueBallInHand)).toBe(true);
     });
 
@@ -367,7 +367,7 @@ describe('Snooker Shootout', () => {
         expect(tie.winner).toBeNull();
         expect(tie.choices[0].cueBallInHand).toBe(true);
         expect(tie.choices[0].state.ballOn).toEqual(colorOn('blue'));
-        expect(tie.choices[0].respotOnly?.count()).toBe(2);
+        expect(tie.choices[0].respotOnly).toHaveLength(2);
     });
 
     // Snooker Shootout R14: alternate attempts, the blue potted directly; the first to pot more from an equal number

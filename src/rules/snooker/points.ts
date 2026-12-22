@@ -142,7 +142,7 @@ function freeBallPoints(ballOn: SnookerBallOn & { kind: 'freeBall' }, shotData: 
  * On a free ball: whether the ball on itself was potted.
  */
 export function isFreeBallOnPotted(color: BallColor, shotData: SnookerShot): boolean {
-    return shotData.getBallsPotted().only(color).count() > 0;
+    return shotData.getBallsPotted().some(ball => ball.getBallType() === color);
 }
 
 function pointsOf(ballOn: SnookerBallOn, shotData: SnookerShot): number[] {
@@ -172,13 +172,13 @@ export function getPoints(ballOn: SnookerBallOn, shotData: SnookerShot): number 
  * The potted balls that come back to the table: the colours (also after a foul with the reds on); on a free ball
  * all but the ball on (after a foul the colour on comes back too).
  */
-export function getBallsToRespot(ballOn: SnookerBallOn, shotData: SnookerShot): BallSet {
-    const potted = shotData.getBallsPotted();
+export function getBallsToRespot<B extends Ball>(ballOn: SnookerBallOn, shotData: SnookerShot<B>): BallSet<B> {
+    const potted = new BallSet(shotData.getBallsPotted());
     const foul = getPoints(ballOn, shotData) < 0;
     switch (ballOn.kind) {
         case 'red':
         case 'color':
-            return foul ? potted.not('red') : new BallSet();
+            return foul ? potted.not('red') : new BallSet<B>();
         case 'anyColor':
             return potted.not('red');
         case 'freeBall':
