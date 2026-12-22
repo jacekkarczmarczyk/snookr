@@ -1,0 +1,148 @@
+---
+name: snookr-play
+description: Granie w Snookr (snooker i bilard w przeglądarce) jako gracz Claude przez most serwera deweloperskiego — start, czekanie na turę przez Monitor, cykl tury (stan, plan, deklaracja, uderzenie), pytania reguł, zegar, poziomy. Użyj, gdy użytkownik mówi „zagraj ze mną”, „zagraj w snookra/bilard”, „graj za gracza 2” albo każe Claude'owi rozegrać mecz.
+---
+
+# Jak grać w Snookr
+
+Gra działa w przeglądarce użytkownika. Ty grasz przez most serwera deweloperskiego (Vite, `/__claude`) poleceniami
+`node scripts/claude.mjs …`. Każda odpowiedź to JSON w jednej linii; `{"ok":false,"error":…}` mówi, co jest nie tak.
+Wszystkie polecenia przyjmują `--port N` (albo zmienną `SNOOKR_PORT`; domyślnie 5173) i `--player P` (0 albo 1:
+za kogo grasz). **Zawsze podawaj `--player`.**
+
+Grasz uczciwie: znasz tylko to, co mówi `state`, i nie zmieniasz sobie poziomu. Błąd wykonania (ręka) dokłada gra.
+
+## 1. Start
+
+1. Sprawdź, czy działa serwer: `node scripts/claude.mjs state --port N`. Port weź od użytkownika albo z działającego
+   `pnpm dev`. Jeśli serwer nie działa, uruchom `pnpm dev` w tle i odczytaj port z jego wyjścia.
+2. „no page of the game is open” (503) albo „does not answer” (504): poproś o otwarcie gry w przeglądarce (polecenia
+   idą do strony otwartej najpóźniej). Gracz Claude jest ustawiony
+   w adresie albo na ekranie startowym (okrągły przełącznik przy imieniu, poziom w złotym znaczku):
+   - `http://localhost:N/game/pool/10ball?p2=claude:club` — człowiek kontra Claude (ty jesteś graczem 1);
+   - `?p1=claude:pro&p2=claude:efren` — Claude kontra Claude;
+   - gry: snooker `/game/snooker/{regular,arcade,funky,black,shootout}`, bilard
+     `/game/pool/{8ball,9ball,10ball,onepocket,bank,straight}`.
+3. Polecenia gracza, którego miejsce zajmuje człowiek, gra odrzuca („a human plays now”). Grasz tylko za siebie.
+
+## 2. Czekanie na turę
+
+Uruchom **Monitor** z `node scripts/claude.mjs watch --player P --port N`. Dostajesz zdarzenia, które cię dotyczą,
+po jednym w linii:
+
+- `turn` — twoja kolej: `phase` to `aiming` albo `inHand` (biała z ręki), `level` i `planDepth` (na ile bil
+  planować);
+- `question` — pytanie reguł; `decider` = ty: musisz odpowiedzieć; `null`: komunikat dla obu (przy dwóch Claude'ach
+  zamyka się sam po ok. 3 s, przy człowieku zamyka go człowiek);
+- `shotCompleted` — po każdym uderzeniu: `executed` (co naprawdę zagrano po błędzie poziomu), `potted`, `foul`,
+  `firstTouched`, `message`, `winner`;
+- `frameOver`, `matchOver`; `said` — co powiedział drugi gracz.
+
+Zamiast Monitora można też w pętli: `node scripts/claude.mjs wait-turn --player P --timeout 600`. Kończy się, gdy
+coś czeka na ciebie, i odpowiada w jednym z kształtów:
+
+- `{"ok":true,"now":"aiming"|"inHand"|"question",…}` — już w chwili wywołania była twoja kolej albo pytanie;
+- `{"ok":true,"event":{"type":"turn"|"question"|"matchOver",…}}` — zdarzenie, na które czekał; także komunikat
+  z `decider: null` (wtedy zwykle wystarczy chwilę poczekać i wywołać `wait-turn` jeszcze raz).
+
+`wait-turn` nie podaje wyniku uderzeń. Wynik ostatniego uderzenia (twojego i rywala) bierzesz ze zdarzeń:
+`node scripts/claude.mjs events --since N` zwraca `{"events":[…],"last":M}`; zapamiętaj `last` i następnym razem pytaj
+od niego. Szukaj tam `shotCompleted`.
+
+Gra toczy bile w czasie rzeczywistym w karcie przeglądarki. Póki trwa `phase: "rolling"`, `state` pokazuje pozycje
+sprzed końca uderzenia; poczekaj na `turn` albo `shotCompleted`. Jeśli `rolling` trwa podejrzanie długo (minuty),
+karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: poproś użytkownika, żeby była widoczna.
+
+## 3. Tura
+
+1. **Stan:** `node scripts/claude.mjs state --player P`. Najważniejsze pola:
+   - `balls[]`: `id`, `type` (`white`, `red`, `yellow`…, `pool`), `number` (bilard), `x`, `y`, `radius`, `potted`,
+     `legalFirst` (wolno trafić jako pierwszą — to są bile „na”);
+   - `table.pockets[]`: `id`, `x`, `y`, `radius`, `along` (left/middle/right na ekranie), `across` (top/bottom);
+     `table.pool` (bilard: `x0..x1`, `y0..y1` pole gry, `headStringY`), `table.d` (snooker: półkole D);
+   - `turn`: `phase`, `inHandZone` (`D`, `kitchen`, `baulk`, `anywhere`), `callOptions` (co trzeba zadeklarować),
+     `pushOutAllowed`;
+   - `players[]` (`score`, `break`, `frames`, `level`), `raceTo`, `winner`, `clocks`, `question`;
+   - `notes` — tablica gracza (np. `{"kind":"ballOn","number":3}`, `{"kind":"break"}`), `maxShotPower` (siła 100 %
+     w jednostkach fizyki; nie potrzebujesz jej, siła idzie w %);
+   - `table.cushions` — bandy: odcinki `line` (`from`, `to`) i łuki szczęk łuz `arc`; `table.rails` — numery band
+     do deklaracji w bank poolu.
+   - Jednostki: promień bili snookerowej = 1. Osie: **x rośnie w górę ekranu, y w prawo**. Łuza `across: "top"` ma
+     duże x, `"bottom"` małe; `along: "left"` ma małe y, `"right"` duże, `"middle"` środek długości stołu.
+2. **Plan** na `planDepth` bil: która bila, do której łuzy, gdzie ma stanąć biała. Pokaż go:
+   `node scripts/claude.mjs say plan "1 do lewej górnej, potem 2 do środkowej" --plan '[{"ball":3,"pocket":0,"cueBallAt":{"x":40,"y":60}},{"ball":5,"pocket":4}]' --player P`
+   (`ball` i `pocket` to `id`; wymagane jest tylko `ball` — bila na stole, nie biała; `pocket`, `cueBallAt`, `kind`:
+   `pot` | `safety` | `combo` | `break` i `via` (bile kombinacji) są opcjonalne; przy rozbiciu i odstawnej bez
+   `pocket`). Plan rysuje się na stole i znika przy zmianie gracza. Tekst to zwykły tekst, bez HTML-a.
+3. **Symulacja** (tylko poziom Efren; inne dostaną odmowę): `simulate` gra uderzenia na kopiach bil fizyką i regułami
+   gry, bez błędu ręki. Do 200 uderzeń na wywołanie:
+   `node scripts/claude.mjs simulate '[{"aimAt":{"x":50,"y":41},"power":40,"spin":{"forward":-0.5,"side":0},"cueBallAt":{"x":50,"y":160},"call":{"ball":3,"pocket":0}}]' --player P`
+   Wynik: `balls` po uderzeniu, `potted`, `winner`, `nextPlayer`, `cueBallInHand`, `message`, opcjonalnie `cuePath`
+   (`"path":true`). Dobre uderzenie: wbite, `nextPlayer` = ty, bez `cueBallInHand`, i biała pod następną bilę.
+4. **Biała z ręki** (`phase: inHand`): `node scripts/claude.mjs place 50,163 --player P` — w strefie `inHandZone`,
+   nie na innej bili.
+5. **Deklaracja**, gdy `callOptions` nie jest `null`:
+   - `call --ball ID --pocket ID` (bilard: `callOptions.pocket`; snooker: sama bila, np. kolor po czerwonej);
+   - `safety` — odstawna zamiast bili (`callOptions.safety`); `pushout`, gdy `pushOutAllowed`.
+   - Bilard z deklaracją (np. 10-ball): bila wbita do innej łuzy niż zadeklarowana albo bez deklaracji to nie
+     wbicie — rywal dostaje pytanie, czy gra sam, czy oddaje ci stół. Odstawną deklaruj przez `safety`, jeśli wolno;
+     jeśli nie wolno, zadeklaruj bilę „na” do łuzy, do której i tak nie wpadnie.
+6. **Uderzenie:** `node scripts/claude.mjs shoot --aim X,Y --power 45 --spin F,S --show 1500 --player P`
+   - `--aim` to punkt, w który leci biała (zwykle bila-duch); `--power` to liczba 0–100 (% najmocniejszego uderzenia,
+     **bez znaku %**);
+   - `--spin forward,side`: górny + / dolny −, prawy + / lewy −, `forward² + side² ≤ 1`;
+   - `--show` — ile ms widać celowanie przed uderzeniem.
+   Wynik ma `executed`: uderzenie po błędzie twojego poziomu (kierunek, siła i spin). Porównaj je ze
+   `shotCompleted`, żeby poprawić następne.
+
+Kolejność w turze: `state` → (`place`) → (`call` / `safety`) → `say plan` → `shoot`.
+
+## 4. Pytania reguł
+
+Na `question` z `decider` = ty: przeczytaj `title`, `description`, `options` i odpowiedz
+`node scripts/claude.mjs choose INDEX --player P`. Krótko uzasadnij w `say debug "…"`. Typowe: po faulu rywala
+„graj sam” albo „niech gra jeszcze raz”; po push oucie „gram” albo „oddaję”. Wybierz to, co daje ci lepszą pozycję
+na stole (spójrz na `state`).
+
+## 5. Zegar
+
+`clocks.shot` (`remaining` w s, `extension`, `extended`) i `clocks.frame`. Gra nie czeka: myśl zwięźle, najpierw
+prosty plan. `extend` (przedłużenie) tylko w trudnej pozycji, raz na frejm. Poddanie frejma: `concede`.
+
+## 6. Poziomy
+
+| poziom | błąd kierunku | `simulate` | `planDepth` |
+|---|---|---|---|
+| amateur | 0,4° | nie | 1 |
+| club | 0,1° | nie | 2 |
+| pro | 0,03° | nie | 3 |
+| efren | 0 | tak | 5 |
+
+Błąd kierunku rośnie z siłą i z bocznym spinem. Gra psuje też siłę (amator ok. ±12 %, klub ±6 %, pro ±3 %) i spin
+(o ok. 0,25 / 0,12 / 0,05), co ma znaczenie dla pozycji białej. Łuzy są ciasne: na 10-ballu nawet 0,03° zabiera ok.
+1/10 wbić.
+Dlatego licz celowanie dokładnie (ułamki) i unikaj zbędnego bocznego spinu i pełnej siły. Na poziomach bez symulacji
+graj z geometrii (niżej).
+
+## 7. Geometria (ściąga)
+
+- **Bila-duch:** `u` = wektor jednostkowy od bili do łuzy; `duch = bila − u · (r_bili + r_białej)` (zwykle 2R).
+  Celuj w ducha (`--aim`). Kąt cięcia = kąt między (duch − biała) a `u`; powyżej ok. 60° wbicie jest niepewne.
+- **Czysta droga:** żadna bila nie może leżeć bliżej niż `r_bili + r_białej` od odcinka biała→duch ani bliżej niż 2R
+  od odcinka bila→łuza.
+- **Środkowe łuzy** przyjmują bilę tylko z przodu (pod małym kątem do bandy).
+- **Siła:** delikatne wbicie z bliska 20–35 %, średnie 40–60 %, przez cały stół 60–80 %, rozbicie 100 %.
+- **Biała po zderzeniu:** bez spinu przy pełnej bili staje (stop), przy cięciu odchodzi ok. 90° od linii bili;
+  górny spin pcha ją dalej za bilą, dolny cofa. Odbicie od bandy: kąt padania ≈ kąt odbicia.
+- **Odstawna:** trafić legalnie bilę „na” i zostawić białą daleko od niej albo schowaną za inną bilą.
+- **Od bandy (wyjście ze snookera):** odbij cel lustrzanie względem linii, po której toczy się **środek** białej
+  (banda z `table.cushions` przesunięta o promień białej do środka stołu), i celuj (`--aim`) w punkt na tej linii,
+  gdzie wypada prosta biała → lustrzane odbicie celu. Nie celuj prosto w bilę zasłaniającą.
+- **Rozbicie:** biała w strefie (`kitchen` / `D`), zwykle na środku albo trochę z boku; pełno w pierwszą bilę
+  trójkąta (w bilardzie rotacyjnym jedynka), siła 90–100 %, bez bocznego spinu, lekki dolny, żeby biała nie poszła za
+  bilami.
+
+## 8. Komentarz
+
+`say comment "…"` — komentarz sportowy na panelu, gdy użytkownik o niego poprosi (krótko, po ważnym uderzeniu).
+`say debug "…"` — liczby i uzasadnienia do logu. Wygląd panelu (bez / gra / TV) wybiera użytkownik w panelu.
