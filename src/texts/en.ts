@@ -73,6 +73,7 @@ export const en: Texts = {
         concedeTitle: player => `${player} concedes the frame?`,
         concedeDescription: opponent => `${opponent} wins the frame, whatever the score.`,
         continue: 'Continue',
+        waitingFor: player => `Waiting for ${player} to decide`,
 
         claude: {
             levels: { amateur: 'amateur', club: 'club', pro: 'professional', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },

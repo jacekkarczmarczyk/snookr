@@ -3,6 +3,7 @@ import { nextTick, reactive } from 'vue';
 import { Point } from '../classes/Point';
 import type { GameState } from '../classes/SnookrController';
 import type { PlanOnTable } from '../classes/SnookrRenderer';
+import { HUMAN } from '../classes/seats';
 import { claudeView } from './claudeView';
 import { SpinPower } from '../classes/SpinPower';
 import type { Vector } from '../classes/Vector';
@@ -18,6 +19,7 @@ function setup() {
     const gameState = reactive<GameState>({
         game: 'regular',
         players: [{ name: 'A', score: 0, breakValue: 0, framesWon: 0 }, { name: 'B', score: 0, breakValue: 0, framesWon: 0 }],
+        seats: [HUMAN, HUMAN],
         spinPower: new SpinPower(),
         currentGameState: { playing: false, shooting: true, settingCueBall: true },
         notes: [[], []],
@@ -284,6 +286,35 @@ describe('the API of the player: what Claude says', () => {
         expect(api.getMessages().comments[1]).toBeNull();
         clock.mockRestore();
         expect(api.getMessages().log.map(message => message.text)).toEqual(['first', 'second', 'nice']);
+    });
+});
+
+describe('the API of the player: people and Claude', () => {
+    it('takes the levels from the seats of the match', async () => {
+        const { api, gameState } = setup();
+        gameState.seats = [HUMAN, { kind: 'claude', level: 'pro' }];
+        await nextTick();
+
+        expect(api.getState().players.map(player => player.level)).toEqual([null, 'pro']);
+    });
+
+    it('does not play nor answer for a human', async () => {
+        const { api, gameState, fired, chosen } = setup();
+        gameState.seats = [HUMAN, { kind: 'claude', level: 'pro' }];
+        await nextTick();
+
+        expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 })).toEqual({ ok: false, error: 'a human plays now' });
+        expect(api.placeCueBall({ x: 50, y: 165 })).toEqual({ ok: false, error: 'a human plays now' });
+        expect(fired).toHaveLength(0);
+
+        gameState.choice = { title: 'Foul', description: '', options: ['play', 'put back'], decider: 0 };
+        expect(api.choose(0)).toEqual({ ok: false, error: 'a human answers this question' });
+        gameState.choice = { title: 'Foul', description: '', options: ['play', 'put back'], decider: 1 };
+        expect(api.choose(1, 1)).toEqual({ ok: true });
+        // a message for anybody: Claude may close it too
+        gameState.choice = { title: 'Frame', description: '', options: ['continue'], decider: null };
+        expect(api.choose(0)).toEqual({ ok: true });
+        expect(chosen).toEqual([1, 0]);
     });
 });
 

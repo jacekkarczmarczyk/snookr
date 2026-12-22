@@ -2,13 +2,15 @@ import { defineComponent, watch } from 'vue';
 import type { PropType } from 'vue';
 import { useRouter } from 'vue-router';
 import type { GameState } from '../classes/SnookrController';
+import { isClaudeSeat, sameSeats, seatParam } from '../classes/seats';
+import type { Seat } from '../classes/seats';
 import { SnookrUiBoard } from './SnookrUiBoard';
 import { SnookrUiChoiceDialog } from './SnookrUiChoiceDialog';
 import { SnookrUiClaudePanel } from './SnookrUiClaudePanel';
 import { SnookrUiMatchOver } from './SnookrUiMatchOver';
 import { SnookrUiTable } from './SnookrUiTable';
 
-export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean) => Promise<void>;
+export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: [Seat, Seat]) => Promise<void>;
 
 /**
  * The match of the game in the address (/game/snooker/regular). Opened directly (e.g. after a refresh) it starts a
@@ -28,6 +30,8 @@ export const SnookrUiGameView = defineComponent({
         rules: { type: String, required: true },
         /** The match is played with the shot clock (?clock=1, pool games) */
         clock: { type: Boolean, required: true },
+        /** Who plays for the players, from the address (?p1=claude:pro) */
+        seats: { type: Array as unknown as PropType<[Seat, Seat]>, required: true },
         onStart: { type: Function as PropType<LoadMatchHandler>, required: true },
         onChoose: { type: Function as PropType<(index: number) => void>, required: true },
         onConcede: { type: Function as PropType<() => void>, required: true },
@@ -40,13 +44,20 @@ export const SnookrUiGameView = defineComponent({
         const toMenu = (): void => void router.push({ name: 'welcome' });
         const menu = (): void => void props.onConfirmLeave().then(leave => leave && toMenu());
 
-        const isLoaded = (): boolean => props.gameState.game === props.game && props.gameState.reds === props.reds
-            && props.gameState.table === props.table && props.gameState.rules === props.rules && props.gameState.clock === props.clock;
+        /** The name of Claude when the question is Claude's to answer (the buttons wait for it), otherwise null */
+        const claudeDecider = (): string | null => {
+            const decider = props.gameState.choice?.decider;
+            return decider !== undefined && decider !== null && isClaudeSeat(props.gameState.seats[decider]) ? props.gameState.players[decider].name : null;
+        };
 
-        watch(() => [props.game, props.reds, props.table, props.rules, props.clock] as const, ([game, reds, table, rules, clock]) => {
+        const isLoaded = (): boolean => props.gameState.game === props.game && props.gameState.reds === props.reds
+            && props.gameState.table === props.table && props.gameState.rules === props.rules && props.gameState.clock === props.clock
+            && sameSeats(props.gameState.seats, props.seats);
+
+        watch(() => [props.game, props.reds, props.table, props.rules, props.clock, props.seats.map(seatParam).join()] as const, ([game, reds, table, rules, clock]) => {
             if (!isLoaded()) {
                 const [player0, player1] = props.gameState.players;
-                void props.onStart(game, [player0.name, player1.name], props.gameState.raceTo, reds, table, rules, clock);
+                void props.onStart(game, [player0.name, player1.name], props.gameState.raceTo, reds, table, rules, clock, props.seats);
             }
         }, { immediate: true });
 
@@ -54,7 +65,7 @@ export const SnookrUiGameView = defineComponent({
             <SnookrUiTable gameId={props.gameId} />,
             <SnookrUiBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} onExtendShotClock={props.onExtendShotClock} />,
             import.meta.env.DEV && <SnookrUiClaudePanel gameState={props.gameState} />,
-            props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} onSelect={props.onChoose} />,
+            props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} waitingFor={claudeDecider()} onSelect={props.onChoose} />,
             props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={toMenu} />,
         ];
     },

@@ -15,6 +15,8 @@ import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks, PlanOnTable } from './SnookrRenderer';
+import { HUMAN, isClaudeSeat } from './seats';
+import type { Seat } from './seats';
 import { ShotRecorder, getPushedBall, getTouchingBalls, messageDecider } from '../rules';
 import type { Shot } from '../rules';
 import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotJudgment, ShotOutcome } from '../rules';
@@ -49,6 +51,8 @@ export interface GameState {
     /** Name of the game on the table (e.g. regular), null when no match is played */
     game: string | null;
     players: [PlayerState, PlayerState];
+    /** Who plays for each player: a human or Claude at a level */
+    seats: [Seat, Seat];
     spinPower: SpinPower;
     currentGameState: CurrentGameState;
     /** Notes of the rules under the panels of the players (e.g. snooker, frame ball, snookers required) */
@@ -93,6 +97,9 @@ export interface ShotClockState {
 }
 
 export const DEFAULT_RACE_TO = 4;
+
+/** Claude against Claude: how long a message with one option stays (ms) */
+const CLAUDE_MESSAGE_TIME = 3000;
 
 export class SnookrController {
     private static gameId = 0;
@@ -140,6 +147,7 @@ export class SnookrController {
             }, {
                 name: defaultNames[1]
             }],
+            seats: [HUMAN, HUMAN],
             spinPower: new SpinPower(),
             currentGameState: {
                 playing: false,
@@ -168,9 +176,10 @@ export class SnookrController {
         this.initListeners();
     }
 
-    async startMatch(gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules = '', clock = false): Promise<void> {
+    async startMatch(gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules = '', clock = false, seats: [Seat, Seat] = [HUMAN, HUMAN]): Promise<void> {
         this.gameState.players[0].name = playerNames[0];
         this.gameState.players[1].name = playerNames[1];
+        this.gameState.seats = [seats[0], seats[1]];
         this.gameState.raceTo = raceTo;
         // the clock of the variant, before the first frame starts
         this.matchClock = clock ? getPoolVariant(gameName, rules)?.shotClock ?? null : null;
@@ -198,10 +207,21 @@ export class SnookrController {
         this.gameState.game = null;
     }
 
+    /**
+     * A human plays for the player at the table: the mouse and the keys of the spin play only then (in the turn of
+     * Claude it plays through its API). Ctrl+Z works in every turn: it takes back the last shot of either player.
+     */
+    isHumanAtTable(): boolean {
+        return !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
+    }
+
     initListeners(): void {
         const repaint = this.repaint.bind(this);
 
         window.addEventListener('mousedown', (event) => {
+            if (!this.isHumanAtTable()) {
+                return;
+            }
             if (this.snookr && this.gameState.calling && event.target === this.tableRenderer.canvasElement) {
                 this.pickCall(Point.create(event.clientX, event.clientY));
             } else if (this.snookr && !this.gameState.currentGameState.playing) {
@@ -211,6 +231,9 @@ export class SnookrController {
         });
 
         window.addEventListener('mouseup', (event) => {
+            if (!this.isHumanAtTable()) {
+                return;
+            }
             if (this.snookr) {
                 this.tableController.handleMouseUp(event, this.tableRenderer, this.snookr.getCueBall(), this.gameState.currentGameState);
             }
@@ -220,6 +243,9 @@ export class SnookrController {
         });
 
         window.addEventListener('mousemove', (event) => {
+            if (!this.isHumanAtTable()) {
+                return;
+            }
             if (this.snookr) {
                 this.tableController.handleMouseMove(event, this.tableRenderer, this.snookr.getCueBall(), this.gameState.currentGameState);
             }
@@ -229,24 +255,25 @@ export class SnookrController {
         });
 
         window.addEventListener('keydown', ({ which, ctrlKey }) => {
+            const spin = !this.gameState.currentGameState.playing && this.isHumanAtTable();
             switch (which) {
                 case 37:
-                    if (!this.gameState.currentGameState.playing) {
+                    if (spin) {
                         this.gameState.spinPower.changeSideSpinPower(-1 / 12);
                     }
                     break;
                 case 39:
-                    if (!this.gameState.currentGameState.playing) {
+                    if (spin) {
                         this.gameState.spinPower.changeSideSpinPower(1 / 12);
                     }
                     break;
                 case 40:
-                    if (!this.gameState.currentGameState.playing) {
+                    if (spin) {
                         this.gameState.spinPower.changeForwardSpinPower(-1 / 12);
                     }
                     break;
                 case 38:
-                    if (!this.gameState.currentGameState.playing) {
+                    if (spin) {
                         this.gameState.spinPower.changeForwardSpinPower(1 / 12);
                     }
                     break;
@@ -905,7 +932,7 @@ export class SnookrController {
      */
     concede(): void {
         const state = this.stateManager.getState();
-        if (!this.snookr || !state || !this.gameState.currentGameState.shooting || this.gameState.choice) {
+        if (!this.snookr || !state || !this.gameState.currentGameState.shooting || this.gameState.choice || !this.isHumanAtTable()) {
             return;
         }
         const player = state.player;
@@ -983,6 +1010,10 @@ export class SnookrController {
         return new Promise(resolve => {
             this.choiceResolver = resolve;
             this.gameState.choice = choice;
+            // Claude against Claude: a message with one option closes by itself (nobody at the page has to)
+            if (choice.options.length === 1 && this.gameState.seats.every(isClaudeSeat)) {
+                window.setTimeout(() => this.choiceResolver === resolve && this.choose(0), CLAUDE_MESSAGE_TIME);
+            }
         });
     }
 

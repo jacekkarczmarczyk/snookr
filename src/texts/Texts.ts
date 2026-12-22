@@ -67,6 +67,8 @@ export interface UiTexts {
     concedeTitle(player: string): string;
     concedeDescription(opponent: string): string;
     continue: string;
+    /** Under a question Claude answers */
+    waitingFor(player: string): string;
 
     /** The panel of Claude playing (src/claude) */
     claude: {

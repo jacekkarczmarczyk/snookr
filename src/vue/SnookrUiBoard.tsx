@@ -1,6 +1,7 @@
 import { defineComponent } from 'vue';
 import type { PropType, VNode } from 'vue';
 import type { GameState } from '../classes/SnookrController';
+import { isClaudeSeat } from '../classes/seats';
 import { getPoolVariant } from '../classes/snookrPoolGames';
 import type { BoardNote } from '../rules';
 import { texts } from '../texts/i18n';
@@ -85,10 +86,12 @@ export const SnookrUiBoard = defineComponent({
 
             const { pushOutAllowed, currentGameState, call, shotClock } = props.gameState;
             if (player === currentPlayer && shotClock && currentGameState.shooting) {
+                const human = !isClaudeSeat(props.gameState.seats[player]);
                 // WEPF 6j: the last five seconds are counted aloud
                 const seconds = Math.ceil(shotClock.remaining);
                 items.push(<span class={{ [NOTE_CLASSES.warning]: seconds <= 5 }}>{ui.shotTime} <b>{seconds}</b></span>);
-                if (shotClock.extension > 0 && !shotClock.extended[player]) {
+                // Claude takes its extension through its API
+                if (shotClock.extension > 0 && !shotClock.extended[player] && human) {
                     items.push(
                         <button
                             type="button"
@@ -168,8 +171,10 @@ export const SnookrUiBoard = defineComponent({
         }
 
         return () => {
-            const { players, currentPlayer, raceTo, spinPower, muted, currentGameState, winner, frameClock } = props.gameState;
+            const { players, currentPlayer, raceTo, spinPower, muted, currentGameState, winner, frameClock, seats } = props.gameState;
             const frameSeconds = frameClock === null ? 0 : Math.ceil(frameClock);
+            // Claude concedes through its API
+            const canConcede = currentGameState.shooting && winner === null && !isClaudeSeat(seats[currentPlayer]);
             const { ui } = texts();
 
             return (
@@ -212,8 +217,8 @@ export const SnookrUiBoard = defineComponent({
                     </SnookrUiRoundButton>
                     <SnookrUiRoundButton
                         title={ui.concedeFrame}
-                        dimmed={!currentGameState.shooting || winner !== null}
-                        onClick={() => props.onConcede()}
+                        dimmed={!canConcede}
+                        onClick={() => canConcede && props.onConcede()}
                     >
                         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                             <path d="M6 21V4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />

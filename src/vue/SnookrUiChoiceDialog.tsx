@@ -1,6 +1,7 @@
 import { defineComponent, onMounted, ref } from 'vue';
 import type { PropType } from 'vue';
 import type { SnookrChoice } from '../classes/SnookrController';
+import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 
 /**
@@ -11,6 +12,8 @@ export const SnookrUiChoiceDialog = defineComponent({
     name: 'SnookrUiChoiceDialog',
     props: {
         choice: { type: Object as PropType<SnookrChoice>, required: true },
+        /** The name of Claude who answers this question: the buttons are off and wait for it (null: the people answer) */
+        waitingFor: { type: String as PropType<string | null>, default: null },
         onSelect: { type: Function as PropType<(index: number) => void>, required: true },
     },
     setup(props) {
@@ -21,7 +24,7 @@ export const SnookrUiChoiceDialog = defineComponent({
         // the number shown at an option (1-9, also on the numeric keypad) chooses it
         const onKeydown = (event: KeyboardEvent): void => {
             const index = Number(event.key) - 1;
-            if (/^[1-9]$/.test(event.key) && index < props.choice.options.length) {
+            if (/^[1-9]$/.test(event.key) && index < props.choice.options.length && props.waitingFor === null) {
                 event.preventDefault();
                 props.onSelect(index);
             }
@@ -40,12 +43,13 @@ export const SnookrUiChoiceDialog = defineComponent({
                     {props.choice.description && <div class="snookr-ui-choice__description">{props.choice.description}</div>}
                     <div class="snookr-ui-choice__options">
                         {props.choice.options.map((option, index) => (
-                            <button type="button" class="snookr-ui-choice__option" onClick={() => props.onSelect(index)}>
+                            <button type="button" class="snookr-ui-choice__option" disabled={props.waitingFor !== null} onClick={() => props.onSelect(index)}>
                                 <span class="snookr-ui-choice__number">{index + 1}</span>
                                 {option}
                             </button>
                         ))}
                     </div>
+                    {props.waitingFor !== null && <div class="snookr-ui-choice__description">{texts().ui.waitingFor(props.waitingFor)}</div>}
                 </SnookrUiBar>
             </dialog>
         );

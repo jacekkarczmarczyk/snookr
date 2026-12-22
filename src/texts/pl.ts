@@ -73,6 +73,7 @@ export const pl: Texts = {
         concedeTitle: player => `${player} poddaje frejma?`,
         concedeDescription: opponent => `Frejma wygrywa ${opponent}, bez względu na wynik.`,
         continue: 'Dalej',
+        waitingFor: player => `Czeka na decyzję: ${player}`,
 
         claude: {
             levels: { amateur: 'amator', club: 'klub', pro: 'zawodowiec', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },

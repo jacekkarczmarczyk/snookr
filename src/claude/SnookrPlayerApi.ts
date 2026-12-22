@@ -8,6 +8,7 @@ import { railLines } from '../classes/snookrPoolTable';
 import type { Vector } from '../classes/Vector';
 import type { Ball, FrameState, RulesMessage, Shot, ShotCall, ShotOutcome } from '../rules';
 import type { PlanOnTable } from '../classes/SnookrRenderer';
+import { isClaudeSeat } from '../classes/seats';
 import { ClaudeMessages } from './ClaudeMessages';
 import { claudeView, PLAN_STYLES } from './claudeView';
 import type { ClaudeMessagesState } from './ClaudeMessages';
@@ -111,6 +112,12 @@ export class SnookrPlayerApi {
             this.emit({ type: 'frameOver', winner, frames: [player0.framesWon ?? 0, player1.framesWon ?? 0] });
         });
         const gameState = host.getGameState();
+        // the levels of the match chosen on the welcome screen (or in the address)
+        watch(
+            () => gameState.seats.map(seat => isClaudeSeat(seat) ? seat.level : '').join(),
+            () => this.setLevels([gameState.seats[0], gameState.seats[1]].map(seat => isClaudeSeat(seat) ? seat.level : null) as [ClaudeLevelId | null, ClaudeLevelId | null]),
+            { immediate: true },
+        );
         watch(
             () => [gameState.currentGameState.shooting, gameState.currentGameState.settingCueBall, gameState.currentGameState.playing, gameState.currentPlayer, gameState.choice, gameState.winner] as const,
             () => this.observe(),
@@ -362,6 +369,9 @@ export class SnookrPlayerApi {
         }
         if (player !== undefined && question.decider !== null && question.decider !== player) {
             return fail('the other player answers this question');
+        }
+        if (question.decider !== null && this.isHuman(question.decider)) {
+            return fail('a human answers this question');
         }
         this.host.choose(index);
         return { ok: true };
@@ -628,7 +638,18 @@ export class SnookrPlayerApi {
         if (player !== undefined && player !== gameState.currentPlayer) {
             return fail(`it is the turn of the player ${gameState.currentPlayer}`);
         }
+        if (this.isHuman(gameState.currentPlayer)) {
+            return fail('a human plays now');
+        }
         return null;
+    }
+
+    /**
+     * A human plays for the player in a match with Claude (Claude does not play for the people). Without any level
+     * set (people only, or the console) the API plays for anybody.
+     */
+    private isHuman(player: number): boolean {
+        return this.levels.some(level => level !== null) && this.levels[player] === null;
     }
 
     /**

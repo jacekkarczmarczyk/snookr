@@ -1,6 +1,8 @@
 import { defineComponent, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
+import { HUMAN } from '../classes/seats';
+import type { Seat } from '../classes/seats';
 import { getLocale, LOCALES, setLocale, texts } from '../texts/i18n';
 import type { Locale } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
@@ -12,7 +14,7 @@ import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
 import { SnookrUiTabs } from './SnookrUiTabs';
 import { SnookrUiWelcomePreview } from './SnookrUiWelcomePreview';
 
-export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean) => Promise<void>;
+export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: [Seat, Seat]) => Promise<void>;
 
 const DISCIPLINES: Discipline[] = ['snooker', 'pool'];
 
@@ -89,7 +91,7 @@ export const SnookrUiWelcome = defineComponent({
                 names[0].trim() || defaultNames[0],
                 names[1].trim() || defaultNames[1],
             ];
-            props.onStart(discipline.value, gameId, playerNames, raceTo[discipline.value], normalizeReds(gameId, reds.value), tableOf(gameId), normalizeRules(gameId, rules.value), clockOf(gameId)).finally(() => starting.value = false);
+            props.onStart(discipline.value, gameId, playerNames, raceTo[discipline.value], normalizeReds(gameId, reds.value), tableOf(gameId), normalizeRules(gameId, rules.value), clockOf(gameId), [HUMAN, HUMAN]).finally(() => starting.value = false);
         };
 
         const renderPlayer = (index: 0 | 1) => (

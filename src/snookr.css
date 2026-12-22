@@ -698,6 +698,15 @@ html, body {
     background: linear-gradient(#34343a, #151517);
 }
 
+/* Claude answers this question: the buttons wait for it */
+.snookr-ui-choice__option:disabled,
+.snookr-ui-choice__option:disabled:hover {
+    opacity: .55;
+    border-color: rgba(201, 164, 58, .3);
+    background: linear-gradient(#26262b, #0e0e10);
+    cursor: default;
+}
+
 .snookr-ui-choice__number {
     flex: none;
     width: 26px;

@@ -1,6 +1,8 @@
 import type { RouteLocationRaw } from 'vue-router';
 import { getPoolVariant, isPoolGame, POOL_GAMES } from '../classes/snookrPoolGames';
 import { isPoolTableSize, POOL_TABLE_SIZES } from '../classes/snookrPoolTable';
+import { seatParam } from '../classes/seats';
+import type { Seat } from '../classes/seats';
 import { BASE_TABLE_SIZE, TABLE_SIZES } from '../classes/snookrTableSize';
 import { texts } from '../texts/i18n';
 import type { SnookrUiGame } from './SnookrUiGameList';
@@ -141,10 +143,16 @@ export function normalizeReds(game: string, reds: unknown): number {
 
 /**
  * Address of a game, e.g. /game/snooker/regular, /game/snooker/regular?reds=6&table=10 or
- * /game/pool/8ball?rules=english&clock=1 (see router.ts); the defaults are left out.
+ * /game/pool/8ball?rules=english&clock=1 (see router.ts); the defaults are left out. Claude playing: p1=claude:pro.
  */
-export function gameLocation(discipline: string, game: string, reds: number = DEFAULT_REDS, table?: string, rules = '', clock?: boolean): RouteLocationRaw {
+export function gameLocation(discipline: string, game: string, reds: number = DEFAULT_REDS, table?: string, rules = '', clock?: boolean, seats?: readonly [Seat, Seat]): RouteLocationRaw {
     const query: Record<string, string> = {};
+    seats?.forEach((seat, index) => {
+        const param = seatParam(seat);
+        if (param) {
+            query[`p${index + 1}`] = param;
+        }
+    });
     const variant = normalizeRules(game, rules);
     if (hasRedsOption(game) && reds !== DEFAULT_REDS) {
         query.reds = String(reds);
