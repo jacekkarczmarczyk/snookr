@@ -36,6 +36,7 @@ export function createSnookrRouter(controller: SnookrController): Router {
                     onStart,
                     onChoose: controller.choose.bind(controller),
                     onConcede: controller.concede.bind(controller),
+                    onExtendShotClock: controller.extendShotClock.bind(controller),
                     onConfirmLeave: controller.confirmLeave.bind(controller),
                 }),
             },

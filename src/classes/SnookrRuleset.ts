@@ -129,4 +129,23 @@ export interface SnookrRuleset<S extends FrameState> {
      * What the player may declare before the shot (null: nothing); rules without declarations leave it out.
      */
     callOptions?(state: S): CallOptions | null;
+
+    /**
+     * The time limit of a shot; rules without a shot clock leave it out.
+     */
+    readonly shotClock?: ShotClock;
+
+    /**
+     * The shot clock ran out before the shot: a standard foul (WEPF 6j). Given by the rules with a shot clock.
+     */
+    timeFoul?(state: S, context: RulesContext): ShotOutcome<S>;
+}
+
+/**
+ * The shot clock: the seconds for each shot, counted from the moment the balls come to rest, and the seconds of the
+ * extension, which each player may take once per frame (WEPF 6j).
+ */
+export interface ShotClock {
+    seconds: number;
+    extension: number;
 }

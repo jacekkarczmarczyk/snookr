@@ -20,6 +20,7 @@ export const SnookrUiBoard = defineComponent({
         gameState: { type: Object as PropType<GameState>, required: true },
         onMenu: { type: Function as PropType<() => void>, required: true },
         onConcede: { type: Function as PropType<() => void>, required: true },
+        onExtendShotClock: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
         /**
@@ -45,7 +46,24 @@ export const SnookrUiBoard = defineComponent({
                 );
             });
 
-            const { pushOutAllowed, currentGameState, call } = props.gameState;
+            const { pushOutAllowed, currentGameState, call, shotClock } = props.gameState;
+            if (player === currentPlayer && shotClock && currentGameState.shooting) {
+                // WEPF 6j: the last five seconds are counted aloud
+                const seconds = Math.ceil(shotClock.remaining);
+                items.push(<span class={['snookr-ui-board__clock', { [NOTE_CLASSES.warning]: seconds <= 5 }]}>Czas <b>{seconds}</b></span>);
+                if (!shotClock.extended[player]) {
+                    items.push(
+                        <button
+                            type="button"
+                            class="snookr-ui-board__declare"
+                            title="Przedłużenie: raz na frejma"
+                            onClick={() => props.onExtendShotClock()}
+                        >
+                            +{shotClock.extension} s
+                        </button>,
+                    );
+                }
+            }
             if (player === currentPlayer && pushOutAllowed && currentGameState.shooting) {
                 const declared = !!call?.pushOut;
                 // WPA 5.4: the player declares the push out before the shot

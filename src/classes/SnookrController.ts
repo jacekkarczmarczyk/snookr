@@ -67,7 +67,18 @@ export interface GameState {
     callOptions: CallOptions | null;
     /** A click on the table picks the called ball or pocket instead of aiming */
     calling: boolean;
+    /** The shot clock of the rules, null: the rules have none */
+    shotClock: ShotClockState | null;
     muted: boolean;
+}
+
+export interface ShotClockState {
+    /** Seconds left for the shot */
+    remaining: number;
+    /** Seconds the extension adds */
+    extension: number;
+    /** The players who have taken their extension in this frame */
+    extended: [boolean, boolean];
 }
 
 export const DEFAULT_PLAYER_NAMES: [string, string] = ['Gracz 1', 'Gracz 2'];
@@ -88,6 +99,8 @@ export class SnookrController {
     private choiceResolver: ((index: number) => void) | null = null;
     /** The undo question is open */
     private askingUndo = false;
+    /** The interval counting the shot clock down */
+    private clockTimer: number | null = null;
 
     constructor() {
         this.gameId = SnookrController.gameId = SnookrController.gameId + 1;
@@ -121,6 +134,7 @@ export class SnookrController {
             pushOutAllowed: false,
             callOptions: null,
             calling: false,
+            shotClock: null,
             muted: this.audioPlayer.isMuted(),
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
@@ -143,6 +157,7 @@ export class SnookrController {
      * Ends the match (back to the welcome screen).
      */
     showWelcome(): void {
+        this.stopShotClock();
         this.cancelChoice();
         this.snookr = null;
         this.gameState.currentGameState = {
@@ -246,6 +261,7 @@ export class SnookrController {
         this.getGame().resetGame();
         this.breakingPlayer = 1 - this.breakingPlayer;
         this.stateManager.reset();
+        this.resetShotClock();
         this.startNextShot(this.getRuleset().startFrame(this.breakingPlayer, this.getGame().getBallSet()), true);
     }
 
@@ -415,6 +431,81 @@ export class SnookrController {
             settingCueBall
         });
         this.resetShot();
+        this.startShotClock();
+    }
+
+    /**
+     * A new frame: the shot clock of the rules, nobody has taken the extension yet.
+     */
+    private resetShotClock(): void {
+        const clock = this.getRuleset().shotClock;
+        this.gameState.shotClock = clock ? { remaining: clock.seconds, extension: clock.extension, extended: [false, false] } : null;
+    }
+
+    /**
+     * The clock of the shot starts when the balls come to rest (WEPF 6j); it stops while a question is open.
+     */
+    private startShotClock(): void {
+        this.stopShotClock();
+        const seconds = this.getRuleset().shotClock?.seconds;
+        const clock = this.gameState.shotClock;
+        if (!clock || seconds === undefined) {
+            return;
+        }
+        clock.remaining = seconds;
+        let last = performance.now();
+        this.clockTimer = window.setInterval(() => {
+            const now = performance.now();
+            const elapsed = (now - last) / 1000;
+            last = now;
+            if (!this.gameState.currentGameState.shooting || this.gameState.choice) {
+                return;
+            }
+            clock.remaining = Math.max(0, clock.remaining - elapsed);
+            if (clock.remaining === 0) {
+                this.timeRanOut();
+            }
+        }, 100);
+    }
+
+    private stopShotClock(): void {
+        if (this.clockTimer !== null) {
+            window.clearInterval(this.clockTimer);
+            this.clockTimer = null;
+        }
+    }
+
+    /**
+     * The player at the table adds the extension to the time left, once per frame (WEPF 6j).
+     */
+    extendShotClock(): void {
+        const clock = this.gameState.shotClock;
+        const player = this.gameState.currentPlayer;
+        if (!clock || clock.extended[player] || !this.gameState.currentGameState.shooting || this.gameState.choice) {
+            return;
+        }
+        clock.remaining += clock.extension;
+        clock.extended[player] = true;
+    }
+
+    /**
+     * No shot within the time: a standard foul (WEPF 6j); it can be taken back like a shot.
+     */
+    private timeRanOut(): void {
+        this.stopShotClock();
+        const ruleset = this.getRuleset();
+        if (!ruleset.timeFoul) {
+            return;
+        }
+        this.stateManager.pushState();
+        this.gameState.call = null;
+        this.gameState.calling = false;
+        this.gameState.callOptions = null;
+        this.gameState.pushOutAllowed = false;
+        this.audioPlayer.playDisappointment();
+        const outcome = ruleset.timeFoul(this.stateManager.getStateOrFail(), this.getRulesContext());
+        this.stateManager.setResult(outcome.points);
+        this.continuePlay(outcome);
     }
 
     nextTimeFrame(shotData: SnookrShotData): void {
@@ -463,6 +554,7 @@ export class SnookrController {
     }
 
     shotFired({ speed }: { speed: Vector }): void {
+        this.stopShotClock();
         this.stateManager.pushState();
 
         const physics = this.getGame().getPhysics();
@@ -601,6 +693,7 @@ export class SnookrController {
             playing: false,
             settingCueBall: false
         });
+        this.startShotClock();
         this.repaint();
     }
 
@@ -678,6 +771,7 @@ export class SnookrController {
         player1.framesWon = (player1.framesWon ?? 0) + Number(winner === 1);
 
         if (Math.max(player0.framesWon, player1.framesWon) >= this.gameState.raceTo) {
+            this.stopShotClock();
             // the match result is shown over the table until the player goes back to the menu
             this.gameState.currentGameState = {
                 playing: false,

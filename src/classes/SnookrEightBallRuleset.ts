@@ -1,6 +1,6 @@
 import type { SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
-import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
+import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotClock, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
 import type { SnookrShotData } from './SnookrShotData';
 import { describeInHand, groupOf, objectNumbers, otherGroup } from './snookrPool';
 import type { PoolEnvironment, PoolGroup } from './snookrPool';
@@ -34,6 +34,9 @@ export interface EightBallOptions {
     /** Potting the 8 together with another ball loses (Old EPA 7) */
     eightWithOtherBallLoses: boolean;
     groupNames: Record<PoolGroup, string>;
+    /** 45 seconds a shot and one extension of 15 per frame (WEPF 6j); WPA 3.14 only against slow play, with the
+     * limit of the tournament */
+    shotClock: ShotClock | null;
 }
 
 /** WPA Rules of Play, section 4 (8-Ball) */
@@ -49,6 +52,7 @@ export const WPA_EIGHT_BALL: EightBallOptions = {
     callShot: true,
     eightWithOtherBallLoses: false,
     groupNames: { low: 'Pełne', high: 'Połówki' },
+    shotClock: null,
 };
 
 /** WEPF/IEPF International Eightball Rules Rev 2c */
@@ -65,6 +69,7 @@ export const WEPF_EIGHT_BALL: EightBallOptions = {
     eightWithOtherBallLoses: false,
     // WEPF plays with reds and yellows; here the numbered set (red and yellow balls only in English pool)
     groupNames: { low: 'Pełne', high: 'Połówki' },
+    shotClock: { seconds: 45, extension: 15 },
 };
 
 /** Old EPA Rules (1991): English pool with two visits */
@@ -80,6 +85,7 @@ export const ENGLISH_EIGHT_BALL: EightBallOptions = {
     callShot: false,
     eightWithOtherBallLoses: true,
     groupNames: { low: 'Czerwone', high: 'Żółte' },
+    shotClock: null,
 };
 
 export interface EightBallState extends FrameState {
@@ -110,7 +116,17 @@ interface Shot {
  * Rules of 8-ball: groups, the 8 last; the variants differ by the options.
  */
 export class SnookrEightBallRuleset implements SnookrRuleset<EightBallState> {
+    readonly shotClock?: ShotClock;
+
     constructor(private readonly options: EightBallOptions, private readonly env: PoolEnvironment) {
+        this.shotClock = options.shotClock ?? undefined;
+    }
+
+    /**
+     * WEPF 6j: the time ran out, a standard foul; the cue ball has not moved.
+     */
+    timeFoul(state: EightBallState, context: RulesContext): ShotOutcome<EightBallState> {
+        return this.foulChoices(state, 'Czas na uderzenie minął', false, context);
     }
 
     startFrame(breaker: number): EightBallState {

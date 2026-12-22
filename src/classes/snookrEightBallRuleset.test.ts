@@ -273,6 +273,19 @@ describe('8-ball WEPF International', () => {
 
         expect(outcome.winner).toBe(1);
     });
+
+    // WEPF 6j: 45 seconds a shot, one extension of 15 per frame; no shot in time is a standard foul (WPA: no clock)
+    it('the shot clock runs out: a standard foul, the cue ball in hand', () => {
+        const { ruleset, context } = table(WEPF_EIGHT_BALL);
+        expect(ruleset.shotClock).toEqual({ seconds: 45, extension: 15 });
+        expect(table(WPA_EIGHT_BALL).ruleset.shotClock).toBeUndefined();
+
+        const outcome = ruleset.timeFoul(withGroups(ruleset.startFrame(0), 'low'), context);
+
+        expect(outcome.question?.title).toBe('Faul: Czas na uderzenie minął');
+        expect(outcome.choices).toHaveLength(1);
+        expect(outcome.choices[0]).toMatchObject({ cueBallInHand: true, state: { player: 1, inHand: 'anywhere', groups: { 0: 'low' } } });
+    });
 });
 
 describe('8-ball English (Old EPA)', () => {
