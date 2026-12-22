@@ -41,6 +41,14 @@ export default defineConfig(
             'no-restricted-syntax': ['error', { selector: 'Identifier[name=/^Snookr/]', message: 'The rules module does not use the names of the game.' }],
         },
     },
+    // the game uses the rules module through its index (and the helpers of its tests)
+    {
+        files: ['src/**/*.{ts,tsx}'],
+        ignores: ['src/rules/**'],
+        rules: {
+            'no-restricted-imports': ['error', { patterns: [{ regex: '(^|/)rules/(?!testing$)', message: 'Import the rules module from its index (rules/testing for the tests).' }] }],
+        },
+    },
     // the drawing module too: only plain data in, nothing of the game (physics, rules) or of any package
     {
         files: ['src/drawing/**/*.ts'],

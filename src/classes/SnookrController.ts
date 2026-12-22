@@ -18,7 +18,7 @@ import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks } from './SnookrRenderer';
 import { BallSet, ShotRecorder, getPushedBall, getTouchingBalls, messageDecider } from '../rules';
 import type { Shot } from '../rules';
-import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotOutcome } from '../rules';
+import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotJudgment, ShotOutcome } from '../rules';
 import { SnookrTableController } from './SnookrTableController';
 import type { CurrentGameState } from './SnookrTableController';
 import { SpinPower } from './SpinPower';
@@ -672,7 +672,7 @@ export class SnookrController {
 
     private physicsStep(shotData: ShotRecorder): void {
         const state = this.stateManager.getStateOrFail();
-        const judge = (): string => this.getRuleset().judge(state, shotData);
+        const judge = (): ShotJudgment => this.getRuleset().judge(state, shotData);
         const timeFrameData = this.getGame().getPhysics().recalculatePositions(this.getGame().getBallSet(), 1);
         this.tableRenderer.advanceFrame(this.getGame().getBallSet());
         const alreadyPotted = !!shotData.getBallsPotted().count();

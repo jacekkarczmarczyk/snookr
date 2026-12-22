@@ -1,8 +1,9 @@
 import type { Ball } from '../ball';
 import { BallSet } from '../BallSet';
-import type { BoardNote, ChoiceOption, Foul, RulesMessage } from '../messages';
-import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, Ruleset } from '../Ruleset';
+import type { BoardNote, Foul, RulesMessage } from '../messages';
+import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotJudgment, ShotOutcome, Ruleset } from '../Ruleset';
 import type { Shot } from '../Shot';
+import { choice, isCueBallPotted, pottedObjectBalls, withValue } from './common';
 import { objectNumbers } from './pool';
 import type { PoolEnvironment } from './pool';
 
@@ -91,7 +92,7 @@ export class RotationRuleset implements Ruleset<RotationState> {
             return this.afterFoul(state, foul, ballOn, ballsToRespot);
         }
 
-        const fouls = withFouls(state.fouls, player, 0);
+        const fouls = withValue(state.fouls, player, 0);
         if (this.wins(state, shot, shotData, foul, pushOut)) {
             return { ...result([choice(next(player, null, fouls))]), winner: player };
         }
@@ -139,7 +140,7 @@ export class RotationRuleset implements Ruleset<RotationState> {
     private afterFoul(state: RotationState, foul: Foul, ballOn: number, ballsToRespot: BallSet): ShotOutcome<RotationState> {
         const player = state.player;
         const incoming = 1 - player;
-        const fouls = withFouls(state.fouls, player, state.fouls[player] + 1);
+        const fouls = withValue(state.fouls, player, state.fouls[player] + 1);
         const next = (inHand: CueBallZone | null): RotationState => ({ ...state, player: incoming, isBreak: false, ballOn, inHand, pushOutAllowed: false, fouls });
         if (fouls[player] >= 3) {
             return { points: [0, 0], ballsToRespot, winner: incoming, choices: [choice(next(null))], message: null };
@@ -153,7 +154,7 @@ export class RotationRuleset implements Ruleset<RotationState> {
         };
     }
 
-    judge(state: RotationState, shotData: Shot): 'scoring' | 'foul' | 'neutral' {
+    judge(state: RotationState, shotData: Shot): ShotJudgment {
         const potted = shotData.getBallsPotted().map(this.env.numberOf);
         const first = shotData.getFirstTouched();
         if (potted.includes(0) || (first && !this.isBallOn(state, first) && !shotData.getCall()?.pushOut)) {
@@ -199,10 +200,10 @@ export class RotationRuleset implements Ruleset<RotationState> {
 
     private readShot(shotData: Shot, context: RulesContext): ShotSummary {
         const { numberOf } = this.env;
-        const pottedBalls = shotData.getBallsPotted().not(context.cueBall);
+        const pottedBalls = pottedObjectBalls(shotData, context.cueBall);
         const potted = pottedBalls.map(numberOf);
         return {
-            cueBallPotted: !!shotData.getBallsPotted().filter(ball => ball === context.cueBall).count(),
+            cueBallPotted: isCueBallPotted(shotData, context.cueBall),
             potted,
             first: shotData.getFirstTouched(),
             moneyBallPotted: potted.includes(this.options.moneyBall),
@@ -273,14 +274,4 @@ export class RotationRuleset implements Ruleset<RotationState> {
         const pocketOk = call.pocket === undefined || shotData.getLog().getPocketOf(call.ball) === call.pocket;
         return shot.potted.includes(this.env.numberOf(call.ball)) && pocketOk;
     }
-}
-
-function withFouls(fouls: readonly [number, number], player: number, count: number): [number, number] {
-    const result: [number, number] = [fouls[0], fouls[1]];
-    result[player] = count;
-    return result;
-}
-
-function choice(state: RotationState, option?: ChoiceOption): ShotChoice<RotationState> {
-    return { option, state, cueBallInHand: state.inHand !== null };
 }

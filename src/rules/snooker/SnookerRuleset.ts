@@ -2,7 +2,7 @@ import type { BallColor, Ball } from '../ball';
 import { BallSet } from '../BallSet';
 import { distance } from '../geometry';
 import type { BoardNote, Foul, MissCount } from '../messages';
-import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotClock, ShotOutcome, Ruleset } from '../Ruleset';
+import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotClock, ShotJudgment, ShotOutcome, Ruleset } from '../Ruleset';
 import { ShotRecorder } from '../Shot';
 import type { Shot } from '../Shot';
 import { isBallOn, judgedShot, withoutFreeBall } from './ballOn';
@@ -355,7 +355,7 @@ export class SnookerRuleset implements Ruleset<SnookerState> {
         };
     }
 
-    judge(state: SnookerState, shotData: Shot): 'scoring' | 'foul' | 'neutral' {
+    judge(state: SnookerState, shotData: Shot): ShotJudgment {
         const points = getPoints(state.ballOn, judgedShot(shotData, state.ballOn));
         return points > 0 ? 'scoring' : points < 0 ? 'foul' : 'neutral';
     }

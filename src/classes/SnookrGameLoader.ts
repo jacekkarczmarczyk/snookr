@@ -10,7 +10,7 @@ import { SnookrGame } from './SnookrGame';
 import type { PoolVariant } from './snookrPoolGames';
 import { createPoolTable, createPoolTableInfo, poolBalls } from './snookrPoolTable';
 import type { PoolTableSize } from './snookrPoolTable';
-import { createRuleset } from '../rules';
+import { createSnookerRuleset } from './snookrSnookerGames';
 import type { PhysicsSettings } from './SnookrPhysics';
 import { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
 import { SnookrTablePot } from './SnookrTablePot';
@@ -185,7 +185,7 @@ export class SnookrGameLoader {
     private createGame(json: SnookrGameConfig): SnookrGame {
         const game = new SnookrGame();
 
-        game.setRuleset(createRuleset(json.rules));
+        game.setRuleset(createSnookerRuleset(json.rules));
         game.setPhysicsSettings(json.physicsSettings);
         game.setBallRandomness(json.ballRandomness);
         game.setTableSize(json.tableSize.width, json.tableSize.length);

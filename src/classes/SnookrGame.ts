@@ -7,7 +7,7 @@ import type { PhysicsSettings } from './SnookrPhysics';
 import { isInRackArea, rackOrder, rackPlaces } from './snookrPoolTable';
 import type { PoolLayout, RackSpec } from './snookrPoolTable';
 import type { BallLookProvider } from './SnookrRenderer';
-import { createRuleset } from '../rules';
+import { createSnookerRuleset } from './snookrSnookerGames';
 import type { CueBallZone, FrameState, Ruleset } from '../rules';
 import { SnookrTable } from './SnookrTable';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
@@ -28,7 +28,7 @@ export class SnookrGame {
     private readonly _ballSet = new SnookrBallSet();
     private _cueBall: SnookrBall | null = null;
     private _resourceLoader: ResourceLoader | null = null;
-    private _ruleset: Ruleset<FrameState> = createRuleset();
+    private _ruleset: Ruleset<FrameState> = createSnookerRuleset();
     private _cueBallZone: CueBallZone = 'D';
     private _poolRack: RackSpec | null = null;
     private _ballLook: BallLookProvider | null = null;

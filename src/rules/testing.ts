@@ -80,7 +80,10 @@ export function ballSet(...balls: TestBall[]): BallSet {
     return new BallSet(balls);
 }
 
-export interface ShotOutcome {
+/**
+ * What happened in a shot of the tests.
+ */
+export interface ShotSpec {
     firstTouched?: TestBall | null;
     potted?: TestBall[];
     touching?: TestBall[];
@@ -92,7 +95,7 @@ export interface ShotOutcome {
 /**
  * Data of a played shot; potted balls are marked as potted.
  */
-export function shot({ firstTouched = null, potted = [], touching = [], pushed = null, nominated }: ShotOutcome = {}): ShotRecorder {
+export function shot({ firstTouched = null, potted = [], touching = [], pushed = null, nominated }: ShotSpec = {}): ShotRecorder {
     const shotData = new ShotRecorder<Ball>(touching, pushed);
     potted.forEach(pottedBall => pottedBall.setPotted());
     shotData.update({ getFirstTouched: () => firstTouched, getBallsPotted: () => potted, getEvents: () => [] });

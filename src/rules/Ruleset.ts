@@ -64,6 +64,11 @@ export interface ShotOutcome<S extends FrameState> {
 }
 
 /**
+ * How the shot goes so far: the player scores, fouls, or neither.
+ */
+export type ShotJudgment = 'scoring' | 'foul' | 'neutral';
+
+/**
  * When the notes are made: the player is aiming, placing the cue ball in hand, or the balls are rolling.
  */
 export type NotesPhase = 'aiming' | 'inHand' | 'rolling';
@@ -100,7 +105,7 @@ export interface Ruleset<S extends FrameState> {
     /**
      * How the shot goes so far, while the balls are rolling (for the sounds).
      */
-    judge(state: S, shotData: Shot): 'scoring' | 'foul' | 'neutral';
+    judge(state: S, shotData: Shot): ShotJudgment;
 
     /**
      * Whether the ball may be hit first.

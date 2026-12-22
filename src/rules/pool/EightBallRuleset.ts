@@ -1,8 +1,9 @@
 import type { Ball } from '../ball';
 import { BallSet } from '../BallSet';
-import type { BoardNote, ChoiceOption, Foul, RulesMessage } from '../messages';
-import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, Ruleset } from '../Ruleset';
+import type { BoardNote, Foul, RulesMessage } from '../messages';
+import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotJudgment, ShotOutcome, Ruleset } from '../Ruleset';
 import type { Shot } from '../Shot';
+import { choice, isCueBallPotted, pottedObjectBalls, rerack } from './common';
 import { groupOf, objectNumbers, otherGroup } from './pool';
 import type { PoolEnvironment, PoolGroup } from './pool';
 
@@ -130,7 +131,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
         };
     }
 
-    judge(state: EightBallState, shotData: Shot): 'scoring' | 'foul' | 'neutral' {
+    judge(state: EightBallState, shotData: Shot): ShotJudgment {
         const { numberOf } = this.env;
         const first = shotData.getFirstTouched();
         const potted = shotData.getBallsPotted().map(numberOf);
@@ -193,17 +194,10 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
 
     private readShot(shotData: Shot, context: RulesContext): ShotSummary {
         const { numberOf } = this.env;
-        const pottedBalls = shotData.getLog().getPotted().filter(ball => ball !== context.cueBall);
-        // balls potted without a log entry (e.g. in tests) come after the logged ones
-        shotData.getBallsPotted().forEach(ball => {
-            if (ball !== context.cueBall && !pottedBalls.includes(ball)) {
-                pottedBalls.push(ball);
-            }
-        });
-        const potted = pottedBalls.map(numberOf);
+        const potted = pottedObjectBalls(shotData, context.cueBall).map(numberOf);
         const first = shotData.getFirstTouched();
         return {
-            cueBallPotted: !!shotData.getBallsPotted().filter(ball => ball === context.cueBall).count(),
+            cueBallPotted: isCueBallPotted(shotData, context.cueBall),
             potted,
             firstNumber: first ? numberOf(first) : null,
             eightPotted: potted.includes(8),
@@ -516,20 +510,12 @@ function playState(state: EightBallState, player: number, inHand: CueBallZone | 
     return { ...state, player, isBreak: false, inHand, visits, freeShot: false };
 }
 
-function choice(state: EightBallState, option?: ChoiceOption): ShotChoice<EightBallState> {
-    return { option, state, cueBallInHand: state.inHand !== null };
-}
-
 /**
  * The other player plays with the cue ball in hand.
  */
 function incomingTurn(state: EightBallState, zone: CueBallZone): ShotChoice<EightBallState> {
     const incoming = 1 - state.player;
     return choice(playState(state, incoming, zone), { kind: 'turn', player: incoming, how: 'plays', inHand: zone });
-}
-
-function rerack(state: EightBallState): ShotChoice<EightBallState> {
-    return { ...choice(state, { kind: 'rerack', breaker: state.player }), rerack: true };
 }
 
 function outcome(choices: ShotChoice<EightBallState>[], message: RulesMessage | null, ballsToRespot = new BallSet()): ShotOutcome<EightBallState> {
