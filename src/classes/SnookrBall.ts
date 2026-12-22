@@ -1,5 +1,6 @@
 import type { LineSegment } from './LineSegment';
 import { Point } from './Point';
+import { CUSHION_RESTITUTION } from './snookrRealPhysics';
 import { Vector } from './Vector';
 
 export type BallColor = 'red' | 'yellow' | 'green' | 'brown' | 'blue' | 'pink' | 'black';
@@ -425,7 +426,8 @@ export class SnookrBall {
     }
 
     /**
-     * The bounce off a cushion along W: the speed across W is reversed, the side spin changes the speed along W.
+     * The bounce off a cushion along W: the speed across W is reversed and loses a part (CUSHION_RESTITUTION), the
+     * side spin changes the speed along W.
      */
     private createCushionCollision(t: number, W: Vector): Collision {
         const speed = this.getSpeed();
@@ -438,7 +440,7 @@ export class SnookrBall {
 
         const getCollisionSpeed = function (): Vector {
             if (collisionSpeed === null) {
-                const vy = speed.getX() * sin + speed.getY() * cos;
+                const vy = (speed.getX() * sin + speed.getY() * cos) * CUSHION_RESTITUTION;
                 const vx = speed.getX() * cos - speed.getY() * sin - sideSpin * speed.getLength();
                 collisionSpeed = Vector.create(vx * cos - vy * sin, -vy * cos - vx * sin);
             }

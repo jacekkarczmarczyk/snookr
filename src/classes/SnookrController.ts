@@ -10,6 +10,7 @@ import { SnookrGameConfigResolver } from './SnookrGameConfigResolver';
 import { SnookrGameLoader } from './SnookrGameLoader';
 import { SnookrGameStateManager } from './SnookrGameStateManager';
 import { loadStepsPerSecond, SnookrPhysicsClock } from './snookrPhysicsClock';
+import { SHOT_POWER_TO_SPEED } from './snookrRealPhysics';
 import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
@@ -619,7 +620,8 @@ export class SnookrController {
         shotData.update(timeFrameData, this.getGame().getBallSet().unpotted());
 
         if (timeFrameData.getBallHitsBallPower()) {
-            this.audioPlayer.playBallHitsBall(timeFrameData.getBallHitsBallPower());
+            // as loud as before the real speeds
+            this.audioPlayer.playBallHitsBall(timeFrameData.getBallHitsBallPower() / SHOT_POWER_TO_SPEED);
         }
 
         if (timeFrameData.getBallsPotted().count()) {
@@ -669,8 +671,9 @@ export class SnookrController {
         this.gameState.calling = false;
         shotData.getLog().track(this.getGame().getBallSet().unpotted());
         this.tableRenderer.startShot(this.getGame().getBallSet());
-        cueBall.setSpeed(speed);
-        cueBall.setForwardSpin(forwardSpin);
+        // the shot power of the game as the real speed of the cue ball (the spin as much)
+        cueBall.setSpeed(speed.clone().scale(SHOT_POWER_TO_SPEED));
+        cueBall.setForwardSpin(forwardSpin.scale(SHOT_POWER_TO_SPEED));
         cueBall.setSideSpin(sideSpin);
         this.gameState.currentGameState.playing = true;
         this.gameState.currentGameState.shooting = false;

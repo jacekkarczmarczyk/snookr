@@ -44,12 +44,15 @@ class GuardedPhysics extends SnookrPhysics {
     }
 }
 
-/** Plays until the ball stops; the number of its cushion hits */
-function play(played: SnookrBall): number {
+/**
+ * Plays the frames (enough to reach the cushion and leave it, too few to reach another one: with the rolling
+ * resistance of a real table the ball rolls far); the number of its cushion hits
+ */
+function play(played: SnookrBall, frames = 30): number {
     const physics = new GuardedPhysics(BOUNDARY, new SnookrTablePots([]), {});
     const balls = ballSet(played);
     let cushions = 0;
-    for (let frame = 0; frame < 5000 && !balls.allStopped(); frame++) {
+    for (let frame = 0; frame < frames && !balls.allStopped(); frame++) {
         cushions += physics.recalculatePositions(balls, 1).getEvents().filter(event => event.type === 'cushion').length;
     }
     return cushions;
@@ -60,7 +63,7 @@ describe('cushions', () => {
         const white = ball('white', 20.537, 20);
         white.setSpeed(Vector.create(-0.4713, 0.2131));
 
-        expect(play(white)).toBeGreaterThanOrEqual(1);
+        expect(play(white, 100)).toBe(1);
         expect(white.getPosition().getX()).toBeGreaterThanOrEqual(R);
     });
 

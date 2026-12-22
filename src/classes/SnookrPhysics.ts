@@ -3,6 +3,7 @@ import { SnookrBall } from './SnookrBall';
 import type { BallCollision, Collision } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import type { ShotEvent } from '../rules';
+import { ROLLING_DECELERATION } from './snookrRealPhysics';
 import type { SnookrTableBoundary } from './SnookrTableBoundary';
 import type { SnookrTablePots } from './SnookrTablePots';
 import { SnookrTimeFrameData } from './SnookrTimeFrameData';
@@ -177,8 +178,10 @@ export class SnookrPhysics {
 
         const sideSpin = Math.sign(ball.getSideSpin()) * Math.max(0, Math.abs(ball.getSideSpin()) - this.getSetting('sideSpinLinearSlowdownRatio'));
 
+        // the rolling resistance: the same loss of speed at every speed (slowdownRatio and slowdownBreaker of the
+        // settings are no longer used)
         const speedLength = ball.getSpeed().getLength();
-        const scale = Math.pow(this.getSetting('slowdownRatio') * (1 - Math.exp(-this.getSetting('slowdownBreaker') * speedLength)), timeDiff);
+        const scale = speedLength > ROLLING_DECELERATION * timeDiff ? 1 - ROLLING_DECELERATION * timeDiff / speedLength : 0;
 
         ball.getSpeed().scale(scale).add(forwardSpinToBall);
         ball.setForwardSpin(forwardSpinLeft);
