@@ -41,7 +41,12 @@ export class AudioClip {
         this.own.set(audio, volume);
 
         return new Promise<void>((resolve) => {
-            void audio!.play();
+            // paused before it started (its length, the sound muted) or not allowed yet: nothing to tell
+            audio!.play().catch((error: unknown) => {
+                if (!(error instanceof DOMException && (error.name === 'AbortError' || error.name === 'NotAllowedError'))) {
+                    throw error;
+                }
+            });
             audio!.addEventListener('ended', () => {
                 AudioClip.playing.delete(audio!);
                 this.own.delete(audio!);

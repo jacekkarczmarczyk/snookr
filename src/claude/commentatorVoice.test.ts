@@ -37,13 +37,20 @@ describe('the voice of the commentator', () => {
 
 describe('the commentator speaking (SNKR-84)', () => {
     /** The speech of the browser: the utterances given, ended by the test */
-    const spoken: { text: string; onend: (() => void) | null }[] = [];
+    interface Spoken { text: string; onstart: (() => void) | null; onend: (() => void) | null }
+    const spoken: Spoken[] = [];
     vi.stubGlobal('SpeechSynthesisUtterance', class {
+        onstart: (() => void) | null = null;
         onend: (() => void) | null = null;
         onerror: (() => void) | null = null;
         constructor(readonly text: string) {}
     });
-    vi.stubGlobal('speechSynthesis', { getVoices: () => [], speak: (utterance: { text: string; onend: (() => void) | null }) => spoken.push(utterance), cancel: () => undefined });
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [], speak: (utterance: Spoken) => spoken.push(utterance), cancel: () => undefined });
+    /** The browser said the words to the end */
+    const finish = (index: number): void => {
+        spoken[index].onstart?.();
+        spoken[index].onend?.();
+    };
 
     afterEach(() => {
         silenceCommentary();
@@ -65,12 +72,45 @@ describe('the commentator speaking (SNKR-84)', () => {
         speakCommentary('First.', 'en');
         speakCommentary('Second, late already.', 'en');
         speakCommentary('Third.', 'en');
-        spoken[0].onend?.();
+        finish(0);
         expect(spoken.map(utterance => utterance.text)).toEqual(['First.', 'Third.']);
         speakCommentary('Fourth.', 'en');
         expect(dropWaitingCommentary()).toBe('Fourth.');
-        spoken[1].onend?.();
+        finish(1);
         expect(spoken.map(utterance => utterance.text)).toEqual(['First.', 'Third.']);
         expect(commentatorStatus()).toEqual({ speaking: null, waiting: null });
+    });
+
+    it('says the words once more when the browser ends them at once without a sound, then goes on', () => {
+        vi.useFakeTimers();
+        speakCommentary('Dropped by Chrome.', 'en');
+        // the end without a start
+        spoken[0].onend?.();
+        expect(commentatorStatus().speaking?.text).toBe('Dropped by Chrome.');
+        vi.advanceTimersByTime(300);
+        expect(spoken.map(utterance => utterance.text)).toEqual(['Dropped by Chrome.', 'Dropped by Chrome.']);
+        // once only: dropped again, the commentator goes on
+        spoken[1].onend?.();
+        vi.advanceTimersByTime(300);
+        expect(spoken).toHaveLength(2);
+        expect(commentatorStatus()).toEqual({ speaking: null, waiting: null });
+    });
+
+    it('does not say the dropped words again after it was silenced', () => {
+        vi.useFakeTimers();
+        speakCommentary('Dropped by Chrome.', 'en');
+        spoken[0].onend?.();
+        silenceCommentary();
+        vi.advanceTimersByTime(300);
+        expect(spoken).toHaveLength(1);
+    });
+
+    it('goes on with the end of the words it is told late (the newer words do not wait for ever)', () => {
+        speakCommentary('First.', 'en');
+        speakCommentary('Second.', 'en');
+        // the end of first comes, the second is said; a stray end of the first changes nothing
+        finish(0);
+        spoken[0].onend?.();
+        expect(commentatorStatus().speaking?.text).toBe('Second.');
     });
 });

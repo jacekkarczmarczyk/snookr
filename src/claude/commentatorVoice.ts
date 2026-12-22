@@ -85,12 +85,23 @@ export function dropWaitingCommentary(): string | null {
     return dropped;
 }
 
-function say(words: Words): void {
+/**
+ * The words being said: kept, because Chrome drops the events of an utterance it has collected, and then the
+ * commentator would wait for its end for ever.
+ */
+let current: SpeechSynthesisUtterance | null = null;
+
+function say(words: Words, retry = true): void {
     const utterance = new SpeechSynthesisUtterance(words.text);
     utterance.lang = words.locale === 'pl' ? 'pl-PL' : 'en-GB';
     utterance.voice = commentatorVoice(speechSynthesis.getVoices(), words.locale, words.chosen);
     utterance.volume = words.volume;
+    let started = false;
     const next = (): void => {
+        if (current !== utterance) {
+            return;
+        }
+        current = null;
         speaking = null;
         const then = waiting;
         waiting = null;
@@ -98,11 +109,25 @@ function say(words: Words): void {
             say(then);
         }
     };
-    utterance.onend = next;
+    utterance.onstart = () => started = true;
+    // Chrome now and then ends the words at once without a sound (no start): they are said once more
+    utterance.onend = () => {
+        if (!started && retry && current === utterance && !waiting) {
+            current = null;
+            // not when the commentator was silenced in the meantime
+            setTimeout(() => current === null && speaking?.words === words && say(words, false), RETRY_DELAY);
+            return;
+        }
+        next();
+    };
     utterance.onerror = next;
+    current = utterance;
     speaking = { words, since: Date.now() };
     speechSynthesis.speak(utterance);
 }
+
+/** How long to wait before the words Chrome dropped are said again (ms) */
+const RETRY_DELAY = 300;
 
 /**
  * Reads the words of the commentator aloud in the language of the page. The sentence being said is never cut:
@@ -127,6 +152,7 @@ export function speakCommentary(text: string, locale: Locale, chosen: string | n
 export function silenceCommentary(): void {
     waiting = null;
     speaking = null;
+    current = null;
     if (typeof speechSynthesis !== 'undefined') {
         speechSynthesis.cancel();
     }
