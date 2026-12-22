@@ -24,6 +24,11 @@ export interface ApiPocket {
     along: 'left' | 'middle' | 'right';
     /** On the screen: the top or the bottom cushion */
     across: 'top' | 'bottom';
+    /**
+     * The tips of the two jaws (SNKR-88): the centre of the pocket lies behind the cushion, so the ball is sent through
+     * a point of the mouth between them, clear of both (pocketAim)
+     */
+    mouth?: { from: XY; to: XY; radius: number };
 }
 
 /** A cushion: a straight nose, or a rounded jaw of a pocket */

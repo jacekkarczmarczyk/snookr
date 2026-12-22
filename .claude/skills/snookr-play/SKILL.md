@@ -145,11 +145,18 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
 
 ## 7. Geometria (ściąga)
 
-- **Bila-duch:** `u` = wektor jednostkowy od bili do łuzy; `duch = bila − u · (r_bili + r_białej)` (zwykle 2R).
+- **Punkt łuzy — nie środek, tylko wylot** (SNKR-88). Środek łuzy (`x`, `y`) leży za bandą: linia do niego pod
+  kątem przechodzi przez szczękę i bila się od niej odbija (najbardziej przy środkowych łuzach). `pocket.mouth`
+  podaje końce obu szczęk (`from`, `to`, `radius` ich zaokrąglenia). Bila ma przejść przez wylot w punkcie `P` na
+  odcinku `from`–`to`, gdzie jej droga mija obie szczęki o najwięcej: odległość prostej bila→`P` od każdego końca
+  szczęki minus `r_bili + mouth.radius` (zapas). Pod kątem `P` przesuwa się w stronę dalszej szczęki. Zapas ujemny
+  przy każdym `P` = bila tej łuzy nie wejdzie, wybierz inną.
+- **Bila-duch:** `u` = wektor jednostkowy od bili do `P`; `duch = bila − u · (r_bili + r_białej)` (zwykle 2R).
   Celuj w ducha (`--aim`). Kąt cięcia = kąt między (duch − biała) a `u`; powyżej ok. 60° wbicie jest niepewne.
 - **Czysta droga:** żadna bila nie może leżeć bliżej niż `r_bili + r_białej` od odcinka biała→duch ani bliżej niż 2R
-  od odcinka bila→łuza.
-- **Środkowe łuzy** przyjmują bilę tylko z przodu (pod małym kątem do bandy).
+  od odcinka bila→`P`.
+- **Środkowe łuzy** przyjmują bilę tylko z przodu: na stole bilardowym (wylot ok. 5,4 R) szczęki zamykają drogę przy
+  ok. 63° od prostopadłej do bandy, a już powyżej ok. 50° zapas jest mały — tam wybieraj inną łuzę.
 - **Siła — dużo słabiej, niż się wydaje.** Wolna biała toczy się ok. 0,65 · p² średnic bili (p w %): 5 % → ok. 16
   średnic, 10 % → ok. 52 (ponad długość stołu), 20 % → kilka długości. Bila obiektowa dostaje ok. cos²(kąt cięcia)
   energii białej. Wbicie z bliska 4–7 %, średnie 7–11 %, przez cały stół 11–16 %, odstawne 4–10 % — to typowe

@@ -15,6 +15,7 @@ import type { ClaudeMessagesState } from './ClaudeMessages';
 import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, rehearsals, seededRandom } from './levels';
 import type { ClaudeLevel, ClaudeLevelId } from './levels';
 import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../classes/gameRecord';
+import { pocketAim, pocketMouths } from './pocketAim';
 import { simulateShot } from './simulateShot';
 import type { SimulatedShot, SimulationResult } from './simulateShot';
 import type {
@@ -163,12 +164,24 @@ export class SnookrPlayerApi {
             this.planTimer = setTimeout(() => this.messages.expire(Date.now()), Math.max(0, message.expiresAt - Date.now()));
         }
         const balls = game.getBallSet().map(ball => ball);
+        const pockets = this.serializeTable(game).pockets;
+        // the line of a pot goes through the mouth of the pocket, clear of the jaws (SNKR-88)
+        const pocketAt = (ballIndex: number, pocket: number | undefined): Point | null => {
+            const mouth = pocket === undefined ? undefined : pockets[pocket]?.mouth;
+            const ball = balls[ballIndex];
+            if (!mouth || !ball) {
+                return null;
+            }
+            const aim = pocketAim(xy(ball.getPosition()), mouth, ball.getBallRadius());
+            return Point.create(aim.x, aim.y);
+        };
         this.host.showPlan({
             style: PLAN_STYLES[look],
             steps: message.plan.map((step, index) => ({
                 number: index + 1,
                 ball: balls[step.ball],
                 pocket: step.pocket ?? null,
+                pocketAt: pocketAt(step.ball, step.pocket),
                 cueBallAt: step.cueBallAt ? Point.create(step.cueBallAt.x, step.cueBallAt.y) : null,
             })),
             cuePath: (message.cuePath ?? []).map(point => Point.create(point.x, point.y)),
@@ -905,6 +918,14 @@ export class SnookrPlayerApi {
         const cushions: ApiCushion[] = game.getTableBoundary().getBoundaryElements().map(element => element instanceof LineArc
             ? { kind: 'arc', center: xy(element.getCenter()), radius: element.getRadius() }
             : { kind: 'line', from: xy(element.getP1()), to: xy(element.getP2()) });
+        // the jaws of each pocket, to aim through its mouth and not at its centre behind the cushion (SNKR-88)
+        const mouths = pocketMouths(pockets, cushions.filter(cushion => cushion.kind === 'arc'));
+        pockets.forEach((pocket, index) => {
+            const mouth = mouths[index];
+            if (mouth) {
+                pocket.mouth = mouth;
+            }
+        });
         const layout = table.getPoolLayout();
         const rails = layout ? Object.fromEntries(Object.entries(railLines(layout)).map(([rail, [from, to]]) => [rail, [xy(from), xy(to)] as [XY, XY]])) : null;
         return {

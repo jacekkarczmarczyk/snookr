@@ -98,6 +98,8 @@ export interface PlanMarks {
         ball: XY & { radius: number };
         /** Index in TableGeometry.pockets */
         pocket: number | null;
+        /** The point of the mouth of the pocket the ball goes through, clear of the jaws (SNKR-88) */
+        pocketAt: XY | null;
         /** Where the cue ball should stop after the shot */
         cueBallAt: XY | null;
     }[];
@@ -849,7 +851,9 @@ export class TableRenderer {
                 const pocketPosition = this.getScreenPosition(pocket);
                 context.strokeStyle = 'rgba(255, 255, 255, 0.55)';
                 context.lineWidth = 1.5;
-                planLine(context, [towards(ball, pocketPosition, radius * 1.2), towards(pocketPosition, ball, this.getScreenSize(pocket.radius) * 0.6)]);
+                // through the mouth, not at the centre of the pocket behind the cushion: that line crosses a jaw
+                const end = step.pocketAt ? this.getScreenPosition(step.pocketAt) : towards(pocketPosition, ball, this.getScreenSize(pocket.radius) * 0.6);
+                planLine(context, [towards(ball, end, radius * 1.2), end]);
                 context.stroke();
             }
             if (step.cueBallAt) {
@@ -891,8 +895,8 @@ export class TableRenderer {
             const pocket = step.pocket !== null ? geometry.pockets[step.pocket] : undefined;
             if (pocket) {
                 const pocketPosition = this.getScreenPosition(pocket);
-                const start = towards(ball, pocketPosition, radius * 1.6);
-                const end = towards(pocketPosition, ball, this.getScreenSize(pocket.radius) * 0.9);
+                const end = step.pocketAt ? this.getScreenPosition(step.pocketAt) : towards(pocketPosition, ball, this.getScreenSize(pocket.radius) * 0.9);
+                const start = towards(ball, end, radius * 1.6);
                 // a little bow, as drawn by hand
                 const across = normalize({ x: -(end.y - start.y), y: end.x - start.x }, 0.06 * distance(start, end));
                 const middle = { x: (start.x + end.x) / 2 + across.x, y: (start.y + end.y) / 2 + across.y };

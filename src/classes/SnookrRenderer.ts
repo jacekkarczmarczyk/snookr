@@ -36,7 +36,7 @@ export interface CallMarks {
 /** The plan of a player drawn on the table (SnookrRenderer.paintPlan) */
 export interface PlanOnTable {
     style: PlanStyle;
-    steps: { number: number; ball: SnookrBall; pocket: number | null; cueBallAt: Point | null }[];
+    steps: { number: number; ball: SnookrBall; pocket: number | null; pocketAt: Point | null; cueBallAt: Point | null }[];
     cuePath: Point[];
 }
 
@@ -154,6 +154,7 @@ export class SnookrRenderer {
                 number: step.number,
                 ball: { ...toXY(step.ball.getPosition()), radius: step.ball.getBallRadius() },
                 pocket: step.pocket,
+                pocketAt: step.pocketAt && toXY(step.pocketAt),
                 cueBallAt: step.cueBallAt && toXY(step.cueBallAt),
             })),
             cuePath: cuePath.map(toXY),
