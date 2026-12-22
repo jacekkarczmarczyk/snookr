@@ -1,9 +1,8 @@
 import type { BallColor } from '../ball';
 import type { BallSet } from '../BallSet';
 import { isPartiallyHiddenBehind } from '../geometry';
-import type { Shot } from '../Shot';
 import { getNominated, isBallOn } from './ballOn';
-import type { SnookerBallOn } from './ballOn';
+import type { SnookerBallOn, SnookerShot } from './ballOn';
 import { getPoints } from './points';
 
 /**
@@ -39,7 +38,7 @@ export function isFreeBall(unpottedBalls: BallSet, color: BallColor): boolean {
  * @param ballsLeft unpotted balls after the shot
  * @param nextBallOn the ball on of the opponent's shot
  */
-export function leavesSnookerBehindNominatedBall(ballOn: SnookerBallOn, shotData: Shot, ballsLeft: BallSet, nextBallOn: SnookerBallOn | null): boolean {
+export function leavesSnookerBehindNominatedBall(ballOn: SnookerBallOn, shotData: SnookerShot, ballsLeft: BallSet, nextBallOn: SnookerBallOn | null): boolean {
     const nominated = getNominated(ballOn, shotData);
     if (!nextBallOn || !nominated || nominated.isPotted() || getPoints(ballOn, shotData) !== 0) {
         return false;

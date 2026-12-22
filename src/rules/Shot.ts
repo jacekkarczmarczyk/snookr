@@ -28,20 +28,40 @@ export interface ShotFrame<B extends Ball = Ball> {
 }
 
 /**
- * The shot as the rules see it: the declaration, the first ball hit, the balls potted, the log of the events.
+ * The events of the shot as the rules read them.
  */
-export class Shot<B extends Ball = Ball> {
+export type ReadonlyShotLog<B extends Ball = Ball> = Omit<ShotLog<B>, 'add' | 'track'>;
+
+/**
+ * The shot as the rules see it: the declaration, the first ball hit, the balls potted, the log of the events. The
+ * rules only read it.
+ */
+export interface Shot<B extends Ball = Ball> {
+    getCall(): ShotCall<B> | null;
+    getFirstTouched(): B | null;
+    getBallsPotted(): BallSet<B>;
+    /** Balls the cue ball was touching before the shot */
+    getTouchingBalls(): readonly B[];
+    /** The touching ball the cue ball was played into (a foul) */
+    getPushedBall(): B | null;
+    /** All the events of the shot, in order */
+    getLog(): ReadonlyShotLog<B>;
+}
+
+/**
+ * Records the shot while the balls roll (the game and the simulation of a shot).
+ */
+export class ShotRecorder<B extends Ball = Ball> implements Shot<B> {
     private _call: ShotCall<B> | null = null;
     private _firstTouched: B | null = null;
     private readonly _ballsPotted = new BallSet<B>();
-    private _freeBallSnooker = false;
     private readonly _log = new ShotLog<B>();
 
     /**
      * @param _touchingBalls balls the cue ball was touching before the shot
      * @param _pushedBall the touching ball the cue ball was played into (a foul)
      */
-    constructor(private readonly _touchingBalls: B[] = [], private readonly _pushedBall: B | null = null) {
+    constructor(private readonly _touchingBalls: readonly B[] = [], private readonly _pushedBall: B | null = null) {
     }
 
     /**
@@ -59,9 +79,6 @@ export class Shot<B extends Ball = Ball> {
         }
     }
 
-    /**
-     * All the events of the shot, in order.
-     */
     getLog(): ShotLog<B> {
         return this._log;
     }
@@ -82,32 +99,11 @@ export class Shot<B extends Ball = Ball> {
         this._call = call;
     }
 
-    getTouchingBalls(): B[] {
+    getTouchingBalls(): readonly B[] {
         return this._touchingBalls;
     }
 
     getPushedBall(): B | null {
         return this._pushedBall;
-    }
-
-    /**
-     * The cue ball played away from a touching ball on and hit no ball: that counts as hitting the ball on.
-     */
-    playedAwayFrom(ball: B): void {
-        if (this._firstTouched === null) {
-            this._firstTouched = ball;
-        }
-    }
-
-    /**
-     * After a free ball (and in Six Reds Snooker after a red) the opponent was left snookered by the nominated ball
-     * (a foul).
-     */
-    isFreeBallSnooker(): boolean {
-        return this._freeBallSnooker;
-    }
-
-    setFreeBallSnooker(freeBallSnooker: boolean): void {
-        this._freeBallSnooker = freeBallSnooker;
     }
 }

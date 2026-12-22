@@ -4,8 +4,8 @@ import { Point } from '../classes/Point';
 import type { GameState } from '../classes/SnookrController';
 import { SpinPower } from '../classes/SpinPower';
 import type { Vector } from '../classes/Vector';
-import { BallSet, Shot } from '../rules';
-import type { FrameState, ShotOutcome } from '../rules';
+import { BallSet, ShotRecorder } from '../rules';
+import type { FrameState, Shot, ShotOutcome } from '../rules';
 import { SnookrPlayerApi } from './SnookrPlayerApi';
 import type { PlayerApiHost } from './SnookrPlayerApi';
 import { snookerGame } from './testing';
@@ -113,7 +113,7 @@ describe('the API of the player: the commands', () => {
             const { api, fired, shotListeners, game } = setup();
             api.setLevels(['amateur', 'efren'], seed);
             const result = await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 }, player);
-            shotListeners.forEach(listener => listener(new Shot([], null), { points: [0, 0], winner: null, message: null, choices: [] } as unknown as ShotOutcome<FrameState>, 0));
+            shotListeners.forEach(listener => listener(new ShotRecorder([], null), { points: [0, 0], winner: null, message: null, choices: [] } as unknown as ShotOutcome<FrameState>, 0));
             return { result, fired, game };
         };
         const first = await play(7);
@@ -139,7 +139,7 @@ describe('the API of the player: the commands', () => {
         gameState.currentPlayer = 1;
         await nextTick();
         const result = await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, spin: { forward: 0.2, side: 0 }, showFor: 0 });
-        shotListeners.forEach(listener => listener(new Shot([], null), { points: [0, 0], winner: null, message: null, choices: [] } as unknown as ShotOutcome<FrameState>, 1));
+        shotListeners.forEach(listener => listener(new ShotRecorder([], null), { points: [0, 0], winner: null, message: null, choices: [] } as unknown as ShotOutcome<FrameState>, 1));
 
         expect(events.find(event => event.type === 'turn')).toMatchObject({ player: 1, level: 'efren', planDepth: 5 });
         // Efren: exactly the shot asked
@@ -242,7 +242,7 @@ describe('the API of the player: the events', () => {
     it('tells the shot with the balls as ids and whether it was a foul', () => {
         const { game, events, shotListeners } = setup();
         const balls = game.getBallSet().map(ball => ball);
-        const shot = new Shot();
+        const shot = new ShotRecorder();
         shot.update({ getFirstTouched: () => balls[4], getBallsPotted: () => [balls[1]], getEvents: () => [] });
         const outcome = {
             points: [0, 5],

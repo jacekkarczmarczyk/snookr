@@ -21,7 +21,7 @@ import {
     TEN_BALL_RACK,
 } from './snookrPoolTable';
 import type { PoolLayout, PoolTable, PoolTableSize } from './snookrPoolTable';
-import { Shot } from '../rules';
+import { ShotRecorder } from '../rules';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
 import { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
 import { SnookrTablePot } from './SnookrTablePot';
@@ -52,7 +52,7 @@ function roll(table: PoolTable, from: Point, speed: Vector): number | null {
     const ball = SnookrBall.create(table.layout.objectBallRadius, 'pool', from, 1).setSpeed(speed);
     const balls = new SnookrBallSet([ball]);
     const physics = new SnookrPhysics(boundaryOf(table), new SnookrTablePots(table.pots.map(pot => new SnookrTablePot(pot.center.x, pot.center.y, pot.radius))), {});
-    const shotData = new Shot();
+    const shotData = new ShotRecorder();
     for (let frame = 0; frame < 5000 && !balls.unpotted().allStopped(); frame++) {
         shotData.update(physics.recalculatePositions(balls, 1), balls.unpotted());
     }

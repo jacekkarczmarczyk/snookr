@@ -2,7 +2,7 @@ import type { Ball, BallColor, BallType, Position } from './ball';
 import { BallSet } from './BallSet';
 import type { PoolTableInfo } from './pool/pool';
 import type { RulesContext } from './Ruleset';
-import { Shot } from './Shot';
+import { ShotRecorder } from './Shot';
 import type { ShotCall } from './Shot';
 import type { ShotEvent } from './ShotLog';
 import type { SnookerBallOn } from './snooker/ballOn';
@@ -92,8 +92,8 @@ export interface ShotOutcome {
 /**
  * Data of a played shot; potted balls are marked as potted.
  */
-export function shot({ firstTouched = null, potted = [], touching = [], pushed = null, nominated }: ShotOutcome = {}): Shot {
-    const shotData = new Shot<Ball>(touching, pushed);
+export function shot({ firstTouched = null, potted = [], touching = [], pushed = null, nominated }: ShotOutcome = {}): ShotRecorder {
+    const shotData = new ShotRecorder<Ball>(touching, pushed);
     potted.forEach(pottedBall => pottedBall.setPotted());
     shotData.update({ getFirstTouched: () => firstTouched, getBallsPotted: () => potted, getEvents: () => [] });
     if (nominated) {
@@ -137,7 +137,7 @@ export interface PoolShot {
  * A pool shot with its log: the cushions of the cue ball before the contact, the contact, further contacts,
  * the cushions, the pots.
  */
-export function poolShot(cue: TestBall, { first = null, potted = [], rails = [], railsBefore = [], pushed = null, call, pocket = 0, contacts = [] }: PoolShot): Shot {
+export function poolShot(cue: TestBall, { first = null, potted = [], rails = [], railsBefore = [], pushed = null, call, pocket = 0, contacts = [] }: PoolShot): ShotRecorder {
     const shotData = shot({ firstTouched: first, potted, pushed, touching: pushed ? [pushed] : [] });
     const at = cue.getPosition();
     const events: ShotEvent[] = [
@@ -165,6 +165,6 @@ export function poolBalls(count: number, y = 50) {
     const numbers = new Map<Ball, number>(balls.map((objectBall, index) => [objectBall, index + 1]));
     const numberOf = (objectBall: Ball): number => numbers.get(objectBall) ?? 0;
     const n = (ballNumber: number): TestBall => balls[ballNumber - 1];
-    const context: RulesContext = { balls: ballSet(cue, ...balls), cueBall: cue, scores: [0, 0] };
+    const context: RulesContext = { balls: ballSet(cue, ...balls), cueBall: cue, scores: [0, 0], random: () => 0 };
     return { cue, balls, n, numberOf, context };
 }

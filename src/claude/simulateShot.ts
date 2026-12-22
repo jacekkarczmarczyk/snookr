@@ -3,7 +3,7 @@ import { SnookrBall } from '../classes/SnookrBall';
 import { SnookrBallSet } from '../classes/SnookrBallSet';
 import { cueLaunch } from '../classes/snookrCueLaunch';
 import type { SnookrGame } from '../classes/SnookrGame';
-import { BallSet, Shot, getPushedBall, getTouchingBalls } from '../rules';
+import { BallSet, ShotRecorder, getPushedBall, getTouchingBalls } from '../rules';
 import type { FrameState, ShotCall, ShotOutcome } from '../rules';
 import type { XY } from './types';
 
@@ -68,7 +68,7 @@ export function simulateShot(game: SnookrGame, state: FrameState, scores: [numbe
     const launch = cueLaunch(physics, direction.normalize(shot.power / 100 * physics.getSetting('maxShotPower')), shot.spin?.forward ?? 0, shot.spin?.side ?? 0);
 
     const touching = getTouchingBalls(cueBall, set);
-    const shotData = new Shot(touching, getPushedBall(cueBall, touching, launch.shot));
+    const shotData = new ShotRecorder(touching, getPushedBall(cueBall, touching, launch.shot));
     shotData.setCall(shot.call ? copyCall(shot.call, copies) : null);
     shotData.getLog().track(set.unpotted());
     cueBall.setSpeed(launch.speed);
@@ -88,7 +88,7 @@ export function simulateShot(game: SnookrGame, state: FrameState, scores: [numbe
         cuePath.push(xy(cueBall.getPosition()));
     }
 
-    const outcome: ShotOutcome<FrameState> = game.getRuleset().evaluate(state, shotData, { balls: BallSet.from(set), cueBall, scores });
+    const outcome: ShotOutcome<FrameState> = game.getRuleset().evaluate(state, shotData, { balls: BallSet.from(set), cueBall, scores, random: Math.random });
     const id = (ball: unknown): number | null => {
         const index = copies.indexOf(ball as SnookrBall);
         return index >= 0 ? index : null;

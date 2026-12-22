@@ -27,6 +27,8 @@ export interface RulesContext {
     cueBall: Ball;
     /** Score of the frame before the shot */
     scores: [number, number];
+    /** A random number in [0, 1): the draws of the rules (who plays the re-spotted black, who starts the decider) */
+    random: () => number;
 }
 
 /**
@@ -90,7 +92,8 @@ export interface Ruleset<S extends FrameState> {
     startFrame(breaker: number, balls: BallSet): S;
 
     /**
-     * Result of the shot, called when the balls stop (the potted balls are still potted).
+     * Result of the shot, called when the balls stop (the potted balls are still potted). Depends only on the
+     * arguments and changes none of them.
      */
     evaluate(state: S, shotData: Shot, context: RulesContext): ShotOutcome<S>;
 

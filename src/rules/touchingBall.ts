@@ -41,15 +41,13 @@ export function getPushedBall<B extends Ball>(cueBall: Ball, touchingBalls: B[],
 }
 
 /**
- * Called when the balls stop: playing away from a touching ball on without hitting another ball counts as hitting
- * the ball on.
+ * The ball hit first, when playing away from a touching ball on without hitting another ball counts as hitting the
+ * ball on.
  */
-export function applyPlayingAway(rule: { isBallOn(ball: Ball): boolean }, shotData: Shot): void {
-    if (shotData.getFirstTouched() || shotData.getPushedBall()) {
-        return;
+export function getFirstTouchedPlayingAway<B extends Ball>(shotData: Shot<B>, isBallOn: (ball: B) => boolean): B | null {
+    const first = shotData.getFirstTouched();
+    if (first || shotData.getPushedBall()) {
+        return first;
     }
-    const touchingBallOn = shotData.getTouchingBalls().find(ball => rule.isBallOn(ball));
-    if (touchingBallOn) {
-        shotData.playedAwayFrom(touchingBallOn);
-    }
+    return shotData.getTouchingBalls().find(isBallOn) ?? null;
 }

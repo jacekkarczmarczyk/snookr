@@ -1,6 +1,5 @@
-import type { Shot } from '../Shot';
 import { isBallOnHitFirst, withoutFreeBall } from './ballOn';
-import type { Turn } from './ballOn';
+import type { SnookerShot, Turn } from './ballOn';
 
 /** After this many misses in a row the balls are no longer put back */
 export const MAX_MISSES = 3;
@@ -35,7 +34,7 @@ export interface FoulOption {
  * @param lastMissAnywhere Six Reds Snooker (WPBSA S3 R19(a), (b)): the last of the misses is not put back, the other
  *     player may play the cue ball from anywhere instead
  */
-export function getFoulOptions(turn: Turn, shotData: Shot, next: Turn, settingCueBall: boolean, missCount: number, penaltyPointsRequired = false, maxMisses = MAX_MISSES, lastMissAnywhere = false): FoulOption[] {
+export function getFoulOptions(turn: Turn, shotData: SnookerShot, next: Turn, settingCueBall: boolean, missCount: number, penaltyPointsRequired = false, maxMisses = MAX_MISSES, lastMissAnywhere = false): FoulOption[] {
     // WPBSA S3 R12(f): the free ball is void when the offender is asked to play again
     const options: FoulOption[] = [
         { kind: 'incoming', turn: next, settingCueBall },

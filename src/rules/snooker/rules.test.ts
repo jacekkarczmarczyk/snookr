@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { isBallOn, isBallOnHitFirst, isFoulPot } from './ballOn';
+import { isBallOnHitFirst, isFoulPot, judgedShot } from './ballOn';
 import type { SnookerBallOn, Turn } from './ballOn';
 import { SnookerRuleset } from './SnookerRuleset';
 import { getFouls } from './fouls';
 import { nextTurn } from './nextTurn';
 import { getBallsToRespot, getPoints } from './points';
 import { isSnookered, leavesSnookerBehindNominatedBall } from './snookered';
-import { applyPlayingAway, getPushedBall, getTouchingBalls } from '../touchingBall';
+import { getPushedBall, getTouchingBalls } from '../touchingBall';
 import { ANY_COLOR, ball, ballSet, colorOn, freeBallOn, position, R, RED, shot } from '../testing';
 
 /**
@@ -29,10 +29,6 @@ function turn(player: number, ballOn: SnookerBallOn): Turn {
 
 function result(ballOn: SnookerBallOn, shotData: ReturnType<typeof shot>, balls: ReturnType<typeof openTable>) {
     return { points: getPoints(ballOn, shotData), next: nextTurn(turn(0, ballOn), shotData, balls.all()) };
-}
-
-function playingAway(ballOn: SnookerBallOn, shotData: ReturnType<typeof shot>): void {
-    applyPlayingAway({ isBallOn: ball => isBallOn(ballOn, ball) }, shotData);
 }
 
 describe('ball on: red', () => {
@@ -313,9 +309,9 @@ describe('free ball', () => {
             const shotData = shot({ firstTouched: blue });
 
             expect(leavesSnooker(freeBallOn('red'), shotData, ballSet(white, blue, red))).toBe(true);
-            shotData.setFreeBallSnooker(true);
-            expect(getPoints(freeBallOn('red'), shotData)).toBe(-4);
-            expect(getFouls(freeBallOn('red'), shotData)).toEqual([{ kind: 'snookeredBehindNominated', ball: blue, freeBall: true }]);
+            const judged = judgedShot(shotData, freeBallOn('red'), true);
+            expect(getPoints(freeBallOn('red'), judged)).toBe(-4);
+            expect(getFouls(freeBallOn('red'), judged)).toEqual([{ kind: 'snookeredBehindNominated', ball: blue, freeBall: true }]);
         });
 
         it('is not a foul when another ball snookers', () => {
@@ -414,8 +410,7 @@ describe('touching ball', () => {
     // WPBSA Section 3 Rule 8(c)(i): no penalty when the touching ball is on
     it('playing away from a touching ball on counts as hitting it', () => {
         const red = ball('red', 2 * R, 0);
-        const shotData = shot({ touching: [red] });
-        playingAway(RED, shotData);
+        const shotData = judgedShot(shot({ touching: [red] }), RED);
         expect(isBallOnHitFirst(RED, shotData)).toBe(true);
         expect(getPoints(RED, shotData)).toBe(0);
     });
@@ -423,8 +418,7 @@ describe('touching ball', () => {
     // WPBSA Section 3 Rule 8(d) and Rule 11(a)(vi)
     it('playing away from a touching ball not on without hitting the ball on is a foul', () => {
         const blue = ball('blue', 2 * R, 0);
-        const shotData = shot({ touching: [blue] });
-        playingAway(RED, shotData);
+        const shotData = judgedShot(shot({ touching: [blue] }), RED);
         expect(shotData.getFirstTouched()).toBe(null);
         expect(getPoints(RED, shotData)).toBe(-4);
     });
@@ -432,8 +426,7 @@ describe('touching ball', () => {
     it('playing away and hitting another ball first is judged as usual', () => {
         const red = ball('red', 2 * R, 0);
         const blue = ball('blue', 20, 0);
-        const shotData = shot({ firstTouched: blue, touching: [red] });
-        playingAway(RED, shotData);
+        const shotData = judgedShot(shot({ firstTouched: blue, touching: [red] }), RED);
         expect(shotData.getFirstTouched()).toBe(blue);
         expect(getPoints(RED, shotData)).toBe(-5);
     });

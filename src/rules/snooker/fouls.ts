@@ -1,14 +1,13 @@
 import type { Ball } from '../ball';
 import type { Foul } from '../messages';
-import type { Shot } from '../Shot';
 import { isBallOnHitFirst, isFoulPot } from './ballOn';
-import type { SnookerBallOn } from './ballOn';
+import type { SnookerBallOn, SnookerShot } from './ballOn';
 
 /**
  * The fouls of the shot on the ball on: no ball hit or a ball not on hit first, the touching ball moved, the
  * opponent snookered by the nominated ball, the cue ball potted, balls not on potted.
  */
-export function getFouls(ballOn: SnookerBallOn, shotData: Shot): Foul[] {
+export function getFouls(ballOn: SnookerBallOn, shotData: SnookerShot): Foul[] {
     const fouls: Foul[] = [];
     const firstTouched = shotData.getFirstTouched();
 
@@ -23,7 +22,7 @@ export function getFouls(ballOn: SnookerBallOn, shotData: Shot): Foul[] {
         fouls.push({ kind: 'pushedTouching', ball: pushedBall });
     }
 
-    if (shotData.isFreeBallSnooker() && firstTouched) {
+    if (shotData.snookeredBehindNominated && firstTouched) {
         fouls.push({ kind: 'snookeredBehindNominated', ball: firstTouched, freeBall: ballOn.kind === 'freeBall' });
     }
 

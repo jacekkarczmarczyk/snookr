@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SnookrPhysics } from './SnookrPhysics';
-import { Shot } from '../rules';
+import { ShotRecorder } from '../rules';
 import type { SnookrBall } from './SnookrBall';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
 import { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
@@ -18,9 +18,9 @@ const BOUNDARY = new SnookrTableBoundary([
 ]);
 const RIGHT_CUSHION = 1;
 
-function play(balls: ReturnType<typeof ballSet>, pots: SnookrTablePot[] = []): Shot<SnookrBall> {
+function play(balls: ReturnType<typeof ballSet>, pots: SnookrTablePot[] = []): ShotRecorder<SnookrBall> {
     const physics = new SnookrPhysics(BOUNDARY, new SnookrTablePots(pots), {});
-    const shotData = new Shot<SnookrBall>();
+    const shotData = new ShotRecorder<SnookrBall>();
     shotData.getLog().track(balls.unpotted());
     for (let frame = 0; frame < 5000 && !balls.unpotted().allStopped(); frame++) {
         shotData.update(physics.recalculatePositions(balls, 1), balls.unpotted());

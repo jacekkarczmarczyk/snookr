@@ -3,16 +3,17 @@ import { BallSet } from '../BallSet';
 import { distance } from '../geometry';
 import type { BoardNote, Foul, MissCount } from '../messages';
 import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotClock, ShotOutcome, Ruleset } from '../Ruleset';
-import { Shot } from '../Shot';
-import { isBallOn, withoutFreeBall } from './ballOn';
-import type { SnookerBallOn, Turn } from './ballOn';
+import { ShotRecorder } from '../Shot';
+import type { Shot } from '../Shot';
+import { isBallOn, judgedShot, withoutFreeBall } from './ballOn';
+import type { SnookerBallOn, SnookerShot, Turn } from './ballOn';
 import { getFoulOptions, MAX_MISSES } from './foulOptions';
 import { getFouls } from './fouls';
 import { getPointsRemaining, getSnookersRequired, isFrameBall } from './frameInfo';
 import { nextTurn } from './nextTurn';
 import { ballOnFoulValue, getBallsToRespot, getPoints } from './points';
 import { isSnookered, leavesSnookerBehindNominatedBall } from './snookered';
-import { applyPlayingAway, getTouchingBalls } from '../touchingBall';
+import { getTouchingBalls } from '../touchingBall';
 
 export interface SnookerState extends FrameState, Turn {
     /** The ball on */
@@ -114,7 +115,7 @@ export class SnookerRuleset implements Ruleset<SnookerState> {
      * foul ends the frame.
      */
     timeFoul(state: SnookerState, context: RulesContext): ShotOutcome<SnookerState> {
-        const noShot = new Shot([], null);
+        const noShot = new ShotRecorder();
         if (state.decider) {
             return this.deciderAttempt(state, noShot);
         }
@@ -165,19 +166,13 @@ export class SnookerRuleset implements Ruleset<SnookerState> {
         return colorOn(breaker, colors.find(color => balls.only(color).count()) ?? 'black');
     }
 
-    evaluate(state: SnookerState, shotData: Shot, context: RulesContext): ShotOutcome<SnookerState> {
+    evaluate(state: SnookerState, shot: Shot, context: RulesContext): ShotOutcome<SnookerState> {
         if (state.decider) {
-            return this.deciderAttempt(state, shotData);
+            return this.deciderAttempt(state, shot);
         }
         const { ballOn, player } = state;
-        applyPlayingAway({ isBallOn: ball => isBallOn(ballOn, ball) }, shotData);
-
         const ballsUnpotted = context.balls.unpotted();
-        if (ballOn.kind === 'freeBall' || (this.options.sixReds && ballOn.kind === 'anyColor')) {
-            // WPBSA S3 R12(b)(ii); Six Reds Snooker R19(d): no snooker behind the nominated ball
-            const next = nextTurn(state, shotData, ballsUnpotted);
-            shotData.setFreeBallSnooker(leavesSnookerBehindNominatedBall(ballOn, shotData, ballsUnpotted, next?.ballOn ?? null));
-        }
+        const shotData = this.judged(state, shot, ballsUnpotted);
         let shotPoints = getPoints(ballOn, shotData);
         // Snooker Shootout R17: some ball must hit a cushion or enter a pocket - five points or the value of the ball on
         const noCushion = this.options.shootOut && !shotData.getBallsPotted().count() && !shotData.getLog().getEvents().some(event => event.type === 'cushion');
@@ -215,6 +210,22 @@ export class SnookerRuleset implements Ruleset<SnookerState> {
     }
 
     /**
+     * The shot judged on the ball on, with the snooker behind the nominated ball (WPBSA S3 R12(b)(ii); Six Reds
+     * Snooker R19(d)).
+     *
+     * @param ballsLeft the unpotted balls after the shot
+     */
+    private judged(state: SnookerState, shot: Shot, ballsLeft: BallSet): SnookerShot {
+        const { ballOn } = state;
+        const judged = judgedShot(shot, ballOn);
+        if (ballOn.kind !== 'freeBall' && !(this.options.sixReds && ballOn.kind === 'anyColor')) {
+            return judged;
+        }
+        const next = nextTurn(state, judged, ballsLeft);
+        return judgedShot(shot, ballOn, leavesSnookerBehindNominatedBall(ballOn, judged, ballsLeft, next?.ballOn ?? null));
+    }
+
+    /**
      * The frame is over: the higher score wins; a tie - WPBSA S3 R4(b): the black re-spotted; Snooker Shootout R13,
      * R14: the blue ball decider.
      */
@@ -236,7 +247,7 @@ export class SnookerRuleset implements Ruleset<SnookerState> {
      * warning after the fourth, at the fifth the cue ball from anywhere instead of putting the balls back; R19(c):
      * playing from the position ends the misses.
      */
-    private afterFoul(state: SnookerState, shotData: Shot, foulPoints: number, next: Turn, cueBallInHand: boolean, penaltyPointsRequired: boolean): Pick<ShotOutcome<SnookerState>, 'choices' | 'message'> {
+    private afterFoul(state: SnookerState, shotData: SnookerShot, foulPoints: number, next: Turn, cueBallInHand: boolean, penaltyPointsRequired: boolean): Pick<ShotOutcome<SnookerState>, 'choices' | 'message'> {
         const { player: offender, missCount } = state;
         const incoming = 1 - offender;
         const inHand: CueBallZone | undefined = cueBallInHand ? 'D' : undefined;
@@ -283,7 +294,7 @@ export class SnookerRuleset implements Ruleset<SnookerState> {
      * decides who starts (instead of the lag), then the players take turns.
      */
     private blueDecider(score: number, after: 'timeUp' | 'lastBlack', context: RulesContext): Pick<ShotOutcome<SnookerState>, 'ballsToRespot' | 'choices' | 'message'> {
-        const first = Math.floor(Math.random() * 2);
+        const first = Math.floor(context.random() * 2);
         const state: SnookerState = { ...colorOn(first, 'blue'), decider: { attempts: [0, 0], pots: [0, 0] } };
         return {
             ballsToRespot: new BallSet(),
@@ -336,7 +347,7 @@ export class SnookerRuleset implements Ruleset<SnookerState> {
      * the first score or foul decides the frame.
      */
     private respottedBlack(score: number, context: RulesContext): Pick<ShotOutcome<SnookerState>, 'ballsToRespot' | 'choices' | 'message'> {
-        const starter = Math.floor(Math.random() * 2);
+        const starter = Math.floor(context.random() * 2);
         return {
             ballsToRespot: context.balls.only('black').add(context.cueBall),
             choices: [{ state: colorOn(starter, 'black'), cueBallInHand: true }],
@@ -345,7 +356,7 @@ export class SnookerRuleset implements Ruleset<SnookerState> {
     }
 
     judge(state: SnookerState, shotData: Shot): 'scoring' | 'foul' | 'neutral' {
-        const points = getPoints(state.ballOn, shotData);
+        const points = getPoints(state.ballOn, judgedShot(shotData, state.ballOn));
         return points > 0 ? 'scoring' : points < 0 ? 'foul' : 'neutral';
     }
 

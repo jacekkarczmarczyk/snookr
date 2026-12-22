@@ -4,7 +4,7 @@ import type { BallSet } from '../BallSet';
 import type { RulesContext } from '../Ruleset';
 import { SNOOKER_SHOOTOUT, SNOOKER_SIX_REDS, SnookerRuleset } from './SnookerRuleset';
 import type { SnookerState } from './SnookerRuleset';
-import type { Shot } from '../Shot';
+import type { ShotRecorder } from '../Shot';
 import type { SnookerBallOn } from './ballOn';
 import { MAX_MISSES } from './foulOptions';
 import { ANY_COLOR, ball, ballSet, colorOn, freeBallOn, position, R, RED, shot } from '../testing';
@@ -12,7 +12,7 @@ import { ANY_COLOR, ball, ballSet, colorOn, freeBallOn, position, R, RED, shot }
 const ruleset = new SnookerRuleset();
 
 function context(balls: BallSet, scores: [number, number] = [0, 0]): RulesContext {
-    return { balls, cueBall: balls.first('white') as Ball, scores };
+    return { balls, cueBall: balls.first('white') as Ball, scores, random: () => 0 };
 }
 
 function state(player: number, ballOn: SnookerBallOn, missCount = 0): SnookerState {
@@ -73,9 +73,12 @@ describe('snooker ruleset: the shot', () => {
     it('playing away from a touching ball on is judged as hitting it', () => {
         const white = ball('white', 0, 0);
         const red = ball('red', 2 * R, 0);
-        const outcome = ruleset.evaluate(state(0, RED), shot({ touching: [red] }), context(ballSet(white, red)));
+        const shotData = shot({ touching: [red] });
+        const outcome = ruleset.evaluate(state(0, RED), shotData, context(ballSet(white, red)));
         expect(outcome.points).toEqual([0, 0]);
         expect(outcome.message).toBe(null);
+        // the shot is only read
+        expect(shotData.getFirstTouched()).toBeNull();
     });
 
     // WPBSA Section 3 Rule 12(b)(ii) and Rule 11(a)(viii): snookered by the nominated free ball
@@ -85,7 +88,6 @@ describe('snooker ruleset: the shot', () => {
         const red = ball('red', 20, 0);
         const shotData = shot({ firstTouched: blue });
         const outcome = ruleset.evaluate(state(0, freeBallOn('red')), shotData, context(ballSet(white, blue, red)));
-        expect(shotData.isFreeBallSnooker()).toBe(true);
         expect(outcome.points).toEqual([0, 4]);
         expect(outcome.message).toMatchObject({ kind: 'snookerFoul', fouls: [{ kind: 'snookeredBehindNominated', ball: blue, freeBall: true }] });
     });
@@ -187,11 +189,17 @@ describe('snooker ruleset: end of the frame', () => {
 
         expect(outcome.winner).toBe(null);
         expect(outcome.ballsToRespot.map(respotted => respotted.getBallType()).sort()).toEqual(['black', 'white']);
-        expect(outcome.message).toMatchObject({ kind: 'respottedBlack', score: 17 });
+        expect(outcome.message).toEqual({ kind: 'respottedBlack', score: 17, starter: 0 });
         expect(outcome.choices).toHaveLength(1);
         const [choice] = outcome.choices;
         expect(choice.cueBallInHand).toBe(true);
-        expect(choice.state.ballOn).toEqual(colorOn('black'));
+        expect(choice.state).toMatchObject({ player: 0, ballOn: colorOn('black') });
+
+        // the lots are drawn with the random of the context
+        black.setPotted();
+        const drawn = ruleset.evaluate(state(0, colorOn('black')), shot({ firstTouched: black, potted: [black] }), { ...context(ballSet(white, black), [10, 17]), random: () => 0.7 });
+        expect(drawn.message).toEqual({ kind: 'respottedBlack', score: 17, starter: 1 });
+        expect(drawn.choices[0].state.player).toBe(1);
     });
 });
 
@@ -251,7 +259,7 @@ describe('Snooker Shootout', () => {
     const shootOut = new SnookerRuleset(SNOOKER_SHOOTOUT);
 
     /** The shot with a ball reaching a cushion at the point */
-    function withCushion(shotData: Shot, cushionBall: Ball, x = 0, y = 0): Shot {
+    function withCushion(shotData: ShotRecorder, cushionBall: Ball, x = 0, y = 0): ShotRecorder {
         shotData.getLog().add([{ type: 'cushion', ball: cushionBall, element: 0, position: position(x, y) }]);
         return shotData;
     }

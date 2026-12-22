@@ -1,8 +1,7 @@
 import type { Ball, BallColor, BallType } from '../ball';
 import { BallSet } from '../BallSet';
-import type { Shot } from '../Shot';
 import { getNominated, isBallOn, isBallOnHitFirst } from './ballOn';
-import type { SnookerBallOn } from './ballOn';
+import type { SnookerBallOn, SnookerShot } from './ballOn';
 
 export const COLOR_VALUES: Readonly<Record<BallColor, number>> = {
     red: 1,
@@ -44,7 +43,7 @@ export function foulValue(ball: Ball | BallType): number {
  * The penalty of a foul on the ball on (negative), e.g. when the cue ball hits nothing: after a red the value of the
  * nominated colour, four when no colour was nominated nor hit first.
  */
-export function ballOnFoulValue(ballOn: SnookerBallOn, shotData: Shot): number {
+export function ballOnFoulValue(ballOn: SnookerBallOn, shotData: SnookerShot): number {
     switch (ballOn.kind) {
         case 'red':
             return foulValue('red');
@@ -62,7 +61,7 @@ export function ballOnFoulValue(ballOn: SnookerBallOn, shotData: Shot): number {
  * The points of a red or of the colour in sequence: the ball on hit first and potted scores; another ball hit first
  * or potted - the value of the ball on or of the ball concerned, whichever is higher (WPBSA S3 R11).
  */
-function colorPoints(color: BallColor, shotData: Shot): number[] {
+function colorPoints(color: BallColor, shotData: SnookerShot): number[] {
     const points: number[] = [];
     const first = shotData.getFirstTouched();
     if (!first) {
@@ -85,7 +84,7 @@ function colorPoints(color: BallColor, shotData: Shot): number[] {
  * or of the ball hit, whichever is higher (b)(iv); no ball hit - the value of the ball on (a)(vi); a ball other than
  * the nominated one potted - the higher of the two (b)(iii).
  */
-function anyColorPoints(ballOn: SnookerBallOn, shotData: Shot): number[] {
+function anyColorPoints(ballOn: SnookerBallOn, shotData: SnookerShot): number[] {
     const points: number[] = [];
     const first = shotData.getFirstTouched();
     const nominated = getNominated(ballOn, shotData);
@@ -97,7 +96,7 @@ function anyColorPoints(ballOn: SnookerBallOn, shotData: Shot): number[] {
         points.push(foulValue(first), nominatedFoul);
     }
     // WPBSA S3 R11(a)(ix): the value of the ball on
-    if (shotData.isFreeBallSnooker()) {
+    if (shotData.snookeredBehindNominated) {
         points.push(nominatedFoul);
     }
     shotData.getBallsPotted().forEach(potted => {
@@ -110,7 +109,7 @@ function anyColorPoints(ballOn: SnookerBallOn, shotData: Shot): number[] {
     return points;
 }
 
-function freeBallPoints(ballOn: SnookerBallOn & { kind: 'freeBall' }, shotData: Shot): number[] {
+function freeBallPoints(ballOn: SnookerBallOn & { kind: 'freeBall' }, shotData: SnookerShot): number[] {
     const { color } = ballOn;
     const first = shotData.getFirstTouched();
     const nominated = getNominated(ballOn, shotData) ?? first;
@@ -120,7 +119,7 @@ function freeBallPoints(ballOn: SnookerBallOn & { kind: 'freeBall' }, shotData: 
         // WPBSA S3 R11(b)(iv): the value of the ball on or of the ball hit, whichever is higher
         points.push(foulValue(first), foulValue(color));
     }
-    if (shotData.isFreeBallSnooker()) {
+    if (shotData.snookeredBehindNominated) {
         points.push(foulValue(color));
     }
 
@@ -142,11 +141,11 @@ function freeBallPoints(ballOn: SnookerBallOn & { kind: 'freeBall' }, shotData: 
 /**
  * On a free ball: whether the ball on itself was potted.
  */
-export function isFreeBallOnPotted(color: BallColor, shotData: Shot): boolean {
+export function isFreeBallOnPotted(color: BallColor, shotData: SnookerShot): boolean {
     return shotData.getBallsPotted().only(color).count() > 0;
 }
 
-function pointsOf(ballOn: SnookerBallOn, shotData: Shot): number[] {
+function pointsOf(ballOn: SnookerBallOn, shotData: SnookerShot): number[] {
     switch (ballOn.kind) {
         case 'red':
             return colorPoints('red', shotData);
@@ -163,7 +162,7 @@ function pointsOf(ballOn: SnookerBallOn, shotData: Shot): number[] {
  * The points of the shot: the score (positive) or the penalty (negative, the highest of the fouls). Moving the ball
  * touching the cue ball: the value of the ball on or of the touching ball, whichever is higher (WPBSA S3 R8(b)).
  */
-export function getPoints(ballOn: SnookerBallOn, shotData: Shot): number {
+export function getPoints(ballOn: SnookerBallOn, shotData: SnookerShot): number {
     const pushed = shotData.getPushedBall();
     const points = [...pointsOf(ballOn, shotData), ...(pushed ? [ballOnFoulValue(ballOn, shotData), foulValue(pushed)] : [])];
     return Math.min(0, ...points.filter(x => x < 0)) || points.reduce((sum, item) => sum + item, 0);
@@ -173,7 +172,7 @@ export function getPoints(ballOn: SnookerBallOn, shotData: Shot): number {
  * The potted balls that come back to the table: the colours (also after a foul with the reds on); on a free ball
  * all but the ball on (after a foul the colour on comes back too).
  */
-export function getBallsToRespot(ballOn: SnookerBallOn, shotData: Shot): BallSet {
+export function getBallsToRespot(ballOn: SnookerBallOn, shotData: SnookerShot): BallSet {
     const potted = shotData.getBallsPotted();
     const foul = getPoints(ballOn, shotData) < 0;
     switch (ballOn.kind) {

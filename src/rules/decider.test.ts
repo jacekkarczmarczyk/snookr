@@ -27,7 +27,7 @@ describe('who answers the message of the rules', () => {
         const red = ball('red', 50, 0);
         const blue = ball('blue', 0, 50);
         const balls = ballSet(white, red, blue);
-        const outcome = new SnookerRuleset().evaluate({ player: 0, ballOn: { kind: 'red' }, missCount: 0 }, shot({ firstTouched: blue }), { balls, cueBall: white, scores: [0, 0] });
+        const outcome = new SnookerRuleset().evaluate({ player: 0, ballOn: { kind: 'red' }, missCount: 0 }, shot({ firstTouched: blue }), { balls, cueBall: white, scores: [0, 0], random: () => 0 });
 
         expect(outcome.choices.length).toBeGreaterThan(1);
         expect(decider(outcome)).toBe(1);

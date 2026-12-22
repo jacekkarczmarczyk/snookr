@@ -1,5 +1,6 @@
 import type { Ball, BallColor } from '../ball';
 import type { Shot } from '../Shot';
+import { getFirstTouchedPlayingAway } from '../touchingBall';
 
 /**
  * The ball on in snooker: a red, the colour in sequence, any colour after a red (nominated), or a free ball - any
@@ -17,6 +18,31 @@ export type SnookerBallOn =
 export interface Turn {
     readonly player: number;
     readonly ballOn: SnookerBallOn;
+}
+
+/**
+ * The shot as the snooker rules judge it.
+ */
+export interface SnookerShot extends Shot {
+    /** The opponent was left snookered behind the nominated ball (a foul: WPBSA S3 R12(b)(ii), Six Reds R19(d)) */
+    readonly snookeredBehindNominated?: boolean;
+}
+
+/**
+ * The shot judged on the ball on: playing away from a touching ball on without hitting another ball counts as
+ * hitting it (WPBSA S3 R8(c)(i)).
+ */
+export function judgedShot(shot: Shot, ballOn: SnookerBallOn, snookeredBehindNominated = false): SnookerShot {
+    const firstTouched = getFirstTouchedPlayingAway(shot, ball => isBallOn(ballOn, ball));
+    return {
+        getCall: () => shot.getCall(),
+        getFirstTouched: () => firstTouched,
+        getBallsPotted: () => shot.getBallsPotted(),
+        getTouchingBalls: () => shot.getTouchingBalls(),
+        getPushedBall: () => shot.getPushedBall(),
+        getLog: () => shot.getLog(),
+        snookeredBehindNominated,
+    };
 }
 
 /**

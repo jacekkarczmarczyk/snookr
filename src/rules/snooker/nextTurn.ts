@@ -1,8 +1,7 @@
 import type { BallColor } from '../ball';
 import { BallSet } from '../BallSet';
-import type { Shot } from '../Shot';
 import { ballOnOfColor } from './ballOn';
-import type { Turn } from './ballOn';
+import type { SnookerShot, Turn } from './ballOn';
 import { getBallsToRespot, getPoints, isFreeBallOnPotted } from './points';
 import { isFreeBall } from './snookered';
 
@@ -41,7 +40,7 @@ function afterColorPotted(player: number, color: BallColor): Turn | null {
  *
  * @param ballsLeft the unpotted balls after the shot
  */
-export function nextTurn(turn: Turn, shotData: Shot, ballsLeft: BallSet): Turn | null {
+export function nextTurn(turn: Turn, shotData: SnookerShot, ballsLeft: BallSet): Turn | null {
     const { player, ballOn } = turn;
     const points = getPoints(ballOn, shotData);
     const ballsAfter = new BallSet().add(ballsLeft).add(getBallsToRespot(ballOn, shotData));
