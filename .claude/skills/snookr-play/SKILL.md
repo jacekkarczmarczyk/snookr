@@ -57,7 +57,9 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
 
 1. **Stan:** `node scripts/claude.mjs state --player P`. Najważniejsze pola:
    - `balls[]`: `id`, `type` (`white`, `red`, `yellow`…, `pool`), `number` (bilard), `x`, `y`, `radius`, `potted`,
-     `legalFirst` (wolno trafić jako pierwszą — to są bile „na”);
+     `legalFirst` (wolno trafić jako pierwszą — to są bile „na”). Uwaga: „wolno trafić” to nie „wolno wbić” — w 8-ballu
+     po faulu rywala (wolne uderzenie) `legalFirst` mają wszystkie bile, także 8; wbijasz dalej tylko swoją grupę
+     (`notes`: `group`, `onTheEight`, `openTable`), a 8 przed czasem przegrywa frejm;
    - `table.pockets[]`: `id`, `x`, `y`, `radius`, `along` (left/middle/right na ekranie), `across` (top/bottom);
      `table.pool` (bilard: `x0..x1`, `y0..y1` pole gry, `headStringY`), `table.d` (snooker: półkole D);
    - `turn`: `phase`, `inHandZone` (`D`, `kitchen`, `baulk`, `anywhere`), `callOptions` (co trzeba zadeklarować),
