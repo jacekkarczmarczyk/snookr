@@ -28,6 +28,8 @@
 //   node scripts/claude.mjs events [--since N] [--wait S]          the events after N
 //   node scripts/claude.mjs watch [--since N] [--player P]         the events as they come, one per line (for Monitor)
 //   node scripts/claude.mjs wait-turn --player P [--timeout S]     waits until the player is to play or to answer
+//   node scripts/claude.mjs commentate [--since N]                 for the commentator (Monitor): a line a shot (balls
+//                                                                  in diamonds), the plans said, the ends of frames
 //
 // Every command takes --player P (the player who gives it: 0 or 1) and --port N (or SNOOKR_PORT, 5173).
 
@@ -129,6 +131,67 @@ async function watch() {
         for (const line of lines.filter(Boolean)) {
             if (concerns(JSON.parse(line))) {
                 console.log(line);
+            }
+        }
+    }
+}
+
+/** A ball in diamonds from the top left corner of the screen (the long side across, as the user sees the table) */
+function diamonds(table, ball) {
+    const { pool } = table;
+    const diamond = (pool.y1 - pool.y0) / 8;
+    return `(${((ball.y - pool.y0) / diamond).toFixed(1)},${((pool.x1 - ball.x) / diamond).toFixed(1)})`;
+}
+
+/**
+ * For the commentator (SNKR-83): one line a shot (what went in, the first ball hit, a foul, the next player, the cue
+ * ball and the balls left in diamonds, the frames, the plan said), a line when the player at the table says the plan
+ * (thinking), the end of a frame and of the match. Of every player, Claude or not.
+ */
+async function commentate() {
+    const response = await request(`/stream?since=${Number(options.since ?? 0)}`);
+    if (!response.ok) {
+        console.log(await response.text());
+        process.exit(1);
+    }
+    const plans = [null, null];
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for await (const chunk of response.body) {
+        buffer += decoder.decode(chunk, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines.filter(Boolean)) {
+            const event = JSON.parse(line);
+            if (event.type === 'said' && event.message.kind === 'plan' && event.message.player !== null) {
+                plans[event.message.player] = event.message.text;
+                console.log(`thinking #${event.seq} player ${event.message.player}: ${event.message.text}`);
+            } else if (event.type === 'shotCompleted') {
+                const { state } = await (await request('/state')).json();
+                if (!state?.balls) {
+                    console.log(`#${event.seq} shot of the player ${event.player} (no state)`);
+                    continue;
+                }
+                const number = id => state.balls[id]?.number ?? 'cue';
+                const cue = state.balls.find(ball => ball.type === 'white');
+                const left = state.balls.filter(ball => !ball.potted && ball.type !== 'white').map(ball => `${ball.number}${diamonds(state.table, ball)}`);
+                const shooter = state.players[event.player];
+                console.log([
+                    `#${event.seq} ${shooter.name}${shooter.level ? ` (${shooter.level})` : ''}${event.executed ? '' : ' [mouse]'}`,
+                    `potted [${event.potted.map(number).join(',')}]`,
+                    `first ${event.firstTouched === null ? 'none' : number(event.firstTouched)}`,
+                    event.points.some(Boolean) ? `points ${event.points.join('-')}` : '',
+                    event.foul ? `FOUL ${event.message?.foul?.kind ?? event.message?.kind ?? ''}` : '',
+                    event.winner === null ? '' : `FRAME WON by ${state.players[event.winner].name}`,
+                    `next ${state.players[state.turn.player].name} ${state.turn.phase}`,
+                    `cue ${cue.potted ? 'potted' : diamonds(state.table, cue)}`,
+                    `left ${left.join(' ')}`,
+                    `frames ${state.players.map(each => each.frames).join('-')}`,
+                    `plan: ${plans[event.player] ?? '-'}`,
+                ].filter(Boolean).join(' | '));
+                plans[event.player] = null;
+            } else if (event.type === 'frameOver' || event.type === 'matchOver') {
+                console.log(`${event.type} ${JSON.stringify(event)}`);
             }
         }
     }
@@ -289,6 +352,9 @@ switch (command) {
         break;
     case 'watch':
         await watch();
+        break;
+    case 'commentate':
+        await commentate();
         break;
     case 'wait-turn':
         await waitTurn();

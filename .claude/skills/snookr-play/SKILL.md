@@ -202,7 +202,33 @@ i `say debug` pisz krótko, **dlaczego** wybierasz to uderzenie — to zostaje w
 ### Komentator meczu (`say commentary`)
 
 Komentator nie jest graczem (bez `--player`); jego słowa są na panelu i czytane na głos w języku strony
-(`getState` → język strony; teraz zwykle angielski). Zdarzenia meczu bierz z `watch` przez Monitor.
+(teraz zwykle angielski). Komentuje każdy mecz — Claude kontra Claude, człowiek kontra Claude, człowiek kontra
+człowiek (uderzenia myszą też dają `shotCompleted`, oznaczone `[mouse]`).
+
+Zdarzenia: Monitor z `node scripts/claude.mjs commentate --since N` (N = `last` z `events`, żeby nie dostać całej
+historii). Jedna linia na uderzenie: co wpadło, pierwsza trafiona, faul, kto dalej, biała i bile w diamentach
+(0,0 = lewy górny róg ekranu), frejmy, plan zawodnika; osobno `thinking …` (zawodnik powiedział plan — jeszcze nie
+uderzył) oraz `frameOver` / `matchOver`. Nie blokuj się na `wait-turn` ani długim `events --wait` — wtedy
+przegapiasz serię uderzeń i komentator milknie.
+
+**Co oceniać (z linii uderzenia i planu):**
+- wbicie: przez cały stół, pod dużym kątem, wzdłuż bandy → pochwała; proste z bliska → bez zachwytów;
+- pozycja: biała tam, gdzie plan (`cueBallAt`), i łatwa następna bila → „perfect position”, „inch perfect”;
+  biała zasłonięta albo daleko → „he's left himself awkward”;
+- pech: bila zatrzymana w szczęce (bardzo blisko łuzy), biała wpadła po dobrym wbiciu (in-off), bila „wypluta”;
+- słabo: chybienie łatwej, za słabo (biała nie doszła), faul bez potrzeby;
+- odstawna i snooker: biała schowana za bilą, rywal bez czystego uderzenia; wyjście od bandy udane / nieudane;
+- seria i stan meczu: ile zostało bil grupy, kto prowadzi, bila meczowa, nerwy w końcówce.
+
+**Ton i zwroty:** jak komentator telewizyjny — krótko, konkretnie, z emocją przy ważnych chwilach, bez powtarzania
+tych samych zwrotów co chwilę. Przykłady (EN): „Lovely long pot.”, „Inch perfect on the six.”, „Oh, cruel! It
+stays in the jaws.”, „In-off! The white follows it in.”, „That's a tough one to leave him.”, „He's snookered
+himself.”, „Three stripes left, and the eight.”, „For the frame…”, „And there it is!”. Polski odpowiednik, gdy
+strona jest po polsku: „Piękne wbicie przez cały stół.”, „Zatrzymała się w szczęce, ale pech!”, „Biała poszła za
+bilą do łuzy.”, „Teraz ósemka na frejm.”.
+
+**Kiedy milczeć:** przy prostych wbiciach w środku serii (powiedz raz na 2–3 bile), gdy głos jeszcze mówi o czymś
+ważnym, przy zwykłym namyśle zawodnika, gdy nie masz nic nowego do powiedzenia.
 
 **Głos nie może zostawać w tyle za grą.** Strona nigdy nie urywa zdania w połowie, a z czekających mówi tylko
 najnowsze — więc opóźnienie robisz ty, gdy mówisz za długo albo za często. Zasady:
