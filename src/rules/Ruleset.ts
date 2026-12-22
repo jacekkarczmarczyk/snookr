@@ -1,5 +1,6 @@
 import type { Ball } from './ball';
 import type { BallSet } from './BallSet';
+import type { BoardNote, ChoiceOption, RulesMessage } from './messages';
 import type { Shot } from './Shot';
 
 /**
@@ -26,15 +27,14 @@ export interface RulesContext {
     cueBall: Ball;
     /** Score of the frame before the shot */
     scores: [number, number];
-    names: [string, string];
 }
 
 /**
  * How the next shot can be played; after a foul the other player usually chooses one of a few.
  */
 export interface ShotChoice<S extends FrameState> {
-    /** Text of the option in the dialog */
-    label: string;
+    /** What the choice is, for the players; given when the players are told about it */
+    option?: ChoiceOption;
     state: S;
     /** The player has the cue ball in hand */
     cueBallInHand: boolean;
@@ -55,27 +55,16 @@ export interface ShotOutcome<S extends FrameState> {
     ballsToRespot: BallSet;
     /** The frame is over: the winner; the choices are ignored */
     winner: number | null;
-    /** How the play goes on; with one choice and no question it is played at once */
+    /** How the play goes on; with one choice and no message it is played at once */
     choices: ShotChoice<S>[];
-    /** Dialog asking for one of the choices (also with one choice, as a message) */
-    question: { title: string; description: string } | null;
+    /** What the players are told before the play goes on; they choose when there are several choices */
+    message: RulesMessage | null;
 }
 
 /**
  * When the notes are made: the player is aiming, placing the cue ball in hand, or the balls are rolling.
  */
 export type NotesPhase = 'aiming' | 'inHand' | 'rolling';
-
-/**
- * Note under the panel of a player, e.g. "Snooker" or "Potrzebne snookery: 2".
- */
-export interface BoardNote {
-    text: string;
-    /** Highlighted value after the text */
-    value?: string | number;
-    /** warning: orange, good: green, gold: golden */
-    tone?: 'warning' | 'good' | 'gold';
-}
 
 /**
  * What the player may declare before the shot: always a ball, with these extras.

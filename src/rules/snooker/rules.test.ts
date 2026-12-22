@@ -6,7 +6,7 @@ import { RuleExpectingRed } from './RuleExpectingRed';
 import { RuleFrameOver } from './RuleFrameOver';
 import { RuleFreeBall } from './RuleFreeBall';
 import { SnookerRuleset } from './SnookerRuleset';
-import { describeFoul } from '../texts';
+import { getFouls } from './fouls';
 import { applyPlayingAway, getPushedBall, getTouchingBalls } from '../touchingBall';
 import { ball, ballSet, position, R, shot } from '../testing';
 
@@ -322,7 +322,7 @@ describe('free ball', () => {
             expect(rule.leavesSnookerBehindNominatedBall(shotData, ballSet(white, blue, red), next)).toBe(true);
             shotData.setFreeBallSnooker(true);
             expect(rule.getPoints(shotData)).toBe(-4);
-            expect(describeFoul(rule, shotData)).toBe('Free ball (niebieska) zasnookerował przeciwnika');
+            expect(getFouls(rule, shotData)).toEqual([{ kind: 'snookeredBehindNominated', ball: blue, freeBall: true }]);
         });
 
         it('is not a foul when another ball snookers', () => {
@@ -416,7 +416,7 @@ describe('touching ball', () => {
         expect(rule.getPoints(pushRed)).toBe(-4);
         // the red was the ball on: no miss
         expect(rule.isBallOnHitFirst(pushRed)).toBe(true);
-        expect(describeFoul(rule, pushRed)).toBe('Biała poruszyła styczną bilę (czerwona)');
+        expect(getFouls(rule, pushRed)).toEqual([{ kind: 'pushedTouching', ball: red }]);
 
         expect(rule.getPoints(shot({ firstTouched: pink, touching: [pink], pushed: pink }))).toBe(-6);
         expect(new RuleExpectingColor(0, 'black').getPoints(shot({ firstTouched: pink, touching: [pink], pushed: pink }))).toBe(-7);
@@ -459,16 +459,17 @@ describe('touching ball', () => {
     });
 });
 
-describe('foul descriptions', () => {
+// WPBSA Section 3 Rule 11: the fouls of a stroke
+describe('fouls', () => {
     let t: ReturnType<typeof openTable>;
     beforeEach(() => t = openTable());
 
-    it.each<[string, () => ReturnType<typeof shot>, string]>([
-        ['no ball hit', () => shot(), 'Biała nie trafiła żadnej bili'],
-        ['wrong ball first', () => shot({ firstTouched: t.blue }), 'Najpierw trafiona: niebieska, grana: czerwona'],
-        ['in-off', () => shot({ firstTouched: t.red, potted: [t.white] }), 'Biała wpadła do łuzy'],
-        ['wrong pot', () => shot({ firstTouched: t.red, potted: [t.pink] }), 'Wbita niewłaściwa bila: różowa'],
-    ])('%s', (_name, makeShot, description) => {
-        expect(describeFoul(new RuleExpectingRed(0), makeShot())).toBe(description);
+    it.each<[string, () => ReturnType<typeof shot>, () => ReturnType<typeof getFouls>]>([
+        ['no ball hit', () => shot(), () => [{ kind: 'noBallHit' }]],
+        ['wrong ball first', () => shot({ firstTouched: t.blue }), () => [{ kind: 'wrongBallFirst', hit: t.blue, ballOn: { kind: 'red' } }]],
+        ['in-off', () => shot({ firstTouched: t.red, potted: [t.white] }), () => [{ kind: 'cueBallPotted' }]],
+        ['wrong pot', () => shot({ firstTouched: t.red, potted: [t.pink] }), () => [{ kind: 'wrongPot', balls: [t.pink] }]],
+    ])('%s', (_name, makeShot, fouls) => {
+        expect(getFouls(new RuleExpectingRed(0), makeShot())).toEqual(fouls());
     });
 });

@@ -19,6 +19,8 @@ import { SnookrTableController } from './SnookrTableController';
 import type { CurrentGameState } from './SnookrTableController';
 import { SpinPower } from './SpinPower';
 import type { Vector } from './Vector';
+import { describeChoices, describeMessage } from '../texts/rulesTexts';
+import type { RulesTextContext } from '../texts/rulesTexts';
 
 export interface PlayerState {
     name: string;
@@ -297,7 +299,16 @@ export class SnookrController {
             balls: BallSet.from(this.getGame().getBallSet()),
             cueBall: this.getGame().getCueBall(),
             scores: [score0, score1],
+        };
+    }
+
+    /**
+     * What the texts of the rules need: the names of the players, the look of the pool balls.
+     */
+    private getTextContext(): RulesTextContext {
+        return {
             names: [this.gameState.players[0].name, this.gameState.players[1].name],
+            skin: getPoolVariant(this.gameState.game ?? '', this.gameState.rules)?.skin ?? 'numbered',
         };
     }
 
@@ -673,7 +684,7 @@ export class SnookrController {
      * The next shot: at once, or after the players answer the question of the rules (e.g. who plays after a foul).
      * A question with one choice is a message: its state is shown while it is open.
      */
-    private continuePlay({ choices, question }: ShotOutcome<FrameState>): void {
+    private continuePlay({ choices, message }: ShotOutcome<FrameState>): void {
         const play = (choice: ShotChoice<FrameState>): void => {
             if (choice.restoreBalls) {
                 this.stateManager.restoreBallsBeforeShot();
@@ -694,7 +705,7 @@ export class SnookrController {
             this.repaint();
         };
 
-        if (!question) {
+        if (!message) {
             play(choices[0]);
             return;
         }
@@ -712,10 +723,10 @@ export class SnookrController {
             this.gameState.currentGameState = blocked;
         }
         this.repaint();
+        const context = this.getTextContext();
         void this.ask({
-            title: question.title,
-            description: question.description,
-            options: choices.map(choice => choice.label),
+            ...describeMessage(message, choices, context),
+            options: describeChoices(choices, context),
         }).then(index => play(choices[index]));
     }
 
@@ -837,11 +848,11 @@ export class SnookrController {
     /**
      * The frame is decided: the message of the rules first, when there is one.
      */
-    private announceWinner({ winner, question }: ShotOutcome<FrameState>): void {
+    private announceWinner({ winner, message, choices }: ShotOutcome<FrameState>): void {
         if (winner === null) {
             return;
         }
-        if (!question) {
+        if (!message) {
             this.gameCompleted(winner);
             return;
         }
@@ -851,7 +862,7 @@ export class SnookrController {
             shooting: false,
             settingCueBall: false
         };
-        void this.ask({ title: question.title, description: question.description, options: ['Dalej'] }).then(() => this.gameCompleted(winner));
+        void this.ask({ ...describeMessage(message, choices, this.getTextContext()), options: ['Dalej'] }).then(() => this.gameCompleted(winner));
     }
 
     /**

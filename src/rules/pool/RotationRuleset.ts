@@ -1,10 +1,10 @@
 import type { Ball } from '../ball';
 import { BallSet } from '../BallSet';
-import type { BoardNote, CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, Ruleset } from '../Ruleset';
+import type { BoardNote, ChoiceOption, Foul, RulesMessage } from '../messages';
+import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotOutcome, Ruleset } from '../Ruleset';
 import type { Shot } from '../Shot';
-import { describeInHand, objectNumbers } from './pool';
+import { objectNumbers } from './pool';
 import type { PoolEnvironment } from './pool';
-import { TIME_FOUL } from '../texts';
 
 /**
  * What differs between the rotation games (lowest ball first). Source: WPA Rules of Play (2026), sections 5
@@ -84,76 +84,72 @@ export class RotationRuleset implements Ruleset<RotationState> {
         });
         const player = state.player;
         const incoming = 1 - player;
-        const [playerName, incomingName] = [context.names[player], context.names[incoming]];
-        const result = (choices: ShotChoice<RotationState>[], question: ShotOutcome<RotationState>['question'] = null): ShotOutcome<RotationState> =>
-            ({ points: [0, 0], ballsToRespot, winner: null, choices, question });
+        const result = (choices: ShotChoice<RotationState>[], message: RulesMessage | null = null): ShotOutcome<RotationState> =>
+            ({ points: [0, 0], ballsToRespot, winner: null, choices, message });
 
         if (foul) {
-            return this.afterFoul(state, foul, ballOn, ballsToRespot, context);
+            return this.afterFoul(state, foul, ballOn, ballsToRespot);
         }
 
         const fouls = withFouls(state.fouls, player, 0);
         if (this.wins(state, shot, shotData, foul, pushOut)) {
-            return { ...result([choice('', next(player, null, fouls))]), winner: player };
+            return { ...result([choice(next(player, null, fouls))]), winner: player };
         }
 
         if (pushOut) {
             // WPA 5.4, 6.4: after a push out without a foul the other player chooses who shoots
             return result([
-                choice(`${incomingName} gra z tej pozycji`, next(incoming, null, fouls)),
-                choice(`${playerName} gra ponownie`, next(player, null, fouls)),
-            ], { title: `Push out · decyduje ${incomingName}`, description: '' });
+                choice(next(incoming, null, fouls), { kind: 'turn', player: incoming, how: 'fromPosition' }),
+                choice(next(player, null, fouls), { kind: 'turn', player, how: 'again' }),
+            ], { kind: 'pushOut', decides: incoming });
         }
 
         if (state.isBreak) {
             // WPA 5.4, 6.4: a push out is possible on the next shot; a pot on the break continues
             const afterBreak = (nextPlayer: number): RotationState => ({ ...next(nextPlayer, null, fouls), pushOutAllowed: true });
-            return result([choice('', afterBreak(shot.potted.length ? player : incoming))]);
+            return result([choice(afterBreak(shot.potted.length ? player : incoming))]);
         }
 
         if (!shot.potted.length) {
             // WPA 5.5: no pot - the incoming player plays from the position left
-            return result([choice('', next(incoming, null, fouls))]);
+            return result([choice(next(incoming, null, fouls))]);
         }
         if (this.options.callShot && !this.calledShotMade(shot, shotData)) {
             // WPA 6.6: a ball pocketed without making the called shot - the other player chooses who shoots
             return result([
-                choice(`${incomingName} gra`, next(incoming, null, fouls)),
-                choice(`${playerName} gra dalej`, next(player, null, fouls)),
-            ], { title: `Bila wbita bez zapowiedzi · decyduje ${incomingName}`, description: '' });
+                choice(next(incoming, null, fouls), { kind: 'turn', player: incoming, how: 'plays' }),
+                choice(next(player, null, fouls), { kind: 'turn', player, how: 'continues' }),
+            ], { kind: 'uncalledPot', decides: incoming });
         }
         // WPA 5.5, 6.7: a legal pot continues
-        return result([choice('', next(player, null, fouls))]);
+        return result([choice(next(player, null, fouls))]);
     }
 
     /**
      * The shot clock ran out: a standard foul (WPA 3.14).
      */
-    timeFoul(state: RotationState, context: RulesContext): ShotOutcome<RotationState> {
-        return this.afterFoul(state, TIME_FOUL, state.ballOn, new BallSet(), context);
+    timeFoul(state: RotationState): ShotOutcome<RotationState> {
+        return this.afterFoul(state, { kind: 'time' }, state.ballOn, new BallSet());
     }
 
     /**
      * WPA 5.7, 6.9: the incoming player has the cue ball in hand anywhere; WPA 5.8, 6.10: three fouls in a row lose
      * the rack.
      */
-    private afterFoul(state: RotationState, foul: string, ballOn: number, ballsToRespot: BallSet, context: RulesContext): ShotOutcome<RotationState> {
+    private afterFoul(state: RotationState, foul: Foul, ballOn: number, ballsToRespot: BallSet): ShotOutcome<RotationState> {
         const player = state.player;
         const incoming = 1 - player;
         const fouls = withFouls(state.fouls, player, state.fouls[player] + 1);
         const next = (inHand: CueBallZone | null): RotationState => ({ ...state, player: incoming, isBreak: false, ballOn, inHand, pushOutAllowed: false, fouls });
         if (fouls[player] >= 3) {
-            return { points: [0, 0], ballsToRespot, winner: incoming, choices: [choice('', next(null))], question: null };
+            return { points: [0, 0], ballsToRespot, winner: incoming, choices: [choice(next(null))], message: null };
         }
         return {
             points: [0, 0],
             ballsToRespot,
             winner: null,
-            choices: [choice('Graj', next('anywhere'))],
-            question: {
-                title: `Faul: ${foul}`,
-                description: `${context.names[incoming]} gra, ${describeInHand('anywhere')}${fouls[player] === 2 ? `. ${context.names[player]} ma dwa faule z rzędu` : ''}`,
-            },
+            choices: [choice(next('anywhere'), { kind: 'turn', player: incoming, how: 'plays', inHand: 'anywhere' })],
+            message: { kind: 'poolFoul', offender: player, foul, decides: null, foulsInRow: fouls[player] },
         };
     }
 
@@ -188,18 +184,14 @@ export class RotationRuleset implements Ruleset<RotationState> {
     getNotes(state: RotationState, _context: RulesContext, phase: NotesPhase): [BoardNote[], BoardNote[]] {
         const notes: [BoardNote[], BoardNote[]] = [[], []];
         const current = notes[state.player];
-        if (state.isBreak) {
-            current.push({ text: 'Rozbicie' });
-        } else {
-            current.push({ text: 'Bila na:', value: state.ballOn });
-        }
+        current.push(state.isBreak ? { kind: 'break' } : { kind: 'ballOn', number: state.ballOn });
         if (state.pushOutAllowed && phase !== 'rolling') {
-            current.push({ text: 'Można zagrać push out', tone: 'good' });
+            current.push({ kind: 'pushOutAllowed' });
         }
         [0, 1].forEach(player => {
             if (state.fouls[player] === 2) {
                 // WPA 3.13: the player on two fouls is warned
-                notes[player].push({ text: 'Dwa faule z rzędu', tone: 'warning' });
+                notes[player].push({ kind: 'twoFoulsInRow' });
             }
         });
         return notes;
@@ -223,26 +215,26 @@ export class RotationRuleset implements Ruleset<RotationState> {
      * without a pot (3.3), a break without a pot and four balls to the rails (5.3(b), 6.3(b)). On a push out 3.2
      * and 3.3 are suspended (5.4, 6.4).
      */
-    private findFoul(state: RotationState, shot: ShotSummary, shotData: Shot): string | null {
+    private findFoul(state: RotationState, shot: ShotSummary, shotData: Shot): Foul | null {
         if (shot.cueBallPotted) {
-            return 'Biała w łuzie';
+            return { kind: 'cueBallPotted' };
         }
         if (state.pushOutAllowed && shotData.getCall()?.pushOut) {
             return null;
         }
         if (!shot.first) {
-            return 'Nie trafiono żadnej bili';
+            return { kind: 'noBallHit' };
         }
         if (!this.isBallOn(state, shot.first)) {
-            return `Pierwsza trafiona bila: ${this.env.numberOf(shot.first)}, a nie ${state.ballOn}`;
+            return { kind: 'wrongBallFirst', hit: shot.first, ballOn: { kind: 'number', number: state.ballOn } };
         }
         const log = shotData.getLog();
         if (state.isBreak) {
             const toRails = new Set([...log.getObjectBallsToCushion(), ...shotData.getBallsPotted().map(ball => ball)]).size;
-            return shot.potted.length || toRails >= 4 ? null : `Do band doszło ${toRails} z 4 wymaganych bil`;
+            return shot.potted.length || toRails >= 4 ? null : { kind: 'breakRails', reached: toRails, required: 4 };
         }
         if (!shot.potted.length && !log.isRailAfterContact()) {
-            return 'Po trafieniu żadna bila nie dotknęła bandy';
+            return { kind: 'noRailAfterContact' };
         }
         return null;
     }
@@ -250,7 +242,7 @@ export class RotationRuleset implements Ruleset<RotationState> {
     /**
      * The money ball legally pocketed: at any time (WPA 5.5), or on a called shot as the last ball (WPA 6.7).
      */
-    private wins(state: RotationState, shot: ShotSummary, shotData: Shot, foul: string | null, pushOut: boolean): boolean {
+    private wins(state: RotationState, shot: ShotSummary, shotData: Shot, foul: Foul | null, pushOut: boolean): boolean {
         if (!shot.moneyBallPotted || foul || pushOut) {
             return false;
         }
@@ -289,6 +281,6 @@ function withFouls(fouls: readonly [number, number], player: number, count: numb
     return result;
 }
 
-function choice(label: string, state: RotationState): ShotChoice<RotationState> {
-    return { label, state, cueBallInHand: state.inHand !== null };
+function choice(state: RotationState, option?: ChoiceOption): ShotChoice<RotationState> {
+    return { option, state, cueBallInHand: state.inHand !== null };
 }

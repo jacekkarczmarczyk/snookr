@@ -1,18 +1,47 @@
 import { defineComponent } from 'vue';
 import type { PropType, VNode } from 'vue';
 import type { GameState } from '../classes/SnookrController';
-import { ballName } from '../rules';
+import { getPoolVariant } from '../classes/snookrPoolGames';
 import type { BoardNote } from '../rules';
+import { ballName, describeNote } from '../texts/rulesTexts';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiPlayerPanel } from './SnookrUiPlayerPanel';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
 import { SnookrUiSpinnerBall } from './SnookrUiSpinnerBall';
 
-const NOTE_CLASSES: Record<NonNullable<BoardNote['tone']>, string> = {
+type NoteTone = 'warning' | 'good' | 'gold';
+
+const NOTE_CLASSES: Record<NoteTone, string> = {
     warning: 'snookr-ui-board__warning',
     good: 'snookr-ui-board__free-ball',
     gold: 'snookr-ui-board__frame-ball',
 };
+
+/**
+ * The colour of the note: warning orange, good green, gold golden; the blues of the decider are golden for the
+ * player at the table.
+ */
+function noteTone(note: BoardNote, current: boolean): NoteTone | null {
+    switch (note.kind) {
+        case 'snookered':
+        case 'touchingBall':
+        case 'twoFoulsInRow':
+        case 'ballsOwed':
+            return 'warning';
+        case 'freeBall':
+        case 'visits':
+        case 'freeShot':
+        case 'pushOutAllowed':
+            return 'good';
+        case 'frameBall':
+        case 'onTheEight':
+            return 'gold';
+        case 'deciderPots':
+            return current ? 'gold' : null;
+        default:
+            return null;
+    }
+}
 
 export const SnookrUiBoard = defineComponent({
     name: 'SnookrUiBoard',
@@ -28,7 +57,7 @@ export const SnookrUiBoard = defineComponent({
          * position of the player at the table, the snookers a player needs).
          */
         function tabItems(player: number): VNode[] {
-            const { players, currentPlayer, notes } = props.gameState;
+            const { players, currentPlayer, notes, game, rules } = props.gameState;
             const items: VNode[] = [];
 
             if (player === currentPlayer) {
@@ -37,11 +66,17 @@ export const SnookrUiBoard = defineComponent({
                     items.push(<span>Break <b>{breakValue}</b></span>);
                 }
             }
+            const textContext = {
+                names: [players[0].name, players[1].name] as const,
+                skin: getPoolVariant(game ?? '', rules)?.skin ?? 'numbered',
+            };
             notes[player].forEach(note => {
+                const { text, value } = describeNote(note, textContext);
+                const tone = noteTone(note, player === currentPlayer);
                 items.push(
-                    <span class={note.tone && NOTE_CLASSES[note.tone]}>
-                        {note.text}
-                        {note.value !== undefined && <> <b>{note.value}</b></>}
+                    <span class={tone && NOTE_CLASSES[tone]}>
+                        {text}
+                        {value !== undefined && <> <b>{value}</b></>}
                     </span>,
                 );
             });
@@ -95,7 +130,7 @@ export const SnookrUiBoard = defineComponent({
                     hint = 'Kliknij jedną z dwóch łuz po stronie rozstawienia bil; bez wyboru: łuza po drugiej stronie niż biała';
                 } else {
                     label = call?.ball
-                        ? `Zapowiedź: ${call.ball.getBallNumber() ?? ballName(call.ball)}${rails}${call.pocket !== undefined ? ' · łuza' : ''}`
+                        ? `Zapowiedź: ${ballName(call.ball)}${rails}${call.pocket !== undefined ? ' · łuza' : ''}`
                         : (callOptions.pocket ? 'Zapowiedz' : 'Nominuj bilę');
                     hint = callOptions.rails ? 'Kliknij bilę, bandy po kolei, potem łuzę' : callOptions.pocket ? 'Kliknij bilę, potem łuzę' : 'Kliknij bilę';
                 }

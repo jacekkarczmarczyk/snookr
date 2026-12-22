@@ -40,7 +40,7 @@ describe('8-ball WPA', () => {
         const { cue, n, ruleset, context } = table(WPA_EIGHT_BALL);
         const outcome = ruleset.evaluate(ruleset.startFrame(0), play(cue, { first: n(1), rails: [n(1), n(2), n(3)] }), context);
 
-        expect(outcome.question?.title).toBe('Nieprawidłowe rozbicie · decyduje Ola');
+        expect(outcome.message).toEqual({ kind: 'illegalBreak', decides: 1, shortfall: { unit: 'rails', reached: 3, required: 4 } });
         expect(outcome.choices.map(next => [next.state.player, !!next.rerack])).toEqual([[1, false], [1, true], [0, true]]);
         expect(outcome.choices[1].state.isBreak).toBe(true);
     });
@@ -50,7 +50,7 @@ describe('8-ball WPA', () => {
         const { cue, n, ruleset, context } = table(WPA_EIGHT_BALL);
         const outcome = ruleset.evaluate(ruleset.startFrame(0), play(cue, { first: n(1), rails: [n(1), n(2), n(3), n(4)] }), context);
 
-        expect(outcome.question).toBeNull();
+        expect(outcome.message).toBeNull();
         expect(outcome.choices[0].state).toMatchObject({ player: 1, isBreak: false, groups: null, inHand: null });
     });
 
@@ -88,7 +88,7 @@ describe('8-ball WPA', () => {
 
         const outcome = ruleset.evaluate(ruleset.startFrame(0), play(cue, { first: n(1), potted: [n(2), cue] }), context);
 
-        expect(outcome.question?.title).toBe('Faul: Biała w łuzie na rozbiciu');
+        expect(outcome.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'cueBallPotted', onBreak: true }, decides: null });
         expect(outcome.choices[0]).toMatchObject({ cueBallInHand: true, state: { player: 1, inHand: 'kitchen' } });
     });
 
@@ -106,7 +106,7 @@ describe('8-ball WPA', () => {
         const { cue, n, ruleset, context } = table(WPA_EIGHT_BALL);
         const outcome = ruleset.evaluate(open(ruleset.startFrame(0)), play(cue, { first: n(8), rails: [n(8)] }), context);
 
-        expect(outcome.question?.title).toBe('Faul: Pierwsza trafiona bila: 8');
+        expect(outcome.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'wrongBallFirst', hit: n(8) }, decides: null });
     });
 
     // WPA 3.3, 4.9: no ball to a rail after the contact is a foul; the cue ball in hand anywhere
@@ -114,7 +114,7 @@ describe('8-ball WPA', () => {
         const { cue, n, ruleset, context } = table(WPA_EIGHT_BALL);
         const outcome = ruleset.evaluate(withGroups(ruleset.startFrame(0), 'low'), play(cue, { first: n(2) }), context);
 
-        expect(outcome.question?.title).toBe('Faul: Po trafieniu żadna bila nie dotknęła bandy');
+        expect(outcome.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'noRailAfterContact' }, decides: null });
         expect(outcome.choices[0]).toMatchObject({ cueBallInHand: true, state: { player: 1, inHand: 'anywhere' } });
     });
 
@@ -123,7 +123,7 @@ describe('8-ball WPA', () => {
         const { cue, n, ruleset, context } = table(WPA_EIGHT_BALL);
         const outcome = ruleset.evaluate(withGroups(ruleset.startFrame(0), 'low'), play(cue, { first: n(2), potted: [n(2)] }), context);
 
-        expect(outcome.question).toBeNull();
+        expect(outcome.message).toBeNull();
         expect(outcome.choices[0].state.player).toBe(0);
     });
 
@@ -132,7 +132,7 @@ describe('8-ball WPA', () => {
         const { cue, n, ruleset, context } = table(WPA_EIGHT_BALL);
         const outcome = ruleset.evaluate(withGroups(ruleset.startFrame(0), 'low'), play(cue, { first: n(2), rails: [n(2)], pushed: n(2) }), context);
 
-        expect(outcome.question).toBeNull();
+        expect(outcome.message).toBeNull();
     });
 
     // WPA 4.5, 4.6: the player goes on after pocketing the called ball; a safety or another ball ends the turn without a foul
@@ -143,7 +143,7 @@ describe('8-ball WPA', () => {
         expect(ruleset.evaluate(state, play(cue, { first: n(2), potted: [n(2)], call: { ball: n(2), pocket: 0 } }), context).choices[0].state.player).toBe(0);
         expect(ruleset.evaluate(state, play(cue, { first: n(3), potted: [n(3)], call: { ball: n(2), pocket: 0 } }), context).choices[0].state.player).toBe(1);
         const safety = ruleset.evaluate(state, play(cue, { first: n(4), potted: [n(4)], call: { safety: true } }), context);
-        expect(safety.question).toBeNull();
+        expect(safety.message).toBeNull();
         expect(safety.choices[0].state.player).toBe(1);
     });
 
@@ -173,7 +173,7 @@ describe('8-ball WPA', () => {
         expect(next.cleared).toEqual([true, false]);
         expect(ruleset.isBallOn(next, n(8))).toBe(true);
         expect(ruleset.isBallOn(next, n(9))).toBe(false);
-        expect(ruleset.getNotes(next, context, 'aiming')).toEqual([[{ text: 'Na ósemkę', tone: 'gold' }], [{ text: 'Połówki' }]]);
+        expect(ruleset.getNotes(next, context, 'aiming')).toEqual([[{ kind: 'onTheEight' }], [{ kind: 'group', group: 'high' }]]);
     });
 });
 
@@ -185,7 +185,7 @@ describe('8-ball WEPF International', () => {
 
         const outcome = ruleset.evaluate(ruleset.startFrame(0), play(cue, { first: n(1), potted: [n(2)], rails: [n(3), n(4)] }), context);
 
-        expect(outcome.question?.description).toBe('Rozbicie dało 1 z 3 wymaganych punktów, bile zostaną ustawione od nowa.');
+        expect(outcome.message).toEqual({ kind: 'illegalBreak', decides: 1, shortfall: { unit: 'points', reached: 1, required: 3 } });
         expect(outcome.choices.map(next => [next.state.player, !!next.rerack])).toEqual([[1, true], [0, true]]);
     });
 
@@ -197,14 +197,14 @@ describe('8-ball WEPF International', () => {
         moveTo(n(10), 100.5);
         const outcome = ruleset.evaluate(ruleset.startFrame(0), play(cue, { first: n(1), potted: [n(2), n(3)] }), context);
 
-        expect(outcome.question).toBeNull();
+        expect(outcome.message).toBeNull();
         expect(outcome.choices[0].state).toMatchObject({ player: 0, groups: null });
 
         const short = table(WEPF_EIGHT_BALL);
         moveTo(short.n(9), 102);
         moveTo(short.n(10), 100.5);
         const shortOutcome = short.ruleset.evaluate(short.ruleset.startFrame(0), play(short.cue, { first: short.n(1), potted: [short.n(2)] }), short.context);
-        expect(shortOutcome.question?.description).toBe('Rozbicie dało 2 z 3 wymaganych punktów, bile zostaną ustawione od nowa.');
+        expect(shortOutcome.message).toEqual({ kind: 'illegalBreak', decides: 1, shortfall: { unit: 'points', reached: 2, required: 3 } });
     });
 
     // WEPF 4h, 4i: the 8 potted on the break is spotted; as the only ball potted the turn passes, with others the breaker continues
@@ -243,7 +243,7 @@ describe('8-ball WEPF International', () => {
         const { cue, n, ruleset, context } = table(WEPF_EIGHT_BALL);
         const outcome = ruleset.evaluate(withGroups(ruleset.startFrame(0), 'low'), play(cue, { first: n(2), potted: [n(12)] }), context);
 
-        expect(outcome.question).toBeNull();
+        expect(outcome.message).toBeNull();
         expect(outcome.choices[0]).toMatchObject({ cueBallInHand: false, state: { player: 1 } });
     });
 
@@ -252,7 +252,7 @@ describe('8-ball WEPF International', () => {
         const { cue, n, ruleset, context } = table(WEPF_EIGHT_BALL);
         const outcome = ruleset.evaluate(withGroups(ruleset.startFrame(0), 'low'), play(cue, { first: n(2), rails: [cue] }), context);
 
-        expect(outcome.question).toBeNull();
+        expect(outcome.message).toBeNull();
     });
 
     // WEPF 6o(1), 6e(14): the player must play away from a touching ball
@@ -260,7 +260,7 @@ describe('8-ball WEPF International', () => {
         const { cue, n, ruleset, context } = table(WEPF_EIGHT_BALL);
         const outcome = ruleset.evaluate(withGroups(ruleset.startFrame(0), 'low'), play(cue, { first: n(2), rails: [n(2)], pushed: n(2) }), context);
 
-        expect(outcome.question?.title).toBe('Faul: Uderzenie w stykającą się bilę');
+        expect(outcome.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'pushedTouching', ball: n(2) }, decides: null });
         expect(outcome.choices[0].state.inHand).toBe('anywhere');
     });
 
@@ -275,10 +275,10 @@ describe('8-ball WEPF International', () => {
 
     // WEPF 6j: no shot within the time is a standard foul
     it('the shot clock runs out: a standard foul, the cue ball in hand', () => {
-        const { ruleset, context } = table(WEPF_EIGHT_BALL);
-        const outcome = ruleset.timeFoul(withGroups(ruleset.startFrame(0), 'low'), context);
+        const { ruleset } = table(WEPF_EIGHT_BALL);
+        const outcome = ruleset.timeFoul(withGroups(ruleset.startFrame(0), 'low'));
 
-        expect(outcome.question?.title).toBe('Faul: Czas na uderzenie minął');
+        expect(outcome.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'time' }, decides: null });
         expect(outcome.choices).toHaveLength(1);
         expect(outcome.choices[0]).toMatchObject({ cueBallInHand: true, state: { player: 1, inHand: 'anywhere', groups: { 0: 'low' } } });
     });
@@ -308,8 +308,11 @@ describe('8-ball English (Old EPA)', () => {
         const { cue, n, ruleset, context } = table(ENGLISH_EIGHT_BALL);
         const outcome = ruleset.evaluate(ruleset.startFrame(0), play(cue, { first: n(1), potted: [n(2), n(12)] }), context);
 
-        expect(outcome.question?.title).toBe('Wbite bile obu grup · wybiera Ala');
-        expect(outcome.choices.map(next => [next.label, next.state.groups?.[0]])).toEqual([['Czerwone', 'low'], ['Żółte', 'high']]);
+        expect(outcome.message).toEqual({ kind: 'chooseGroup', player: 0 });
+        expect(outcome.choices.map(next => [next.option, next.state.groups?.[0]])).toEqual([
+            [{ kind: 'group', player: 0, group: 'low' }, 'low'],
+            [{ kind: 'group', player: 0, group: 'high' }, 'high'],
+        ]);
     });
 
     // Old EPA 4(E): a pot on the break decides the group, the breaker continues
@@ -325,7 +328,7 @@ describe('8-ball English (Old EPA)', () => {
         const { cue, n, ruleset, context } = table(ENGLISH_EIGHT_BALL);
         const outcome = ruleset.evaluate(withGroups(ruleset.startFrame(0), 'low'), play(cue, { first: n(12) }), context);
 
-        expect(outcome.question?.title).toBe('Faul: Pierwsza trafiona bila: 12 · decyduje Ola');
+        expect(outcome.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'wrongBallFirst', hit: n(12) }, decides: 1 });
         expect(outcome.choices.map(next => [next.state.player, next.state.inHand, next.state.visits, next.state.freeShot])).toEqual([[1, null, 2, true], [1, 'baulk', 2, true]]);
     });
 
@@ -345,7 +348,7 @@ describe('8-ball English (Old EPA)', () => {
 
         expect(ruleset.isBallOn(free, n(12))).toBe(true);
         const outcome = ruleset.evaluate(free, play(cue, { first: n(12), potted: [n(12)] }), context);
-        expect(outcome.question).toBeNull();
+        expect(outcome.message).toBeNull();
         expect(outcome.choices[0].state).toMatchObject({ player: 0, visits: 2, freeShot: false });
     });
 
@@ -364,7 +367,7 @@ describe('8-ball English (Old EPA)', () => {
         const { cue, n, ruleset, context } = table(ENGLISH_EIGHT_BALL);
         const outcome = ruleset.evaluate(withGroups(ruleset.startFrame(0), 'low'), play(cue, { first: n(2) }), context);
 
-        expect(outcome.question).toBeNull();
+        expect(outcome.message).toBeNull();
     });
 
     // Old EPA 5: potting an opponent's ball is a foul (except on the free shot)
@@ -372,7 +375,7 @@ describe('8-ball English (Old EPA)', () => {
         const { cue, n, ruleset, context } = table(ENGLISH_EIGHT_BALL);
         const outcome = ruleset.evaluate(withGroups(ruleset.startFrame(0), 'low'), play(cue, { first: n(2), potted: [n(2), n(12)] }), context);
 
-        expect(outcome.question?.title).toBe('Faul: Wbita bila przeciwnika · decyduje Ola');
+        expect(outcome.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'opponentBallPotted' }, decides: 1 });
     });
 
     // Old EPA 7: the 8 and another ball in one shot lose, except on the free shot with only the opponent's balls left

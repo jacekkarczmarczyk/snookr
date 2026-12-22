@@ -152,6 +152,6 @@ export function poolBalls(count: number, y = 50) {
     const numbers = new Map<Ball, number>(balls.map((objectBall, index) => [objectBall, index + 1]));
     const numberOf = (objectBall: Ball): number => numbers.get(objectBall) ?? 0;
     const n = (ballNumber: number): TestBall => balls[ballNumber - 1];
-    const context: RulesContext = { balls: ballSet(cue, ...balls), cueBall: cue, scores: [0, 0], names: ['Ala', 'Ola'] };
+    const context: RulesContext = { balls: ballSet(cue, ...balls), cueBall: cue, scores: [0, 0] };
     return { cue, balls, n, numberOf, context };
 }

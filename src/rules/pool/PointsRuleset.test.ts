@@ -32,13 +32,13 @@ it('what is called in each game', () => {
 // 13.6 (bank: one point, a scored ball spotted or owed)
 it('the shot clock runs out: the standard foul of the game', () => {
     const straight = table(straightPool());
-    const straightOutcome = straight.ruleset.timeFoul(playing(straight.start), straight.context);
+    const straightOutcome = straight.ruleset.timeFoul(playing(straight.start));
     expect(straightOutcome.points).toEqual([-1, 0]);
-    expect(straightOutcome.question?.title).toBe('Faul: Czas na uderzenie minął');
+    expect(straightOutcome.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'time' }, decides: null, pointsLost: 1, foulsInRow: 1 });
     expect(straightOutcome.choices[0]).toMatchObject({ cueBallInHand: false, state: { player: 1, fouls: [1, 0] } });
 
     const bank = table(BANK_POOL_SHORT, 9);
-    const bankOutcome = bank.ruleset.timeFoul(playing(bank.start), bank.context);
+    const bankOutcome = bank.ruleset.timeFoul(playing(bank.start));
     expect(bankOutcome.points).toEqual([-1, 0]);
     expect(bankOutcome.choices[0].state).toMatchObject({ player: 1, owed: [1, 0] });
 });
@@ -52,7 +52,7 @@ describe('14.1 continuous (WPA 7)', () => {
         const outcome = ruleset.evaluate(start, play(cue, { first: n(1), rails: [n(1), n(2)] }), context);
 
         expect(outcome.points).toEqual([-2, 0]);
-        expect(outcome.question?.title).toBe('Faul na rozbiciu: −2 · decyduje Ola');
+        expect(outcome.message).toEqual({ kind: 'straightBreakFoul', decides: 1, pointsLost: 2 });
         expect(outcome.choices.map(next => [next.state.player, !!next.rerack, next.state.isBreak])).toEqual([[1, false, false], [0, true, true]]);
     });
 
@@ -62,7 +62,7 @@ describe('14.1 continuous (WPA 7)', () => {
         const outcome = ruleset.evaluate(start, play(cue, { first: n(1), rails: [n(1), n(2), cue] }), context);
 
         expect(outcome.points).toEqual([0, 0]);
-        expect(outcome.question).toBeNull();
+        expect(outcome.message).toBeNull();
         expect(outcome.choices[0].state).toMatchObject({ player: 1, isBreak: false });
     });
 
@@ -210,7 +210,7 @@ describe('bank pool (WPA 13)', () => {
         const owing = table(BANK_POOL_SHORT, 9);
         const owed = owing.ruleset.evaluate(playing(owing.start), play(owing.cue, { first: owing.n(2) }), owing.context);
         expect(owed.choices[0].state.owed).toEqual([1, 0]);
-        expect(owing.ruleset.getNotes(owed.choices[0].state, owing.context, 'aiming')[0]).toContainEqual({ text: 'Bile do oddania:', value: 1, tone: 'warning' });
+        expect(owing.ruleset.getNotes(owed.choices[0].state, owing.context, 'aiming')[0]).toContainEqual({ kind: 'ballsOwed', count: 1 });
     });
 
     // WPA 13.6: a ball scored while owing cancels the owed ball and is spotted

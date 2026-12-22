@@ -19,13 +19,13 @@ function afterBreak(state: RotationState, ballOn = 1): RotationState {
 // WPA 3.14, 5.7: exceeding the time limit is a standard foul, the cue ball in hand anywhere; 5.8: it counts as one
 // of three fouls in a row
 it('the shot clock runs out: a foul, the cue ball in hand', () => {
-    const { ruleset, context, start } = table(WPA_NINE_BALL);
-    const outcome = ruleset.timeFoul(afterBreak(start, 3), context);
+    const { ruleset, start } = table(WPA_NINE_BALL);
+    const outcome = ruleset.timeFoul(afterBreak(start, 3));
 
-    expect(outcome.question?.title).toBe('Faul: Czas na uderzenie minął');
+    expect(outcome.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'time' }, decides: null, foulsInRow: 1 });
     expect(outcome.choices[0]).toMatchObject({ cueBallInHand: true, state: { player: 1, inHand: 'anywhere', ballOn: 3, fouls: [1, 0] } });
 
-    const third = ruleset.timeFoul({ ...afterBreak(start), fouls: [2, 0] }, context);
+    const third = ruleset.timeFoul({ ...afterBreak(start), fouls: [2, 0] });
     expect(third.winner).toBe(1);
 });
 
@@ -42,7 +42,7 @@ describe('9-ball (WPA 5)', () => {
         const { cue, n, ruleset, context, start } = table(WPA_NINE_BALL);
         const outcome = ruleset.evaluate(start, play(cue, { first: n(1), rails: [n(1), n(2), n(3)] }), context);
 
-        expect(outcome.question?.title).toBe('Faul: Do band doszło 3 z 4 wymaganych bil');
+        expect(outcome.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'breakRails', reached: 3, required: 4 }, decides: null, foulsInRow: 1 });
         expect(outcome.choices[0]).toMatchObject({ cueBallInHand: true, state: { player: 1, inHand: 'anywhere', fouls: [1, 0] } });
     });
 
@@ -53,7 +53,7 @@ describe('9-ball (WPA 5)', () => {
         const next = outcome.choices[0].state;
 
         expect(next).toMatchObject({ player: 1, pushOutAllowed: true, isBreak: false });
-        expect(ruleset.getNotes(next, context, 'aiming')[1]).toContainEqual({ text: 'Można zagrać push out', tone: 'good' });
+        expect(ruleset.getNotes(next, context, 'aiming')[1]).toContainEqual({ kind: 'pushOutAllowed' });
         expect(ruleset.canPushOut(next)).toBe(true);
         // WPA 5: 9-ball is not a call-shot game
         expect(ruleset.callOptions(next)).toBeNull();
@@ -72,7 +72,7 @@ describe('9-ball (WPA 5)', () => {
         const state: RotationState = { ...afterBreak(start), player: 1, pushOutAllowed: true };
         const outcome = ruleset.evaluate(state, play(cue, { first: n(5), call: { pushOut: true } }), context);
 
-        expect(outcome.question?.title).toBe('Push out · decyduje Ala');
+        expect(outcome.message).toEqual({ kind: 'pushOut', decides: 0 });
         expect(outcome.choices.map(next => [next.state.player, next.state.pushOutAllowed])).toEqual([[0, false], [1, false]]);
     });
 
@@ -81,7 +81,9 @@ describe('9-ball (WPA 5)', () => {
         const { cue, n, ruleset, context, start } = table(WPA_NINE_BALL);
         const outcome = ruleset.evaluate(afterBreak(start), play(cue, { first: n(5), call: { pushOut: true } }), context);
 
-        expect(outcome.question?.title).toBe('Faul: Pierwsza trafiona bila: 5, a nie 1');
+        expect(outcome.message).toEqual({
+            kind: 'poolFoul', offender: 0, foul: { kind: 'wrongBallFirst', hit: n(5), ballOn: { kind: 'number', number: 1 } }, decides: null, foulsInRow: 1,
+        });
     });
 
     // WPA 5.6: the 9 pocketed on a push out is spotted
@@ -126,8 +128,8 @@ describe('9-ball (WPA 5)', () => {
     // WPA 3.3: no pot and no rail after the contact is a foul
     it('no rail after contact is a foul', () => {
         const { cue, n, ruleset, context, start } = table(WPA_NINE_BALL);
-        expect(ruleset.evaluate(afterBreak(start), play(cue, { first: n(1) }), context).question?.title).toBe('Faul: Po trafieniu żadna bila nie dotknęła bandy');
-        expect(ruleset.evaluate(afterBreak(start), play(cue, { first: n(1), rails: [n(1)] }), context).question).toBeNull();
+        expect(ruleset.evaluate(afterBreak(start), play(cue, { first: n(1) }), context).message).toMatchObject({ kind: 'poolFoul', foul: { kind: 'noRailAfterContact' } });
+        expect(ruleset.evaluate(afterBreak(start), play(cue, { first: n(1), rails: [n(1)] }), context).message).toBeNull();
     });
 
     // WPA 3.13, 5.8: three fouls in a row lose the rack; the player on two fouls is warned
@@ -135,7 +137,7 @@ describe('9-ball (WPA 5)', () => {
         const { cue, n, ruleset, context, start } = table(WPA_NINE_BALL);
         const two: RotationState = { ...afterBreak(start), fouls: [2, 0] };
 
-        expect(ruleset.getNotes(two, context, 'aiming')[0]).toContainEqual({ text: 'Dwa faule z rzędu', tone: 'warning' });
+        expect(ruleset.getNotes(two, context, 'aiming')[0]).toContainEqual({ kind: 'twoFoulsInRow' });
         expect(ruleset.evaluate(two, play(cue, { first: n(3), rails: [n(3)] }), context).winner).toBe(1);
     });
 
@@ -154,7 +156,7 @@ describe('10-ball (WPA 6)', () => {
         const { cue, n, ruleset, context, start } = table(WPA_TEN_BALL);
         const outcome = ruleset.evaluate(afterBreak(start), play(cue, { first: n(1), potted: [n(4)], call: { ball: n(1), pocket: 2 } }), context);
 
-        expect(outcome.question?.title).toBe('Bila wbita bez zapowiedzi · decyduje Ola');
+        expect(outcome.message).toEqual({ kind: 'uncalledPot', decides: 1 });
         expect(outcome.choices.map(next => next.state.player)).toEqual([1, 0]);
     });
 
@@ -163,7 +165,7 @@ describe('10-ball (WPA 6)', () => {
         const { cue, n, ruleset, context, start } = table(WPA_TEN_BALL);
         const outcome = ruleset.evaluate(afterBreak(start), play(cue, { first: n(1), potted: [n(1), n(5)], pocket: 2, call: { ball: n(1), pocket: 2 } }), context);
 
-        expect(outcome.question).toBeNull();
+        expect(outcome.message).toBeNull();
         expect(outcome.choices[0].state).toMatchObject({ player: 0, ballOn: 2 });
         expect(outcome.ballsToRespot.count()).toBe(0);
     });

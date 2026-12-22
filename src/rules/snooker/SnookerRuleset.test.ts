@@ -14,7 +14,7 @@ import { ball, ballSet, position, R, shot } from '../testing';
 const ruleset = new SnookerRuleset();
 
 function context(balls: BallSet, scores: [number, number] = [0, 0]): RulesContext {
-    return { balls, cueBall: balls.first('white') as Ball, scores, names: ['Ala', 'Ola'] };
+    return { balls, cueBall: balls.first('white') as Ball, scores };
 }
 
 function state(rule: RuleExpectingRed | RuleExpectingColor | RuleExpectingAnyColor | RuleFreeBall, missCount = 0) {
@@ -40,7 +40,7 @@ describe('snooker ruleset: the shot', () => {
         const outcome = ruleset.evaluate(state(new RuleExpectingRed(0)), shot({ firstTouched: t.red, potted: [t.red] }), context(t.balls));
         expect(outcome.points).toEqual([1, 0]);
         expect(outcome.winner).toBe(null);
-        expect(outcome.question).toBe(null);
+        expect(outcome.message).toBe(null);
         expect(outcome.choices).toHaveLength(1);
         expect(outcome.choices[0].state.player).toBe(0);
         expect(outcome.choices[0].state.rule).toBeInstanceOf(RuleExpectingAnyColor);
@@ -52,7 +52,7 @@ describe('snooker ruleset: the shot', () => {
         const t = openTable();
         const outcome = ruleset.evaluate(state(new RuleExpectingRed(0)), shot({ firstTouched: t.red }), context(t.balls));
         expect(outcome.points).toEqual([0, 0]);
-        expect(outcome.question).toBe(null);
+        expect(outcome.message).toBe(null);
         expect(outcome.choices[0].state.player).toBe(1);
     });
 
@@ -77,7 +77,7 @@ describe('snooker ruleset: the shot', () => {
         const red = ball('red', 2 * R, 0);
         const outcome = ruleset.evaluate(state(new RuleExpectingRed(0)), shot({ touching: [red] }), context(ballSet(white, red)));
         expect(outcome.points).toEqual([0, 0]);
-        expect(outcome.question).toBe(null);
+        expect(outcome.message).toBe(null);
     });
 
     // WPBSA Section 3 Rule 12(b)(ii) and Rule 11(a)(viii): snookered by the nominated free ball
@@ -89,7 +89,7 @@ describe('snooker ruleset: the shot', () => {
         const outcome = ruleset.evaluate(state(new RuleFreeBall(0, 'red')), shotData, context(ballSet(white, blue, red)));
         expect(shotData.isFreeBallSnooker()).toBe(true);
         expect(outcome.points).toEqual([0, 4]);
-        expect(outcome.question).not.toBe(null);
+        expect(outcome.message).toMatchObject({ kind: 'snookerFoul', fouls: [{ kind: 'snookeredBehindNominated', ball: blue, freeBall: true }] });
     });
 
     it('judges the shot while the balls roll', () => {
@@ -108,12 +108,19 @@ describe('snooker ruleset: after a foul', () => {
         const t = openTable();
         const outcome = ruleset.evaluate(state(new RuleExpectingRed(0)), shot({ firstTouched: t.blue }), context(t.balls));
 
-        expect(outcome.question?.title).toBe('Faul: Ala · decyduje Ola');
-        expect(outcome.question?.description).toBe('Najpierw trafiona: niebieska, grana: czerwona.\nOla: +5 pkt');
-        expect(outcome.choices.map(choice => choice.label)).toEqual([
-            'Ola gra: czerwona',
-            'Ala gra ponownie z tej pozycji: czerwona',
-            `Miss 1/${MAX_MISSES}: bile wracają, Ala gra ponownie`,
+        expect(outcome.message).toEqual({
+            kind: 'snookerFoul',
+            offender: 0,
+            fouls: [{ kind: 'wrongBallFirst', hit: t.blue, ballOn: { kind: 'red' } }],
+            penalty: 5,
+            decides: true,
+            inHandAnywhere: false,
+            missWarning: false,
+        });
+        expect(outcome.choices.map(choice => choice.option)).toEqual([
+            { kind: 'turn', player: 1, how: 'plays', ballOn: { kind: 'red' }, inHand: undefined },
+            { kind: 'turn', player: 0, how: 'again', ballOn: { kind: 'red' }, inHand: undefined },
+            { kind: 'restore', player: 0, miss: { count: 1, max: MAX_MISSES } },
         ]);
         const [incoming, offenderAgain, restore] = outcome.choices;
         expect(incoming.state.player).toBe(1);
@@ -151,7 +158,7 @@ describe('snooker ruleset: after a foul', () => {
     it('the cue ball in hand is named in the options', () => {
         const t = openTable();
         const outcome = ruleset.evaluate(state(new RuleExpectingRed(0)), shot({ firstTouched: t.red, potted: [t.white] }), context(t.balls));
-        expect(outcome.choices[0].label).toBe('Ola gra: czerwona, bila w ręku');
+        expect(outcome.choices[0].option).toEqual({ kind: 'turn', player: 1, how: 'plays', ballOn: { kind: 'red' }, inHand: 'D' });
     });
 });
 
@@ -182,7 +189,7 @@ describe('snooker ruleset: end of the frame', () => {
 
         expect(outcome.winner).toBe(null);
         expect(outcome.ballsToRespot.map(respotted => respotted.getBallType()).sort()).toEqual(['black', 'white']);
-        expect(outcome.question?.title).toBe('Remis 17:17 · gra o czarną');
+        expect(outcome.message).toMatchObject({ kind: 'respottedBlack', score: 17 });
         expect(outcome.choices).toHaveLength(1);
         const [choice] = outcome.choices;
         expect(choice.cueBallInHand).toBe(true);
@@ -197,8 +204,8 @@ describe('Six Reds Snooker', () => {
     it('the fourth miss is put back with a warning', () => {
         const t = openTable();
         const outcome = sixReds.evaluate(state(new RuleExpectingRed(0), 3), shot({ firstTouched: t.blue }), context(t.balls));
-        expect(outcome.choices.map(choice => choice.label)).toContain('Miss 4/5: bile wracają, Ala gra ponownie');
-        expect(outcome.question?.description).toBe('Najpierw trafiona: niebieska, grana: czerwona.\nOla: +5 pkt\nOstrzeżenie: przy kolejnym missie Ola może zagrać białą z dowolnego miejsca.');
+        expect(outcome.choices.map(choice => choice.option)).toContainEqual({ kind: 'restore', player: 0, miss: { count: 4, max: 5 } });
+        expect(outcome.message).toMatchObject({ kind: 'snookerFoul', missWarning: true });
         // snooker: three misses
         expect(ruleset.evaluate(state(new RuleExpectingRed(0), 3), shot({ firstTouched: t.blue }), context(t.balls)).choices).toHaveLength(2);
     });
@@ -208,11 +215,12 @@ describe('Six Reds Snooker', () => {
     it('at the fifth miss the cue ball from anywhere', () => {
         const t = openTable();
         const outcome = sixReds.evaluate(state(new RuleExpectingRed(0), 4), shot({ firstTouched: t.blue }), context(t.balls));
-        expect(outcome.choices.map(choice => choice.label)).toEqual([
-            'Ola gra: czerwona',
-            'Ala gra ponownie z tej pozycji: czerwona',
-            'Miss 5/5: Ola gra z białą w ręku na całym stole: czerwona',
+        expect(outcome.choices.map(choice => choice.option)).toEqual([
+            { kind: 'turn', player: 1, how: 'plays', ballOn: { kind: 'red' }, inHand: undefined },
+            { kind: 'turn', player: 0, how: 'again', ballOn: { kind: 'red' }, inHand: undefined },
+            { kind: 'turn', player: 1, how: 'plays', ballOn: { kind: 'red' }, inHand: 'anywhere', miss: { count: 5, max: 5 } },
         ]);
+        expect(outcome.message).toMatchObject({ kind: 'snookerFoul', missWarning: false });
         const anywhere = outcome.choices[2];
         expect(anywhere).toMatchObject({ cueBallInHand: true, state: { player: 1, missCount: 0, inHandAnywhere: true } });
         expect(anywhere.restoreBalls).toBeUndefined();
@@ -231,7 +239,7 @@ describe('Six Reds Snooker', () => {
         const foul = shot({ nominated: blue, firstTouched: blue });
         const outcome = sixReds.evaluate(state(new RuleExpectingAnyColor(0)), foul, context(balls));
         expect(outcome.points).toEqual([0, 5]);
-        expect(outcome.question?.description).toBe('Zgłoszona bila (niebieska) zasnookerowała przeciwnika.\nOla: +5 pkt');
+        expect(outcome.message).toMatchObject({ kind: 'snookerFoul', fouls: [{ kind: 'snookeredBehindNominated', ball: blue, freeBall: false }], penalty: 5 });
 
         // the colour potted: no foul; snooker: no such foul
         blue.setPotted();
@@ -267,8 +275,15 @@ describe('Snooker Shootout', () => {
         const outcome = shootOut.evaluate(state(new RuleExpectingRed(0)), withCushion(shot({ firstTouched: t.blue }), t.blue), context(t.balls));
 
         expect(outcome.points).toEqual([0, 5]);
-        expect(outcome.question?.title).toBe('Faul: Ala');
-        expect(outcome.question?.description).toBe('Najpierw trafiona: niebieska, grana: czerwona.\nOla: +5 pkt, bila w ręku na całym stole');
+        expect(outcome.message).toEqual({
+            kind: 'snookerFoul',
+            offender: 0,
+            fouls: [{ kind: 'wrongBallFirst', hit: t.blue, ballOn: { kind: 'red' } }],
+            penalty: 5,
+            decides: false,
+            inHandAnywhere: true,
+            missWarning: false,
+        });
         expect(outcome.choices).toHaveLength(1);
         const [choice] = outcome.choices;
         expect(choice).toMatchObject({ cueBallInHand: true, state: { player: 1, inHandAnywhere: true } });
@@ -282,7 +297,7 @@ describe('Snooker Shootout', () => {
         const red0 = state(new RuleExpectingRed(0));
         const noCushion = shootOut.evaluate(red0, shot({ firstTouched: t.red }), context(t.balls));
         expect(noCushion.points).toEqual([0, 5]);
-        expect(noCushion.question?.description).toBe('Żadna bila nie doszła do bandy ani do łuzy.\nOla: +5 pkt, bila w ręku na całym stole');
+        expect(noCushion.message).toMatchObject({ kind: 'snookerFoul', fouls: [{ kind: 'noCushion' }], penalty: 5, inHandAnywhere: true });
 
         const pink0 = state(new RuleExpectingColor(0, 'pink'));
         const pink = ball('pink', 30, 0);
@@ -290,7 +305,7 @@ describe('Snooker Shootout', () => {
 
         const withRail = shootOut.evaluate(red0, withCushion(shot({ firstTouched: t.red }), t.red), context(t.balls));
         expect(withRail.points).toEqual([0, 0]);
-        expect(withRail.question).toBeNull();
+        expect(withRail.message).toBeNull();
         // snooker has no such foul
         expect(ruleset.evaluate(red0, shot({ firstTouched: t.red }), context(t.balls)).points).toEqual([0, 0]);
     });
@@ -300,7 +315,7 @@ describe('Snooker Shootout', () => {
         const t = openTable();
         const outcome = shootOut.timeFoul(state(new RuleExpectingRed(0)), context(t.balls));
         expect(outcome.points).toEqual([0, 5]);
-        expect(outcome.question?.description).toBe('Czas na uderzenie minął.\nOla: +5 pkt, bila w ręku na całym stole');
+        expect(outcome.message).toMatchObject({ kind: 'snookerFoul', fouls: [{ kind: 'time' }], penalty: 5, inHandAnywhere: true });
         expect(outcome.choices[0]).toMatchObject({ cueBallInHand: true, state: { player: 1, inHandAnywhere: true } });
 
         expect(shootOut.timeFoul(state(new RuleExpectingColor(1, 'black')), context(ballSet(t.white, t.black))).points).toEqual([7, 0]);
@@ -319,7 +334,7 @@ describe('Snooker Shootout', () => {
 
         const tie = shootOut.evaluate(state(new RuleExpectingColor(0, 'black')), shot({ firstTouched: black }), context(balls, [37, 30]));
         expect(tie.winner).toBeNull();
-        expect(tie.question?.title).toBe('Remis po ostatniej czarnej · 37:37 · dogrywka na niebieską');
+        expect(tie.message).toMatchObject({ kind: 'blueDecider', after: 'lastBlack', score: 37 });
         expect(tie.choices[0].state.decider).toEqual({ attempts: [0, 0], pots: [0, 0] });
         expect(tie.choices[0].respotOnly?.map(respotted => respotted.getBallType()).sort()).toEqual(['blue', 'white']);
     });
@@ -330,7 +345,7 @@ describe('Snooker Shootout', () => {
         const red0 = state(new RuleExpectingRed(0));
         const won = shootOut.timeUp(red0, context(t.balls, [12, 30]));
         expect(won.winner).toBe(1);
-        expect(won.question?.title).toBe('Koniec czasu · 12:30');
+        expect(won.message).toEqual({ kind: 'timeUp', scores: [12, 30], winner: 1 });
 
         const tie = shootOut.timeUp(red0, context(t.balls, [30, 30]));
         expect(tie.winner).toBeNull();
@@ -349,14 +364,14 @@ describe('Snooker Shootout', () => {
 
         const potted = shootOut.evaluate(first, shot({ firstTouched: blue, potted: [blue] }), context(balls));
         expect(potted.winner).toBeNull();
-        expect(potted.question?.title).toBe('Dogrywka: Ala: wbita · 1:0');
+        expect(potted.message).toEqual({ kind: 'deciderAttempt', player: 0, potted: true, pots: [1, 0], winner: null, next: 1 });
         expect(potted.choices[0]).toMatchObject({ cueBallInHand: true, restoreBalls: true, state: { player: 1, decider: { attempts: [1, 0], pots: [1, 0] } } });
 
         const second = potted.choices[0].state;
         blue.setPotted(false);
         const missed = shootOut.evaluate(second, withCushion(shot({ firstTouched: blue, potted: [blue] }), blue, 0, 20), context(balls));
         expect(missed.winner).toBe(0);
-        expect(missed.question?.description).toBe('Frejma wygrywa Ala.');
+        expect(missed.message).toMatchObject({ kind: 'deciderAttempt', player: 1, potted: false, winner: 0 });
 
         blue.setPotted(false);
         const jaws = shootOut.evaluate(second, withCushion(shot({ firstTouched: blue, potted: [blue] }), blue, 0, 52), context(balls));
@@ -373,7 +388,7 @@ describe('snooker ruleset: notes', () => {
         const blue = ball('blue', 10, 0);
         const balls = ballSet(white, red, blue);
         const red0 = state(new RuleExpectingRed(0));
-        expect(ruleset.getNotes(red0, context(balls), 'aiming')[0]).toEqual([{ text: 'Snooker', tone: 'warning' }]);
+        expect(ruleset.getNotes(red0, context(balls), 'aiming')[0]).toEqual([{ kind: 'snookered' }]);
         expect(ruleset.getNotes(red0, context(balls), 'inHand')[0]).toEqual([]);
     });
 
@@ -382,7 +397,7 @@ describe('snooker ruleset: notes', () => {
         const white = ball('white', 0, 0);
         const red = ball('red', 20, 0);
         const blue = ball('blue', 10, 0);
-        expect(ruleset.getNotes(state(new RuleFreeBall(1, 'red')), context(ballSet(white, red, blue)), 'aiming')[1]).toEqual([{ text: 'Free ball', tone: 'good' }]);
+        expect(ruleset.getNotes(state(new RuleFreeBall(1, 'red')), context(ballSet(white, red, blue)), 'aiming')[1]).toEqual([{ kind: 'freeBall' }]);
     });
 
     // WPBSA Section 3 Rule 8(a): touching ball, shown only while the player aims
@@ -391,8 +406,8 @@ describe('snooker ruleset: notes', () => {
         const red = ball('red', 2 * R, 0);
         const balls = ballSet(white, red);
         const red0 = state(new RuleExpectingRed(0));
-        expect(ruleset.getNotes(red0, context(balls), 'aiming')[0]).toContainEqual({ text: 'Bila styczna', tone: 'warning' });
-        expect(ruleset.getNotes(red0, context(balls), 'rolling')[0]).not.toContainEqual({ text: 'Bila styczna', tone: 'warning' });
+        expect(ruleset.getNotes(red0, context(balls), 'aiming')[0]).toContainEqual({ kind: 'touchingBall' });
+        expect(ruleset.getNotes(red0, context(balls), 'rolling')[0]).not.toContainEqual({ kind: 'touchingBall' });
     });
 
     // WPBSA Section 3 Rule 1(e): snookers needed when the points left are not enough
@@ -402,10 +417,10 @@ describe('snooker ruleset: notes', () => {
         const black = ball('black', -30, 0);
         // 13 left: the player at the table leads by 8, the pink leaves the opponent 15 behind with 7 left
         const notes = ruleset.getNotes(state(new RuleExpectingColor(0, 'pink')), context(ballSet(white, pink, black), [58, 50]), 'aiming');
-        expect(notes[0]).toEqual([{ text: 'Frame ball', tone: 'gold' }]);
+        expect(notes[0]).toEqual([{ kind: 'frameBall' }]);
         expect(notes[1]).toEqual([]);
 
         const behind = ruleset.getNotes(state(new RuleExpectingColor(0, 'pink')), context(ballSet(white, pink, black), [40, 60]), 'aiming');
-        expect(behind[0]).toEqual([{ text: 'Potrzebne snookery:', value: 2 }]);
+        expect(behind[0]).toEqual([{ kind: 'snookersRequired', count: 2 }]);
     });
 });

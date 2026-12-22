@@ -1,6 +1,5 @@
 import type { Ball, Position } from '../ball';
 import type { BallSet } from '../BallSet';
-import type { CueBallZone } from '../Ruleset';
 
 /**
  * Pool rules see the balls by their numbers: 0 is the cue ball, 1-15 the object balls (in English pool 1-7 are
@@ -53,15 +52,4 @@ export function otherGroup(group: PoolGroup): PoolGroup {
  */
 export function objectNumbers(balls: BallSet, numberOf: BallNumberOf): number[] {
     return balls.map(numberOf).filter(ballNumber => ballNumber !== 0);
-}
-
-const ZONE_LABELS: Record<CueBallZone, string> = {
-    D: 'bila w ręku w D',
-    anywhere: 'bila w ręku',
-    kitchen: 'bila w ręku za linią główną',
-    baulk: 'bila w ręku w baulk',
-};
-
-export function describeInHand(zone: CueBallZone): string {
-    return ZONE_LABELS[zone];
 }
