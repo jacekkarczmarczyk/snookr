@@ -37,12 +37,12 @@ export interface PointsState extends FrameState {
     readonly inHand: CueBallZone | null;
     /** Standard fouls in a row of each player (WPA 3.13) */
     readonly fouls: readonly [number, number];
-    /** Balls scored by each player, kept as the markers of the score (WPA 12.5, 13.6) */
-    readonly held: readonly [readonly Ball[], readonly Ball[]];
+    /** Numbers of the balls scored by each player, kept as the markers of the score (WPA 12.5, 13.6) */
+    readonly held: readonly [readonly number[], readonly number[]];
     /** Balls owed by each player for fouls without a scored ball to spot (WPA 12.5, 13.6) */
     readonly owed: readonly [number, number];
-    /** Balls to spot at the end of the turn (WPA 12.6, 13.7) */
-    readonly pendingSpot: readonly Ball[];
+    /** Numbers of the balls to spot at the end of the turn (WPA 12.6, 13.7) */
+    readonly pendingSpot: readonly number[];
     /** One-pocket: the foot pocket of each player (WPA 12.3) */
     readonly pockets: readonly [number, number] | null;
 }
@@ -56,8 +56,9 @@ interface ShotSummary {
 /** What the shot changes before the turn goes on or passes */
 interface Tally {
     points: [number, number];
-    held: [Ball[], Ball[]];
+    held: [number[], number[]];
     owed: [number, number];
+    /** The balls to spot */
     spot: Ball[];
 }
 
@@ -133,12 +134,12 @@ export class PointsRuleset implements Ruleset<PointsState> {
      * The shot clock ran out: a standard foul (WPA 3.14) of the game - one point in 14.1 (7.9), one point and a ball
      * spotted or owed in bank pool and one-pocket (12.5, 13.6).
      */
-    timeFoul(state: PointsState): ShotOutcome<PointsState> {
+    timeFoul(state: PointsState, context: RulesContext): ShotOutcome<PointsState> {
         const shot: ShotSummary = { cueBallPotted: false, potted: [], first: null };
         if (this.options.game === 'straight') {
             return this.straightFoul(state, { kind: 'time' }, shot);
         }
-        return this.foulWithPenalty(state, { kind: 'time' }, shot, { points: [0, 0], held: copyHeld(state), owed: [...state.owed], spot: [...state.pendingSpot] });
+        return this.foulWithPenalty(state, { kind: 'time' }, shot, this.tally(state, context), context);
     }
 
     getNotes(state: PointsState, _context: RulesContext, _phase: NotesPhase): [BoardNote[], BoardNote[]] {
@@ -236,7 +237,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
     private bank(state: PointsState, shot: ShotSummary, shotData: Shot, context: RulesContext): ShotOutcome<PointsState> {
         const player = state.player;
         const incoming = 1 - player;
-        const tally: Tally = { points: [0, 0], held: copyHeld(state), owed: [...state.owed], spot: [...state.pendingSpot] };
+        const tally = this.tally(state, context);
 
         if (state.isBreak && !shot.cueBallPotted) {
             const toRails = new Set([...shotData.getLog().getObjectBallsToCushion(), ...shot.potted]).size;
@@ -253,7 +254,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
 
         const foul = this.standardFoul(state, shot, shotData);
         if (foul) {
-            return this.foulWithPenalty(state, foul, shot, { ...tally, spot: [...tally.spot, ...shot.potted] });
+            return this.foulWithPenalty(state, foul, shot, { ...tally, spot: [...tally.spot, ...shot.potted] }, context);
         }
 
         const bankBall = this.validBank(shot, shotData, context);
@@ -311,7 +312,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
         const opponent = 1 - player;
         const pockets = state.pockets!;
         const log = shotData.getLog();
-        const tally: Tally = { points: [0, 0], held: copyHeld(state), owed: [...state.owed], spot: [...state.pendingSpot] };
+        const tally = this.tally(state, context);
         const foul = this.standardFoul({ ...state, isBreak: false }, shot, shotData);
         const onlyScratch = foul !== null && shot.cueBallPotted && this.standardFoul({ ...state, isBreak: false }, { ...shot, cueBallPotted: false }, shotData) === null;
         let ownPotted = 0;
@@ -335,7 +336,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
             return { ...this.result(tally, [choice(this.turn(state, player, null, state.fouls))]), winner: player };
         }
         if (foul) {
-            const afterFoul = this.foulWithPenalty(state, foul, shot, tally);
+            const afterFoul = this.foulWithPenalty(state, foul, shot, tally, context);
             return afterFoul.winner === null && total(opponent) >= this.options.target ? { ...afterFoul, winner: opponent } : afterFoul;
         }
         if (total(opponent) >= this.options.target) {
@@ -407,7 +408,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
             tally.owed[player]--;
             tally.spot.push(ball);
         } else {
-            tally.held[player].push(ball);
+            tally.held[player].push(numberOf(ball));
         }
     }
 
@@ -415,13 +416,13 @@ export class PointsRuleset implements Ruleset<PointsState> {
      * A foul in bank pool and one-pocket: one point - a scored ball is spotted, or the ball is owed (WPA 12.5,
      * 12.8, 13.6, 13.9); three fouls in a row lose the rack (12.9, 13.10).
      */
-    private foulWithPenalty(state: PointsState, foul: Foul, shot: ShotSummary, tally: Tally): ShotOutcome<PointsState> {
+    private foulWithPenalty(state: PointsState, foul: Foul, shot: ShotSummary, tally: Tally, context: RulesContext): ShotOutcome<PointsState> {
         const player = state.player;
         const fouls = withValue(state.fouls, player, state.fouls[player] + 1);
         tally.points[player]--;
         const penaltyBall = tally.held[player].pop();
-        if (penaltyBall) {
-            tally.spot.push(penaltyBall);
+        if (penaltyBall !== undefined) {
+            tally.spot.push(...ballsNumbered(context, [penaltyBall]));
         } else {
             tally.owed[player]++;
         }
@@ -452,9 +453,16 @@ export class PointsRuleset implements Ruleset<PointsState> {
         const spotNow = !continues || objectBallsLeft === 0;
         const next = this.turn(state, continues ? player : 1 - player, null, fouls);
         return {
-            ...this.result({ ...tally, spot: spotNow ? tally.spot : [] }, [choice({ ...next, pendingSpot: spotNow ? [] : tally.spot })]),
+            ...this.result({ ...tally, spot: spotNow ? tally.spot : [] }, [choice({ ...next, pendingSpot: spotNow ? [] : tally.spot.map(numberOf) })]),
             winner,
         };
+    }
+
+    /**
+     * The tally of a shot in bank pool and one-pocket: the balls still to spot from the turn so far.
+     */
+    private tally(state: PointsState, context: RulesContext): Tally {
+        return { points: [0, 0], held: copyHeld(state), owed: [...state.owed], spot: ballsNumbered(context, state.pendingSpot) };
     }
 
     private turn(state: PointsState, player: number, inHand: CueBallZone | null, fouls: readonly [number, number]): PointsState {
@@ -476,6 +484,10 @@ function perPlayer(player: number, points: number): [number, number] {
     return withValue([0, 0], player, points);
 }
 
-function copyHeld(state: PointsState): [Ball[], Ball[]] {
+function copyHeld(state: PointsState): [number[], number[]] {
     return [[...state.held[0]], [...state.held[1]]];
+}
+
+function ballsNumbered(context: RulesContext, numbers: readonly number[]): Ball[] {
+    return numbers.map(ballNumber => context.balls.filter(ball => numberOf(ball) === ballNumber).first()).filter((ball): ball is Ball => !!ball);
 }
