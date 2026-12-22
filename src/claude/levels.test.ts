@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLAUDE_LEVELS, executeShot, seededRandom } from './levels';
+import { CLAUDE_LEVELS, executeShot, rehearsals, seededRandom } from './levels';
 import type { ClaudeLevel } from './levels';
 import type { ApiExecutedShot } from './types';
 
@@ -79,6 +79,28 @@ describe('the levels of Claude: the error of the shot', () => {
 
     it('Efren never misses', () => {
         expect(CLAUDE_LEVELS.efren.blunderRate).toBe(0);
+    });
+
+    it('tries the cue before a shot more often at a lower level and before a harder shot; never before an easy one', () => {
+        const average = (id: keyof typeof CLAUDE_LEVELS, difficulty: number): number => {
+            const random = seededRandom(5);
+            let sum = 0;
+            for (let i = 0; i < 4000; i++) {
+                sum += rehearsals(CLAUDE_LEVELS[id], difficulty, random);
+            }
+            return sum / 4000;
+        };
+
+        expect(average('amateur', 0)).toBe(0);
+        expect(average('pro', 0)).toBe(0);
+        // an amateur nearly always tries before a medium shot, a pro rarely
+        expect(average('amateur', 0.5)).toBeGreaterThan(0.8);
+        expect(average('pro', 0.5)).toBeLessThan(0.35);
+        // before a very hard shot both, the amateur more
+        expect(average('pro', 1)).toBeGreaterThan(1);
+        expect(average('amateur', 1)).toBeGreaterThan(average('club', 1));
+        expect(average('club', 1)).toBeGreaterThan(average('pro', 1));
+        expect(average('pro', 1)).toBeGreaterThan(average('efren', 1));
     });
 
     it('keeps the spin in the circle and the power in 0 – 100', () => {

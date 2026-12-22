@@ -137,6 +137,11 @@ export interface ApiShot {
     spin?: ApiSpin;
     /** How long the aim is shown before the shot (ms); then the cue feathers (about 2.5 s) and strikes. 0: at once */
     showFor?: number;
+    /**
+     * How hard the shot looks to the player, 0 (easy) – 1 (very hard): before it the player tries the cue in other
+     * places, more often at a lower level (an amateur nearly always, a pro only before a hard shot). Only with showFor.
+     */
+    difficulty?: number;
 }
 
 /** debug: a line of the log; plan: the plan of the game (drawn on the table); comment: a comment of the match */

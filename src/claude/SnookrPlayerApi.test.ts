@@ -45,6 +45,8 @@ function setup() {
     const plans: (PlanOnTable | null)[] = [];
     /** How far the cue is pulled back from the cue ball when shown (ball radii); null: the aim hidden */
     const aims: (number | null)[] = [];
+    /** Where the cue was shown aimed, in order */
+    const targets: (Point | null)[] = [];
     const shotListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
     const host: PlayerApiHost = {
         findGame: () => game,
@@ -52,7 +54,10 @@ function setup() {
         getFrameState: () => frameState,
         placeCueBall: position => game.setCueBallPosition(position),
         setCall: call => gameState.call = call,
-        showAim: (target, pull = 0) => aims.push(target ? pull : null),
+        showAim: (target, pull = 0) => {
+            aims.push(target ? pull : null);
+            targets.push(target);
+        },
         showPlan: plan => plans.push(plan),
         shotFired: ({ speed }) => fired.push(speed),
         choose: index => chosen.push(index),
@@ -64,7 +69,7 @@ function setup() {
     const api = new SnookrPlayerApi(host);
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
-    return { game, gameState, api, fired, chosen, events, shotListeners, plans, aims };
+    return { game, gameState, api, fired, chosen, events, shotListeners, plans, aims, targets };
 }
 
 describe('the API of the player: the state', () => {
@@ -125,6 +130,42 @@ describe('the API of the player: the commands', () => {
 
             expect(soft.backs).toBeGreaterThanOrEqual(3);
             expect(strong.last).toBeGreaterThan(soft.last);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('tries the cue in other places before a hard shot, by the level; not before an easy one', async () => {
+        vi.useFakeTimers();
+        try {
+            const tries = async (level: 'amateur' | 'pro', difficulty: number | undefined, seed: number) => {
+                const { api, targets } = setup();
+                api.setLevels([level, null], seed);
+                const shooting = api.shoot({ aimAt: { x: 50, y: 41 }, power: 40, showFor: 100, difficulty });
+                await vi.advanceTimersByTimeAsync(20000);
+                expect(await shooting).toMatchObject({ ok: true });
+                // the aims shown before the aim of the shot itself
+                const first = targets.findIndex(each => each !== null && Math.abs(each.getX() - 50) < 1e-9 && Math.abs(each.getY() - 41) < 1e-9);
+                return targets.slice(0, first).filter(each => each !== null);
+            };
+            const counts = async (level: 'amateur' | 'pro', difficulty: number | undefined) => {
+                let sum = 0;
+                for (let seed = 1; seed <= 12; seed++) {
+                    sum += (await tries(level, difficulty, seed)).length;
+                }
+                return sum;
+            };
+
+            expect(await counts('amateur', undefined)).toBe(0);
+            expect(await counts('amateur', 0)).toBe(0);
+            const amateur = await counts('amateur', 1);
+            expect(amateur).toBeGreaterThanOrEqual(30);
+            expect(amateur).toBeGreaterThan(await counts('pro', 1));
+            // a try is a little off the aim, never far
+            (await tries('amateur', 1, 3)).forEach(each => {
+                const off = Math.abs(Math.atan2(each.getX() - 50, 165 - each.getY()));
+                expect(off * 180 / Math.PI).toBeLessThanOrEqual(4.0001);
+            });
         } finally {
             vi.useRealTimers();
         }

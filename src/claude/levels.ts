@@ -20,6 +20,11 @@ export interface ClaudeLevel {
      * everyday errors, the power by 15 – 35 %
      */
     blunderRate: number;
+    /**
+     * How readily the player tries the shot before playing it (SNKR-76): the tries are rehearse × difficulty² (plus a
+     * chance of one more), so the amateur tries more and often, the pro only before a hard shot
+     */
+    rehearse: number;
     /** The player may simulate shots (decided by the user: only the top level, SNKR-48) */
     simulate: boolean;
     /** How many balls ahead the player should plan (a hint for Claude) */
@@ -34,11 +39,11 @@ export interface ClaudeLevel {
  * amateur one shot in 10, the club player in 25, the pro in 100 (asked by the user: "maybe even 100").
  */
 export const CLAUDE_LEVELS: Record<ClaudeLevelId, ClaudeLevel> = {
-    amateur: { id: 'amateur', aimSigma: 0.4, powerSigma: 0.12, spinSigma: 0.25, blunderRate: 1 / 10, simulate: false, planDepth: 1 },
-    club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, simulate: false, planDepth: 2 },
-    pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, simulate: false, planDepth: 3 },
+    amateur: { id: 'amateur', aimSigma: 0.4, powerSigma: 0.12, spinSigma: 0.25, blunderRate: 1 / 10, rehearse: 3.5, simulate: false, planDepth: 1 },
+    club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, rehearse: 2, simulate: false, planDepth: 2 },
+    pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, rehearse: 1.2, simulate: false, planDepth: 3 },
     // "Efren Reyes?? c'mon he's just a kid lol!"
-    efren: { id: 'efren', aimSigma: 0, powerSigma: 0, spinSigma: 0, blunderRate: 0, simulate: true, planDepth: 5 },
+    efren: { id: 'efren', aimSigma: 0, powerSigma: 0, spinSigma: 0, blunderRate: 0, rehearse: 0.6, simulate: true, planDepth: 5 },
 };
 
 export const CLAUDE_LEVEL_IDS = Object.keys(CLAUDE_LEVELS) as ClaudeLevelId[];
@@ -81,6 +86,14 @@ export function executeShot(level: ClaudeLevel, cueBall: XY, shot: ApiExecutedSh
         sideSpin /= length;
     }
     return { aimAt, power, spin: { forward, side: sideSpin } };
+}
+
+/**
+ * How many times the player of the level tries the cue in another place before a shot of the difficulty (0 – 1):
+ * rehearse × difficulty², the fraction a chance of one more.
+ */
+export function rehearsals(level: ClaudeLevel, difficulty: number, random: () => number): number {
+    return Math.floor(level.rehearse * Math.min(1, Math.max(0, difficulty)) ** 2 + random());
 }
 
 /**

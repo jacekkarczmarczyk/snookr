@@ -12,7 +12,7 @@ import { isClaudeSeat } from '../classes/seats';
 import { ClaudeMessages } from './ClaudeMessages';
 import { claudeView, PLAN_STYLES } from './claudeView';
 import type { ClaudeMessagesState } from './ClaudeMessages';
-import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, seededRandom } from './levels';
+import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, rehearsals, seededRandom } from './levels';
 import type { ClaudeLevel, ClaudeLevelId } from './levels';
 import { simulateShot } from './simulateShot';
 import type { SimulatedShot, SimulationResult } from './simulateShot';
@@ -61,6 +61,9 @@ const DEFAULT_SHOW_FOR = 1000;
  * The feathering of a shown shot (SNKR-76): strokes back and forth, then a backswing longer for a stronger shot, a
  * pause and the strike. The times are ms, the lengths ball radii.
  */
+/** One try of the cue in another place before the shot (SNKR-76): shown for hold … hold + spread ms */
+const REHEARSAL = { hold: 700, spread: 500 };
+
 const FEATHER = { strokes: 3, stroke: 280, length: 1.2, lengthPerPower: 1.5, backswing: 450, back: 2, backPerPower: 5, pause: 150, strike: 60, frame: 25 };
 
 /** How many events are kept for the players who ask for the ones they missed */
@@ -339,6 +342,7 @@ export class SnookrPlayerApi {
         }
         const showFor = shot.showFor ?? DEFAULT_SHOW_FOR;
         if (showFor > 0) {
+            await this.rehearse(shot, player);
             this.aim(shot, player);
             await sleep(showFor);
             if (!this.checkTurn(player)) {
@@ -364,6 +368,43 @@ export class SnookrPlayerApi {
         this.executed = executed;
         this.host.shotFired({ speed });
         return { ok: true, executed };
+    }
+
+    /**
+     * Before a shot the player tries the cue in other places, as people do (SNKR-76): a little off the aim, now and
+     * then with another spin, sometimes back to the first idea; how often goes by the level and the difficulty.
+     */
+    private async rehearse(shot: ApiShot, player: number | undefined): Promise<void> {
+        const level = this.levelOf(this.host.getGameState().currentPlayer);
+        const tries = level && shot.difficulty ? rehearsals(level, shot.difficulty, this.random) : 0;
+        if (!tries) {
+            return;
+        }
+        const cueBall = xy(this.host.findGame()!.getCueBall().getPosition());
+        const dx = shot.aimAt.x - cueBall.x;
+        const dy = shot.aimAt.y - cueBall.y;
+        let first: { degrees: number; spin: ApiShot['spin'] } | null = null;
+        for (let attempt = 0; attempt < tries; attempt++) {
+            if (this.checkTurn(player)) {
+                return;
+            }
+            // back to the first try, or a direction 1 – 4° off the aim, now and then with another spin
+            const back: boolean = first !== null && this.random() < 0.3;
+            const degrees: number = first && back ? first.degrees : (this.random() < 0.5 ? -1 : 1) * (1 + 3 * this.random());
+            const spin: ApiShot['spin'] = first && back
+                ? first.spin
+                : this.random() < 0.4
+                    ? { forward: Math.max(-0.7, Math.min(0.7, (shot.spin?.forward ?? 0) + (this.random() - 0.5))), side: (this.random() - 0.5) * 0.6 }
+                    : shot.spin;
+            first ??= { degrees, spin };
+            const angle = degrees * Math.PI / 180;
+            this.setSpin(spin);
+            this.host.showAim(Point.create(
+                cueBall.x + dx * Math.cos(angle) - dy * Math.sin(angle),
+                cueBall.y + dx * Math.sin(angle) + dy * Math.cos(angle),
+            ));
+            await sleep(REHEARSAL.hold + REHEARSAL.spread * this.random());
+        }
     }
 
     /**
@@ -712,6 +753,9 @@ export class SnookrPlayerApi {
         const spin = shot.spin;
         if (spin !== undefined && (!Number.isFinite(spin.forward) || !Number.isFinite(spin.side) || spin.forward ** 2 + spin.side ** 2 > 1 + EPSILON)) {
             return fail('spin: forward and side, forward² + side² ≤ 1');
+        }
+        if (shot.difficulty !== undefined && !(typeof shot.difficulty === 'number' && shot.difficulty >= 0 && shot.difficulty <= 1)) {
+            return fail('difficulty is 0 – 1');
         }
         return null;
     }

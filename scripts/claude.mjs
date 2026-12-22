@@ -3,7 +3,7 @@
 // Node 18+, no packages. The answers are JSON on one line.
 //
 //   node scripts/claude.mjs state                                  the state of the game
-//   node scripts/claude.mjs shoot --aim 50,41 --power 40 [--spin 0.5,-0.2] [--show 1500]
+//   node scripts/claude.mjs shoot --aim 50,41 --power 40 [--spin 0.5,-0.2] [--show 1500] [--difficulty 0.6]
 //   node scripts/claude.mjs place 50,163                           the cue ball in hand
 //   node scripts/claude.mjs call --ball 3 [--pocket 1] [--rails 2,5]
 //   node scripts/claude.mjs safety | pushout | extend | concede
@@ -164,6 +164,7 @@ switch (command) {
             power: Number(options.power),
             spin: { forward, side },
             ...(options.show === undefined ? {} : { showFor: Number(options.show) }),
+            ...(options.difficulty === undefined ? {} : { difficulty: Number(options.difficulty) }),
         });
         break;
     }
