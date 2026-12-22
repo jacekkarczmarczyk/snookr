@@ -193,6 +193,15 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
   bilą); (3) dopiero wtedy odstawna od razu — oddaje stół. Przykład zmierzony w grze: 2 przy lewej dolnej narożnej,
   skupisko 3-4-10 na środku lewej połowy — 14–20 % nie dojeżdża, 30 % z górnym 0,9 rozbija i 3 staje do wbicia.
   Przy wbij i rozbij dawaj pełny górny (`--spin 1,0`): biała ma po wbiciu jechać dalej, nie hamować.
+- **Rozwiązywanie problemów według poziomu (SNKR-93).** Związane bile, skupiska i snookery rozwiązujesz tak, jak
+  pozwala poziom:
+  - **amator** gra bilę, którą widzi: nie planuje rozbicia, skupisko rusza tylko przypadkiem; ze snookera wychodzi
+    najwyżej od jednej bandy, a gdy jej nie ma — delikatny faul;
+  - **klub** zauważa zablokowaną bilę i wybiera wbicie, po którym biała zwykłą siłą i tak w nią wjedzie, ale nie
+    dokłada siły ani rotacji specjalnie pod rozbicie; ze snookera od jednej bandy;
+  - **pro, mistrz, Efren** planują z wyprzedzeniem: wbij i rozbij także mocniej i z pełnym górnym, uwolnienie bili
+    przy bandzie, zanim stanie się ostatnią; w 8-ballu pilnują też, czy 8 i bile własnej grupy dadzą się wbić; ze
+    snookera od jednej, a potem od dwóch band.
 - **Rotacja przy słabych uderzeniach prawie nic nie zmienia** (zmierzone w grze: przy 4–15 % biała po pełnym
   trafieniu staje w miejscu z każdą rotacją; do poprawy w fizyce, SNKR-86). Przy słabym uderzeniu pozycję ustawiaj
   kątem cięcia i siłą; górny i dolny działają przy średnich i mocnych uderzeniach. Sprawdź to symulacją, jeśli masz
