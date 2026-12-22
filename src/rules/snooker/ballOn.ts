@@ -1,9 +1,5 @@
-import type { BallColor } from '../ball';
-import type { Rule } from './Rule';
-import { RuleExpectingAnyColor } from './RuleExpectingAnyColor';
-import { RuleExpectingColor } from './RuleExpectingColor';
-import { RuleExpectingRed } from './RuleExpectingRed';
-import { RuleFreeBall } from './RuleFreeBall';
+import type { Ball, BallColor } from '../ball';
+import type { Shot } from '../Shot';
 
 /**
  * The ball on in snooker: a red, the colour in sequence, any colour after a red (nominated), or a free ball - any
@@ -16,20 +12,96 @@ export type SnookerBallOn =
     | { kind: 'freeBall'; color: BallColor };
 
 /**
- * The ball on of the rule (there is none after the frame is over).
+ * Who plays and on what ball.
  */
-export function ballOnOf(rule: Rule): SnookerBallOn {
-    if (rule instanceof RuleExpectingRed) {
-        return { kind: 'red' };
+export interface Turn {
+    readonly player: number;
+    readonly ballOn: SnookerBallOn;
+}
+
+/**
+ * The ball on of the colour: a red or the colour in sequence.
+ */
+export function ballOnOfColor(color: BallColor): SnookerBallOn {
+    return color === 'red' ? { kind: 'red' } : { kind: 'color', color };
+}
+
+/**
+ * The ball on without the free ball: the free ball is only for the player who was fouled (WPBSA S3 R12(f)).
+ */
+export function withoutFreeBall(ballOn: SnookerBallOn): SnookerBallOn {
+    return ballOn.kind === 'freeBall' ? ballOnOfColor(ballOn.color) : ballOn;
+}
+
+/**
+ * Whether the ball may be hit first: on a free ball any ball may, the nominated one acts as the ball on.
+ */
+export function isBallOn(ballOn: SnookerBallOn, ball: Ball): boolean {
+    const type = ball.getBallType();
+    switch (ballOn.kind) {
+        case 'red':
+            return type === 'red';
+        case 'color':
+            return type === ballOn.color;
+        case 'anyColor':
+            return type !== 'red' && type !== 'white';
+        case 'freeBall':
+            return type !== 'white';
     }
-    if (rule instanceof RuleExpectingAnyColor) {
-        return { kind: 'anyColor' };
+}
+
+/**
+ * The nominated ball (WPBSA S2 R12): after a red the nominated colour, without a nomination the ball hit first acts
+ * as the nominated ball; on a free ball (S3 R12(a)) the called ball or the ball hit first, when it is not the ball on
+ * itself. Null when the ball on is known.
+ */
+export function getNominated(ballOn: SnookerBallOn, shotData: Shot): Ball | null {
+    const called = shotData.getCall()?.ball;
+    switch (ballOn.kind) {
+        case 'anyColor':
+            return called && isBallOn(ballOn, called) ? called : shotData.getFirstTouched();
+        case 'freeBall': {
+            const nominated = called ?? shotData.getFirstTouched();
+            return nominated && nominated.getBallType() !== ballOn.color ? nominated : null;
+        }
+        default:
+            return null;
     }
-    if (rule instanceof RuleExpectingColor) {
-        return { kind: 'color', color: rule.getExpectedColor() };
+}
+
+/**
+ * Whether the cue ball hit a ball on first; false means a miss (WPBSA S2 R21(a)). After a red the nominated colour
+ * must be hit first; on a free ball with a nomination the nominated ball or a ball on (S3 R12(b)(i)).
+ */
+export function isBallOnHitFirst(ballOn: SnookerBallOn, shotData: Shot): boolean {
+    const first = shotData.getFirstTouched();
+    if (!first) {
+        return false;
     }
-    if (rule instanceof RuleFreeBall) {
-        return { kind: 'freeBall', color: rule.getExpectedColor() };
+    switch (ballOn.kind) {
+        case 'anyColor':
+            return isBallOn(ballOn, first) && first === getNominated(ballOn, shotData);
+        case 'freeBall': {
+            const called = shotData.getCall()?.ball;
+            return !called || first === called || first.getBallType() === ballOn.color;
+        }
+        default:
+            return isBallOn(ballOn, first);
     }
-    throw new Error(`No ball on: ${rule.toString()}`);
+}
+
+/**
+ * Whether potting this ball in this shot is a foul.
+ */
+export function isFoulPot(ballOn: SnookerBallOn, ball: Ball, shotData: Shot): boolean {
+    switch (ballOn.kind) {
+        case 'red':
+            return ball.getBallType() !== 'red';
+        case 'color':
+            return ball.getBallType() !== ballOn.color;
+        case 'anyColor':
+            return ball !== getNominated(ballOn, shotData);
+        case 'freeBall':
+            return ball.getBallType() !== ballOn.color && ball !== getNominated(ballOn, shotData);
+    }
 }

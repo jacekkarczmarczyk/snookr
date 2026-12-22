@@ -1,13 +1,26 @@
-import type { Ball, BallType, Position } from './ball';
+import type { Ball, BallColor, BallType, Position } from './ball';
 import { BallSet } from './BallSet';
 import type { PoolTableInfo } from './pool/pool';
 import type { RulesContext } from './Ruleset';
 import { Shot } from './Shot';
 import type { ShotCall } from './Shot';
 import type { ShotEvent } from './ShotLog';
+import type { SnookerBallOn } from './snooker/ballOn';
 
 /** Ball radius in the tests */
 export const R = 1;
+
+/** The balls on in snooker */
+export const RED: SnookerBallOn = { kind: 'red' };
+export const ANY_COLOR: SnookerBallOn = { kind: 'anyColor' };
+
+export function colorOn(color: BallColor): SnookerBallOn {
+    return { kind: 'color', color };
+}
+
+export function freeBallOn(color: BallColor): SnookerBallOn {
+    return { kind: 'freeBall', color };
+}
 
 /**
  * A point of the tests (a direction too).

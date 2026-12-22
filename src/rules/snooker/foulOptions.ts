@@ -1,8 +1,6 @@
-import type { Rule } from './Rule';
-import { RuleExpectingColor } from './RuleExpectingColor';
-import { RuleExpectingRed } from './RuleExpectingRed';
-import { RuleFreeBall } from './RuleFreeBall';
 import type { Shot } from '../Shot';
+import { isBallOnHitFirst, withoutFreeBall } from './ballOn';
+import type { Turn } from './ballOn';
 
 /** After this many misses in a row the balls are no longer put back */
 export const MAX_MISSES = 3;
@@ -19,29 +17,17 @@ export type FoulOptionKind =
 
 export interface FoulOption {
     kind: FoulOptionKind;
-    /** Rule of the next shot */
-    rule: Rule;
+    /** The turn of the next shot */
+    turn: Turn;
     /** Whether the player has the cue ball in hand */
     settingCueBall: boolean;
 }
 
 /**
- * The ball on of the rule without the free ball: the free ball is only for the player who was fouled (WPBSA
- * Section 3 Rule 12(f)).
- */
-export function withoutFreeBall(rule: Rule): Rule {
-    if (!(rule instanceof RuleFreeBall)) {
-        return rule;
-    }
-    const color = rule.getExpectedColor();
-    return color === 'red' ? new RuleExpectingRed(rule.getPlayer()) : new RuleExpectingColor(rule.getPlayer(), color);
-}
-
-/**
  * What the other player may choose after a foul.
  *
- * @param rule the rule of the shot with the foul
- * @param nextRule the rule of the next shot played from the position left (by the other player)
+ * @param turn the turn of the shot with the foul
+ * @param next the turn of the next shot played from the position left (by the other player)
  * @param settingCueBall whether the cue ball went in (ball in hand from the position left)
  * @param missCount misses in a row after which the balls were already put back
  * @param penaltyPointsRequired a player needed penalty points (snookers) before or after the shot: no miss
@@ -49,19 +35,20 @@ export function withoutFreeBall(rule: Rule): Rule {
  * @param lastMissAnywhere Six Reds Snooker (WPBSA S3 R19(a), (b)): the last of the misses is not put back, the other
  *     player may play the cue ball from anywhere instead
  */
-export function getFoulOptions(rule: Rule, shotData: Shot, nextRule: Rule, settingCueBall: boolean, missCount: number, penaltyPointsRequired = false, maxMisses = MAX_MISSES, lastMissAnywhere = false): FoulOption[] {
+export function getFoulOptions(turn: Turn, shotData: Shot, next: Turn, settingCueBall: boolean, missCount: number, penaltyPointsRequired = false, maxMisses = MAX_MISSES, lastMissAnywhere = false): FoulOption[] {
+    // WPBSA S3 R12(f): the free ball is void when the offender is asked to play again
     const options: FoulOption[] = [
-        { kind: 'incoming', rule: nextRule, settingCueBall },
-        { kind: 'offenderAgain', rule: withoutFreeBall(nextRule).forPlayer(rule.getPlayer()), settingCueBall },
+        { kind: 'incoming', turn: next, settingCueBall },
+        { kind: 'offenderAgain', turn: { player: turn.player, ballOn: withoutFreeBall(next.ballOn) }, settingCueBall },
     ];
 
-    const miss = !rule.isBallOnHitFirst(shotData) && !penaltyPointsRequired;
+    const miss = !isBallOnHitFirst(turn.ballOn, shotData) && !penaltyPointsRequired;
     const restores = lastMissAnywhere ? maxMisses - 1 : maxMisses;
     if (miss && missCount < restores) {
-        options.push({ kind: 'restore', rule, settingCueBall: false });
+        options.push({ kind: 'restore', turn, settingCueBall: false });
     } else if (miss && lastMissAnywhere && missCount === restores) {
         // WPBSA S3 R19(b)(iii): Section 3 Rule 12 (the free ball) does not apply
-        options.push({ kind: 'anywhere', rule: withoutFreeBall(nextRule), settingCueBall: true });
+        options.push({ kind: 'anywhere', turn: { player: next.player, ballOn: withoutFreeBall(next.ballOn) }, settingCueBall: true });
     }
 
     return options;
