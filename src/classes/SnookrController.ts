@@ -1013,7 +1013,8 @@ export class SnookrController {
             this.repaint();
         };
 
-        if (!message) {
+        // nothing to choose and Claude plays next: no message to wait for (SNKR-96); Claude is told by its API
+        if (!message || (choices.length === 1 && isClaudeSeat(this.gameState.seats[choices[0].state.player]))) {
             play(choices[0]);
             return;
         }
