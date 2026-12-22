@@ -27,7 +27,7 @@ export interface FoulOption {
  * The ball on of the rule without the free ball: the free ball is only for the player who was fouled (WPBSA
  * Section 3 Rule 12(f)).
  */
-function withoutFreeBall(rule: SnookrRule): SnookrRule {
+export function withoutFreeBall(rule: SnookrRule): SnookrRule {
     if (!(rule instanceof SnookrRuleFreeBall)) {
         return rule;
     }

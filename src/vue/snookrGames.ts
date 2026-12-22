@@ -14,6 +14,7 @@ export const GAMES: Record<Discipline, SnookrUiGame[]> = {
         { id: 'arcade', name: 'Arcade', description: '10 czerwonych, duże bile, dłużej się toczą' },
         { id: 'funky', name: 'Funky', description: 'Ogromne łuzy narożne, 10 czerwonych' },
         { id: 'black', name: 'Czarna bila', description: 'Tylko biała i czarna, pojedynek na jedną bilę' },
+        { id: 'shootout', name: 'Shoot Out', description: 'Frejm na 10 minut, 15 s na uderzenie, po faulu biała w ręku na całym stole' },
     ],
     // soon: not implemented yet, shown as "coming soon"
     pool: [

@@ -656,7 +656,7 @@ export class SnookrController {
         this.stateManager.setResult(outcome.points);
 
         if (outcome.winner !== null) {
-            this.gameCompleted(outcome.winner);
+            this.announceWinner(outcome);
         } else {
             this.continuePlay(outcome);
         }
@@ -673,6 +673,10 @@ export class SnookrController {
             }
             if (choice.rerack) {
                 this.getGame().resetGame();
+            }
+            if (choice.respotOnly) {
+                this.getGame().getBallSet().forEach(ball => ball.setPotted());
+                this.getGame().unpotBalls(choice.respotOnly);
             }
             let cueBallInHand = choice.cueBallInHand;
             if (choice.rerackPotted) {

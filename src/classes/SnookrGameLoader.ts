@@ -98,6 +98,12 @@ export function withReds(balls: SnookrGameConfig['balls'], reds: number): Snookr
     ];
 }
 
+/** Games played with the table and the balls of another game, under other rules (see snookrRulesets.ts) */
+const RULES_VARIANTS: Record<string, { config: string; rules: string }> = {
+    // WPBSA Snooker Shootout: the full-size table, fifteen reds
+    shootout: { config: 'regular', rules: 'shootout' },
+};
+
 /** Gap kept between the black and the nearest red when the rack has to be moved away from it (in black ball radii) */
 const BLACK_REDS_GAP = 0.5;
 
@@ -110,8 +116,12 @@ export class SnookrGameLoader {
      * @param table the table (TABLE_SIZES); when omitted the game keeps the table of its configuration
      */
     async load(gameName: string, reds?: number, table?: string): Promise<SnookrGame> {
-        const response = await fetch(this._nameResolver.resolveResourceName(gameName)!);
+        const variant = RULES_VARIANTS[gameName];
+        const response = await fetch(this._nameResolver.resolveResourceName(variant?.config ?? gameName)!);
         let json = await response.json() as SnookrGameConfig;
+        if (variant) {
+            json.rules = variant.rules;
+        }
         if (table !== undefined) {
             json = withTable(json, table);
         }

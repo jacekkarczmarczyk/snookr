@@ -44,6 +44,8 @@ export interface ShotChoice<S extends FrameState> {
     rerack?: boolean;
     /** The potted balls are racked again, the balls on the table stay (14.1 after fourteen balls) */
     rerackPotted?: boolean;
+    /** The table is cleared and only these balls are spotted (the blue ball decider, Snooker Shootout R14) */
+    respotOnly?: SnookrBallSet;
 }
 
 export interface ShotOutcome<S extends FrameState> {

@@ -1,3 +1,4 @@
+import { LineSegment } from './LineSegment';
 import type { Point } from './Point';
 import type { SnookrBall } from './SnookrBall';
 import type { PoolLayout } from './snookrPoolTable';
@@ -71,6 +72,13 @@ export class SnookrTable {
      */
     isInZone(position: Point, zone: CueBallZone, radius: number): boolean {
         const layout = this.poolLayout;
+        if (zone === 'anywhere' && !layout) {
+            // snooker: the cue ball in hand anywhere (Snooker Shootout R15)
+            const area = this.getCushionLines();
+            const x = position.getX();
+            const y = position.getY();
+            return x >= area.x0 + radius && x <= area.x1 - radius && y >= area.y0 + radius && y <= area.y1 - radius;
+        }
         if (zone === 'D' || !layout) {
             return this.isInDArea(position);
         }
@@ -85,6 +93,29 @@ export class SnookrTable {
             default:
                 return onSurface;
         }
+    }
+
+    /**
+     * The noses of the cushions: the long straight elements of the boundary (the pocket jaws are short), the ones
+     * across the table give the ends, the ones along it the sides.
+     */
+    private getCushionLines(): { x0: number; x1: number; y0: number; y1: number } {
+        const minLength = this.outerWidth / 5;
+        const area = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+        this.boundary.getBoundaryElements().forEach(element => {
+            if (!(element instanceof LineSegment) || element.getP1().getDistance(element.getP2()) < minLength) {
+                return;
+            }
+            const [p1, p2] = [element.getP1(), element.getP2()];
+            if (Math.abs(p1.getX() - p2.getX()) < Math.abs(p1.getY() - p2.getY())) {
+                area.x0 = Math.min(area.x0, p1.getX());
+                area.x1 = Math.max(area.x1, p1.getX());
+            } else {
+                area.y0 = Math.min(area.y0, p1.getY());
+                area.y1 = Math.max(area.y1, p1.getY());
+            }
+        });
+        return area;
     }
 
     /**
