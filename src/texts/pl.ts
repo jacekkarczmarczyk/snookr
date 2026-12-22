@@ -77,6 +77,16 @@ export const pl: Texts = {
 
         claude: {
             levels: { amateur: 'amator', club: 'klub', pro: 'zawodowiec', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },
+            levelHints: {
+                amateur: 'myli się często, gra jedną bilę naprzód',
+                club: 'pewna ręka, plan na dwie bile',
+                pro: 'rzadko pudłuje, plan na trzy bile',
+                efren: 'bez błędów, symuluje uderzenia przed grą',
+            },
+            levelShort: { amateur: 'amator', club: 'klub', pro: 'pro', efren: 'Efren' },
+            humanPlays: 'Gra człowiek (kliknij: Claude)',
+            claudePlays: 'Gra Claude (kliknij: człowiek)',
+            name: number => number === null ? 'Claude' : `Claude ${number}`,
             plan: 'Plan',
             comment: 'Komentarz',
             debugLog: count => `Log debug (${count})`,

@@ -824,11 +824,11 @@ html, body {
 }
 
 .snookr-ui-welcome__player {
+    position: relative;
     display: flex;
     align-items: center;
     width: calc(21 * var(--u));
     min-width: 0;
-    cursor: text;
 }
 
 .snookr-ui-welcome__arrow {
@@ -867,6 +867,125 @@ html, body {
 
 .snookr-ui-welcome__player--right input {
     text-align: right;
+}
+
+/* Who plays (dev build): a human or Claude, next to the arrow; the level of Claude under the name (mock SNKR-42 B) */
+.snookr-ui-welcome__name {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.snookr-ui-welcome__name input {
+    height: auto;
+}
+
+.snookr-ui-welcome__seat {
+    flex: none;
+    width: calc(2.6 * var(--u));
+    height: calc(2.6 * var(--u));
+    margin: 0 calc(.2 * var(--u));
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--snookr-frame);
+    border-radius: 50%;
+    background: var(--snookr-round);
+    color: var(--snookr-gold-text);
+}
+
+.snookr-ui-welcome__seat svg {
+    width: calc(1.15 * var(--u));
+    height: calc(1.15 * var(--u));
+}
+
+.snookr-ui-welcome__seat:hover {
+    background: linear-gradient(#55555e, #15151a);
+}
+
+.snookr-ui-welcome__seat--claude,
+.snookr-ui-welcome__seat--claude:hover {
+    border-color: var(--snookr-frame-light);
+    background: var(--snookr-gold);
+    color: #111;
+}
+
+.snookr-ui-welcome__level {
+    align-self: flex-start;
+    margin: 0 calc(.9 * var(--u)) calc(.35 * var(--u));
+    padding: 1px calc(.45 * var(--u));
+    border: 1px solid var(--snookr-frame);
+    border-radius: calc(.3 * var(--u));
+    background: rgba(0, 0, 0, .35);
+    color: var(--snookr-gold-text);
+    font-size: calc(.62 * var(--u));
+    font-weight: 700;
+    letter-spacing: .12em;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
+
+.snookr-ui-welcome__player--right .snookr-ui-welcome__level {
+    align-self: flex-end;
+}
+
+/* the list of the levels hangs under the bar of the players, so that bar does not clip it */
+.snookr-ui-welcome__players {
+    overflow: visible;
+}
+
+.snookr-ui-welcome__levels {
+    position: absolute;
+    top: calc(100% + calc(.5 * var(--u)));
+    left: 0;
+    z-index: 10;
+    width: calc(21 * var(--u));
+    box-sizing: border-box;
+    padding: calc(.3 * var(--u));
+    border: 1px solid var(--snookr-frame);
+    border-radius: calc(.45 * var(--u));
+    background: linear-gradient(#26262b, #0e0e10);
+    box-shadow: 0 calc(.8 * var(--u)) calc(1.8 * var(--u)) rgba(0, 0, 0, .7);
+}
+
+.snookr-ui-welcome__levels--right {
+    left: auto;
+    right: 0;
+}
+
+.snookr-ui-welcome__levels button {
+    display: block;
+    width: 100%;
+    padding: calc(.55 * var(--u)) calc(.75 * var(--u));
+    border: 0;
+    border-radius: calc(.3 * var(--u));
+    background: transparent;
+    color: #d9dcdf;
+    text-align: left;
+    font-size: calc(1 * var(--u));
+}
+
+.snookr-ui-welcome__levels button::first-letter {
+    text-transform: uppercase;
+}
+
+.snookr-ui-welcome__levels small {
+    display: block;
+    margin-top: 1px;
+    color: #8b9197;
+    font-size: calc(.85 * var(--u));
+}
+
+.snookr-ui-welcome__levels button:hover {
+    background: rgba(255, 255, 255, .07);
+}
+
+.snookr-ui-welcome__levels button.is-active {
+    background: rgba(242, 201, 76, .14);
+    color: var(--snookr-gold-text);
 }
 
 .snookr-ui-welcome__vs {

@@ -77,6 +77,16 @@ export const en: Texts = {
 
         claude: {
             levels: { amateur: 'amateur', club: 'club', pro: 'professional', efren: 'Efren Reyes?? c\'mon he\'s just a kid lol!' },
+            levelHints: {
+                amateur: 'misses often, plays one ball ahead',
+                club: 'a steady hand, plans two balls ahead',
+                pro: 'rarely misses, plans three balls ahead',
+                efren: 'no errors, simulates the shots before playing',
+            },
+            levelShort: { amateur: 'amateur', club: 'club', pro: 'pro', efren: 'Efren' },
+            humanPlays: 'A human plays (click: Claude)',
+            claudePlays: 'Claude plays (click: a human)',
+            name: number => number === null ? 'Claude' : `Claude ${number}`,
             plan: 'Plan',
             comment: 'Comment',
             debugLog: count => `Debug log (${count})`,

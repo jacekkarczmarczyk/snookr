@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import type { GameState } from '../classes/SnookrController';
 import { isClaudeSeat, sameSeats, seatParam } from '../classes/seats';
 import type { Seat } from '../classes/seats';
+import { defaultPlayerName } from './snookrGames';
 import { SnookrUiBoard } from './SnookrUiBoard';
 import { SnookrUiChoiceDialog } from './SnookrUiChoiceDialog';
 import { SnookrUiClaudePanel } from './SnookrUiClaudePanel';
@@ -56,8 +57,12 @@ export const SnookrUiGameView = defineComponent({
 
         watch(() => [props.game, props.reds, props.table, props.rules, props.clock, props.seats.map(seatParam).join()] as const, ([game, reds, table, rules, clock]) => {
             if (!isLoaded()) {
-                const [player0, player1] = props.gameState.players;
-                void props.onStart(game, [player0.name, player1.name], props.gameState.raceTo, reds, table, rules, clock, props.seats);
+                // the last names; the default ones follow the seats (Claude in the address after a refresh)
+                const name = (index: 0 | 1): string => {
+                    const last = props.gameState.players[index].name;
+                    return last === defaultPlayerName(index, props.gameState.seats) ? defaultPlayerName(index, props.seats) : last;
+                };
+                void props.onStart(game, [name(0), name(1)], props.gameState.raceTo, reds, table, rules, clock, props.seats);
             }
         }, { immediate: true });
 

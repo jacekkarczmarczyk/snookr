@@ -73,6 +73,15 @@ export interface UiTexts {
     /** The panel of Claude playing (src/claude) */
     claude: {
         levels: Record<'amateur' | 'club' | 'pro' | 'efren', string>;
+        /** What the level means, under its name in the list of the welcome screen */
+        levelHints: Record<'amateur' | 'club' | 'pro' | 'efren', string>;
+        /** The short name of the level, in the chip under the name of the player */
+        levelShort: Record<'amateur' | 'club' | 'pro' | 'efren', string>;
+        /** The switch of the welcome screen: who plays now, and what a click makes of it */
+        humanPlays: string;
+        claudePlays: string;
+        /** The default name of Claude; numbered when Claude plays against Claude */
+        name(number: number | null): string;
         plan: string;
         comment: string;
         debugLog(count: number): string;

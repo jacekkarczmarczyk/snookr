@@ -1,7 +1,7 @@
 import type { RouteLocationRaw } from 'vue-router';
 import { getPoolVariant, isPoolGame, POOL_GAMES } from '../classes/snookrPoolGames';
 import { isPoolTableSize, POOL_TABLE_SIZES } from '../classes/snookrPoolTable';
-import { seatParam } from '../classes/seats';
+import { isClaudeSeat, seatParam } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { BASE_TABLE_SIZE, TABLE_SIZES } from '../classes/snookrTableSize';
 import { texts } from '../texts/i18n';
@@ -127,6 +127,15 @@ export function normalizeClock(game: string, rules: string, clock: unknown): boo
         return false;
     }
     return clock === '1' || clock === true ? true : clock === '0' || clock === false ? false : !!variant.clockByDefault;
+}
+
+/**
+ * The name a player gets when nobody gave one: Gracz 1, Claude, or Claude 1 and Claude 2 against each other.
+ */
+export function defaultPlayerName(index: 0 | 1, seats: readonly Seat[]): string {
+    return isClaudeSeat(seats[index])
+        ? texts().ui.claude.name(seats.every(isClaudeSeat) ? index + 1 : null)
+        : texts().ui.defaultPlayerNames[index];
 }
 
 /** Renamed games: the old address leads to the game that replaced it */
