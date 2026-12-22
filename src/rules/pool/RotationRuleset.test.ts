@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { RotationRuleset, TEN_BALL_EARLY_TEN, WPA_NINE_BALL, WPA_TEN_BALL } from './RotationRuleset';
 import type { RotationOptions, RotationState } from './RotationRuleset';
-import { poolBalls, poolShot, poolTable } from '../testing';
+import { poolBalls, poolShot } from '../testing';
 
 function table(options: RotationOptions) {
-    const { cue, n, numberOf, context } = poolBalls(options.moneyBall, 150);
-    const ruleset = new RotationRuleset(options, { numberOf, table: poolTable() });
+    const { cue, n, context } = poolBalls(options.moneyBall, 150);
+    const ruleset = new RotationRuleset(options);
     const start = ruleset.startFrame(0, context.balls);
     return { cue, n, ruleset, context, start };
 }

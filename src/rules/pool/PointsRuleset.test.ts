@@ -5,7 +5,7 @@ import { poolBalls, poolShot, poolTable, position } from '../testing';
 
 function table(options: PointsOptions, count = 15, railsNextTo: Record<number, number[]> = {}) {
     const setup = poolBalls(count, 150);
-    const ruleset = new PointsRuleset(options, { numberOf: setup.numberOf, table: poolTable(railsNextTo) });
+    const ruleset = new PointsRuleset(options, { table: poolTable(railsNextTo) });
     return { ...setup, ruleset, start: ruleset.startFrame(0) };
 }
 

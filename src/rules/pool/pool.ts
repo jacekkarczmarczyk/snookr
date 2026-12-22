@@ -3,9 +3,11 @@ import type { BallSet } from '../BallSet';
 
 /**
  * Pool rules see the balls by their numbers: 0 is the cue ball, 1-15 the object balls (in English pool 1-7 are
- * the reds and 9-15 the yellows). The game gives the mapping, so the rules do not care how the balls look.
+ * the reds and 9-15 the yellows), so the rules do not care how the balls look.
  */
-export type BallNumberOf = (ball: Ball) => number;
+export function numberOf(ball: Ball): number {
+    return ball.getBallNumber() ?? 0;
+}
 
 /**
  * What the pool rules need to know about the table.
@@ -26,7 +28,6 @@ export interface PoolTableInfo {
 }
 
 export interface PoolEnvironment {
-    numberOf: BallNumberOf;
     table: PoolTableInfo;
 }
 
@@ -50,6 +51,6 @@ export function otherGroup(group: PoolGroup): PoolGroup {
 /**
  * Numbers of the object balls of the set (without the cue ball).
  */
-export function objectNumbers(balls: BallSet, numberOf: BallNumberOf): number[] {
+export function objectNumbers(balls: BallSet): number[] {
     return balls.map(numberOf).filter(ballNumber => ballNumber !== 0);
 }

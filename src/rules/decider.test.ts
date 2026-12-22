@@ -14,8 +14,8 @@ function decider(outcome: ShotOutcome<{ player: number }>): number | null {
 }
 
 function rotation(options: RotationOptions) {
-    const { cue, n, numberOf, context } = poolBalls(options.moneyBall, 150);
-    const ruleset = new RotationRuleset(options, { numberOf, table: poolTable() });
+    const { cue, n, context } = poolBalls(options.moneyBall, 150);
+    const ruleset = new RotationRuleset(options);
     const start = ruleset.startFrame(0, context.balls);
     return { cue, n, ruleset, context, afterBreak: { ...start, isBreak: false, inHand: null, ballOn: 1 } };
 }
@@ -35,8 +35,8 @@ describe('who answers the message of the rules', () => {
 
     // WPA 4.3(d): after an illegal break the incoming player accepts the table or has it re-racked
     it('8-ball: the incoming player decides after an illegal break', () => {
-        const { cue, n, numberOf, context } = poolBalls(15);
-        const ruleset = new EightBallRuleset(WPA_EIGHT_BALL, { numberOf, table: poolTable() });
+        const { cue, n, context } = poolBalls(15);
+        const ruleset = new EightBallRuleset(WPA_EIGHT_BALL, { table: poolTable() });
         const outcome = ruleset.evaluate(ruleset.startFrame(0), poolShot(cue, { first: n(1), rails: [n(1), n(2), n(3)] }), context);
 
         expect(decider(outcome)).toBe(1);
@@ -44,8 +44,8 @@ describe('who answers the message of the rules', () => {
 
     // WPA 4.3(h): a scratch on a legal break - the cue ball in hand behind the head string, nothing to choose
     it('8-ball: a scratch on the break is only a message', () => {
-        const { cue, n, numberOf, context } = poolBalls(15);
-        const ruleset = new EightBallRuleset(WPA_EIGHT_BALL, { numberOf, table: poolTable() });
+        const { cue, n, context } = poolBalls(15);
+        const ruleset = new EightBallRuleset(WPA_EIGHT_BALL, { table: poolTable() });
         const outcome = ruleset.evaluate(ruleset.startFrame(0), poolShot(cue, { first: n(1), potted: [n(2), cue] }), context);
 
         expect(outcome.choices).toHaveLength(1);

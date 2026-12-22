@@ -4,6 +4,7 @@ import type { BoardNote, Foul, RulesMessage } from '../messages';
 import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotJudgment, ShotOutcome, Ruleset } from '../Ruleset';
 import type { Shot } from '../Shot';
 import { choice, isCueBallPotted, pottedObjectBalls, rerack, withValue } from './common';
+import { numberOf } from './pool';
 import type { PoolEnvironment } from './pool';
 
 /**
@@ -96,7 +97,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
     }
 
     judge(_state: PointsState, shotData: Shot): ShotJudgment {
-        const potted = shotData.getBallsPotted().map(this.env.numberOf);
+        const potted = shotData.getBallsPotted().map(numberOf);
         if (potted.includes(0)) {
             return 'foul';
         }
@@ -105,7 +106,7 @@ export class PointsRuleset implements Ruleset<PointsState> {
 
     isBallOn(_state: PointsState, ball: Ball): boolean {
         // any object ball may be played (WPA 3.2 is not a foul in these games)
-        return this.env.numberOf(ball) !== 0;
+        return numberOf(ball) !== 0;
     }
 
     cueBallZone(state: PointsState): CueBallZone {

@@ -25,7 +25,7 @@ export type { BlueDecider, SnookerOptions, SnookerState } from './snooker/Snooke
 export type { SnookerBallOn } from './snooker/ballOn';
 
 // pool
-export type { BallNumberOf, PoolEnvironment, PoolGroup, PoolTableInfo } from './pool/pool';
+export type { PoolEnvironment, PoolGroup, PoolTableInfo } from './pool/pool';
 export { ENGLISH_EIGHT_BALL, EightBallRuleset, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './pool/EightBallRuleset';
 export type { EightBallOptions, EightBallState } from './pool/EightBallRuleset';
 export { RotationRuleset, TEN_BALL_EARLY_TEN, WPA_NINE_BALL, WPA_TEN_BALL } from './pool/RotationRuleset';

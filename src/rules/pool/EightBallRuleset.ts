@@ -4,7 +4,7 @@ import type { BoardNote, Foul, RulesMessage } from '../messages';
 import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotJudgment, ShotOutcome, Ruleset } from '../Ruleset';
 import type { Shot } from '../Shot';
 import { choice, isCueBallPotted, pottedObjectBalls, rerack } from './common';
-import { groupOf, objectNumbers, otherGroup } from './pool';
+import { groupOf, numberOf, objectNumbers, otherGroup } from './pool';
 import type { PoolEnvironment, PoolGroup } from './pool';
 
 /**
@@ -132,7 +132,6 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
     }
 
     judge(state: EightBallState, shotData: Shot): ShotJudgment {
-        const { numberOf } = this.env;
         const first = shotData.getFirstTouched();
         const potted = shotData.getBallsPotted().map(numberOf);
         if (potted.includes(0) || (first && !state.isBreak && !this.isBallOn(state, first))) {
@@ -143,7 +142,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
     }
 
     isBallOn(state: EightBallState, ball: Ball): boolean {
-        const ballNumber = this.env.numberOf(ball);
+        const ballNumber = numberOf(ball);
         if (ballNumber === 0) {
             return false;
         }
@@ -193,7 +192,6 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
     }
 
     private readShot(shotData: Shot, context: RulesContext): ShotSummary {
-        const { numberOf } = this.env;
         const potted = pottedObjectBalls(shotData, context.cueBall).map(numberOf);
         const first = shotData.getFirstTouched();
         return {
@@ -205,7 +203,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
     }
 
     private eightBall(context: RulesContext): BallSet {
-        return context.balls.filter(ball => this.env.numberOf(ball) === 8);
+        return context.balls.filter(ball => numberOf(ball) === 8);
     }
 
     // ---------------------------------------------------------------- the break
@@ -346,7 +344,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
         const call = shotData.getCall();
         if (!state.groups) {
             // the first legal pot decides the groups (WPA 4.4 the called ball, WEPF 6a, Old EPA 4(E))
-            const assigning = this.options.callShot && call?.ball ? (shot.potted.includes(this.env.numberOf(call.ball)) && !call.safety) : shot.potted.length > 0;
+            const assigning = this.options.callShot && call?.ball ? (shot.potted.includes(numberOf(call.ball)) && !call.safety) : shot.potted.length > 0;
             if (!assigning) {
                 return this.endOfVisit(state);
             }
@@ -422,7 +420,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
             if (call.safety || !call.ball) {
                 return false;
             }
-            const called = this.env.numberOf(call.ball);
+            const called = numberOf(call.ball);
             const pocketOk = call.pocket === undefined || shotData.getLog().getPocketOf(call.ball) === call.pocket;
             return shot.potted.includes(called) && pocketOk;
         }
@@ -449,7 +447,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
                 return next(assign(groupOf(shot.firstNumber ?? 0) ?? pottedGroups[0]));
             case 'called': {
                 const called = shotData?.getCall()?.ball;
-                return next(assign(groupOf(called ? this.env.numberOf(called) : shot.potted[0]) ?? pottedGroups[0]));
+                return next(assign(groupOf(called ? numberOf(called) : shot.potted[0]) ?? pottedGroups[0]));
             }
             case 'choose':
                 return outcome(
@@ -493,7 +491,7 @@ export class EightBallRuleset implements Ruleset<EightBallState> {
         if (!groups) {
             return [false, false];
         }
-        const left = objectNumbers(context.balls.unpotted(), this.env.numberOf);
+        const left = objectNumbers(context.balls.unpotted());
         return [0, 1].map(player => !left.some(ballNumber => groupOf(ballNumber) === groups[player])) as [boolean, boolean];
     }
 }

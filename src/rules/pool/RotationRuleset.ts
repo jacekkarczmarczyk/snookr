@@ -4,8 +4,7 @@ import type { BoardNote, Foul, RulesMessage } from '../messages';
 import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotJudgment, ShotOutcome, Ruleset } from '../Ruleset';
 import type { Shot } from '../Shot';
 import { choice, isCueBallPotted, pottedObjectBalls, withValue } from './common';
-import { objectNumbers } from './pool';
-import type { PoolEnvironment } from './pool';
+import { numberOf, objectNumbers } from './pool';
 
 /**
  * What differs between the rotation games (lowest ball first). Source: WPA Rules of Play (2026), sections 5
@@ -55,7 +54,7 @@ interface ShotSummary {
  * Rules of the rotation games: 9-ball and 10-ball.
  */
 export class RotationRuleset implements Ruleset<RotationState> {
-    constructor(private readonly options: RotationOptions, private readonly env: PoolEnvironment) {
+    constructor(private readonly options: RotationOptions) {
     }
 
     startFrame(breaker: number, balls: BallSet): RotationState {
@@ -63,7 +62,7 @@ export class RotationRuleset implements Ruleset<RotationState> {
             player: breaker,
             breaker,
             isBreak: true,
-            ballOn: Math.min(...objectNumbers(balls.unpotted(), this.env.numberOf)),
+            ballOn: Math.min(...objectNumbers(balls.unpotted())),
             // WPA 5.3(a), 6.3(a): the cue ball in hand above the head string
             inHand: 'kitchen',
             pushOutAllowed: false,
@@ -77,8 +76,8 @@ export class RotationRuleset implements Ruleset<RotationState> {
         const pushOut = state.pushOutAllowed && !!shotData.getCall()?.pushOut;
         // WPA 5.6, 6.8: the money ball is spotted when pocketed on a foul or a push out, or not as the winning ball
         const respotMoneyBall = shot.moneyBallPotted && !this.wins(state, shot, shotData, foul, pushOut);
-        const ballsToRespot = respotMoneyBall ? context.balls.filter(ball => this.env.numberOf(ball) === this.options.moneyBall) : new BallSet();
-        const left = objectNumbers(context.balls.unpotted().add(ballsToRespot), this.env.numberOf);
+        const ballsToRespot = respotMoneyBall ? context.balls.filter(ball => numberOf(ball) === this.options.moneyBall) : new BallSet();
+        const left = objectNumbers(context.balls.unpotted().add(ballsToRespot));
         const ballOn = left.length ? Math.min(...left) : this.options.moneyBall;
         const next = (player: number, inHand: CueBallZone | null, fouls: readonly [number, number]): RotationState => ({
             ...state, player, isBreak: false, ballOn, inHand, pushOutAllowed: false, fouls,
@@ -155,7 +154,7 @@ export class RotationRuleset implements Ruleset<RotationState> {
     }
 
     judge(state: RotationState, shotData: Shot): ShotJudgment {
-        const potted = shotData.getBallsPotted().map(this.env.numberOf);
+        const potted = shotData.getBallsPotted().map(numberOf);
         const first = shotData.getFirstTouched();
         if (potted.includes(0) || (first && !this.isBallOn(state, first) && !shotData.getCall()?.pushOut)) {
             return 'foul';
@@ -164,7 +163,7 @@ export class RotationRuleset implements Ruleset<RotationState> {
     }
 
     isBallOn(state: RotationState, ball: Ball): boolean {
-        return this.env.numberOf(ball) === state.ballOn;
+        return numberOf(ball) === state.ballOn;
     }
 
     cueBallZone(state: RotationState): CueBallZone {
@@ -199,7 +198,6 @@ export class RotationRuleset implements Ruleset<RotationState> {
     }
 
     private readShot(shotData: Shot, context: RulesContext): ShotSummary {
-        const { numberOf } = this.env;
         const pottedBalls = pottedObjectBalls(shotData, context.cueBall);
         const potted = pottedBalls.map(numberOf);
         return {
@@ -207,7 +205,7 @@ export class RotationRuleset implements Ruleset<RotationState> {
             potted,
             first: shotData.getFirstTouched(),
             moneyBallPotted: potted.includes(this.options.moneyBall),
-            before: objectNumbers(context.balls.unpotted().add(pottedBalls), numberOf),
+            before: objectNumbers(context.balls.unpotted().add(pottedBalls)),
         };
     }
 
@@ -255,7 +253,7 @@ export class RotationRuleset implements Ruleset<RotationState> {
             return false;
         }
         const call = shotData.getCall();
-        const calledMoneyBall = !call?.ball || this.env.numberOf(call.ball) === this.options.moneyBall;
+        const calledMoneyBall = !call?.ball || numberOf(call.ball) === this.options.moneyBall;
         if (!calledMoneyBall || !this.calledShotMade(shot, shotData)) {
             return false;
         }
@@ -272,6 +270,6 @@ export class RotationRuleset implements Ruleset<RotationState> {
             return true;
         }
         const pocketOk = call.pocket === undefined || shotData.getLog().getPocketOf(call.ball) === call.pocket;
-        return shot.potted.includes(this.env.numberOf(call.ball)) && pocketOk;
+        return shot.potted.includes(numberOf(call.ball)) && pocketOk;
     }
 }

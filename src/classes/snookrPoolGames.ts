@@ -40,13 +40,13 @@ export const POOL_GAMES: Record<string, PoolVariant[]> = {
     ],
     // WPA 5.2: the 1 at the apex, the 9 in the middle
     '9ball': [
-        { id: 'wpa', rack: NINE_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(WPA_NINE_BALL, env), shotClock: CLOCK },
+        { id: 'wpa', rack: NINE_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: () => new RotationRuleset(WPA_NINE_BALL), shotClock: CLOCK },
     ],
     // WPA 6.2: the 1 at the apex, the 10 in the middle
     '10ball': [
         // WPA 6.7, 6.8: the 10 pocketed early is spotted
-        { id: 'wpa', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(WPA_TEN_BALL, env), shotClock: CLOCK },
-        { id: 'early', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(TEN_BALL_EARLY_TEN, env), shotClock: CLOCK },
+        { id: 'wpa', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: () => new RotationRuleset(WPA_TEN_BALL), shotClock: CLOCK },
+        { id: 'early', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: () => new RotationRuleset(TEN_BALL_EARLY_TEN), shotClock: CLOCK },
     ],
     // WPA 12.2: fifteen balls in a triangle, no pattern; to eight balls
     'onepocket': [

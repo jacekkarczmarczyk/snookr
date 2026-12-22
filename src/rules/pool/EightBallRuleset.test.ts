@@ -9,8 +9,8 @@ import type { TestBall } from '../testing';
  * at y = 50 (before the centre line) unless a test moves them.
  */
 function table(options: EightBallOptions) {
-    const { cue, n, numberOf, context } = poolBalls(15);
-    const ruleset = new EightBallRuleset(options, { numberOf, table: poolTable() });
+    const { cue, n, context } = poolBalls(15);
+    const ruleset = new EightBallRuleset(options, { table: poolTable() });
     return { cue, n, ruleset, context };
 }
 

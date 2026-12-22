@@ -171,7 +171,6 @@ export class SnookrGameLoader {
         game.getTable().setPoolLayout(poolTable.layout);
         game.setPoolRack(rack);
         game.setRuleset(variant.createRuleset({
-            numberOf: ball => ball.getBallNumber() ?? 0,
             table: createPoolTableInfo(poolTable.layout, game.getTableBoundary().getBoundaryPoints()),
         }));
         game.setBallLook(ball => {

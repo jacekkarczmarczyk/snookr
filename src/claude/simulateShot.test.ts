@@ -6,7 +6,6 @@ import { cueLaunch } from '../classes/snookrCueLaunch';
 import type { SnookrGame } from '../classes/SnookrGame';
 import { BallSet, RotationRuleset, WPA_NINE_BALL } from '../rules';
 import type { FrameState } from '../rules';
-import { poolTable } from '../rules/testing';
 import { simulateShot } from './simulateShot';
 import { snookerGame } from './testing';
 
@@ -63,7 +62,7 @@ describe('the simulation of a shot', () => {
             new SnookrBall(1, 'yellow', Point.create(70, 60), 2),
             new SnookrBall(1, 'yellow', Point.create(30, 60), 9),
         ]));
-        const ruleset = new RotationRuleset(WPA_NINE_BALL, { numberOf: ball => (ball as SnookrBall).getBallNumber() ?? 0, table: poolTable() });
+        const ruleset = new RotationRuleset(WPA_NINE_BALL);
         game.setRuleset(ruleset);
         const state = { ...ruleset.startFrame(0, BallSet.from(game.getBallSet())), isBreak: false, inHand: null, ballOn: 1 };
 

@@ -35,7 +35,7 @@ export function position(x = 0, y = 0): Position {
 export class TestBall implements Ball {
     private potted = false;
 
-    constructor(private readonly type: BallType, private place: Position, private readonly radius = R) {
+    constructor(private readonly type: BallType, private place: Position, private readonly radius = R, private readonly ballNumber: number | null = null) {
     }
 
     getBallType(): BallType {
@@ -43,7 +43,7 @@ export class TestBall implements Ball {
     }
 
     getBallNumber(): number | null {
-        return null;
+        return this.ballNumber;
     }
 
     getBallRadius(): number {
@@ -159,15 +159,13 @@ export function poolShot(cue: TestBall, { first = null, potted = [], rails = [],
 }
 
 /**
- * Object balls 1-n in a row at the given distance from the head cushion, the cue ball near the head cushion,
- * and the mapping of the balls to their numbers.
+ * Object balls 1-n in a row at the given distance from the head cushion, the cue ball (number 0) near the head
+ * cushion.
  */
 export function poolBalls(count: number, y = 50) {
-    const cue = ball('white', 50, 20);
-    const balls = Array.from({ length: count }, (_, index) => ball(index + 1 <= 7 ? 'red' : index + 1 === 8 ? 'black' : 'yellow', 5 + 6 * index, y));
-    const numbers = new Map<Ball, number>(balls.map((objectBall, index) => [objectBall, index + 1]));
-    const numberOf = (objectBall: Ball): number => numbers.get(objectBall) ?? 0;
+    const cue = new TestBall('white', position(50, 20), R, 0);
+    const balls = Array.from({ length: count }, (_, index) => new TestBall('pool', position(5 + 6 * index, y), R, index + 1));
     const n = (ballNumber: number): TestBall => balls[ballNumber - 1];
     const context: RulesContext = { balls: ballSet(cue, ...balls), cueBall: cue, scores: [0, 0], random: () => 0 };
-    return { cue, balls, n, numberOf, context };
+    return { cue, balls, n, context };
 }
