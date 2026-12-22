@@ -21,11 +21,16 @@ export interface ClaudeLevel {
     planDepth: number;
 }
 
-/** First values, to be tuned in play */
+/**
+ * Tuned on 10-ball (SNKR-44): clean pots from random places of the cue ball aimed at the ghost ball, the physics and
+ * the rules of the game. Potted easy / medium / hard (cut < 20° and short / between / cut > 40° or long), 400 shots:
+ * amateur 60 / 36 / 31 %, club 89 / 60 / 52 %, pro 100 / 73 / 70 %; the aim alone (efren) 100 / 85 / 86 %.
+ * The pots are very sensitive to the aim: 0.03° already takes a tenth of them.
+ */
 export const CLAUDE_LEVELS: Record<ClaudeLevelId, ClaudeLevel> = {
-    amateur: { id: 'amateur', aimSigma: 0.8, powerSigma: 0.12, spinSigma: 0.25, simulate: false, planDepth: 1 },
-    club: { id: 'club', aimSigma: 0.35, powerSigma: 0.06, spinSigma: 0.12, simulate: false, planDepth: 2 },
-    pro: { id: 'pro', aimSigma: 0.12, powerSigma: 0.03, spinSigma: 0.05, simulate: false, planDepth: 3 },
+    amateur: { id: 'amateur', aimSigma: 0.4, powerSigma: 0.12, spinSigma: 0.25, simulate: false, planDepth: 1 },
+    club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, simulate: false, planDepth: 2 },
+    pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, simulate: false, planDepth: 3 },
     // "Efren Reyes?? c'mon he's just a kid lol!"
     efren: { id: 'efren', aimSigma: 0, powerSigma: 0, spinSigma: 0, simulate: true, planDepth: 5 },
 };
