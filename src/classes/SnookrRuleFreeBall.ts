@@ -25,7 +25,16 @@ export class SnookrRuleFreeBall extends SnookrRule {
 
     getFollowingRule(shotData: SnookrShotData, ballsLeft: SnookrBallSet): SnookrRule {
         const points = this.getPoints(shotData);
-        return this.getNextRule(points, (new SnookrBallSet).add(ballsLeft).add(this.getBallsToUnpot(shotData)));
+        const ballsAfterUnpot = (new SnookrBallSet).add(ballsLeft).add(this.getBallsToUnpot(shotData));
+        if (this._expectedColor !== 'red' && points > 0 && this.isBallOnPotted(shotData)) {
+            // WPBSA S3 R12(d), (e): the colour on stays off the table, the next colour is on
+            return new SnookrRuleExpectingColor(this.getPlayer(), this._expectedColor).getNextRule(points, ballsAfterUnpot);
+        }
+        return this.getNextRule(points, ballsAfterUnpot);
+    }
+
+    private isBallOnPotted(shotData: SnookrShotData): boolean {
+        return shotData.getBallsPotted().only(this._expectedColor).count() > 0;
     }
 
     forPlayer(player: number): SnookrRule {
@@ -109,11 +118,16 @@ export class SnookrRuleFreeBall extends SnookrRule {
             points.push(SnookrRule.getColorFaulValue(expectedColor));
         }
 
+        // WPBSA S3 R12(c), (d), (e): the ball on potted is scored, also after the free ball was hit first; the free ball
+        // potted is scored as the ball on, but not together with a colour on (with Reds on each ball counts)
+        const ballOnPotted = this.isBallOnPotted(shotData);
         shotData.getBallsPotted().forEach(function (pottedBall) {
-            if (pottedBall.getBallType() !== expectedColor && pottedBall !== nominated) {
+            if (pottedBall.getBallType() === expectedColor) {
+                points.push(SnookrRule.getColorValue(expectedColor));
+            } else if (pottedBall !== nominated) {
                 points.push(SnookrRule.getColorFaulValue(pottedBall));
                 points.push(SnookrRule.getColorFaulValue(expectedColor));
-            } else if (expectedColor === 'red' || pottedBall === nominated) {
+            } else if (expectedColor === 'red' || !ballOnPotted) {
                 points.push(SnookrRule.getColorValue(expectedColor));
             }
         });

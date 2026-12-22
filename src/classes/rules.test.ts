@@ -257,6 +257,59 @@ describe('free ball', () => {
         expect(rule.getPoints(shot({ nominated: blue2, firstTouched: blue2, potted: [black] }))).toBe(-7);
     });
 
+    // WPBSA Section 3 Rule 12(d): the ball on potted after the nominated free ball was hit first is scored and stays
+    // off the table
+    it('the ball on potted off the free ball scores', () => {
+        const white = ball('white', 0, 0);
+        const blue = ball('blue', 10, 0);
+        const yellow = ball('yellow', 20, 0);
+        const green = ball('green', 0, 20);
+        const rule = new SnookrRuleFreeBall(0, 'yellow');
+        const shotData = shot({ nominated: blue, firstTouched: blue, potted: [yellow] });
+        expect(rule.getPoints(shotData)).toBe(2);
+        expect(rule.getBallsToUnpot(shotData).count()).toBe(0);
+        const next = rule.getFollowingRule(shotData, ballSet(white, blue, green));
+        expect(next).toBeInstanceOf(SnookrRuleExpectingColor);
+        expect(next.getPlayer()).toBe(0);
+        expect((next as SnookrRuleExpectingColor).getExpectedColor()).toBe('green');
+
+        // the free ball and the ball on hit simultaneously, without a call
+        const red = ball('red', 30, 0);
+        const redRule = new SnookrRuleFreeBall(0, 'red');
+        const simultaneous = shot({ firstTouched: blue, potted: [red] });
+        expect(redRule.getPoints(simultaneous)).toBe(1);
+        expect(redRule.getFollowingRule(simultaneous, ballSet(white, blue))).toBeInstanceOf(SnookrRuleExpectingAnyColor);
+    });
+
+    // WPBSA Section 3 Rule 12(e): both potted - only the ball on is scored unless it is a red, then each ball; the free
+    // ball is spotted, the ball on stays off the table
+    it('the free ball and the ball on potted together', () => {
+        const white = ball('white', 0, 0);
+        const blue = ball('blue', 10, 0);
+        const yellow = ball('yellow', 20, 0);
+        const green = ball('green', 0, 20);
+        const rule = new SnookrRuleFreeBall(0, 'yellow');
+        const both = shot({ nominated: blue, firstTouched: blue, potted: [blue, yellow] });
+        expect(rule.getPoints(both)).toBe(2);
+        expect(rule.getBallsToUnpot(both).first('blue')).toBe(blue);
+        expect(rule.getBallsToUnpot(both).first('yellow')).toBeUndefined();
+        expect((rule.getFollowingRule(both, ballSet(white, green)) as SnookrRuleExpectingColor).getExpectedColor()).toBe('green');
+
+        // the last black on: the frame is over
+        const black = ball('black', 20, 0);
+        const blackRule = new SnookrRuleFreeBall(0, 'black');
+        const onBlack = shot({ nominated: blue, firstTouched: blue, potted: [blue, black] });
+        expect(blackRule.getPoints(onBlack)).toBe(7);
+        expect(blackRule.getFollowingRule(onBlack, ballSet(white))).toBeInstanceOf(SnookrRuleFrameOver);
+
+        const red = ball('red', 30, 0);
+        const redRule = new SnookrRuleFreeBall(0, 'red');
+        const reds = shot({ nominated: blue, firstTouched: blue, potted: [blue, red] });
+        expect(redRule.getPoints(reds)).toBe(2);
+        expect(redRule.getBallsToUnpot(reds).first('blue')).toBe(blue);
+        expect(redRule.getBallsToUnpot(reds).first('red')).toBeUndefined();
+    });
+
     // WPBSA Section 3 Rule 12(b)(ii) and Rule 11(a)(viii): snookered by the nominated free ball
     describe('leaving the opponent snookered behind the nominated ball', () => {
         it('is a foul of the value of the ball on', () => {
