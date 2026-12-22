@@ -6,7 +6,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe('the bridge to the page of the game', () => {
+describe('the bridge to the page of the app', () => {
     it('gives the answer of the page to the command it belongs to', async () => {
         const core = new ClaudeBridgeCore();
         const sent: BridgeCommand[] = [];
@@ -24,15 +24,15 @@ describe('the bridge to the page of the game', () => {
 
     it('says when no page is open or the page does not answer', async () => {
         vi.useFakeTimers();
-        const core = new ClaudeBridgeCore(5000);
+        const core = new ClaudeBridgeCore(5000, 500, { slowCommands: { shoot: 30000 }, page: 'the game' });
 
-        expect(await core.request(() => false, 'getState')).toMatchObject({ status: 503 });
+        expect(await core.request(() => false, 'getState')).toEqual({ status: 503, body: { ok: false, error: 'no page of the game is open: open the game in the browser (npm run dev)' } });
 
         const late = core.request(() => true, 'getState');
         vi.advanceTimersByTime(5000);
-        expect(await late).toMatchObject({ status: 504 });
+        expect(await late).toMatchObject({ status: 504, body: { error: 'the page of the game does not answer: open the game in the browser (npm run dev)' } });
 
-        // a shot answers when the cue strikes, after the tries of the cue and the feathering
+        // a slow command (a shot answers when the cue strikes, after the tries of the cue and the feathering)
         let shot: unknown = null;
         void core.request(() => true, 'shoot').then(answer => shot = answer);
         await vi.advanceTimersByTimeAsync(10000);
@@ -41,6 +41,18 @@ describe('the bridge to the page of the game', () => {
         expect(shot).toMatchObject({ status: 504 });
         // an answer after the time is ignored
         core.reply(2, { ok: true });
+    });
+
+    it('knows no app: every command waits as long unless the app makes it slow', async () => {
+        vi.useFakeTimers();
+        const core = new ClaudeBridgeCore(5000);
+        const shot = core.request(() => true, 'shoot');
+        vi.advanceTimersByTime(5000);
+        expect(await shot).toMatchObject({ status: 504, body: { error: expect.stringContaining('the page of the app does not answer') } });
+        // a command named as a property of every object is not slow
+        const odd = core.request(() => true, 'constructor');
+        vi.advanceTimersByTime(5000);
+        expect(await odd).toMatchObject({ status: 504 });
     });
 
     it('numbers the events itself and keeps the last ones', () => {

@@ -1,6 +1,6 @@
 import type { Connect, NormalizedHotChannelClient, Plugin } from 'vite';
 import { ClaudeBridgeCore } from './claudeBridgeCore';
-import type { BridgeAnswer, BridgeCommand } from './claudeBridgeCore';
+import type { BridgeAnswer, BridgeCommand, BridgeCoreOptions } from './claudeBridgeCore';
 
 /** What the bridge uses of the request and the response of Node (the project has no types of Node) */
 interface Request {
@@ -19,58 +19,72 @@ interface Response {
     end(chunk: string): void;
 }
 
-/** Every request must carry it: a page of another site cannot send it without a CORS preflight the bridge ignores */
-const HEADER = 'x-snookr-claude';
-
 /** The longest wait for events of one request (s) */
 const MAX_WAIT = 300;
 
+export interface ClaudeBridgeOptions extends BridgeCoreOptions {
+    /**
+     * The name of the app: the channels of the WebSocket (`${name}:cmd` …, the page side: src/bridge/connectBridge.ts
+     * with the same name), the header every request carries (`x-${name}-claude: 1`) and the name of the plugin
+     */
+    name: string;
+    /** Where the bridge answers in the dev server */
+    path?: string;
+    /** How long the page may take to answer a command (ms) */
+    timeout?: number;
+    /** How many events are kept for the clients that ask for the ones they missed */
+    bufferSize?: number;
+}
+
 /**
- * The bridge for a player outside of the page (Claude), in the dev server only: HTTP under /__claude, passed to the
- * page of the game through the WebSocket of the dev server (src/claude/bridge.ts answers there).
+ * The bridge between Claude outside of the page and the page of the app, in the dev server only (SNKR-63: it knows
+ * no app): HTTP under the path, passed to the page through the WebSocket of the dev server.
  *
- * - GET  /__claude/state[?player=N]           the state of the game
- * - POST /__claude/cmd  {cmd, args, player}   a command of the player (see SnookrPlayerApi)
- * - GET  /__claude/events?since=N&wait=S      the events after N, waiting up to S seconds for the next one
- * - GET  /__claude/stream[?since=N]           the events as they come, one JSON per line
+ * - GET  {path}/state[?player=N]           the state of the app (the command getState of the page)
+ * - POST {path}/cmd  {cmd, args, player}   a command for the page
+ * - GET  {path}/events?since=N&wait=S      the events after N, waiting up to S seconds for the next one
+ * - GET  {path}/stream[?since=N]           the events as they come, one JSON per line
  *
- * Only the page that opened last gets the commands (the others are told they are not used).
+ * Every request carries the header `x-${name}-claude: 1`: a page of another site cannot send it without a CORS
+ * preflight the bridge ignores. Only the page that opened last gets the commands (the others are told they are not
+ * used).
  */
-export function claudeBridge(): Plugin {
+export function claudeBridge({ name, path = '/__claude', timeout, bufferSize, ...coreOptions }: ClaudeBridgeOptions): Plugin {
+    const header = `x-${name}-claude`;
     return {
-        name: 'snookr-claude-bridge',
+        name: `${name}-claude-bridge`,
         apply: 'serve',
         configureServer(server) {
-            const core = new ClaudeBridgeCore();
+            const core = new ClaudeBridgeCore(timeout, bufferSize, coreOptions);
             let page: NormalizedHotChannelClient | null = null;
 
-            server.hot.on('snookr:hello', (_data: unknown, client: NormalizedHotChannelClient) => {
+            server.hot.on(`${name}:hello`, (_data: unknown, client: NormalizedHotChannelClient) => {
                 if (page && page !== client) {
-                    page.send('snookr:inactive');
+                    page.send(`${name}:inactive`);
                 }
                 page = client;
             });
-            server.hot.on('snookr:reply', ({ id, result }: { id: number; result: unknown }) => core.reply(id, result));
-            server.hot.on('snookr:event', (event: Record<string, unknown>) => core.event(event));
+            server.hot.on(`${name}:reply`, ({ id, result }: { id: number; result: unknown }) => core.reply(id, result));
+            server.hot.on(`${name}:event`, (event: Record<string, unknown>) => core.event(event));
 
             const send = (command: BridgeCommand): boolean => {
                 if (!page) {
                     return false;
                 }
-                page.send('snookr:cmd', command as unknown as Record<string, unknown>);
+                page.send(`${name}:cmd`, command as unknown as Record<string, unknown>);
                 return true;
             };
 
-            server.middlewares.use('/__claude', (req: Connect.IncomingMessage, res: unknown) => {
-                void handle(req as unknown as Request, res as Response, core, send);
+            server.middlewares.use(path, (req: Connect.IncomingMessage, res: unknown) => {
+                void handle(req as unknown as Request, res as Response, core, send, header);
             });
         },
     };
 }
 
-async function handle(req: Request, res: Response, core: ClaudeBridgeCore, send: (command: BridgeCommand) => boolean): Promise<void> {
-    if (req.headers[HEADER] !== '1') {
-        answer(res, { status: 403, body: { ok: false, error: `the header ${HEADER}: 1 is required` } });
+async function handle(req: Request, res: Response, core: ClaudeBridgeCore, send: (command: BridgeCommand) => boolean, header: string): Promise<void> {
+    if (req.headers[header] !== '1') {
+        answer(res, { status: 403, body: { ok: false, error: `the header ${header}: 1 is required` } });
         return;
     }
     const url = new URL(req.url ?? '/', 'http://localhost');

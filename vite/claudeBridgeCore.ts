@@ -1,7 +1,7 @@
 /**
- * The heart of the bridge between the player outside of the page (Claude, through HTTP) and the page of the game
- * (through the WebSocket of the dev server): the commands waiting for the answer of the page, and the events of the
- * page, numbered by the bridge (a reload of the page does not start them again).
+ * The heart of the bridge between Claude outside of the page (through HTTP) and the page of the app (through the
+ * WebSocket of the dev server): the commands waiting for the answer of the page, and the events of the page,
+ * numbered by the bridge (a reload of the page does not start them again). It knows no app (SNKR-63).
  */
 
 export interface BridgeCommand {
@@ -24,11 +24,12 @@ interface Pending {
     timer: ReturnType<typeof setTimeout>;
 }
 
-/**
- * How long a shot may take to answer (ms): the page answers when the cue strikes, after the tries of the cue, the
- * feathering and the aim shown for as long as the player said (SNKR-76)
- */
-const SHOT_TIMEOUT = 30000;
+export interface BridgeCoreOptions {
+    /** The commands the page may take longer to answer, and how long (ms); the others get the timeout */
+    slowCommands?: Readonly<Record<string, number>>;
+    /** What the page is, in the errors: "no page of {page} is open: open {page} in the browser" */
+    page?: string;
+}
 
 export class ClaudeBridgeCore {
     private nextId = 1;
@@ -41,7 +42,12 @@ export class ClaudeBridgeCore {
      * @param timeout how long the page may take to answer (ms)
      * @param bufferSize how many events are kept for the players who ask for the ones they missed
      */
-    constructor(private readonly timeout = 5000, private readonly bufferSize = 500) {
+    private readonly slowCommands: Readonly<Record<string, number>>;
+    private readonly page: string;
+
+    constructor(private readonly timeout = 5000, private readonly bufferSize = 500, { slowCommands = {}, page = 'the app' }: BridgeCoreOptions = {}) {
+        this.slowCommands = slowCommands;
+        this.page = page;
     }
 
     /**
@@ -54,13 +60,13 @@ export class ClaudeBridgeCore {
         return new Promise(resolve => {
             const timer = setTimeout(() => {
                 this.pending.delete(id);
-                resolve({ status: 504, body: { ok: false, error: 'the page of the game does not answer: open the game in the browser (npm run dev)' } });
-            }, cmd === 'shoot' ? Math.max(this.timeout, SHOT_TIMEOUT) : this.timeout);
+                resolve({ status: 504, body: { ok: false, error: `the page of ${this.page} does not answer: open ${this.page} in the browser (npm run dev)` } });
+            }, Object.hasOwn(this.slowCommands, cmd) ? Math.max(this.timeout, this.slowCommands[cmd]) : this.timeout);
             this.pending.set(id, { resolve, timer });
             if (!send({ id, cmd, args, player })) {
                 clearTimeout(timer);
                 this.pending.delete(id);
-                resolve({ status: 503, body: { ok: false, error: 'no page of the game is open: open the game in the browser (npm run dev)' } });
+                resolve({ status: 503, body: { ok: false, error: `no page of ${this.page} is open: open ${this.page} in the browser (npm run dev)` } });
             }
         });
     }
