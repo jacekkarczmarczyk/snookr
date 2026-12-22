@@ -21,7 +21,7 @@ export const GAMES: Record<Discipline, SnookrUiGame[]> = {
         { id: '9ball', name: '9-ball', description: 'Najpierw zawsze najniższa, wygrywa dziewiątka' },
         { id: '10ball', name: '10-ball', description: 'Jak 9-ball, ale z zapowiadaniem uderzeń; do wyboru early ten' },
         { id: 'onepocket', name: 'One pocket', description: 'Każdy gracz wbija tylko do swojej łuzy', soon: true },
-        { id: 'bank', name: 'Bank pool', description: 'Liczą się tylko bile wbite od bandy', soon: true },
+        { id: 'bank', name: 'Bank pool', description: 'Liczą się tylko bile wbite od bandy' },
         { id: 'straight', name: 'Straight pool', description: '14.1: każda bila to punkt, gra do 100' },
     ],
 };

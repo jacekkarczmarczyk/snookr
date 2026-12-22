@@ -16,11 +16,16 @@ function playing(state: PointsState, changes: Partial<PointsState> = {}): Points
 
 const play = poolShot;
 
-// WPA 7.5 (14.1: the ball and the pocket or "safety"), 13.5 (bank: the ball and the pocket), 12.1 (one-pocket: no calls)
+// WPA 7.5 (14.1: the ball and the pocket or "safety"), 13.3, 13.5 (bank: the ball, the rails and the pocket, the
+// break is not called), 12.1 (one-pocket: no calls)
 it('what is called in each game', () => {
-    expect(table(straightPool()).ruleset.callOptions()).toEqual({ pocket: true, safety: true });
-    expect(table(BANK_POOL_SHORT, 9).ruleset.callOptions()).toEqual({ pocket: true, safety: false });
-    expect(table(ONE_POCKET).ruleset.callOptions()).toBeNull();
+    const straight = table(straightPool());
+    expect(straight.ruleset.callOptions(straight.start)).toEqual({ pocket: true, safety: true });
+    const bank = table(BANK_POOL_SHORT, 9);
+    expect(bank.ruleset.callOptions(bank.start)).toBeNull();
+    expect(bank.ruleset.callOptions(playing(bank.start))).toEqual({ pocket: true, safety: false, rails: true });
+    const onePocket = table(ONE_POCKET);
+    expect(onePocket.ruleset.callOptions(playing(onePocket.start))).toBeNull();
 });
 
 describe('14.1 continuous (WPA 7)', () => {

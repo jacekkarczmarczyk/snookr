@@ -709,9 +709,10 @@ export class SnookrRenderer {
     }
 
     /**
-     * The called ball and pocket: golden rings; while calling, the pockets to pick from are ringed faintly.
+     * The called ball and pocket: golden rings; the called rails (bank pool): golden lines with their order; while
+     * calling, the pockets (and the rails) to pick from are marked faintly.
      */
-    paintCall(ball: SnookrBall | null, pocket: number | null, calling: boolean): void {
+    paintCall(ball: SnookrBall | null, pocket: number | null, calling: boolean, rails: [Point, Point][] = [], railHints: [Point, Point][] = []): void {
         if (!this.isMounted()) {
             return;
         }
@@ -736,6 +737,36 @@ export class SnookrRenderer {
         if (ball && !ball.isPotted()) {
             ring(ball.getPosition(), ball.getBallRadius() * 1.35, CALL_COLOR, 2.5);
         }
+
+        const line = ([from, to]: [Point, Point], color: string, width: number): void => {
+            const start = this.getScreenPosition(from);
+            const end = this.getScreenPosition(to);
+            context.beginPath();
+            context.moveTo(start.getX(), start.getY());
+            context.lineTo(end.getX(), end.getY());
+            context.strokeStyle = color;
+            context.lineWidth = width;
+            context.lineCap = 'round';
+            context.stroke();
+        };
+        railHints.forEach(hint => line(hint, CALL_HINT_COLOR, 2));
+        rails.forEach(rail => line(rail, CALL_COLOR, 4));
+        // the order of the rails, drawn on the cushion by the middle of each rail (not over the balls)
+        const tableCenter = this.getScreenPosition(Point.create(this.getTable().getTableWidth() / 2, this.getTable().getTableLength() / 2));
+        rails.forEach(([from, to], index) => {
+            const middle = this.getScreenPosition(Point.create((from.getX() + to.getX()) / 2, (from.getY() + to.getY()) / 2));
+            const outward = Vector.create(middle.getX() - tableCenter.getX(), middle.getY() - tableCenter.getY()).normalize(this.getScreenSize(1.3));
+            const at = middle.translate(outward);
+            context.beginPath();
+            context.arc(at.getX(), at.getY(), this.getScreenSize(1.1), 0, 2 * Math.PI, false);
+            context.fillStyle = CALL_COLOR;
+            context.fill();
+            context.fillStyle = '#1a1a1a';
+            context.font = `bold ${Math.round(this.getScreenSize(1.4))}px system-ui, sans-serif`;
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+            context.fillText(String(index + 1), at.getX(), at.getY() + 1);
+        });
     }
 
     /**

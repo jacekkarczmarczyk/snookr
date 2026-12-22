@@ -9,7 +9,7 @@ import { SnookrGameConfigResolver } from './SnookrGameConfigResolver';
 import { SnookrGameLoader } from './SnookrGameLoader';
 import { SnookrGameStateManager } from './SnookrGameStateManager';
 import { getPoolVariant } from './snookrPoolGames';
-import { isPoolTableSize } from './snookrPoolTable';
+import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { BoardNote, CallOptions, FrameState, RulesContext, ShotChoice, ShotOutcome, SnookrRuleset } from './SnookrRuleset';
 import { SnookrShotData } from './SnookrShotData';
@@ -318,8 +318,9 @@ export class SnookrController {
         if (this.snookr) {
             this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), this.gameState.currentGameState);
             const { call, calling } = this.gameState;
-            if (call?.ball || call?.pocket !== undefined || calling) {
-                this.tableRenderer.paintCall(call?.ball ? toRaw(call.ball) : null, call?.pocket ?? null, calling);
+            if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
+                const rails = this.getCallRails();
+                this.tableRenderer.paintCall(call?.ball ? toRaw(call.ball) : null, call?.pocket ?? null, calling, rails.called, rails.hints);
             }
         }
     }
@@ -335,8 +336,8 @@ export class SnookrController {
     }
 
     /**
-     * Calling: a click on an object ball calls it, a click on a pocket calls the pocket; with both called (or the
-     * ball alone when the rules take no pocket) the clicks aim again.
+     * Calling: a click on an object ball calls it, a click on a pocket calls the pocket, a click on a rail (bank pool)
+     * adds it to the called rails (on the last one again: takes it back); with everything called the clicks aim again.
      */
     private pickCall(screenPosition: Point): void {
         const options = this.gameState.callOptions;
@@ -352,19 +353,39 @@ export class SnookrController {
             .filter(each => callable(each) && each.getPosition().getDistance(position) <= each.getBallRadius() * 1.2).first();
         const pots = game.getTable().getTablePots().getPots();
         const pocket = pots.findIndex(pot => pot.getCenter().getDistance(position) <= pot.getRadius() * 1.5);
+        const layout = game.getTable().getPoolLayout();
+        const rail = options.rails && layout ? railAt(layout, position, game.getCueBall().getBallRadius() * 3) : null;
         // a ball called instead of a safety or a push out
         const call: ShotCall = this.gameState.call?.safety || this.gameState.call?.pushOut ? {} : { ...this.gameState.call };
         if (ball) {
             call.ball = markRaw(ball);
+            // the rails of another ball are called again
+            call.rails = options.rails ? [] : undefined;
         } else if (options.pocket && pocket >= 0) {
             call.pocket = pocket;
+        } else if (rail !== null && call.ball) {
+            const rails = call.rails ?? [];
+            call.rails = rails[rails.length - 1] === rail ? rails.slice(0, -1) : [...rails, rail];
         } else {
             return;
         }
         this.gameState.call = call;
-        if (call.ball && (!options.pocket || call.pocket !== undefined)) {
+        if (call.ball && (!options.pocket || call.pocket !== undefined) && (!options.rails || call.rails?.length)) {
             this.gameState.calling = false;
         }
+    }
+
+    /**
+     * The called rails (bank pool) and, while calling, all the rails to pick from.
+     */
+    private getCallRails(): { called: [Point, Point][]; hints: [Point, Point][] } {
+        const layout = this.getGame().getTable().getPoolLayout();
+        const lines = layout ? railLines(layout) : {};
+        const { call, calling, callOptions } = this.gameState;
+        return {
+            called: (call?.rails ?? []).map(rail => lines[rail]).filter(line => !!line),
+            hints: calling && callOptions?.rails ? Object.values(lines) : [],
+        };
     }
 
     private startNextShot(nextState: FrameState, settingCueBall: boolean): void {

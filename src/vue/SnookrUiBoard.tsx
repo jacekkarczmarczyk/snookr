@@ -67,16 +67,18 @@ export const SnookrUiBoard = defineComponent({
             const { callOptions, calling } = props.gameState;
             if (player === currentPlayer && callOptions && currentGameState.shooting) {
                 const safety = !!call?.safety;
-                // the ball and the pocket are ringed on the table
+                // the ball, the rails and the pocket are marked on the table
+                const rails = call?.rails?.length ? ` · bandy: ${call.rails.length}` : '';
                 const label = call?.ball
-                    ? `Zapowiedź: ${call.ball.getBallNumber() ?? ballName(call.ball)}${call.pocket !== undefined ? ' · łuza' : ''}`
+                    ? `Zapowiedź: ${call.ball.getBallNumber() ?? ballName(call.ball)}${rails}${call.pocket !== undefined ? ' · łuza' : ''}`
                     : (callOptions.pocket ? 'Zapowiedz' : 'Nominuj bilę');
+                const hint = callOptions.rails ? 'Kliknij bilę, bandy po kolei, potem łuzę' : callOptions.pocket ? 'Kliknij bilę, potem łuzę' : 'Kliknij bilę';
                 items.push(
                     <button
                         type="button"
                         class={['snookr-ui-board__declare', { 'is-active': calling }]}
                         aria-pressed={calling}
-                        title={callOptions.pocket ? 'Kliknij bilę, potem łuzę' : 'Kliknij bilę'}
+                        title={hint}
                         onClick={() => props.gameState.calling = !calling}
                     >
                         {label}

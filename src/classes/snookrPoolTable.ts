@@ -249,12 +249,47 @@ function distanceToTriangle(point: Point, [a, b, c]: Point[]): number {
     if ((s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0)) {
         return 0;
     }
-    return Math.min(...[[a, b], [b, c], [c, a]].map(([p, q]) => {
-        const dx = q.getX() - p.getX();
-        const dy = q.getY() - p.getY();
-        const t = Math.max(0, Math.min(1, ((point.getX() - p.getX()) * dx + (point.getY() - p.getY()) * dy) / (dx * dx + dy * dy)));
-        return point.getDistance(Point.create(p.getX() + t * dx, p.getY() + t * dy));
-    }));
+    return Math.min(distanceToSegment(point, a, b), distanceToSegment(point, b, c), distanceToSegment(point, c, a));
+}
+
+function distanceToSegment(point: Point, p: Point, q: Point): number {
+    const dx = q.getX() - p.getX();
+    const dy = q.getY() - p.getY();
+    const t = Math.max(0, Math.min(1, ((point.getX() - p.getX()) * dx + (point.getY() - p.getY()) * dy) / (dx * dx + dy * dy)));
+    return point.getDistance(Point.create(p.getX() + t * dx, p.getY() + t * dy));
+}
+
+/**
+ * The rails along the cushion noses, numbered as PoolTableInfo.railOf numbers them: 1 left of the foot half, 2 foot,
+ * 3 right of the foot half, 4 right of the head half, 5 head, 6 left of the head half.
+ */
+export function railLines(layout: PoolLayout): Record<number, [Point, Point]> {
+    const { x0, x1, y0, y1 } = layout;
+    const h = (y0 + y1) / 2;
+    return {
+        1: [Point.create(x0, y0), Point.create(x0, h)],
+        2: [Point.create(x0, y0), Point.create(x1, y0)],
+        3: [Point.create(x1, y0), Point.create(x1, h)],
+        4: [Point.create(x1, h), Point.create(x1, y1)],
+        5: [Point.create(x0, y1), Point.create(x1, y1)],
+        6: [Point.create(x0, h), Point.create(x0, y1)],
+    };
+}
+
+/**
+ * The rail nearest to the point when it is closer than the distance (on either side of the cushion nose), or null.
+ */
+export function railAt(layout: PoolLayout, point: Point, distance: number): number | null {
+    let nearest: number | null = null;
+    let nearestDistance = distance;
+    for (const [rail, [p, q]] of Object.entries(railLines(layout))) {
+        const railDistance = distanceToSegment(point, p, q);
+        if (railDistance < nearestDistance) {
+            nearest = Number(rail);
+            nearestDistance = railDistance;
+        }
+    }
+    return nearest;
 }
 
 /**

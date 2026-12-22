@@ -83,6 +83,8 @@ export interface CallOptions {
     pocket: boolean;
     /** "Safety" instead of a ball (WPA 1.7, 2.16) */
     safety: boolean;
+    /** The rails the called ball will hit, in order (bank pool, WPA 13.5) */
+    rails?: boolean;
 }
 
 /**

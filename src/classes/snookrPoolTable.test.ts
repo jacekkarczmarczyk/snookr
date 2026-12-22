@@ -16,6 +16,8 @@ import {
     POOL_TABLE_SIZES,
     rackOrder,
     rackPlaces,
+    railAt,
+    railLines,
     TEN_BALL_RACK,
 } from './snookrPoolTable';
 import type { PoolLayout, PoolTable, PoolTableSize } from './snookrPoolTable';
@@ -117,7 +119,7 @@ describe('pool tables', () => {
         const boundary = boundaryOf(table);
         const info = createPoolTableInfo(table.layout, boundary.getBoundaryPoints());
         const { layout } = table;
-        const railLines: Record<number, (segment: LineSegment) => boolean> = {
+        const onRail: Record<number, (segment: LineSegment) => boolean> = {
             1: s => s.getP1().getX() === layout.x0 && s.getP2().getX() === layout.x0 && s.getP1().getY() < layout.centerSpot.getY(),
             2: s => s.getP1().getY() === layout.y0 && s.getP2().getY() === layout.y0,
             3: s => s.getP1().getX() === layout.x1 && s.getP1().getY() < layout.centerSpot.getY(),
@@ -131,12 +133,23 @@ describe('pool tables', () => {
                 return [];
             }
             expect(element).toBeInstanceOf(LineSegment);
-            expect(railLines[rail](element as LineSegment)).toBe(true);
+            expect(onRail[rail](element as LineSegment)).toBe(true);
             return [rail];
         });
         expect(found.sort()).toEqual([1, 2, 3, 4, 5, 6]);
 
         expect(info.railsNextTo(3)).toEqual([1, 2]);
+
+        // the rails picked by a click when the rails are called (WPA 13.5), numbered as railOf numbers them
+        const near = layout.objectBallRadius * 3;
+        expect(railAt(layout, Point.create(layout.x0 + 1, layout.footSpot.getY()), near)).toBe(1);
+        expect(railAt(layout, Point.create(layout.centerSpot.getX(), layout.y0 - 1), near)).toBe(2);
+        expect(railAt(layout, Point.create(layout.x1 - 1, layout.footSpot.getY()), near)).toBe(3);
+        expect(railAt(layout, Point.create(layout.x1 + 1, layout.headSpot.getY()), near)).toBe(4);
+        expect(railAt(layout, Point.create(layout.centerSpot.getX(), layout.y1 + 1), near)).toBe(5);
+        expect(railAt(layout, Point.create(layout.x0 - 1, layout.headSpot.getY()), near)).toBe(6);
+        expect(railAt(layout, layout.centerSpot, near)).toBeNull();
+        expect(railLines(layout)[2]).toEqual([Point.create(layout.x0, layout.y0), Point.create(layout.x1, layout.y0)]);
         expect(info.footPockets).toEqual([3, 2]);
         expect(info.isLeftSide(Point.create(layout.x0 + 1, 50))).toBe(true);
         expect(info.along(Point.create(0, layout.y1))).toBe(0);
