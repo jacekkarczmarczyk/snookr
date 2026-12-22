@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { Point } from '../classes/Point';
-import type { GameSnapshot } from '../classes/gameRecord';
+import type { GameRecorder, GameSnapshot } from '../classes/gameRecord';
 import type { GameState } from '../classes/SnookrController';
 import type { PlanOnTable } from '../classes/SnookrRenderer';
 import { HUMAN } from '../classes/seats';
@@ -83,7 +83,7 @@ function setup() {
     const api = new SnookrPlayerApi(host);
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
-    return { game, gameState, api, fired, chosen, events, shotListeners, plans, aims, targets, restored };
+    return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, aims, targets, restored };
 }
 
 describe('the API of the player: a position set up for a test', () => {
@@ -130,6 +130,19 @@ describe('the API of the player: a position set up for a test', () => {
         expect(api.setUp({ balls: [{ id: cueId, x: 40, y: 60 }, { id: other, x: 40.5, y: 60 }], player: 0 })).toMatchObject({ ok: false, error: expect.stringContaining('overlap') });
         expect(api.setUp({ balls: [{ id: cueId, x: 40, y: 60 }], player: 2 })).toMatchObject({ ok: false });
         expect(restored).toHaveLength(0);
+    });
+});
+
+describe('the API of the player: a record played again (SNKR-61)', () => {
+    it('sets the game up as before the shot asked for and says it did', () => {
+        const { host, restored } = setup();
+        const before = { balls: [], state: { player: 1 } } as unknown as GameSnapshot;
+        const recorder = { list: () => [], load: (id: string) => (id === 'r1' ? { id, entries: [{ n: 3, before }] } : null) } as unknown as GameRecorder;
+        const api = new SnookrPlayerApi(host, recorder);
+
+        expect(api.restoreRecord('r1', 3)).toMatchObject({ ok: true });
+        expect(restored).toEqual([before]);
+        expect(api.restoreRecord('r1', 4)).toMatchObject({ ok: false, error: expect.stringContaining('no shot 4') });
     });
 });
 

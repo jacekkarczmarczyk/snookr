@@ -647,7 +647,8 @@ export class SnookrPlayerApi {
         if (!entry) {
             return fail(`no shot ${n} in the record ${String(id)}: see records`);
         }
-        const error = this.host.restore?.(entry.before) ?? 'the game cannot be set up here';
+        // restore gives null when it set the game up
+        const error = this.host.restore ? this.host.restore(entry.before) : 'the game cannot be set up here';
         return error ? fail(error) : { ok: true, state: this.getState() };
     }
 
