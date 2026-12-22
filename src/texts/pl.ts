@@ -87,6 +87,13 @@ export const pl: Texts = {
             humanPlays: 'Gra człowiek (kliknij: Claude)',
             claudePlays: 'Gra Claude (kliknij: człowiek)',
             name: number => number === null ? 'Claude' : `Claude ${number}`,
+            look: 'Wygląd panelu Clauda',
+            looks: { none: 'Bez', game: 'Gra', tv: 'TV' },
+            lookHints: {
+                none: 'Bez panelu i bez planu na stole; panel otwiera przycisk „Claude”',
+                game: 'Panel jak interfejs gry, subtelne znaczniki planu',
+                tv: 'Grafika jak w transmisji TV, plan rysowany pisakiem komentatora',
+            },
             plan: 'Plan',
             comment: 'Komentarz',
             debugLog: count => `Log debug (${count})`,

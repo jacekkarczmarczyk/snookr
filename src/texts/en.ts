@@ -87,6 +87,13 @@ export const en: Texts = {
             humanPlays: 'A human plays (click: Claude)',
             claudePlays: 'Claude plays (click: a human)',
             name: number => number === null ? 'Claude' : `Claude ${number}`,
+            look: 'The look of the panel of Claude',
+            looks: { none: 'None', game: 'Game', tv: 'TV' },
+            lookHints: {
+                none: 'No panel and no plan on the table; the button "Claude" opens the panel',
+                game: 'The panel as the interface of the game, subtle marks of the plan',
+                tv: 'Graphics of a TV broadcast, the plan drawn with the pen of a commentator',
+            },
             plan: 'Plan',
             comment: 'Comment',
             debugLog: count => `Debug log (${count})`,

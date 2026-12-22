@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { ClaudeMessages } from '../claude/ClaudeMessages';
-import { CLAUDE_API } from '../claude/claudeView';
+import { CLAUDE_API, claudeView, loadLook, LOOK_STORAGE_KEY, setLook } from '../claude/claudeView';
 import type { SnookrPlayerApi } from '../claude/SnookrPlayerApi';
 import type { ClaudeLevelId } from '../claude/levels';
 import type { ApiState } from '../claude/types';
@@ -55,6 +55,31 @@ describe('the panel of Claude', () => {
         expect(panel.findAll('b')).toHaveLength(0);
         expect((window as unknown as { hacked?: number }).hacked).toBeUndefined();
         wrapper.unmount();
+    });
+
+    it('switches what is shown of Claude (none, game, TV) and remembers it', async () => {
+        const { wrapper } = setup();
+        await wrapper.get('.snookr-ui-claude-panel__opener').trigger('click');
+        const looks = wrapper.findAll('.snookr-ui-claude-panel__looks button');
+        expect(looks.map(button => button.attributes('aria-checked'))).toEqual(['false', 'false', 'true']);
+
+        await looks[0].trigger('click');
+        expect(claudeView.look).toBe('none');
+        expect(localStorage.getItem(LOOK_STORAGE_KEY)).toBe('none');
+        expect(loadLook()).toBe('none');
+        // nothing shown: only the button that opens the panel again
+        expect(wrapper.find('.snookr-ui-claude-panel').exists()).toBe(false);
+        expect(wrapper.find('.snookr-ui-claude-panel__opener').exists()).toBe(true);
+
+        setLook('tv');
+        localStorage.removeItem(LOOK_STORAGE_KEY);
+        wrapper.unmount();
+    });
+
+    it('starts with TV when nothing valid is remembered', () => {
+        expect(loadLook({ getItem: () => null })).toBe('tv');
+        expect(loadLook({ getItem: () => 'cinema' })).toBe('tv');
+        expect(loadLook({ getItem: () => 'game' })).toBe('game');
     });
 
     it('shows nothing while Claude does not play (no levels, no messages)', async () => {

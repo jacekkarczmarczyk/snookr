@@ -82,6 +82,10 @@ export interface UiTexts {
         claudePlays: string;
         /** The default name of Claude; numbered when Claude plays against Claude */
         name(number: number | null): string;
+        /** What is shown of Claude: nothing, the panel as the game, as TV (the switch in the panel) */
+        look: string;
+        looks: Record<'none' | 'game' | 'tv', string>;
+        lookHints: Record<'none' | 'game' | 'tv', string>;
         plan: string;
         comment: string;
         debugLog(count: number): string;

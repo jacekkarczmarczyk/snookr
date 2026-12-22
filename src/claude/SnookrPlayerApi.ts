@@ -135,8 +135,9 @@ export class SnookrPlayerApi {
     private updatePlan(): void {
         clearTimeout(this.planTimer);
         const game = this.host.findGame();
-        const message = claudeView.showPlans ? this.messages.state.plans[this.host.getGameState().currentPlayer] : null;
-        if (!game || !message?.plan) {
+        const look = claudeView.look;
+        const message = claudeView.showPlans && look !== 'none' ? this.messages.state.plans[this.host.getGameState().currentPlayer] : null;
+        if (!game || !message?.plan || look === 'none') {
             this.host.showPlan(null);
             return;
         }
@@ -145,7 +146,7 @@ export class SnookrPlayerApi {
         }
         const balls = game.getBallSet().map(ball => ball);
         this.host.showPlan({
-            style: PLAN_STYLES[claudeView.look],
+            style: PLAN_STYLES[look],
             steps: message.plan.map((step, index) => ({
                 number: index + 1,
                 ball: balls[step.ball],

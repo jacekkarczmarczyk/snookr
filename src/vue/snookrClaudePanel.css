@@ -43,6 +43,12 @@
 .snookr-ui-claude-panel__ball { width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: inset -2px -2px 3px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.18); }
 .snookr-ui-claude-panel__who { display: block; font-size: 12.5px; margin-bottom: 3px; }
 .snookr-ui-claude-panel__footer { display: flex; flex-direction: column; gap: 6px; }
+.snookr-ui-claude-panel__looks { display: flex; align-self: flex-start; border: 1px solid currentColor; border-radius: 5px; overflow: hidden; }
+.snookr-ui-claude-panel__looks button { padding: 2px 10px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.snookr-ui-claude-panel__looks button + button { border-left: 1px solid currentColor; }
+.snookr-ui-claude-panel__looks button:hover { background: rgba(255, 255, 255, 0.07); }
+.snookr-ui-claude-panel--game .snookr-ui-claude-panel__looks button.is-active { color: #111; background: #8b9197; }
+.snookr-ui-claude-panel--tv .snookr-ui-claude-panel__looks button.is-active { color: #0b1a2c; background: #ffd23f; }
 .snookr-ui-claude-panel__toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; font-size: 12.5px; }
 .snookr-ui-claude-panel__log summary { cursor: pointer; user-select: none; }
 .snookr-ui-claude-panel__log pre { margin: 6px 0 0; max-height: 240px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 11.5px/1.5 Consolas, "Cascadia Mono", monospace; }

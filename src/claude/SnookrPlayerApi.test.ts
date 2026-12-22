@@ -337,6 +337,10 @@ describe('the API of the player: the plan on the table', () => {
         await nextTick();
         expect(plans.at(-1)).toBeNull();
         claudeView.showPlans = true;
+        // nothing of Claude shown: no plan on the table either
+        claudeView.look = 'none';
+        await nextTick();
+        expect(plans.at(-1)).toBeNull();
         claudeView.look = 'tv';
         await nextTick();
         expect(plans.at(-1)).not.toBeNull();

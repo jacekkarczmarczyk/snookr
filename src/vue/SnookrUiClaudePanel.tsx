@@ -2,7 +2,7 @@ import { computed, defineComponent, inject, onBeforeUnmount, onMounted, ref } fr
 import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { POOL_BALL_COLORS } from '../drawing';
-import { CLAUDE_API, claudeView } from '../claude/claudeView';
+import { CLAUDE_API, CLAUDE_LOOKS, claudeView, setLook } from '../claude/claudeView';
 import type { ApiMessage } from '../claude/types';
 import { texts } from '../texts/i18n';
 import './snookrClaudePanel.css';
@@ -119,6 +119,29 @@ export const SnookrUiClaudePanel = defineComponent({
             </label>
         );
 
+        /** What is shown of Claude (SNKR-69): nothing, as the game, as TV; remembered */
+        const looks = () => (
+            <div class="snookr-ui-claude-panel__looks" role="radiogroup" aria-label={texts().ui.claude.look}>
+                {CLAUDE_LOOKS.map(look => (
+                    <button
+                        type="button"
+                        role="radio"
+                        aria-checked={claudeView.look === look}
+                        class={{ 'is-active': claudeView.look === look }}
+                        title={texts().ui.claude.lookHints[look]}
+                        onClick={() => {
+                            setLook(look);
+                            open.value = false;
+                        }}
+                    >
+                        {texts().ui.claude.looks[look]}
+                    </button>
+                ))}
+            </div>
+        );
+
+        const footer = () => <div class="snookr-ui-claude-panel__footer">{looks()}{showPlans()}{log()}</div>;
+
         const content = () => {
             const at = player.value;
             const levelName = level(at);
@@ -133,7 +156,7 @@ export const SnookrUiClaudePanel = defineComponent({
                     plan.value && stepList(plan.value),
                     plan.value && <p class="snookr-ui-claude-panel__plan-text">{plan.value.text}</p>,
                     commentBlock(),
-                    <div class="snookr-ui-claude-panel__footer">{showPlans()}{log()}</div>,
+                    footer(),
                 ];
             }
             return [
@@ -146,7 +169,7 @@ export const SnookrUiClaudePanel = defineComponent({
                 plan.value && <p class="snookr-ui-claude-panel__plan-text">{plan.value.text}</p>,
                 plan.value && stepList(plan.value),
                 commentBlock(),
-                <div class="snookr-ui-claude-panel__footer">{showPlans()}{log()}</div>,
+                footer(),
             ];
         };
 
@@ -154,8 +177,10 @@ export const SnookrUiClaudePanel = defineComponent({
             if (!active.value) {
                 return null;
             }
-            const look = `snookr-ui-claude-panel--${claudeView.look}`;
-            if (freeWidth.value >= MIN_WIDTH) {
+            // nothing shown: only the button, the panel opens over the table (in the look of the game) to change it
+            const hidden = claudeView.look === 'none';
+            const look = `snookr-ui-claude-panel--${hidden ? 'game' : claudeView.look}`;
+            if (freeWidth.value >= MIN_WIDTH && !hidden) {
                 return <aside class={`snookr-ui-claude-panel ${look}`} style={{ width: `${Math.min(MAX_WIDTH, freeWidth.value)}px` }}>{content()}</aside>;
             }
             return [
