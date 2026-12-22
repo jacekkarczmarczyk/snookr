@@ -10,6 +10,9 @@
 //   node scripts/claude.mjs aim --aim 50,41 [--spin 0,0.3]         shows the cue, nothing is played
 //   node scripts/claude.mjs simulate --aim 50,41 --power 40 [--spin 0,0] [--from x,y] [--path 1]
 //   node scripts/claude.mjs simulate '[{"aimAt":{"x":50,"y":41},"power":40}, ...]'   what the shots would give
+//   node scripts/claude.mjs say debug|plan|comment "text" [--plan '[{"ball":3,"pocket":1,"cueBallAt":{"x":50,"y":60}}]']
+//                           [--path '[{"x":..,"y":..}, ...]'] [--ttl ms]   what Claude says (plain text)
+//   node scripts/claude.mjs messages                               the log, the plans and the comments now
 //   node scripts/claude.mjs choose 1                               answers the open question
 //   node scripts/claude.mjs cmd <name> '<json args>'               any command of the API
 //   node scripts/claude.mjs events [--since N] [--wait S]          the events after N
@@ -93,6 +96,10 @@ function concerns(event) {
     }
     if (event.type === 'question') {
         return event.question.decider === null || event.question.decider === player;
+    }
+    if (event.type === 'said') {
+        // what the player says itself does not wake it
+        return event.message.player !== player;
     }
     return true;
 }
@@ -183,6 +190,18 @@ switch (command) {
         });
         break;
     }
+    case 'say':
+        await cmd('say', {
+            kind: rest[0],
+            text: rest.slice(1).join(' '),
+            ...(options.plan === undefined ? {} : { plan: JSON.parse(options.plan) }),
+            ...(options.path === undefined ? {} : { cuePath: JSON.parse(options.path) }),
+            ...(options.ttl === undefined ? {} : { ttl: Number(options.ttl) }),
+        });
+        break;
+    case 'messages':
+        await cmd('messages');
+        break;
     case 'place':
         await cmd('placeCueBall', point(rest[0], 'the place'));
         break;
@@ -221,5 +240,5 @@ switch (command) {
         await waitTurn();
         break;
     default:
-        fail('commands: state, shoot, aim, simulate, place, call, safety, pushout, extend, concede, choose, cmd, events, watch, wait-turn (see the top of scripts/claude.mjs)');
+        fail('commands: state, shoot, aim, simulate, say, messages, place, call, safety, pushout, extend, concede, choose, cmd, events, watch, wait-turn (see the top of scripts/claude.mjs)');
 }

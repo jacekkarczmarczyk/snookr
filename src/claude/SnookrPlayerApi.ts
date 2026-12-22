@@ -7,13 +7,15 @@ import type { SnookrGame } from '../classes/SnookrGame';
 import { railLines } from '../classes/snookrPoolTable';
 import type { Vector } from '../classes/Vector';
 import type { Ball, FrameState, RulesMessage, Shot, ShotCall, ShotOutcome } from '../rules';
+import { ClaudeMessages } from './ClaudeMessages';
+import type { ClaudeMessagesState } from './ClaudeMessages';
 import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, seededRandom } from './levels';
 import type { ClaudeLevel, ClaudeLevelId } from './levels';
 import { simulateShot } from './simulateShot';
 import type { SimulatedShot, SimulationResult } from './simulateShot';
 import type {
-    ApiBall, ApiCall, ApiCushion, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiPhase, ApiPocket, ApiQuestion, ApiResult, ApiRulesMessage,
-    ApiShot, ApiState, ApiTable, XY,
+    ApiBall, ApiCall, ApiCushion, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiMessage, ApiPhase, ApiPlanStep, ApiPocket, ApiQuestion, ApiResult,
+    ApiRulesMessage, ApiSay, ApiSayKind, ApiShot, ApiState, ApiTable, XY,
 } from './types';
 
 declare global {
@@ -64,6 +66,14 @@ const MAX_SIMULATIONS = 200;
  */
 const SIMULATION_TIME = 3000;
 
+const SAY_KINDS: readonly ApiSayKind[] = ['debug', 'plan', 'comment'];
+const PLAN_KINDS: readonly NonNullable<ApiPlanStep['kind']>[] = ['pot', 'safety', 'combo', 'break'];
+const MAX_TEXT = 2000;
+const MAX_PLAN = 20;
+const MAX_PATH = 1000;
+/** The longest ttl of a message: 10 minutes */
+const MAX_TTL = 600000;
+
 /**
  * The game for a player outside of the page (Claude): the state as plain JSON, the commands of the player at the
  * table, the events. A command of a player whose turn it is not, or with wrong data, changes nothing and says why.
@@ -82,6 +92,8 @@ export class SnookrPlayerApi {
     private random: () => number = seededRandom(Date.now());
     /** The last shot of the API as played, for its shotCompleted (null: the shot of the mouse) */
     private executed: ApiExecutedShot | null = null;
+    /** What Claude says (see say); the panel of the page shows it */
+    private readonly messages = new ClaudeMessages();
 
     constructor(private readonly host: PlayerApiHost) {
         host.onShotCompleted((shot, outcome, player) => {
@@ -380,6 +392,90 @@ export class SnookrPlayerApi {
         return { ok: true, results, truncated: results.length < shots.length };
     }
 
+    // ---- what Claude says ----
+
+    /**
+     * A debug line, the plan of the game (drawn on the table) or a comment of the match, as plain text.
+     *
+     * @param player who says it (left out: the player at the table)
+     */
+    say(say: ApiSay, player?: number): ApiResult<{ message: ApiMessage }> {
+        const speaker = player ?? this.host.getGameState().currentPlayer;
+        if (speaker !== 0 && speaker !== 1) {
+            return fail('player is 0 or 1');
+        }
+        const checked = this.checkSay(say);
+        if ('error' in checked) {
+            return fail(checked.error);
+        }
+        const now = Date.now();
+        this.messages.expire(now);
+        const message = this.messages.add(checked, speaker, now);
+        this.emit({ type: 'said', message });
+        return { ok: true, message };
+    }
+
+    /** The messages now (the log, the plan and the comment of each player) */
+    getMessages(): ClaudeMessagesState {
+        this.messages.expire(Date.now());
+        return this.messages.state;
+    }
+
+    private checkSay(say: ApiSay): ApiSay | { error: string } {
+        if (typeof say !== 'object' || say === null || !SAY_KINDS.includes(say.kind)) {
+            return { error: `kind is one of ${SAY_KINDS.join(', ')}` };
+        }
+        if (typeof say.text !== 'string' || !say.text.trim() || say.text.length > MAX_TEXT) {
+            return { error: `text: 1 – ${MAX_TEXT} characters` };
+        }
+        if (say.ttl !== undefined && (typeof say.ttl !== 'number' || !(say.ttl > 0) || say.ttl > MAX_TTL)) {
+            return { error: `ttl: 1 – ${MAX_TTL} ms` };
+        }
+        const checked: ApiSay = { kind: say.kind, text: say.text, ...(say.ttl === undefined ? {} : { ttl: say.ttl }) };
+        if (say.kind !== 'plan') {
+            return say.plan === undefined && say.cuePath === undefined ? checked : { error: 'plan and cuePath only with the kind plan' };
+        }
+        if (!Array.isArray(say.plan) || !say.plan.length || say.plan.length > MAX_PLAN) {
+            return { error: `plan: 1 – ${MAX_PLAN} steps` };
+        }
+        const game = this.host.findGame();
+        if (!game) {
+            return { error: 'no match is played' };
+        }
+        const balls = game.getBallSet().map(ball => ball);
+        const objectBall = (id: unknown) => Number.isInteger(id) && balls[id as number] !== undefined && balls[id as number] !== game.getCueBall() && !balls[id as number].isPotted();
+        const pockets = game.getTable().getTablePots().getPots().length;
+        const plan: ApiSay['plan'] = [];
+        for (const [index, step] of say.plan.entries()) {
+            if (typeof step !== 'object' || step === null || !objectBall(step.ball)) {
+                return { error: `plan ${index}: ball is the id of an object ball on the table` };
+            }
+            if (step.pocket !== undefined && !(Number.isInteger(step.pocket) && step.pocket >= 0 && step.pocket < pockets)) {
+                return { error: `plan ${index}: pocket is the id of a pocket (0 – ${pockets - 1})` };
+            }
+            if (step.cueBallAt !== undefined && !isXY(step.cueBallAt)) {
+                return { error: `plan ${index}: cueBallAt needs the numbers x and y` };
+            }
+            if (step.kind !== undefined && !PLAN_KINDS.includes(step.kind)) {
+                return { error: `plan ${index}: kind is one of ${PLAN_KINDS.join(', ')}` };
+            }
+            if (step.via !== undefined && (!Array.isArray(step.via) || !step.via.every(objectBall))) {
+                return { error: `plan ${index}: via are the ids of object balls on the table` };
+            }
+            plan.push({
+                ball: step.ball,
+                ...(step.pocket === undefined ? {} : { pocket: step.pocket }),
+                ...(step.cueBallAt === undefined ? {} : { cueBallAt: { x: step.cueBallAt.x, y: step.cueBallAt.y } }),
+                ...(step.kind === undefined ? {} : { kind: step.kind }),
+                ...(step.via === undefined ? {} : { via: [...step.via] }),
+            });
+        }
+        if (say.cuePath !== undefined && (!Array.isArray(say.cuePath) || say.cuePath.length > MAX_PATH || !say.cuePath.every(isXY))) {
+            return { error: `cuePath: at most ${MAX_PATH} points x, y` };
+        }
+        return { ...checked, plan, ...(say.cuePath ? { cuePath: say.cuePath.map(point => ({ x: point.x, y: point.y })) } : {}) };
+    }
+
     // ---- the events ----
 
     on(listener: (event: ApiEventWithSeq) => void): () => void {
@@ -411,6 +507,7 @@ export class SnookrPlayerApi {
      */
     private observe(): void {
         const gameState = this.host.getGameState();
+        this.messages.playerAt(gameState.currentPlayer);
         const question = gameState.choice;
         if (question && toRaw(question) !== this.lastQuestion) {
             this.lastQuestion = toRaw(question);
