@@ -83,7 +83,15 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
    Wynik: `balls` po uderzeniu, `potted`, `winner`, `nextPlayer`, `cueBallInHand`, `message`, opcjonalnie `cuePath`
    (`"path":true`). Dobre uderzenie: wbite, `nextPlayer` = ty, bez `cueBallInHand`, i biała pod następną bilę.
 4. **Biała z ręki** (`phase: inHand`): `node scripts/claude.mjs place 50,163 --player P` — w strefie `inHandZone`,
-   nie na innej bili.
+   nie na innej bili. Gdzie ją postawić (SNKR-89, każdy poziom; amator z grubsza, bez liczenia):
+   - najpierw wybierz bilę i łuzę, potem **następną** bilę; białą stawiasz tak, żeby wbicie było łatwe (cięcie
+     ok. 10–30°, 15–40 R od bili) i **po stronie** bili, z której po wbiciu biała naturalnie pójdzie pod następną
+     (odejście po stycznej, górny spin dalej, dolny wraca); prosto na wprost (0°) tylko, gdy po wbiciu biała ma
+     stanąć w miejscu (stop) i stamtąd jest następna bila;
+   - unikaj ustawienia przy bandzie (trudno uderzyć) i tak, żeby biała po wbiciu szła na inne bile albo w łuzę;
+   - bez wbicia: ustaw pod odstawną albo pod rozbicie skupiska, które blokuje bile do wbicia;
+   - przy `kitchen`/`baulk`/`D` wybór jest tylko w strefie: wybierz bilę, do której z tej strefy jest dobre wbicie,
+     nie odwrotnie.
 5. **Deklaracja**, gdy `callOptions` nie jest `null`:
    - `call --ball ID --pocket ID` (bilard: `callOptions.pocket`; snooker: sama bila, np. kolor po czerwonej);
    - `safety` — odstawna zamiast bili (`callOptions.safety`); `pushout`, gdy `pushOutAllowed`.
@@ -135,6 +143,16 @@ odbicie od bandy pod kątem lustrzanym (z górnym spinem bardziej „na prosto�
 najwyżej dwubilowe i tylko oczywiste (bile blisko siebie, kierunek do łuzy prawie prosty); biała najwyżej po
 jednej–dwóch bandach. Nigdy kombinacji wielobilowych ani wielobandowych — wolisz prostą odstawną.
 
+**Rotacja dla pozycji według poziomu** (SNKR-87): górny (follow) i dolny (draw) to podstawowe narzędzie pozycji
+dobrego gracza.
+- **Amator** rzadko: pozycja głównie kątem i siłą, rotacja tylko „na oko”, gdy bez niej biała wyraźnie wpadnie
+  za bilą albo w łuzę.
+- **Klub** czasem: górny albo dolny, gdy sam kąt i siła nie dają następnej bili (biała ma wrócić albo pójść dalej
+  za bilą).
+- **Pro, mistrz, Efren** zawsze, gdy daje lepszą pozycję: dobierasz kąt, siłę i rotację razem (stop, krótki dolny,
+  długi górny, lekki boczny do zmiany odbicia od bandy). Błąd ręki psuje spin słabszym poziomom bardziej
+  (`spinSigma`), więc u nich mocna rotacja to większe ryzyko złej pozycji.
+
 **Grając jako amator** myśl jak amator: wbijasz w miarę dobrze, ale pozycję planujesz tylko na następną bilę i
 z grubsza („gdzieś tam”). Nie sprawdzasz dokładnie, czy biała po drodze nie zahaczy innej bili, chętnie dokładasz
 boczny spin i mocniejsze uderzenie „dla pozycji”. Gra i tak rozrzuci siłę i spin, więc biała często ląduje po złej
@@ -169,7 +187,9 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
   skupisko 3-4-10 na środku lewej połowy — 14–20 % nie dojeżdża, 30 % z górnym 0,9 rozbija i 3 staje do wbicia.
   Przy wbij i rozbij dawaj pełny górny (`--spin 1,0`): biała ma po wbiciu jechać dalej, nie hamować.
 - **Rotacja przy słabych uderzeniach prawie nic nie zmienia** (zmierzone w grze: przy 4–15 % biała po pełnym
-  trafieniu staje w miejscu z każdą rotacją). Pozycję ustawiaj kątem cięcia i siłą, nie rotacją.
+  trafieniu staje w miejscu z każdą rotacją; do poprawy w fizyce, SNKR-86). Przy słabym uderzeniu pozycję ustawiaj
+  kątem cięcia i siłą; górny i dolny działają przy średnich i mocnych uderzeniach. Sprawdź to symulacją, jeśli masz
+  budżet — po poprawie fizyki rotacja zacznie działać też przy słabych.
 - **Biała po zderzeniu:** bez spinu przy pełnej bili staje (stop), przy cięciu odchodzi ok. 90° od linii bili
   (w tej grze także toczona i z górnym: przy cięciu 22° biała odeszła ok. 60° od kierunku uderzenia, nie ok. 30° jak
   na prawdziwym stole — licz tor po stycznej);
