@@ -4,7 +4,8 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-    { ignores: ['dist/', 'public/', 'mocks/', 'src/games/'] },
+    // .claude: worktrees (other branches) and local tools of Claude Code
+    { ignores: ['dist/', 'public/', 'mocks/', 'src/games/', '.claude/'] },
     js.configs.recommended,
     tseslint.configs.recommended,
     {
