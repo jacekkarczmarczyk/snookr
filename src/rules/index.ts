@@ -10,6 +10,7 @@ export * from './Ruleset';
 export * from './rulesets';
 export * from './touchingBall';
 export * from './messages';
+export * from './decider';
 export type { SnookerBallOn } from './snooker/ballOn';
 export * from './snooker/SnookerRuleset';
 export * from './pool/pool';
