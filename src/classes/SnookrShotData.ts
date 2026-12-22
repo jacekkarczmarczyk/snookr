@@ -3,7 +3,19 @@ import type { SnookrBall } from './SnookrBall';
 import { SnookrShotLog } from './SnookrShotLog';
 import type { SnookrTimeFrameData } from './SnookrTimeFrameData';
 
+/**
+ * What the player declared before the shot (pool): the called ball and pocket, a safety, a push out.
+ */
+export interface ShotCall {
+    ball?: SnookrBall;
+    /** Index in SnookrTablePots.getPots() */
+    pocket?: number;
+    safety?: boolean;
+    pushOut?: boolean;
+}
+
 export class SnookrShotData {
+    private _call: ShotCall | null = null;
     private _firstTouched: SnookrBall | null = null;
     private readonly _ballsPotted = new SnookrBallSet();
     private _freeBallSnooker = false;
@@ -44,6 +56,14 @@ export class SnookrShotData {
 
     getBallsPotted(): SnookrBallSet {
         return this._ballsPotted;
+    }
+
+    getCall(): ShotCall | null {
+        return this._call;
+    }
+
+    setCall(call: ShotCall | null): void {
+        this._call = call;
     }
 
     getTouchingBalls(): SnookrBall[] {

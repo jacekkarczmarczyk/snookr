@@ -3,9 +3,10 @@ import type { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrShotData } from './SnookrShotData';
 
 /**
- * Where the player may put the cue ball in hand.
+ * Where the player may put the cue ball in hand: the D (snooker), anywhere on the table, behind the head string
+ * (kitchen, WPA) or in baulk (blackball and English pool). The table checks the zone.
  */
-export type CueBallZone = 'D';
+export type CueBallZone = 'D' | 'anywhere' | 'kitchen' | 'baulk';
 
 /**
  * State of the frame between two shots, as the rules of the game see it (the ball on, misses in a row, groups, ...).
@@ -39,6 +40,8 @@ export interface ShotChoice<S extends FrameState> {
     cueBallInHand: boolean;
     /** The balls go back where they were before the shot (the score stays) */
     restoreBalls?: boolean;
+    /** The balls are racked again and the player of the state breaks */
+    rerack?: boolean;
 }
 
 export interface ShotOutcome<S extends FrameState> {

@@ -400,6 +400,9 @@ export class SnookrController {
             if (choice.restoreBalls) {
                 this.stateManager.restoreBallsBeforeShot();
             }
+            if (choice.rerack) {
+                this.getGame().resetGame();
+            }
             this.startNextShot(choice.state, choice.cueBallInHand);
             this.repaint();
         };
