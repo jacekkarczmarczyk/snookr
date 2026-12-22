@@ -142,11 +142,18 @@ graj z geometrii (niżej).
 - **Środkowe łuzy** przyjmują bilę tylko z przodu (pod małym kątem do bandy).
 - **Siła — dużo słabiej, niż się wydaje.** Wolna biała toczy się ok. 0,65 · p² średnic bili (p w %): 5 % → ok. 16
   średnic, 10 % → ok. 52 (ponad długość stołu), 20 % → kilka długości. Bila obiektowa dostaje ok. cos²(kąt cięcia)
-  energii białej. Wbicie z bliska 4–7 %, średnie 7–11 %, przez cały stół 11–16 %; powyżej 20 % tylko rozbicie
-  (90–100 %) i wyjątki. Odstawne 4–10 %.
+  energii białej. Wbicie z bliska 4–7 %, średnie 7–11 %, przez cały stół 11–16 %, odstawne 4–10 % — to typowe
+  wartości, nie limit. Siłę licz z drogi, którą biała ma przejechać po zderzeniu (z bandami: każda zabiera ok. 1/3):
+  gdy biała ma po wbiciu dojechać daleko albo coś rozbić, trzeba dużo mocniej — 25–45 %. Rozbicie 90–100 %.
+- **Bila, której nie da się wbić (zasłonięta, w skupisku):** najpierw szukaj „wbij i rozbij” — wbijasz bilę „na” tak,
+  żeby biała po drodze (wprost albo od bandy) uwolniła tamtą. Dopiero gdy się nie da, odstawna. Odstawna oddaje
+  stół; rozbicie przy wbiciu zostawia podejście przy tobie. Przykład zmierzony w grze: 2 przy lewej dolnej narożnej,
+  skupisko 3-4-10 na środku lewej połowy — 14–20 % nie dojeżdża, 30 % z górnym 0,9 rozbija i 3 staje do wbicia.
 - **Rotacja przy słabych uderzeniach prawie nic nie zmienia** (zmierzone w grze: przy 4–15 % biała po pełnym
   trafieniu staje w miejscu z każdą rotacją). Pozycję ustawiaj kątem cięcia i siłą, nie rotacją.
-- **Biała po zderzeniu:** bez spinu przy pełnej bili staje (stop), przy cięciu odchodzi ok. 90° od linii bili;
+- **Biała po zderzeniu:** bez spinu przy pełnej bili staje (stop), przy cięciu odchodzi ok. 90° od linii bili
+  (w tej grze także toczona i z górnym: przy cięciu 22° biała odeszła ok. 60° od kierunku uderzenia, nie ok. 30° jak
+  na prawdziwym stole — licz tor po stycznej);
   zatrzymuje ok. 40 % energii przypadającej na cięcie (sin²). Górny i dolny spin działają dopiero przy mocniejszych
   uderzeniach. Odbicie od bandy: kąt padania ≈ kąt odbicia, banda zabiera ok. 1/3 pozostałej drogi.
 - **Najpierw pewne wbicie.** Bila stojąca przy łuzie idzie do tej łuzy, lekko — nie tniesz jej cienko do innej
