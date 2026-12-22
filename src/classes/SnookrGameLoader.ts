@@ -5,7 +5,7 @@ import { ResourceStaticResolver } from './ResourceStaticResolver';
 import { SnookrBall } from './SnookrBall';
 import type { BallType } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
-import { poolBallLook } from './snookrBallPainter';
+import { poolBallLook } from '../drawing';
 import { SnookrGame } from './SnookrGame';
 import type { PoolVariant } from './snookrPoolGames';
 import { createPoolTable, createPoolTableInfo, poolBalls } from './snookrPoolTable';

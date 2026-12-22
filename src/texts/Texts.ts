@@ -1,4 +1,4 @@
-import type { PoolBallSkin } from '../classes/snookrBallPainter';
+import type { PoolBallSkin } from '../drawing';
 import type { PoolTableSize } from '../classes/snookrPoolTable';
 import type { BallColor, BoardNote, ChoiceOption, CueBallZone, PoolGroup } from '../rules';
 import type { Discipline } from '../vue/snookrGames';

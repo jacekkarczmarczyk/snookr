@@ -1,18 +1,15 @@
-import type { Point } from './Point';
-import type { PoolLayout } from './snookrPoolTable';
-import { SnookrTableBoundary } from './SnookrTableBoundary';
-import type { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
-import type { SnookrTablePot } from './SnookrTablePot';
+import { boundaryArc, boundarySegment } from './geometry';
+import type { Pocket, PoolMarkings, TableGeometry } from './geometry';
 
 /**
  * Procedural tournament table ("R1"): dark lacquered mahogany frame, tournament green cloth lit by a row of six
  * lamps, cushions covered with the same cloth, black leather pocket rims.
  *
  * Drawn in view coordinates (table units): u = table y (to the right), v = table width - table x (down),
- * the same orientation as SnookrRenderer.getScreenPosition. The frame is outside of the playing area, so the view
+ * the same orientation as TableRenderer.getScreenPosition. The frame is outside of the playing area, so the view
  * has a margin of TABLE_ARTWORK_MARGIN units on every side.
  *
- * Only the geometry used by the physics is fixed: the boundary (cushion noses and pocket jaws), the pockets and the
+ * Only the geometry the balls play on is fixed: the boundary (cushion noses and pocket jaws), the pockets and the
  * baulk line with the D. The cloth and the wood are generated per device pixel (value noise), so there is no
  * upscaled texture.
  */
@@ -23,18 +20,6 @@ export const TABLE_ARTWORK_MARGIN = 3;
  * Cloth color (r, g, b) before lighting - also used for the reflection of the cloth on the balls.
  */
 export const TABLE_ARTWORK_CLOTH_RGB: [number, number, number] = [30, 118, 60];
-
-export interface TableArtworkGeometry {
-    width: number;
-    length: number;
-    boundaryPoints: SnookrTableBoundaryPoint[];
-    pots: SnookrTablePot[];
-    dCenter: Point;
-    dRadius: number;
-    spots: Point[];
-    /** Pool table: its lines and spots instead of the D and the spots of the colours, diamonds on the rails */
-    pool?: PoolLayout | null;
-}
 
 type Vec2 = [number, number];
 type Rgb = [number, number, number];
@@ -196,7 +181,7 @@ class TableShape {
     readonly cushionClosings: Vec2[][];
     readonly pockets: PocketView[];
 
-    constructor(readonly geometry: TableArtworkGeometry) {
+    constructor(readonly geometry: TableGeometry) {
         const points = geometry.boundaryPoints;
         if (points.length !== BOUNDARY_POINT_COUNT) {
             throw new Error(`Table artwork needs the standard ${BOUNDARY_POINT_COUNT}-point boundary, got ${points.length}`);
@@ -205,55 +190,55 @@ class TableShape {
         this.L = geometry.length;
         const n = points.length;
 
-        // For each point: arc (when d > 0) and the segment to the next point, like SnookrTableBoundary
+        // For each point: arc (when d > 0) and the segment to the next point
         this.boundary = points.map((point, i) => {
             const prev = points[(i + n - 1) % n];
             const next = points[(i + 1) % n];
-            const arc = point.getD() ? SnookrTableBoundary.createLineArc(prev.getPoint(), point.getPoint(), next.getPoint(), point.getD()) : null;
-            const segment = SnookrTableBoundary.createLineSegment(point.getPoint(), next.getPoint(), point.getD(), next.getD());
+            const arc = point.d ? boundaryArc(prev, point, next, point.d) : null;
+            const [p1, p2] = boundarySegment(point, next, point.d, next.d);
             return {
-                arc: arc && { c: this.toView(arc.getCenter().getX(), arc.getCenter().getY()), r: arc.getRadius(), alpha1: arc.getAlpha1(), alpha2: arc.getAlpha2() },
-                p1: this.toView(segment.getP1().getX(), segment.getP1().getY()),
-                p2: this.toView(segment.getP2().getX(), segment.getP2().getY()),
+                arc: arc && { c: this.toView(arc.center.x, arc.center.y), r: arc.radius, alpha1: arc.alpha1, alpha2: arc.alpha2 },
+                p1: this.toView(p1.x, p1.y),
+                p2: this.toView(p2.x, p2.y),
             };
         });
 
         // Line where the cushions meet the frame (back edge of the rubber): where the corner pocket jaws end
-        const railX0 = points[4].getX();
-        const railY0 = points[5].getY();
-        const railX1 = points[9].getX();
-        const railY1 = points[19].getY();
+        const railX0 = points[4].x;
+        const railY0 = points[5].y;
+        const railX1 = points[9].x;
+        const railY1 = points[19].y;
         this.inner = { u0: railY0, u1: railY1, v0: this.W - railX1, v1: this.W - railX0 };
         this.cushionClosings = CUSHIONS.map(({ from, to, side }) => {
             const a = points[from];
             const b = points[to];
             const closing: Vec2[] = {
-                x0: [[railX0, b.getY()], [railX0, a.getY()]],
-                x1: [[railX1, b.getY()], [railX1, a.getY()]],
-                y0: [[b.getX(), railY0], [a.getX(), railY0]],
-                y1: [[b.getX(), railY1], [a.getX(), railY1]],
+                x0: [[railX0, b.y], [railX0, a.y]],
+                x1: [[railX1, b.y], [railX1, a.y]],
+                y0: [[b.x, railY0], [a.x, railY0]],
+                y1: [[b.x, railY1], [a.x, railY1]],
             }[side] as Vec2[];
             return closing.map(([x, y]) => this.toView(x, y));
         });
 
-        const pots = geometry.pots;
+        const pots = geometry.pockets;
         this.pockets = POCKET_JAWS.map(([[a1, b1], [a2, b2]]) => {
-            const view = (index: number) => this.toView(points[index].getX(), points[index].getY());
+            const view = (index: number) => this.toView(points[index].x, points[index].y);
             const A1 = view(a1);
             const B1 = view(b1);
             const A2 = view(a2);
             const B2 = view(b2);
             const jawsMiddle: Vec2 = [(A1[0] + A2[0]) / 2, (A1[1] + A2[1]) / 2];
             const pot = pots.reduce((nearest, candidate) => {
-                const distance = (p: SnookrTablePot) => {
-                    const [u, v] = this.toView(p.getCenter().getX(), p.getCenter().getY());
+                const distance = (p: Pocket) => {
+                    const [u, v] = this.toView(p.x, p.y);
                     return Math.hypot(u - jawsMiddle[0], v - jawsMiddle[1]);
                 };
                 return distance(candidate) < distance(nearest) ? candidate : nearest;
             });
-            const c = this.toView(pot.getCenter().getX(), pot.getCenter().getY());
-            const r = pot.getRadius();
-            const middle = Math.abs(pot.getCenter().getY() - this.L / 2) < 10;
+            const c = this.toView(pot.x, pot.y);
+            const r = pot.radius;
+            const middle = Math.abs(pot.y - this.L / 2) < 10;
             const direction = (p: Vec2, q: Vec2): Vec2 => {
                 const dx = q[0] - p[0];
                 const dy = q[1] - p[1];
@@ -286,7 +271,7 @@ class TableShape {
     }
 
     /**
-     * Path from point i0 to i1, arcs drawn like in SnookrRenderer.
+     * Path from point i0 to i1 with the arcs of the corners.
      */
     traceBoundary(context: CanvasRenderingContext2D, i0: number, i1: number): void {
         const n = this.boundary.length;
@@ -538,7 +523,7 @@ function pathPolygon(points: Vec2[]): PathBuilder {
  * Pool (WPA 2.1): the foot, center and head spots, the head string (American tables, faint) or the baulk line
  * (English tables).
  */
-function drawPoolMarkings(context: CanvasRenderingContext2D, shape: TableShape, layout: PoolLayout): void {
+function drawPoolMarkings(context: CanvasRenderingContext2D, shape: TableShape, layout: PoolMarkings): void {
     const color = 'rgba(238,242,234,0.82)';
     const line = (y: number, alpha: number): void => {
         const [u] = shape.toView(0, y);
@@ -557,7 +542,7 @@ function drawPoolMarkings(context: CanvasRenderingContext2D, shape: TableShape, 
     context.fillStyle = color;
     const spots = layout.baulkY === null ? [layout.footSpot, layout.centerSpot, layout.headSpot] : [layout.footSpot];
     spots.forEach((spot) => {
-        const [u, v] = shape.toView(spot.getX(), spot.getY());
+        const [u, v] = shape.toView(spot.x, spot.y);
         context.beginPath();
         context.arc(u, v, 0.21, 0, TAU);
         context.fill();
@@ -567,7 +552,7 @@ function drawPoolMarkings(context: CanvasRenderingContext2D, shape: TableShape, 
 /**
  * Sights on the wooden rails: every 1/8 of the length and 1/4 of the width (WPA 2.1), mother of pearl.
  */
-function drawDiamonds(context: CanvasRenderingContext2D, shape: TableShape, layout: PoolLayout): void {
+function drawDiamonds(context: CanvasRenderingContext2D, shape: TableShape, layout: PoolMarkings): void {
     const M = TABLE_ARTWORK_MARGIN;
     const [u0] = shape.toView(0, layout.y0);
     const [u1] = shape.toView(0, layout.y1);
@@ -615,7 +600,7 @@ function drawMarkings(context: CanvasRenderingContext2D, shape: TableShape): voi
         drawPoolMarkings(context, shape, pool);
         return;
     }
-    const [ku, kv] = shape.toView(dCenter.getX(), dCenter.getY());
+    const [ku, kv] = shape.toView(dCenter.x, dCenter.y);
     context.strokeStyle = color;
     context.lineWidth = LINE_WIDTH;
     context.beginPath();
@@ -627,7 +612,7 @@ function drawMarkings(context: CanvasRenderingContext2D, shape: TableShape): voi
     context.stroke();
     context.fillStyle = color;
     spots.forEach((spot) => {
-        const [u, v] = shape.toView(spot.getX(), spot.getY());
+        const [u, v] = shape.toView(spot.x, spot.y);
         context.beginPath();
         context.arc(u, v, 0.21, 0, TAU);
         context.fill();
@@ -797,7 +782,7 @@ function drawVectorLayers(context: CanvasRenderingContext2D, shape: TableShape, 
  * Renders the table (with the frame around the playing area) into a new canvas of widthPx × heightPx device pixels,
  * `scale` device pixels per table unit. The view starts TABLE_ARTWORK_MARGIN units before the table on both axes.
  */
-export function renderTableArtwork(geometry: TableArtworkGeometry, widthPx: number, heightPx: number, scale: number): HTMLCanvasElement {
+export function renderTableArtwork(geometry: TableGeometry,widthPx: number, heightPx: number, scale: number): HTMLCanvasElement {
     const shape = new TableShape(geometry);
     const view: View = { wpx: widthPx, hpx: heightPx, s: scale, u0: -TABLE_ARTWORK_MARGIN, v0: -TABLE_ARTWORK_MARGIN };
     const canvas = generateBase(shape, view);

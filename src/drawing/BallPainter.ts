@@ -1,4 +1,4 @@
-import type { Mat3 } from './BallOrientation';
+import type { Mat3 } from './orientation';
 
 const TAU = 2 * Math.PI;
 
@@ -45,7 +45,7 @@ const DISC_COS = Math.cos(DISC_ANGLE);
 const DISC_TAN = Math.tan(DISC_ANGLE);
 const DISC_RGB: Rgb = [247, 244, 234];
 const DIGIT_RGB: Rgb = [17, 17, 17];
-/** The faint print (as SnookrRenderer.drawBallLogo): a ring with a line inside, around +x */
+/** The faint print (as TableRenderer.drawBallLogo): a ring with a line inside, around +x */
 const PRINT_RING = Math.tan(0.12);
 const PRINT_HALF_LINE = 0.02;
 const PRINT_LINE_HALF_LENGTH = 0.12 * 0.55;
@@ -70,7 +70,7 @@ export const FRONT_ORIENTATION: Mat3 = [0, 1, 0, 0, 0, 1, 1, 0, 0];
  * roll and get flattened towards the edge), into an offscreen square filled edge to edge, shaded, then cut with
  * a single circle so the rim has one antialiased edge (no light fringe), and copied to the canvas.
  */
-export class SnookrBallPainter {
+export class BallPainter {
     private offscreen: HTMLCanvasElement | null = null;
     private readonly masks = new Map<number, Float32Array>();
     private readonly rgbCache = new Map<string, Rgb>();

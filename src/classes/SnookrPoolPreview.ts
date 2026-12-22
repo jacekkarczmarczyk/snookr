@@ -2,13 +2,13 @@
  * Preview of the pool games on the welcome screen (the games themselves are not implemented yet).
  *
  * WPA 9 ft table in inches, axes as in the snooker games: x across the table (0..50), y along it (0..100); on the
- * canvas u = y (to the right) and v = width - x (down), like SnookrRenderer.getScreenPosition. Playing area 100 × 50
+ * canvas u = y (to the right) and v = width - x (down), like TableRenderer.getScreenPosition (src/drawing). Playing area 100 × 50
  * between the cushion noses, ball 2.25". The foot cushion is y = 0 (left, the rack), the head cushion y = 100 (right,
  * the kitchen), like the baulk in snooker. Corner mouth 4.5" (jaws 4.5/√2 from the corner of the noses, facings at
  * 142°), side mouth 5" (facings at 103.5°). Cushions 2" deep, wooden rail 5.5".
  */
 
-import { FRONT_ORIENTATION, poolBallLook, SnookrBallPainter } from './snookrBallPainter';
+import { BallPainter, FRONT_ORIENTATION, poolBallLook } from '../drawing';
 
 const TAU = Math.PI * 2;
 const INK = 'rgba(255, 255, 255, 0.6)';
@@ -122,7 +122,7 @@ function paintShadow(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: n
     softCircle(ctx, cx + 0.05 * r, cy + 0.1 * r, 1.05 * r, [[0, 'rgba(0, 0, 0, 0.7)'], [0.85, 'rgba(0, 0, 0, 0.45)'], [1, 'rgba(0, 0, 0, 0)']]);
 }
 
-const ballPainter = new SnookrBallPainter();
+const ballPainter = new BallPainter();
 
 /**
  * The ball seen from the front (number up, stripe across), drawn 1:1 to device pixels; numbers only when they can

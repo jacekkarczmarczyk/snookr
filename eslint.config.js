@@ -40,6 +40,14 @@ export default defineConfig(
             'no-restricted-syntax': ['error', { selector: 'Identifier[name=/^Snookr/]', message: 'The rules module does not use the names of the game.' }],
         },
     },
+    // the drawing module too: only plain data in, nothing of the game (physics, rules) or of any package
+    {
+        files: ['src/drawing/**/*.ts'],
+        rules: {
+            'no-restricted-imports': ['error', { patterns: [{ regex: '^(?!\\./|vitest$)', message: 'The drawing module imports only its own files.' }] }],
+            'no-restricted-syntax': ['error', { selector: 'Identifier[name=/^Snookr/]', message: 'The drawing module does not use the names of the game.' }],
+        },
+    },
     {
         files: ['eslint.config.js'],
         languageOptions: {

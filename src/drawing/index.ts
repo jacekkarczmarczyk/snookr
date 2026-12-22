@@ -1,0 +1,12 @@
+/**
+ * Drawing of the table, the balls and the cue, from plain data (no physics, no rules, nothing of the game): it
+ * imports only its own files, so it can be published as a library.
+ */
+export { BallPainter, ENGLISH_RED, ENGLISH_YELLOW, FRONT_ORIENTATION, POOL_BALL_COLORS, POOL_WHITE, poolBallLook } from './BallPainter';
+export type { BallLook, PoolBallSkin } from './BallPainter';
+export type { BoundaryPoint, Pocket, PoolMarkings, TableGeometry, XY } from './geometry';
+export { apply, axisAngle, IDENTITY, multiply, randomOrientation, roll, spin } from './orientation';
+export type { Mat3 } from './orientation';
+export { renderTableArtwork, TABLE_ARTWORK_CLOTH_RGB, TABLE_ARTWORK_MARGIN } from './tableArtwork';
+export { TableRenderer } from './TableRenderer';
+export type { BallAppearance, CallMarks, Cue, DrawnBall, Ghost, MovingBall, SnookerBallColor } from './TableRenderer';

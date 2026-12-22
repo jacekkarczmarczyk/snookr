@@ -1,4 +1,4 @@
-import type { PoolBallSkin } from '../classes/snookrBallPainter';
+import type { PoolBallSkin } from '../drawing';
 import type { Ball, BallOn, BoardNote, ChoiceOption, CueBallZone, Foul, FrameState, PoolGroup, RulesMessage, ShotChoice } from '../rules';
 import { texts } from './i18n';
 import type { RulesWords } from './Texts';

@@ -1,4 +1,4 @@
-import type { PoolBallSkin } from './snookrBallPainter';
+import type { PoolBallSkin } from '../drawing';
 import { BANK_POOL_FULL, BANK_POOL_SHORT, ENGLISH_EIGHT_BALL, EightBallRuleset, ONE_POCKET, PointsRuleset, RotationRuleset, TEN_BALL_EARLY_TEN, WEPF_EIGHT_BALL, WPA_EIGHT_BALL, WPA_NINE_BALL, WPA_TEN_BALL, straightPool } from '../rules';
 import type { FrameState, PoolEnvironment, Ruleset, ShotClock } from '../rules';
 import { EIGHT_BALL_RACK, ENGLISH_EIGHT_BALL_RACK, FIFTEEN_BALL_RACK, NINE_BALL_DIAMOND_RACK, NINE_BALL_RACK, TEN_BALL_RACK } from './snookrPoolTable';

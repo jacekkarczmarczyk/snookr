@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENGLISH_RED, ENGLISH_YELLOW, POOL_BALL_COLORS, POOL_WHITE, poolBallLook } from './snookrBallPainter';
+import { ENGLISH_RED, ENGLISH_YELLOW, POOL_BALL_COLORS, POOL_WHITE, poolBallLook } from './BallPainter';
 
 describe('poolBallLook', () => {
     it('numbered: solids 1-8, stripes 9-15 in the colours of 1-7, a plain cue ball', () => {
