@@ -408,6 +408,20 @@ html, body {
     text-align: right;
 }
 
+/* Claude plays: its level next to the name (mock SNKR-42, badge 3) */
+.snookr-ui-player-panel__level {
+    margin-left: 8px;
+    color: #9a9aa2;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.snookr-ui-player-panel.right .snookr-ui-player-panel__level {
+    margin: 0 8px 0 0;
+}
+
 .snookr-ui-player-panel__score {
     width: 62px;
     height: 100%;

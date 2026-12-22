@@ -181,7 +181,7 @@ export const SnookrUiBoard = defineComponent({
                 <div class="snookr-ui-board">
                     <div class="snookr-ui-board__wrap">
                         <SnookrUiBar class="snookr-ui-board__bar">
-                            <SnookrUiPlayerPanel player={players[0]} current={currentPlayer === 0} />
+                            <SnookrUiPlayerPanel player={players[0]} seat={seats[0]} current={currentPlayer === 0} />
                             <div class="snookr-ui-board__frames">
                                 <span>{players[0].framesWon}</span>
                                 {/* best of: the number of frames that decides the match */}
@@ -191,7 +191,7 @@ export const SnookrUiBoard = defineComponent({
                                     : <small class={{ [NOTE_CLASSES.warning]: frameSeconds <= 60 }}>{Math.floor(frameSeconds / 60)}:{String(frameSeconds % 60).padStart(2, '0')}</small>}
                                 <span>{players[1].framesWon}</span>
                             </div>
-                            <SnookrUiPlayerPanel player={players[1]} current={currentPlayer === 1} right />
+                            <SnookrUiPlayerPanel player={players[1]} seat={seats[1]} current={currentPlayer === 1} right />
                         </SnookrUiBar>
                         {[0, 1].map(player => {
                             const items = tabItems(player);

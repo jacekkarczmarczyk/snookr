@@ -1,18 +1,35 @@
 import { defineComponent } from 'vue';
 import type { PropType } from 'vue';
 import type { PlayerState } from '../classes/SnookrController';
+import { isClaudeSeat } from '../classes/seats';
+import type { Seat } from '../classes/seats';
+import { texts } from '../texts/i18n';
 
 export const SnookrUiPlayerPanel = defineComponent({
     name: 'SnookrUiPlayerPanel',
     props: {
         player: { type: Object as PropType<PlayerState>, required: true },
+        /** Who plays: for Claude its level next to the name */
+        seat: { type: Object as PropType<Seat>, default: undefined },
         current: Boolean,
         right: Boolean,
     },
     setup(props) {
         return () => {
+            const { claude } = texts().ui;
+            const level = isClaudeSeat(props.seat) && (
+                <span class="snookr-ui-player-panel__level" title={`Claude · ${claude.levels[props.seat.level]}`}>
+                    {claude.levelShort[props.seat.level]}
+                </span>
+            );
             const arrow = <span class="snookr-ui-player-panel__arrow">{props.right ? '◀' : '▶'}</span>;
-            const name = <span class="snookr-ui-player-panel__name">{props.player.name}</span>;
+            const name = (
+                <span class="snookr-ui-player-panel__name">
+                    {props.right && level}
+                    {props.player.name}
+                    {!props.right && level}
+                </span>
+            );
             const score = <span class="snookr-ui-player-panel__score">{props.player.score}</span>;
 
             return (
