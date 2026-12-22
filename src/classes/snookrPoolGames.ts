@@ -1,8 +1,8 @@
 import type { PoolBallSkin } from './snookrBallPainter';
 import { ENGLISH_EIGHT_BALL, SnookrEightBallRuleset, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './SnookrEightBallRuleset';
 import type { PoolEnvironment } from './snookrPool';
-import { EIGHT_BALL_RACK, ENGLISH_EIGHT_BALL_RACK, NINE_BALL_RACK } from './snookrPoolTable';
-import { SnookrRotationRuleset, WPA_NINE_BALL } from './SnookrRotationRuleset';
+import { EIGHT_BALL_RACK, ENGLISH_EIGHT_BALL_RACK, NINE_BALL_RACK, TEN_BALL_RACK } from './snookrPoolTable';
+import { SnookrRotationRuleset, TEN_BALL_EARLY_TEN, WPA_NINE_BALL, WPA_TEN_BALL } from './SnookrRotationRuleset';
 import type { PoolTableSize, RackSpec } from './snookrPoolTable';
 import type { FrameState, SnookrRuleset } from './SnookrRuleset';
 
@@ -32,6 +32,12 @@ export const POOL_GAMES: Record<string, PoolVariant[]> = {
     // WPA 5.2: the 1 at the apex, the 9 in the middle
     '9ball': [
         { id: 'wpa', label: 'WPA', rack: NINE_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new SnookrRotationRuleset(WPA_NINE_BALL, env) },
+    ],
+    // WPA 6.2: the 1 at the apex, the 10 in the middle
+    '10ball': [
+        // WPA 6.7, 6.8: the 10 pocketed early is spotted
+        { id: 'wpa', label: 'WPA · no early ten', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new SnookrRotationRuleset(WPA_TEN_BALL, env) },
+        { id: 'early', label: 'Early ten', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new SnookrRotationRuleset(TEN_BALL_EARLY_TEN, env) },
     ],
 };
 
