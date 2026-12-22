@@ -8,15 +8,11 @@
  * 142°), side mouth 5" (facings at 103.5°). Cushions 2" deep, wooden rail 5.5".
  */
 
+import { FRONT_ORIENTATION, poolBallLook, SnookrBallPainter } from './snookrBallPainter';
+
 const TAU = Math.PI * 2;
 const INK = 'rgba(255, 255, 255, 0.6)';
 const GOLD = '#f2c94c';
-const WHITE = '#f2eee3';
-
-/**
- * Colors of the balls 0 (cue ball) to 8; balls 9-15 are stripes of the colors 1-7.
- */
-const BALL_COLORS = [WHITE, '#f2c00f', '#1b4fb8', '#c4122f', '#55308f', '#e8661c', '#0b7a3e', '#7c1a26', '#151515'];
 
 const WIDTH = 50;
 const LENGTH = 100;
@@ -126,87 +122,15 @@ function paintShadow(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: n
     softCircle(ctx, cx + 0.05 * r, cy + 0.1 * r, 1.05 * r, [[0, 'rgba(0, 0, 0, 0.7)'], [0.85, 'rgba(0, 0, 0, 0.45)'], [1, 'rgba(0, 0, 0, 0)']]);
 }
 
-/**
- * TV style shading of the balls (as SnookrRenderer.shadeBall), filling the whole offscreen square.
- */
-function shadeBall(c: CanvasRenderingContext2D, x: number, y: number, r: number, size: number): void {
-    const shade = c.createRadialGradient(x - 0.25 * r, y - 0.35 * r, 0, x - 0.05 * r, y - 0.05 * r, 1.12 * r);
-    shade.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
-    shade.addColorStop(0.3, 'rgba(255, 255, 255, 0.05)');
-    shade.addColorStop(0.55, 'rgba(0, 0, 0, 0.05)');
-    shade.addColorStop(0.85, 'rgba(0, 0, 0, 0.38)');
-    shade.addColorStop(1, 'rgba(0, 0, 0, 0.78)');
-    c.fillStyle = shade;
-    c.fillRect(0, 0, size, size);
-
-    const bounce = c.createRadialGradient(x + 0.3 * r, y + 0.62 * r, 0, x + 0.3 * r, y + 0.62 * r, 0.75 * r);
-    bounce.addColorStop(0, 'rgba(34, 139, 34, 0.45)');
-    bounce.addColorStop(1, 'rgba(34, 139, 34, 0)');
-    c.fillStyle = bounce;
-    c.fillRect(0, 0, size, size);
-
-    c.save();
-    c.translate(x - 0.15 * r, y - 0.5 * r);
-    c.rotate(-0.15);
-    c.scale(1, 0.38);
-    const highlight = c.createRadialGradient(0, 0, 0, 0, 0, 0.42 * r);
-    highlight.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-    highlight.addColorStop(0.5, 'rgba(255, 255, 255, 0.55)');
-    highlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    c.fillStyle = highlight;
-    c.beginPath();
-    c.arc(0, 0, 0.42 * r, 0, TAU);
-    c.fill();
-    c.restore();
-
-    c.beginPath();
-    c.arc(x - 0.3 * r, y - 0.5 * r, Math.max(0.6, 0.07 * r), 0, TAU);
-    c.fillStyle = 'rgba(255, 255, 255, 0.95)';
-    c.fill();
-}
+const ballPainter = new SnookrBallPainter();
 
 /**
- * Paints the ball into an offscreen square (everything filled edge to edge) and cuts it with a single circle, so the
- * rim has exactly one antialiased edge (no light fringe), then copies it 1:1 to integer device pixels.
+ * The ball seen from the front (number up, stripe across), drawn 1:1 to device pixels; numbers only when they can
+ * be read.
  */
 function paintBall(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, ball: number): void {
-    const pad = 3;
-    const ix = Math.floor(cx - r) - pad;
-    const iy = Math.floor(cy - r) - pad;
-    const size = Math.ceil(2 * r) + 2 * pad + 2;
-    const offscreen = document.createElement('canvas');
-    offscreen.width = size;
-    offscreen.height = size;
-    const c = offscreen.getContext('2d');
-    if (!c) {
-        return;
-    }
-    const x = cx - ix;
-    const y = cy - iy;
-    c.fillStyle = ball > 8 ? WHITE : BALL_COLORS[ball];
-    c.fillRect(0, 0, size, size);
-    if (ball > 8) {
-        c.fillStyle = BALL_COLORS[ball - 8];
-        c.fillRect(0, y - 0.58 * r, size, 1.16 * r);
-    }
-    if (ball > 0 && r >= 5) {
-        c.beginPath();
-        c.arc(x, y, 0.54 * r, 0, TAU);
-        c.fillStyle = '#f7f4ea';
-        c.fill();
-        c.fillStyle = '#111';
-        c.font = `800 ${(ball > 9 ? 0.6 : 0.74) * r}px "Segoe UI", Arial, sans-serif`;
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText(String(ball), x, y + 0.05 * r);
-    }
-    shadeBall(c, x, y, r, size);
-    c.globalCompositeOperation = 'destination-in';
-    c.beginPath();
-    c.arc(x, y, r, 0, TAU);
-    c.fillStyle = '#000';
-    c.fill();
-    ctx.drawImage(offscreen, ix, iy);
+    const look = poolBallLook(ball);
+    ballPainter.paint(ctx, cx, cy, r, FRONT_ORIENTATION, r >= 5 ? look : { ...look, number: null });
 }
 
 function dashed(ctx: CanvasRenderingContext2D, points: [number, number][], diameter: number, dpr: number): void {

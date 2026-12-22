@@ -3,6 +3,8 @@ import type { Mat3 } from './BallOrientation';
 import { Point } from './Point';
 import type { ResourceLoader } from './ResourceLoader';
 import type { BallType, SnookrBall } from './SnookrBall';
+import { SnookrBallPainter } from './snookrBallPainter';
+import type { BallLook } from './snookrBallPainter';
 import type { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrTable } from './SnookrTable';
 import { renderTableArtwork, TABLE_ARTWORK_CLOTH_RGB, TABLE_ARTWORK_MARGIN } from './SnookrTableArtwork';
@@ -14,6 +16,8 @@ const BALL_STROKE_WIDTH = 0.3;
 const BALL_STROKE_OFFSET = 0;
 
 type PaintedBallType = Exclude<BallType, 'cushion'>;
+
+export type BallLookProvider = (ball: SnookrBall) => BallLook | null;
 
 const BALL_COLORS: Record<PaintedBallType, string> = {
     white: '#f2eee3',
@@ -93,6 +97,8 @@ export class SnookrRenderer {
     private tableArtworkTimer = 0;
     private tableArtworkRequest = 0;
     private tableArtworkUrl: string | null = null;
+    private ballLook: BallLookProvider | null = null;
+    private readonly ballPainter = new SnookrBallPainter(CLOTH_REFLECTION_RGB);
 
     isMounted(): boolean {
         return !!this.containerElement;
@@ -103,6 +109,15 @@ export class SnookrRenderer {
      */
     setRepaintCallback(callback: () => void): this {
         this.repaintCallback = callback;
+        return this;
+    }
+
+    /**
+     * How the balls of the game look (e.g. pool balls with numbers); the balls it gives no look for (and all the
+     * balls without a provider) are drawn as snooker balls.
+     */
+    setBallLook(provider: BallLookProvider | null): this {
+        this.ballLook = provider;
         return this;
     }
 
@@ -435,6 +450,11 @@ export class SnookrRenderer {
         const context = this.getContext();
         const type = ball.getBallType();
         const orientation = this.getBallState(ball).orientation;
+        const look = this.ballLook?.(ball);
+        if (look) {
+            this.ballPainter.paint(context, cx, cy, r, orientation, look);
+            return;
+        }
 
         context.save();
         SnookrRenderer.fillCircle(context, cx, cy, r, BALL_COLORS[type as PaintedBallType] ?? BALL_COLORS.white);
