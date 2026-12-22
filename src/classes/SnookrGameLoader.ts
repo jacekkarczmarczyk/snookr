@@ -6,6 +6,7 @@ import { SnookrBall } from './SnookrBall';
 import type { BallType } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import { SnookrGame } from './SnookrGame';
+import { createRuleset } from './snookrRulesets';
 import type { PhysicsSettings } from './SnookrPhysics';
 import { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
 import { SnookrTablePot } from './SnookrTablePot';
@@ -25,6 +26,8 @@ export interface SnookrGameConfig {
     tableBoundaryPoints: { position: JsonPoint; d: number }[];
     tablePots: { center: JsonPoint; radius: number }[];
     balls: { type: BallType; radius: number; position: JsonPoint }[];
+    /** Rules of the game (see snookrRulesets.ts), snooker when omitted */
+    rules?: string;
 }
 
 /**
@@ -105,6 +108,7 @@ export class SnookrGameLoader {
         }
         const game = new SnookrGame();
 
+        game.setRuleset(createRuleset(json.rules));
         game.setPhysicsSettings(json.physicsSettings);
         game.setBallRandomness(json.ballRandomness);
         game.setTableSize(json.tableSize.width, json.tableSize.length);

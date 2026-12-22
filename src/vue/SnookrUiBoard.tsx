@@ -1,10 +1,17 @@
 import { defineComponent } from 'vue';
 import type { PropType, VNode } from 'vue';
 import type { GameState } from '../classes/SnookrController';
+import type { BoardNote } from '../classes/SnookrRuleset';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiPlayerPanel } from './SnookrUiPlayerPanel';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
 import { SnookrUiSpinnerBall } from './SnookrUiSpinnerBall';
+
+const NOTE_CLASSES: Record<NonNullable<BoardNote['tone']>, string> = {
+    warning: 'snookr-ui-board__warning',
+    good: 'snookr-ui-board__free-ball',
+    gold: 'snookr-ui-board__frame-ball',
+};
 
 export const SnookrUiBoard = defineComponent({
     name: 'SnookrUiBoard',
@@ -15,11 +22,11 @@ export const SnookrUiBoard = defineComponent({
     },
     setup(props) {
         /**
-         * Notes under the player's panel: the break and the position of the player at the table, the snookers a
-         * player needs.
+         * Notes under the player's panel: the break of the player at the table, then the notes of the rules (e.g. the
+         * position of the player at the table, the snookers a player needs).
          */
         function tabItems(player: number): VNode[] {
-            const { players, currentPlayer, isSnooker, isFreeBall, touchingBall, isFrameBall, snookersRequired } = props.gameState;
+            const { players, currentPlayer, notes } = props.gameState;
             const items: VNode[] = [];
 
             if (player === currentPlayer) {
@@ -27,21 +34,15 @@ export const SnookrUiBoard = defineComponent({
                 if (breakValue > 0) {
                     items.push(<span>Break <b>{breakValue}</b></span>);
                 }
-                if (isFreeBall) {
-                    items.push(<span class="snookr-ui-board__free-ball">Free ball</span>);
-                } else if (isSnooker) {
-                    items.push(<span class="snookr-ui-board__warning">Snooker</span>);
-                }
-                if (touchingBall) {
-                    items.push(<span class="snookr-ui-board__warning">Bila styczna</span>);
-                }
-                if (isFrameBall) {
-                    items.push(<span class="snookr-ui-board__frame-ball">Frame ball</span>);
-                }
             }
-            if (snookersRequired[player] > 0) {
-                items.push(<span>Potrzebne snookery: <b>{snookersRequired[player]}</b></span>);
-            }
+            notes[player].forEach(note => {
+                items.push(
+                    <span class={note.tone && NOTE_CLASSES[note.tone]}>
+                        {note.text}
+                        {note.value !== undefined && <> <b>{note.value}</b></>}
+                    </span>,
+                );
+            });
 
             return items;
         }

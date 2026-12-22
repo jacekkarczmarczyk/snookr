@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vitest';
+import type { SnookrBall } from './SnookrBall';
+import type { SnookrBallSet } from './SnookrBallSet';
+import { SnookrRuleExpectingAnyColor } from './SnookrRuleExpectingAnyColor';
+import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
+import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
+import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
+import type { RulesContext } from './SnookrRuleset';
+import { SnookrSnookerRuleset } from './SnookrSnookerRuleset';
+import { MAX_MISSES } from './snookrFoulOptions';
+import { ball, ballSet, R, shot } from './testing';
+
+const ruleset = new SnookrSnookerRuleset();
+
+function context(balls: SnookrBallSet, scores: [number, number] = [0, 0]): RulesContext {
+    return { balls, cueBall: balls.first('white') as SnookrBall, scores, names: ['Ala', 'Ola'] };
+}
+
+function state(rule: SnookrRuleExpectingRed | SnookrRuleExpectingColor | SnookrRuleExpectingAnyColor | SnookrRuleFreeBall, missCount = 0) {
+    return { player: rule.getPlayer(), rule, missCount };
+}
+
+/**
+ * Open table: no ball is in the way of another.
+ */
+function openTable() {
+    const white = ball('white', 0, 0);
+    const red = ball('red', 50, 0);
+    const red2 = ball('red', 50, 10);
+    const blue = ball('blue', 0, 50);
+    const black = ball('black', 30, -40);
+    return { white, red, red2, blue, black, balls: ballSet(white, red, red2, blue, black) };
+}
+
+describe('snooker ruleset: the shot', () => {
+    // WPBSA Section 3 Rule 1(c) and Rule 3(h)(i): points for a pot go to the striker, who plays on
+    it('a pot is played on at once by the same player', () => {
+        const t = openTable();
+        const outcome = ruleset.evaluate(state(new SnookrRuleExpectingRed(0)), shot({ firstTouched: t.red, potted: [t.red] }), context(t.balls));
+        expect(outcome.points).toEqual([1, 0]);
+        expect(outcome.winner).toBe(null);
+        expect(outcome.question).toBe(null);
+        expect(outcome.choices).toHaveLength(1);
+        expect(outcome.choices[0].state.player).toBe(0);
+        expect(outcome.choices[0].state.rule).toBeInstanceOf(SnookrRuleExpectingAnyColor);
+        expect(outcome.choices[0].cueBallInHand).toBe(false);
+    });
+
+    // WPBSA Section 3 Rule 3(j): the turn ends without a pot
+    it('a shot without a pot passes the turn without a question', () => {
+        const t = openTable();
+        const outcome = ruleset.evaluate(state(new SnookrRuleExpectingRed(0)), shot({ firstTouched: t.red }), context(t.balls));
+        expect(outcome.points).toEqual([0, 0]);
+        expect(outcome.question).toBe(null);
+        expect(outcome.choices[0].state.player).toBe(1);
+    });
+
+    // WPBSA Section 3 Rule 1(d): penalty points are added to the opponent's score
+    it('the penalty goes to the opponent', () => {
+        const t = openTable();
+        const outcome = ruleset.evaluate(state(new SnookrRuleExpectingRed(0)), shot({ firstTouched: t.blue }), context(t.balls));
+        expect(outcome.points).toEqual([0, 5]);
+    });
+
+    // WPBSA Section 3 Rule 10(f): after an in-off the next stroke is played from in-hand
+    it('after an in-off the cue ball comes back in hand', () => {
+        const t = openTable();
+        const outcome = ruleset.evaluate(state(new SnookrRuleExpectingRed(0)), shot({ firstTouched: t.red, potted: [t.white] }), context(t.balls));
+        expect(outcome.ballsToRespot.first('white')).toBe(t.white);
+        expect(outcome.choices.every(choice => choice.cueBallInHand)).toBe(true);
+    });
+
+    // WPBSA Section 3 Rule 8(c)(i): playing away from a touching ball on is no foul
+    it('playing away from a touching ball on is judged as hitting it', () => {
+        const white = ball('white', 0, 0);
+        const red = ball('red', 2 * R, 0);
+        const outcome = ruleset.evaluate(state(new SnookrRuleExpectingRed(0)), shot({ touching: [red] }), context(ballSet(white, red)));
+        expect(outcome.points).toEqual([0, 0]);
+        expect(outcome.question).toBe(null);
+    });
+
+    // WPBSA Section 3 Rule 12(b)(ii) and Rule 11(a)(viii): snookered by the nominated free ball
+    it('leaving the opponent snookered behind the free ball is a foul', () => {
+        const white = ball('white', 0, 0);
+        const blue = ball('blue', 10, 0);
+        const red = ball('red', 20, 0);
+        const shotData = shot({ firstTouched: blue });
+        const outcome = ruleset.evaluate(state(new SnookrRuleFreeBall(0, 'red')), shotData, context(ballSet(white, blue, red)));
+        expect(shotData.isFreeBallSnooker()).toBe(true);
+        expect(outcome.points).toEqual([0, 4]);
+        expect(outcome.question).not.toBe(null);
+    });
+
+    it('judges the shot while the balls roll', () => {
+        const t = openTable();
+        const red = state(new SnookrRuleExpectingRed(0));
+        expect(ruleset.judge(red, shot({ firstTouched: t.red, potted: [t.red] }))).toBe('scoring');
+        expect(ruleset.judge(red, shot({ firstTouched: t.blue }))).toBe('foul');
+        expect(ruleset.judge(red, shot({ firstTouched: t.red }))).toBe('neutral');
+    });
+});
+
+describe('snooker ruleset: after a foul', () => {
+    // WPBSA Section 3 Rule 10(h)(ii) and Rule 14(b): the incoming player plays, asks the offender to play again,
+    // or - after a miss - to play again from the original position
+    it('the other player chooses: play, let the offender play again, or put the balls back', () => {
+        const t = openTable();
+        const outcome = ruleset.evaluate(state(new SnookrRuleExpectingRed(0)), shot({ firstTouched: t.blue }), context(t.balls));
+
+        expect(outcome.question?.title).toBe('Faul: Ala · decyduje Ola');
+        expect(outcome.question?.description).toBe('Najpierw trafiona: niebieska, grana: czerwona.\nOla: +5 pkt');
+        expect(outcome.choices.map(choice => choice.label)).toEqual([
+            'Ola gra: czerwona',
+            'Ala gra ponownie z tej pozycji: czerwona',
+            `Miss 1/${MAX_MISSES}: bile wracają, Ala gra ponownie`,
+        ]);
+        const [incoming, offenderAgain, restore] = outcome.choices;
+        expect(incoming.state.player).toBe(1);
+        expect(offenderAgain.state.player).toBe(0);
+        expect(restore.state.player).toBe(0);
+        expect(restore.restoreBalls).toBe(true);
+        expect(restore.state.missCount).toBe(1);
+        expect(incoming.state.missCount).toBe(0);
+    });
+
+    // WPBSA Section 3 Rule 14(d); simplified here to a limit of MAX_MISSES restores
+    it('after MAX_MISSES restores in a row the balls stay', () => {
+        const t = openTable();
+        const outcome = ruleset.evaluate(state(new SnookrRuleExpectingRed(0), MAX_MISSES), shot({ firstTouched: t.blue }), context(t.balls));
+        expect(outcome.choices.some(choice => choice.restoreBalls)).toBe(false);
+    });
+
+    it('the cue ball in hand is named in the options', () => {
+        const t = openTable();
+        const outcome = ruleset.evaluate(state(new SnookrRuleExpectingRed(0)), shot({ firstTouched: t.red, potted: [t.white] }), context(t.balls));
+        expect(outcome.choices[0].label).toBe('Ola gra: czerwona, bila w ręku');
+    });
+});
+
+describe('snooker ruleset: end of the frame', () => {
+    // WPBSA Section 3 Rule 4(a) and Rule 1(f)(i): the last black ends the frame, the higher score wins
+    it('potting the last black ends the frame', () => {
+        const white = ball('white', 0, 0);
+        const black = ball('black', 10, 0);
+        const outcome = ruleset.evaluate(state(new SnookrRuleExpectingColor(1, 'black')), shot({ firstTouched: black, potted: [black] }), context(ballSet(white, black), [40, 50]));
+        expect(outcome.points).toEqual([0, 7]);
+        expect(outcome.winner).toBe(1);
+    });
+
+    // WPBSA Section 3 Rule 4(a): a foul on the last black ends the frame too
+    it('a foul on the last black ends the frame', () => {
+        const white = ball('white', 0, 0);
+        const black = ball('black', 10, 0);
+        const outcome = ruleset.evaluate(state(new SnookrRuleExpectingColor(0, 'black')), shot(), context(ballSet(white, black), [50, 50]));
+        expect(outcome.points).toEqual([0, 7]);
+        expect(outcome.winner).toBe(1);
+    });
+
+    // WPBSA Section 3 Rule 4(b): on a tie the Black is spotted, lots are drawn, the next player plays from in-hand
+    it('a tie: the black is re-spotted and a drawn player plays with the cue ball in hand', () => {
+        const white = ball('white', 0, 0);
+        const black = ball('black', 10, 0);
+        const outcome = ruleset.evaluate(state(new SnookrRuleExpectingColor(0, 'black')), shot({ firstTouched: black, potted: [black] }), context(ballSet(white, black), [10, 17]));
+
+        expect(outcome.winner).toBe(null);
+        expect(outcome.ballsToRespot.map(respotted => respotted.getBallType()).sort()).toEqual(['black', 'white']);
+        expect(outcome.question?.title).toBe('Remis 17:17 · gra o czarną');
+        expect(outcome.choices).toHaveLength(1);
+        const [choice] = outcome.choices;
+        expect(choice.cueBallInHand).toBe(true);
+        expect(choice.state.rule.toString()).toBe('SnookrRuleExpectingColor: black');
+    });
+});
+
+describe('snooker ruleset: notes', () => {
+    // WPBSA Section 2 Rule 17: snookered
+    it('snookered, not while placing the cue ball', () => {
+        const white = ball('white', 0, 0);
+        const red = ball('red', 20, 0);
+        const blue = ball('blue', 10, 0);
+        const balls = ballSet(white, red, blue);
+        const red0 = state(new SnookrRuleExpectingRed(0));
+        expect(ruleset.getNotes(red0, context(balls), 'aiming')[0]).toEqual([{ text: 'Snooker', tone: 'warning' }]);
+        expect(ruleset.getNotes(red0, context(balls), 'inHand')[0]).toEqual([]);
+    });
+
+    // WPBSA Section 2 Rule 13 and Section 3 Rule 12: free ball
+    it('free ball instead of snooker', () => {
+        const white = ball('white', 0, 0);
+        const red = ball('red', 20, 0);
+        const blue = ball('blue', 10, 0);
+        expect(ruleset.getNotes(state(new SnookrRuleFreeBall(1, 'red')), context(ballSet(white, red, blue)), 'aiming')[1]).toEqual([{ text: 'Free ball', tone: 'good' }]);
+    });
+
+    // WPBSA Section 3 Rule 8(a): touching ball, shown only while the player aims
+    it('touching ball while aiming', () => {
+        const white = ball('white', 0, 0);
+        const red = ball('red', 2 * R, 0);
+        const balls = ballSet(white, red);
+        const red0 = state(new SnookrRuleExpectingRed(0));
+        expect(ruleset.getNotes(red0, context(balls), 'aiming')[0]).toContainEqual({ text: 'Bila styczna', tone: 'warning' });
+        expect(ruleset.getNotes(red0, context(balls), 'rolling')[0]).not.toContainEqual({ text: 'Bila styczna', tone: 'warning' });
+    });
+
+    // WPBSA Section 3 Rule 1(e): snookers needed when the points left are not enough
+    it('frame ball and snookers required', () => {
+        const white = ball('white', 0, 0);
+        const pink = ball('pink', 30, 0);
+        const black = ball('black', -30, 0);
+        // 13 left: the player at the table leads by 8, the pink leaves the opponent 15 behind with 7 left
+        const notes = ruleset.getNotes(state(new SnookrRuleExpectingColor(0, 'pink')), context(ballSet(white, pink, black), [58, 50]), 'aiming');
+        expect(notes[0]).toEqual([{ text: 'Frame ball', tone: 'gold' }]);
+        expect(notes[1]).toEqual([]);
+
+        const behind = ruleset.getNotes(state(new SnookrRuleExpectingColor(0, 'pink')), context(ballSet(white, pink, black), [40, 60]), 'aiming');
+        expect(behind[0]).toEqual([{ text: 'Potrzebne snookery:', value: 2 }]);
+    });
+});

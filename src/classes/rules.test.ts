@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { SnookrGame } from './SnookrGame';
 import { SnookrRule } from './SnookrRule';
 import { SnookrRuleExpectingAnyColor } from './SnookrRuleExpectingAnyColor';
 import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
 import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
 import { SnookrRuleFrameOver } from './SnookrRuleFrameOver';
 import { SnookrRuleFreeBall } from './SnookrRuleFreeBall';
+import { SnookrSnookerRuleset } from './SnookrSnookerRuleset';
 import { describeFoul } from './snookrTexts';
 import { applyPlayingAway, getPushedBall, getTouchingBalls } from './snookrTouchingBall';
 import { ball, ballSet, R, shot } from './testing';
@@ -33,6 +33,7 @@ describe('ball on: red', () => {
     let t: ReturnType<typeof openTable>;
     beforeEach(() => t = openTable());
 
+    // WPBSA Section 3 Rule 3(h)(i): after a Red the same player plays a colour of their choice
     it('potting a red scores 1 and the player plays a colour', () => {
         const { points, next } = result(new SnookrRuleExpectingRed(0), shot({ firstTouched: t.red, potted: [t.red] }), t);
         expect(points).toBe(1);
@@ -40,10 +41,12 @@ describe('ball on: red', () => {
         expect(next.getPlayer()).toBe(0);
     });
 
+    // WPBSA Section 3 Rule 3(g): each Red potted in the same stroke is scored
     it('two reds in one shot score 2', () => {
         expect(new SnookrRuleExpectingRed(0).getPoints(shot({ firstTouched: t.red, potted: [t.red, t.red2] }))).toBe(2);
     });
 
+    // WPBSA Section 3 Rule 3(j): if the striker fails to pot a ball, they leave the table
     it('hitting a red without a pot passes the turn', () => {
         const { points, next } = result(new SnookrRuleExpectingRed(0), shot({ firstTouched: t.red }), t);
         expect(points).toBe(0);
@@ -51,6 +54,7 @@ describe('ball on: red', () => {
         expect(next.getPlayer()).toBe(1);
     });
 
+    // WPBSA Section 3 Rule 11(a)(vi): failing to contact any object ball, value of the ball on (at least 4)
     it('missing every ball is a foul of 4', () => {
         const rule = new SnookrRuleExpectingRed(0);
         const shotData = shot();
@@ -61,10 +65,12 @@ describe('ball on: red', () => {
         expect(next.getPlayer()).toBe(1);
     });
 
+    // WPBSA Section 3 Rule 11(b)(iv): first hitting a ball not on, value of the ball on or the ball concerned
     it('hitting the pink first is a foul of 6', () => {
         expect(new SnookrRuleExpectingRed(0).getPoints(shot({ firstTouched: t.pink }))).toBe(-6);
     });
 
+    // WPBSA Section 3 Rule 11(b)(iii) (ball not on pocketed) and Rule 7 (the colour is spotted)
     it('potting the black with the red is a foul of 7 and the black comes back', () => {
         const rule = new SnookrRuleExpectingRed(0);
         const shotData = shot({ firstTouched: t.red, potted: [t.red, t.black] });
@@ -72,6 +78,7 @@ describe('ball on: red', () => {
         expect(rule.getBallsToUnpot(shotData).map(b => b.getBallType())).toEqual(['black']);
     });
 
+    // WPBSA Section 3 Rule 11(a)(vii) (cue-ball pocketed) and Rule 10(f) (next stroke from in-hand)
     it('an in-off is a foul of 4 with the cue ball in hand', () => {
         const rule = new SnookrRuleExpectingRed(0);
         const shotData = shot({ firstTouched: t.red, potted: [t.white] });
@@ -84,6 +91,7 @@ describe('ball on: a colour after a red', () => {
     let t: ReturnType<typeof openTable>;
     beforeEach(() => t = openTable());
 
+    // WPBSA Section 3 Rule 3(h)(i)-(ii): the colour after a Red is scored and spotted, then Reds and colours alternately
     it('potting the blue scores 5, the blue comes back and the player plays a red', () => {
         const rule = new SnookrRuleExpectingAnyColor(0);
         const shotData = shot({ firstTouched: t.blue, potted: [t.blue] });
@@ -94,6 +102,7 @@ describe('ball on: a colour after a red', () => {
         expect(next.getPlayer()).toBe(0);
     });
 
+    // WPBSA Section 3 Rule 3(h)(ii)-(iii): after the colour that follows the last Red, the colours in ascending order
     it('after the last red the colours follow from the yellow', () => {
         t.red.setPotted();
         t.red2.setPotted();
@@ -101,10 +110,12 @@ describe('ball on: a colour after a red', () => {
         expect(next.toString()).toBe('SnookrRuleExpectingColor: yellow');
     });
 
+    // WPBSA Section 3 Rule 11(b)(iv): first hitting a ball not on
     it('hitting a red first is a foul of 4', () => {
         expect(new SnookrRuleExpectingAnyColor(0).getPoints(shot({ firstTouched: t.red }))).toBe(-4);
     });
 
+    // WPBSA Section 3 Rule 11(b)(iii): a ball not on pocketed, value of the ball on or the ball concerned
     it('potting another colour than the one hit is a foul of the higher value', () => {
         expect(new SnookrRuleExpectingAnyColor(0).getPoints(shot({ firstTouched: t.blue, potted: [t.pink] }))).toBe(-6);
     });
@@ -114,6 +125,7 @@ describe('ball on: a colour in the clearance', () => {
     let t: ReturnType<typeof openTable>;
     beforeEach(() => t = openTable());
 
+    // WPBSA Section 3 Rule 3(h)(iii): the colours stay off the table and the next colour is on
     it('potting the pink scores 6 and the player plays the black', () => {
         const { points, next } = result(new SnookrRuleExpectingColor(0, 'pink'), shot({ firstTouched: t.pink, potted: [t.pink] }), t);
         expect(points).toBe(6);
@@ -121,18 +133,21 @@ describe('ball on: a colour in the clearance', () => {
         expect(next.getPlayer()).toBe(0);
     });
 
+    // WPBSA Section 3 Rule 4(a): with the Black only, the first pot or foul ends the frame
     it('potting the last black ends the frame', () => {
         const { points, next } = result(new SnookrRuleExpectingColor(0, 'black'), shot({ firstTouched: t.black, potted: [t.black] }), t);
         expect(points).toBe(7);
         expect(next).toBeInstanceOf(SnookrRuleFrameOver);
     });
 
+    // WPBSA Section 3 Rule 4(a) and Rule 11(a)(vi)
     it('a foul on the last black ends the frame with 7 for the opponent', () => {
         const { points, next } = result(new SnookrRuleExpectingColor(0, 'black'), shot(), t);
         expect(points).toBe(-7);
         expect(next).toBeInstanceOf(SnookrRuleFrameOver);
     });
 
+    // WPBSA Section 3 Rule 3(j)
     it('hitting the black without a pot passes the turn on the black', () => {
         const { points, next } = result(new SnookrRuleExpectingColor(0, 'black'), shot({ firstTouched: t.black }), t);
         expect(points).toBe(0);
@@ -142,19 +157,24 @@ describe('ball on: a colour in the clearance', () => {
 });
 
 describe('initial rule', () => {
+    const ruleset = new SnookrSnookerRuleset();
+
+    // WPBSA Section 3 Rule 3(g): until all Reds are off the table, Red is the ball on for the first stroke of a turn
     it('a frame with reds starts with a red', () => {
-        const game = new SnookrGame().setBallSet(ballSet(ball('white'), ball('red', 10), ball('black', 20)));
-        expect(game.getInitialRule(1)).toBeInstanceOf(SnookrRuleExpectingRed);
-        expect(game.getInitialRule(1).getPlayer()).toBe(1);
+        const { rule } = ruleset.startFrame(1, ballSet(ball('white'), ball('red', 10), ball('black', 20)));
+        expect(rule).toBeInstanceOf(SnookrRuleExpectingRed);
+        expect(rule.getPlayer()).toBe(1);
     });
 
+    // WPBSA Section 3 Rule 3(h)(iii): without reds the colours are on in ascending order of their value
     it('the black ball game starts with the black', () => {
-        const game = new SnookrGame().setBallSet(ballSet(ball('white'), ball('black', 20)));
-        expect(game.getInitialRule(0).toString()).toBe('SnookrRuleExpectingColor: black');
+        const { rule } = ruleset.startFrame(0, ballSet(ball('white'), ball('black', 20)));
+        expect(rule.toString()).toBe('SnookrRuleExpectingColor: black');
     });
 });
 
 describe('free ball', () => {
+    // WPBSA Section 3 Rule 12(a)(ii) and 12(c): the free ball acquires the value of the ball on and is spotted
     it('the nominated ball counts as the ball on', () => {
         const white = ball('white', 0, 0);
         const blue = ball('blue', 10, 0);
@@ -167,6 +187,7 @@ describe('free ball', () => {
         expect(rule.getFollowingRule(shotData, ballSet(white, red))).toBeInstanceOf(SnookrRuleExpectingAnyColor);
     });
 
+    // WPBSA Section 3 Rule 10(e): no points for any ball pocketed in a foul stroke
     it('after a foul the colour on comes back too', () => {
         const yellow = ball('yellow', 10, 0);
         const rule = new SnookrRuleFreeBall(0, 'yellow');
@@ -175,6 +196,7 @@ describe('free ball', () => {
         expect(rule.getBallsToUnpot(shotData).first('yellow')).toBe(yellow);
     });
 
+    // WPBSA Section 3 Rule 12(b)(ii) and Rule 11(a)(viii): snookered by the nominated free ball
     describe('leaving the opponent snookered behind the nominated ball', () => {
         it('is a foul of the value of the ball on', () => {
             const white = ball('white', 0, 0);
@@ -201,6 +223,7 @@ describe('free ball', () => {
             expect(rule.leavesSnookerBehindNominatedBall(shotData, balls, rule.getFollowingRule(shotData, balls))).toBe(false);
         });
 
+        // WPBSA Section 3 Rule 12(b)(ii): except when only Pink and Black remain
         it('is not a foul when only the pink and the black are left', () => {
             const white = ball('white', 0, 0);
             const black = ball('black', 10, 0);
@@ -224,6 +247,7 @@ describe('free ball', () => {
     });
 });
 
+// WPBSA Section 2 Rule 17: the ball on cannot be hit at both extreme edges because of a ball not on
 describe('snookered', () => {
     it('the ball on hidden behind a ball not on', () => {
         const white = ball('white', 0, 0);
@@ -250,6 +274,7 @@ describe('snookered', () => {
 });
 
 describe('touching ball', () => {
+    // WPBSA Section 3 Rule 8(a): TOUCHING BALL
     it('balls in contact or a hair apart are touching, potted ones are not', () => {
         const white = ball('white', 0, 0);
         const red = ball('red', 2 * R, 0);
@@ -259,6 +284,7 @@ describe('touching ball', () => {
         expect(getTouchingBalls(white, ballSet(white, red, blue, pink, black))).toEqual([red, blue]);
     });
 
+    // WPBSA Section 3 Rule 8(b): play away from the touching ball without moving it
     it('a shot into the touching ball moves it, a shot away does not', () => {
         const white = ball('white', 0, 0);
         const red = ball('red', 2 * R, 0);
@@ -267,6 +293,7 @@ describe('touching ball', () => {
         expect(getPushedBall(white, [red], Vector.create(0, 1))).toBe(null);
     });
 
+    // WPBSA Section 3 Rule 8(b) and Rule 11(b)(v): a push stroke, value of the ball on or the ball concerned
     it('moving the touching ball is a foul of the higher value', () => {
         const red = ball('red', 2 * R, 0);
         const pink = ball('pink', 2 * R, 0);
@@ -282,11 +309,13 @@ describe('touching ball', () => {
         expect(new SnookrRuleExpectingColor(0, 'black').getPoints(shot({ firstTouched: pink, touching: [pink], pushed: pink }))).toBe(-7);
     });
 
+    // WPBSA Section 3 Rule 10(e) and Rule 11(b)(v)
     it('potting a ball with a push stroke does not score', () => {
         const red = ball('red', 2 * R, 0);
         expect(new SnookrRuleExpectingRed(0).getPoints(shot({ firstTouched: red, potted: [red], touching: [red], pushed: red }))).toBe(-4);
     });
 
+    // WPBSA Section 3 Rule 8(c)(i): no penalty when the touching ball is on
     it('playing away from a touching ball on counts as hitting it', () => {
         const red = ball('red', 2 * R, 0);
         const rule = new SnookrRuleExpectingRed(0);
@@ -296,6 +325,7 @@ describe('touching ball', () => {
         expect(rule.getPoints(shotData)).toBe(0);
     });
 
+    // WPBSA Section 3 Rule 8(d) and Rule 11(a)(vi)
     it('playing away from a touching ball not on without hitting the ball on is a foul', () => {
         const blue = ball('blue', 2 * R, 0);
         const rule = new SnookrRuleExpectingRed(0);

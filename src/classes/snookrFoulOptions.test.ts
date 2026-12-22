@@ -12,6 +12,7 @@ describe('options after a foul', () => {
     const rule = new SnookrRuleExpectingRed(0);
     const nextRule = new SnookrRuleExpectingRed(1);
 
+    // WPBSA Section 3 Rule 10(h)(ii) (offender plays again if requested) and Rule 14(b) (after a miss: from the position left or the original position)
     it('a miss: the other player plays, the offender plays again, or the balls are put back', () => {
         const options = getFoulOptions(rule, shot(), nextRule, false, 0);
 
@@ -26,6 +27,7 @@ describe('options after a foul', () => {
         expect(restore.settingCueBall).toBe(false);
     });
 
+    // WPBSA Section 3 Rule 14(d) (misses in a row); simplified here to a limit of MAX_MISSES restores, without the frame being awarded
     it('the balls are put back at most MAX_MISSES times in a row', () => {
         for (let missCount = 0; missCount < MAX_MISSES; missCount++) {
             expect(getFoulOptions(rule, shot(), nextRule, false, missCount).map(option => option.kind)).toContain('restore');
@@ -33,6 +35,7 @@ describe('options after a foul', () => {
         expect(getFoulOptions(rule, shot(), nextRule, false, MAX_MISSES).map(option => option.kind)).toEqual(['incoming', 'offenderAgain']);
     });
 
+    // WPBSA Section 2 Rule 21(a): a miss is when the cue-ball fails to first contact a ball on
     it('a foul after hitting the ball on is no miss', () => {
         const red = ball('red', 10, 0);
         const white = ball('white');
@@ -40,11 +43,13 @@ describe('options after a foul', () => {
         expect(options.map(option => option.kind)).toEqual(['incoming', 'offenderAgain']);
     });
 
+    // WPBSA Section 3 Rule 10(f): the next stroke is played from in-hand if the cue-ball is not in play
     it('the cue ball in hand goes with both players playing from the position', () => {
         const options = getFoulOptions(rule, shot({ potted: [ball('white')] }), nextRule, true, 0);
         expect(options.map(option => option.settingCueBall)).toEqual([true, true, false]);
     });
 
+    // WPBSA Section 3 Rule 12: free ball after a foul; Rule 12(f) voids it when the offender is asked to play again - here the offender keeps it
     it('a free ball goes with the other player, the offender plays the same ball on', () => {
         const freeBall = new SnookrRuleFreeBall(1, 'pink');
         const options = getFoulOptions(new SnookrRuleExpectingColor(0, 'pink'), shot(), freeBall, false, 0);
@@ -53,6 +58,7 @@ describe('options after a foul', () => {
         expect(options[1].rule.getPlayer()).toBe(0);
     });
 
+    // WPBSA Section 2 Rule 21(a) and Section 3 Rule 8(b)
     it('moving a touching ball not on is a miss, moving a touching ball on is not', () => {
         const blue = ball('blue', 2 * R, 0);
         const red = ball('red', 2 * R, 0);

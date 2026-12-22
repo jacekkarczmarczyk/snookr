@@ -1,12 +1,11 @@
 import { Point } from './Point';
 import type { ResourceLoader } from './ResourceLoader';
-import type { BallColor, SnookrBall } from './SnookrBall';
+import type { SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import { SnookrPhysics } from './SnookrPhysics';
 import type { PhysicsSettings } from './SnookrPhysics';
-import type { SnookrRule } from './SnookrRule';
-import { SnookrRuleExpectingColor } from './SnookrRuleExpectingColor';
-import { SnookrRuleExpectingRed } from './SnookrRuleExpectingRed';
+import type { FrameState, SnookrRuleset } from './SnookrRuleset';
+import { createRuleset } from './snookrRulesets';
 import { SnookrTable } from './SnookrTable';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
 import type { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
@@ -26,6 +25,7 @@ export class SnookrGame {
     private readonly _ballSet = new SnookrBallSet();
     private _cueBall: SnookrBall | null = null;
     private _resourceLoader: ResourceLoader | null = null;
+    private _ruleset: SnookrRuleset<FrameState> = createRuleset();
     private readonly _table: SnookrTable;
     private readonly _physics: SnookrPhysics;
 
@@ -140,18 +140,13 @@ export class SnookrGame {
         return this._table;
     }
 
-    /**
-     * The frame starts with a red; a game without reds (e.g. the black ball game) starts with the lowest colour on
-     * the table.
-     */
-    getInitialRule(player: number): SnookrRule {
-        if (this._ballSet.only('red').count()) {
-            return new SnookrRuleExpectingRed(player);
-        }
+    setRuleset(ruleset: SnookrRuleset<FrameState>): this {
+        this._ruleset = ruleset;
+        return this;
+    }
 
-        const colors: BallColor[] = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
-        const color = colors.find(color => this._ballSet.only(color).count()) ?? 'black';
-        return new SnookrRuleExpectingColor(player, color);
+    getRuleset(): SnookrRuleset<FrameState> {
+        return this._ruleset;
     }
 
     resetGame(): this {
@@ -160,20 +155,11 @@ export class SnookrGame {
     }
 
     /**
-     * Re-spotted black after a tie: the black back on its spot, the cue ball in hand in the D.
+     * Puts the balls back on the table (the cue ball last, in hand); balls still on the table are taken off first,
+     * so that e.g. the cue ball does not stand in the way of the re-spotted black.
      */
-    respotBlack(): void {
-        const black = this.getBallSet().first('black');
-        const cueBall = this.getCueBall();
-        if (!black || !cueBall) {
-            return;
-        }
-        black.setPotted(false).setPosition(black.getInitialPosition());
-        cueBall.setPotted(true);
-        this.unpotBall(cueBall);
-    }
-
     unpotBalls(ballsToUnpot: SnookrBallSet): void {
+        ballsToUnpot.forEach(ball => ball.setPotted());
         ballsToUnpot.not('white').forEach(ballToUnpot => this.unpotBall(ballToUnpot));
         ballsToUnpot.only('white').forEach(ballToUnpot => this.unpotBall(ballToUnpot));
     }

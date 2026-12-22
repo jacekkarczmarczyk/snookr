@@ -14,6 +14,7 @@ function table(reds: number, colors: BallType[] = COLORS) {
 }
 
 describe('points remaining', () => {
+    // WPBSA Section 3 Rule 1(a)-(b): Reds and colours alternately, then the colours in ascending order
     it('147 on the full table', () => {
         expect(getPointsRemaining(new SnookrRuleExpectingRed(0), table(15))).toBe(147);
     });
@@ -33,6 +34,7 @@ describe('points remaining', () => {
     });
 });
 
+// WPBSA Section 3 Rule 1(e): a player requiring more points than are left on the table needs snookers
 describe('snookers required', () => {
     it.each([
         // score, opponent, remaining, snookers

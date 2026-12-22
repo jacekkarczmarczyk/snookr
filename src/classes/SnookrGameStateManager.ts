@@ -2,8 +2,7 @@ import type { Point } from './Point';
 import type { SnookrBallSet } from './SnookrBallSet';
 import { SnookrHistory } from './SnookrHistory';
 import { SnookrHistoryEntry } from './SnookrHistoryEntry';
-import type { SnookrRule } from './SnookrRule';
-import type { SnookrShotData } from './SnookrShotData';
+import type { FrameState } from './SnookrRuleset';
 import type { Vector } from './Vector';
 
 export interface BallData {
@@ -18,23 +17,23 @@ export class SnookrGameStateManager {
     private readonly _history = new SnookrHistory();
     private _score: [number, number] = [0, 0];
     private _breakScore: [number, number] = [0, 0];
-    private _rule: SnookrRule | null = null;
+    private _state: FrameState | null = null;
     private _canSetWhitePosition = true;
 
     constructor(private readonly _ballSet: SnookrBallSet) {
         this.reset();
     }
 
-    reset(initialRule: SnookrRule | null = null): void {
+    reset(initialState: FrameState | null = null): void {
         this._history.clear();
         this._score = [0, 0];
         this._breakScore = [0, 0];
-        this._rule = initialRule;
+        this._state = initialState;
         this._canSetWhitePosition = true;
     }
 
     getPlayer(): number {
-        return this.getRuleOrFail().getPlayer();
+        return this.getStateOrFail().player;
     }
 
     getScore(): [number, number] {
@@ -45,15 +44,15 @@ export class SnookrGameStateManager {
         return this._breakScore;
     }
 
-    getRule(): SnookrRule | null {
-        return this._rule;
+    getState(): FrameState | null {
+        return this._state;
     }
 
-    getRuleOrFail(): SnookrRule {
-        if (!this._rule) {
-            throw new Error('Rule is not set');
+    getStateOrFail(): FrameState {
+        if (!this._state) {
+            throw new Error('Frame state is not set');
         }
-        return this._rule;
+        return this._state;
     }
 
     canSetWhitePosition(): boolean {
@@ -80,26 +79,28 @@ export class SnookrGameStateManager {
         });
     }
 
-    setResult(shotData: SnookrShotData): void {
-        const rule = this.getRuleOrFail();
-        this._score[rule.getPlayer()] += Math.max(0, rule.getPoints(shotData));
-        this._score[1 - rule.getPlayer()] += Math.max(0, -rule.getPoints(shotData));
+    /**
+     * Points of the shot of the player at the table; the break goes on while the player scores.
+     */
+    setResult(points: [number, number]): void {
+        const player = this.getPlayer();
+        this._score[0] += points[0];
+        this._score[1] += points[1];
 
-        if (rule.getPoints(shotData) <= 0) {
+        if (points[player] <= 0) {
             this._breakScore = [0, 0];
         } else {
-            this._breakScore[rule.getPlayer()] += Math.max(0, rule.getPoints(shotData));
-            this._breakScore[1 - rule.getPlayer()] += Math.max(0, -rule.getPoints(shotData));
+            this._breakScore[player] += points[player];
         }
     }
 
-    setRule(rule: SnookrRule): this {
-        this._rule = rule;
+    setState(state: FrameState): this {
+        this._state = state;
         return this;
     }
 
     pushState(): void {
-        const historyEntry = new SnookrHistoryEntry(this.getBallSetData(), this.getRuleOrFail(), this._score);
+        const historyEntry = new SnookrHistoryEntry(this.getBallSetData(), this.getStateOrFail(), this._score);
         this._history.push(historyEntry);
     }
 
@@ -114,7 +115,7 @@ export class SnookrGameStateManager {
 
         this._score = historyEntry.getScore();
         this._breakScore = [0, 0];
-        this._rule = historyEntry.getRule();
+        this._state = historyEntry.getState();
         this.setBallSetData(historyEntry.getBalls());
     }
 
