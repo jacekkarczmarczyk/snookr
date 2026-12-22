@@ -98,7 +98,7 @@ export class SnookrPlayerApi {
     private executed: ApiExecutedShot | null = null;
     /** What Claude says (see say); the panel of the page shows it */
     private readonly messages = new ClaudeMessages();
-    private planTimer = 0;
+    private planTimer: ReturnType<typeof setTimeout> | undefined;
 
     constructor(private readonly host: PlayerApiHost) {
         host.onShotCompleted((shot, outcome, player) => {
