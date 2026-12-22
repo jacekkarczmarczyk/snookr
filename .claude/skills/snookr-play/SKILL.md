@@ -173,6 +173,14 @@ zagrać — `asked` — i co wyszło po błędzie ręki — `executed`) i wynik.
 - `node scripts/claude.mjs records` — lista zapisów (`id`, gra, gracze, liczba uderzeń);
 - `node scripts/claude.mjs record ID --out .claude/local/games/ID.json` — cały zapis do pliku.
 
+Do testów (nie w czasie gry — to nie jest uczciwe zagranie):
+
+- `node scripts/claude.mjs restore ID N` — stół i reguły jak przed uderzeniem N z zapisu;
+- `node scripts/claude.mjs setup '[{"id":0,"x":28,"y":60},{"id":6,"x":7.5,"y":8}]' --player P [--state '{...}']` —
+  podane bile w tych miejscach (biała obowiązkowo), pozostałe wbite; gra gracz P, bez rozbicia i bez białej z ręki,
+  w bilardzie rotacyjnym „na” najniższa bila; `--state` zmienia stan reguł (np. `{"ballOn":{"kind":"red"}}`).
+  Wynik i frejmy zostają. Tak odtwarzasz sytuację, którą opisze użytkownik; potem zrzut do potwierdzenia.
+
 Podaj użytkownikowi ścieżkę pliku: na jego podstawie zgłasza uwagi do gry i do tego skilla. Dlatego w `say plan`
 i `say debug` pisz krótko, **dlaczego** wybierasz to uderzenie — to zostaje w zapisie.
 

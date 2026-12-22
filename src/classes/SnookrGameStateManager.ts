@@ -94,6 +94,17 @@ export class SnookrGameStateManager {
         }
     }
 
+    /**
+     * The frame set up as it was somewhere else (a record, a position given for a test): no history to undo.
+     */
+    restore(state: FrameState, score: [number, number], breakScore: [number, number]): void {
+        this._history.clear();
+        this._state = state;
+        this._score = [score[0], score[1]];
+        this._breakScore = [breakScore[0], breakScore[1]];
+        this._canSetWhitePosition = true;
+    }
+
     setState(state: FrameState): this {
         this._state = state;
         return this;

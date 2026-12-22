@@ -24,7 +24,7 @@ import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCal
 import { SnookrTableController } from './SnookrTableController';
 import type { CurrentGameState } from './SnookrTableController';
 import { SpinPower } from './SpinPower';
-import type { Vector } from './Vector';
+import { Vector } from './Vector';
 import { texts } from '../texts/i18n';
 import { describeChoices, describeMessage } from '../texts/rulesTexts';
 import type { RulesTextContext } from '../texts/rulesTexts';
@@ -254,6 +254,48 @@ export class SnookrController {
             extended: [extended[0], extended[1]],
             frameElapsed: this.frameElapsed,
         };
+    }
+
+    /**
+     * Sets the game up as in the snapshot (SNKR-61: a record, or a position given for a test): the balls, the state
+     * of the rules, the score, the frames; in the same game, rules, table and reds only, with the balls at rest. The
+     * shots before cannot be undone. Returns the error, null when set up.
+     */
+    restore(snapshot: GameSnapshot): string | null {
+        const game = this.snookr;
+        const { currentGameState, rules, table, reds } = this.gameState;
+        if (!game || this.gameState.game === null) {
+            return 'no game is open';
+        }
+        if (snapshot.game !== this.gameState.game || snapshot.rules !== rules || snapshot.table !== table || (hasRedsOption(snapshot.game) && snapshot.reds !== reds)) {
+            return `open the game ${snapshot.game} (rules ${snapshot.rules || '-'}, table ${snapshot.table}${hasRedsOption(snapshot.game) ? `, reds ${snapshot.reds}` : ''}) first`;
+        }
+        if (currentGameState.playing) {
+            return 'the balls are rolling';
+        }
+        const balls = game.getBallSet().map(ball => ball);
+        if (snapshot.balls.length !== balls.length) {
+            return `the snapshot has ${snapshot.balls.length} balls, the game ${balls.length}`;
+        }
+        this.cancelChoice();
+        balls.forEach((ball, index) => {
+            const { x, y, potted } = snapshot.balls[index];
+            ball.setPosition(Point.create(x, y)).setPotted(potted);
+            ball.setSpeed(Vector.create()).setForwardSpin(Vector.create()).setSideSpin(0);
+        });
+        this.stateManager.restore(snapshot.state, snapshot.score, snapshot.breakScore);
+        this.breakingPlayer = snapshot.breaker;
+        this.gameState.players[0].framesWon = snapshot.frames[0];
+        this.gameState.players[1].framesWon = snapshot.frames[1];
+        this.gameState.winner = null;
+        this.frameElapsed = snapshot.frameElapsed;
+        if (this.gameState.shotClock) {
+            this.gameState.shotClock.extended = [snapshot.extended[0], snapshot.extended[1]];
+        }
+        this.plan = null;
+        this.startNextShot(snapshot.state, snapshot.inHand);
+        this.repaint();
+        return null;
     }
 
     private tellPosition(): void {

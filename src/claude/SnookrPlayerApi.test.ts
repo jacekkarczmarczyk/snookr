@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { Point } from '../classes/Point';
+import type { GameSnapshot } from '../classes/gameRecord';
 import type { GameState } from '../classes/SnookrController';
 import type { PlanOnTable } from '../classes/SnookrRenderer';
 import { HUMAN } from '../classes/seats';
@@ -65,12 +66,62 @@ function setup() {
         gameCompleted: () => undefined,
         onShotCompleted: listener => shotListeners.push(listener),
         onFrameCompleted: () => undefined,
+        snapshot: () => ({
+            version: 1, game: 'regular', rules: '', table: '12', reds: 15, raceTo: 4, names: ['A', 'B'], seats: [HUMAN, HUMAN],
+            frames: [0, 0], breaker: 0, score: [3, 1], breakScore: [3, 0], state: frameState, inHand: true,
+            balls: game.getBallSet().map(ball => ({ x: ball.getPosition().getX(), y: ball.getPosition().getY(), potted: ball.isPotted() })),
+            extended: [false, false], frameElapsed: 0,
+        }),
+        restore: snapshot => {
+            restored.push(snapshot);
+            return null;
+        },
     };
+    const restored: GameSnapshot[] = [];
     const api = new SnookrPlayerApi(host);
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
-    return { game, gameState, api, fired, chosen, events, shotListeners, plans, aims, targets };
+    return { game, gameState, api, fired, chosen, events, shotListeners, plans, aims, targets, restored };
 }
+
+describe('the API of the player: a position set up for a test', () => {
+    const ids = (game: ReturnType<typeof setup>['game']) => {
+        const cueId = game.getBallSet().map(ball => ball).indexOf(game.getCueBall());
+        return { cueId, other: cueId === 0 ? 1 : 0 };
+    };
+
+    it('puts the balls given there and pots the others; the player plays from the position, the score stays', () => {
+        const { api, game, restored } = setup();
+        const { cueId, other } = ids(game);
+        const result = api.setUp({ balls: [{ id: cueId, x: 40, y: 100 }, { id: other, x: 40, y: 60 }], player: 1 });
+
+        expect(result).toMatchObject({ ok: true });
+        expect(restored).toHaveLength(1);
+        const [snapshot] = restored;
+        expect(snapshot.balls[cueId]).toEqual({ x: 40, y: 100, potted: false });
+        expect(snapshot.balls[other]).toEqual({ x: 40, y: 60, potted: false });
+        expect(snapshot.balls.filter(ball => !ball.potted)).toHaveLength(2);
+        expect(snapshot).toMatchObject({ state: { player: 1 }, inHand: false, score: [3, 1], breakScore: [0, 0] });
+    });
+
+    it('changes the state of the rules when asked', () => {
+        const { api, game, restored } = setup();
+        const { cueId } = ids(game);
+        api.setUp({ balls: [{ id: cueId, x: 40, y: 100 }], player: 0, state: { missCount: 2 } });
+
+        expect(restored[0].state).toMatchObject({ player: 0, missCount: 2 });
+    });
+
+    it('refuses a set-up without the cue ball, with overlapping balls or a wrong player, and sets nothing up', () => {
+        const { api, game, restored } = setup();
+        const { cueId, other } = ids(game);
+
+        expect(api.setUp({ balls: [{ id: other, x: 40, y: 60 }], player: 0 })).toMatchObject({ ok: false });
+        expect(api.setUp({ balls: [{ id: cueId, x: 40, y: 60 }, { id: other, x: 40.5, y: 60 }], player: 0 })).toMatchObject({ ok: false, error: expect.stringContaining('overlap') });
+        expect(api.setUp({ balls: [{ id: cueId, x: 40, y: 60 }], player: 2 })).toMatchObject({ ok: false });
+        expect(restored).toHaveLength(0);
+    });
+});
 
 describe('the API of the player: the state', () => {
     it('gives the balls by their ids, the reds legal first at the start of a frame', () => {

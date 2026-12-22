@@ -14,7 +14,7 @@ import { claudeView, PLAN_STYLES } from './claudeView';
 import type { ClaudeMessagesState } from './ClaudeMessages';
 import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, rehearsals, seededRandom } from './levels';
 import type { ClaudeLevel, ClaudeLevelId } from './levels';
-import type { GameRecord, GameRecorder, RecordInfo } from '../classes/gameRecord';
+import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../classes/gameRecord';
 import { simulateShot } from './simulateShot';
 import type { SimulatedShot, SimulationResult } from './simulateShot';
 import type {
@@ -50,6 +50,9 @@ export interface PlayerApiHost {
     gameCompleted(winner: number): void;
     onShotCompleted(listener: (shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void): void;
     onFrameCompleted(listener: (winner: number) => void): void;
+    /** The game as it is now and set up from a snapshot (SNKR-61, a tool for the tests); left out: not offered */
+    snapshot?(): GameSnapshot | null;
+    restore?(snapshot: GameSnapshot): string | null;
 }
 
 /** The kinds of the messages of the rules that tell about a foul */
@@ -58,13 +61,13 @@ const FOUL_MESSAGES: ReadonlySet<RulesMessage['kind']> = new Set(['snookerFoul',
 /** How long the aim is shown before the shot when the player does not say (ms) */
 const DEFAULT_SHOW_FOR = 1000;
 
+/** One try of the cue in another place before the shot (SNKR-76): shown for hold … hold + spread ms */
+const REHEARSAL = { hold: 700, spread: 500 };
+
 /**
  * The feathering of a shown shot (SNKR-76): strokes back and forth, then a backswing longer for a stronger shot, a
  * pause and the strike. The times are ms, the lengths ball radii.
  */
-/** One try of the cue in another place before the shot (SNKR-76): shown for hold … hold + spread ms */
-const REHEARSAL = { hold: 700, spread: 500 };
-
 const FEATHER = { strokes: 3, stroke: 280, length: 1.2, lengthPerPower: 1.5, backswing: 450, back: 2, backPerPower: 5, pause: 150, strike: 60, frame: 25 };
 
 /** How many events are kept for the players who ask for the ones they missed */
@@ -553,6 +556,64 @@ export class SnookrPlayerApi {
     /** The recorded games, the newest last (SNKR-61; a tool for the tests, not for playing) */
     records(): ApiResult<{ records: RecordInfo[] }> {
         return this.recorder ? { ok: true, records: this.recorder.list() } : fail('the games are not recorded here');
+    }
+
+    /**
+     * Sets the balls up for a test (SNKR-61; not for playing): the balls given go there, the others are potted, the
+     * player plays from the position; the state of the rules is the one now with the player, no break, no cue ball in
+     * hand, no push out, the lowest ball on (rotation), changed by `state` when given. The score and frames stay.
+     */
+    setUp(setup: { balls: { id: number; x: number; y: number }[]; player: number; state?: Record<string, unknown> }): ApiResult<{ state: ApiState }> {
+        const snapshot = this.host.snapshot?.() ?? null;
+        const game = this.host.findGame();
+        if (!snapshot || !game || !this.host.restore) {
+            return fail('no game to set up (or the balls are rolling)');
+        }
+        if (setup?.player !== 0 && setup?.player !== 1) {
+            return fail('player is 0 or 1');
+        }
+        const given = Array.isArray(setup.balls) ? setup.balls : [];
+        const all = game.getBallSet().map(ball => ball);
+        const cueId = all.indexOf(game.getCueBall());
+        if (!given.some(ball => ball.id === cueId)) {
+            return fail(`the cue ball (id ${cueId}) must be among the balls`);
+        }
+        for (const ball of given) {
+            if (!Number.isInteger(ball.id) || ball.id < 0 || ball.id >= all.length || !isXY(ball)) {
+                return fail(`a ball is { id: 0 – ${all.length - 1}, x, y }`);
+            }
+            const touching = given.find(other => other !== ball && Math.hypot(other.x - ball.x, other.y - ball.y) < all[ball.id].getBallRadius() + all[other.id].getBallRadius() - EPSILON);
+            if (touching) {
+                return fail(`the balls ${ball.id} and ${touching.id} overlap`);
+            }
+        }
+        const balls = snapshot.balls.map((_, id) => {
+            const place = given.find(ball => ball.id === id);
+            return place ? { x: place.x, y: place.y, potted: false } : { ...snapshot.balls[id], potted: true };
+        });
+        const current = snapshot.state as unknown as Record<string, unknown>;
+        const numbers = all.filter((ball, id) => !balls[id].potted && ball !== game.getCueBall()).map(ball => ball.getBallNumber()).filter((number): number is number => number !== null);
+        const state = {
+            ...current,
+            player: setup.player,
+            ...('isBreak' in current ? { isBreak: false } : {}),
+            ...('inHand' in current ? { inHand: null } : {}),
+            ...('pushOutAllowed' in current ? { pushOutAllowed: false } : {}),
+            ...(typeof current.ballOn === 'number' && numbers.length ? { ballOn: Math.min(...numbers) } : {}),
+            ...(setup.state ?? {}),
+        } as unknown as FrameState;
+        const error = this.host.restore({ ...snapshot, balls, state, inHand: false, breakScore: [0, 0] });
+        return error ? fail(error) : { ok: true, state: this.getState() };
+    }
+
+    /** Sets the game up as it was before the shot n of a record (SNKR-61; not for playing) */
+    restoreRecord(id: string, n: number): ApiResult<{ state: ApiState }> {
+        const entry = this.recorder?.load(String(id))?.entries.find(each => each.n === n);
+        if (!entry) {
+            return fail(`no shot ${n} in the record ${String(id)}: see records`);
+        }
+        const error = this.host.restore?.(entry.before) ?? 'the game cannot be set up here';
+        return error ? fail(error) : { ok: true, state: this.getState() };
     }
 
     /** The record of a game: before every shot the game, what the players said, the shot and its result */

@@ -16,6 +16,9 @@
 //   node scripts/claude.mjs records                                the recorded games (the last 20, in the browser)
 //   node scripts/claude.mjs record ID [--out file.json]            a game shot by shot: the game before, what was
 //                                                                  said, the shot, the result
+//   node scripts/claude.mjs restore ID N                           the game as it was before the shot N of a record
+//   node scripts/claude.mjs setup '[{"id":0,"x":30,"y":60},...]' --player P [--state '{"ballOn":9}']
+//                                                                  the balls given there, the others potted (tests)
 //   node scripts/claude.mjs choose 1                               answers the open question
 //   node scripts/claude.mjs cmd <name> '<json args>'               any command of the API
 //   node scripts/claude.mjs events [--since N] [--wait S]          the events after N
@@ -209,6 +212,21 @@ switch (command) {
     case 'records':
         await cmd('records');
         break;
+    case 'restore':
+        await cmd('restoreRecord', { id: rest[0], n: Number(rest[1]) });
+        break;
+    case 'setup': {
+        let balls, state;
+        try {
+            balls = JSON.parse(rest[0] ?? '');
+            state = options.state ? JSON.parse(options.state) : undefined;
+        } catch {
+            fail('setup needs the balls as JSON: [{"id":0,"x":30,"y":60}, ...], --state as JSON');
+        }
+        // --player is who plays from the position here, not who gives the command
+        await json('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'setUp', args: { balls, player, ...(state ? { state } : {}) } }) });
+        break;
+    }
     case 'record': {
         if (!rest[0]) {
             fail('record needs the id of the record (see records)');
