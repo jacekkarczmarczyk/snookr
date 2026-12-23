@@ -116,8 +116,11 @@ function concerns(event) {
     return true;
 }
 
+/** Who waits for the events, for the page (SNKR-102: it shows whether Claude plays for the player) */
+const client = player === undefined ? '' : `&client=${player}`;
+
 async function watch() {
-    const response = await request(`/stream?since=${Number(options.since ?? 0)}`);
+    const response = await request(`/stream?since=${Number(options.since ?? 0)}${client}`);
     if (!response.ok) {
         console.log(await response.text());
         process.exit(1);
@@ -149,7 +152,7 @@ function diamonds(table, ball) {
  * (thinking), the end of a frame and of the match. Of every player, Claude or not.
  */
 async function commentate() {
-    const response = await request(`/stream?since=${Number(options.since ?? 0)}`);
+    const response = await request(`/stream?since=${Number(options.since ?? 0)}&client=commentator`);
     if (!response.ok) {
         console.log(await response.text());
         process.exit(1);
@@ -215,7 +218,7 @@ async function waitTurn() {
     }
     while (Date.now() < deadline) {
         const wait = Math.min(60, Math.ceil((deadline - Date.now()) / 1000));
-        const { events, last } = await (await request(`/events?since=${since}&wait=${wait}`)).json();
+        const { events, last } = await (await request(`/events?since=${since}&wait=${wait}${client}`)).json();
         since = last;
         const event = events.find(each => (each.type === 'turn' || each.type === 'question' || each.type === 'matchOver') && concerns(each));
         if (event) {

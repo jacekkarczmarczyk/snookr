@@ -24,6 +24,17 @@ Grasz uczciwie: znasz tylko to, co mówi `state`, i nie zmieniasz sobie poziomu.
    - gry: snooker `/game/snooker/{regular,arcade,funky,black,shootout}`, bilard
      `/game/pool/{8ball,9ball,10ball,onepocket,bank,straight}`.
 3. Polecenia gracza, którego miejsce zajmuje człowiek, gra odrzuca („a human plays now”). Grasz tylko za siebie.
+4. **Start z przeglądarki (SNKR-102).** Gdy żadna sesja nie słucha zdarzeń za gracza Claude, gra pokazuje kartę
+   „Claude nie jest połączony” z tekstem do wklejenia tutaj, np. „Zagraj w Snookr na porcie 5240 za gracza 2
+   (POM, poziom klub). Bez komentarza.”. Z takiego tekstu:
+   - port to `--port`, „gracz K” to `--player K-1` (gracz 2 → `--player 1`); kilku graczy (Claude kontra Claude)
+     = osobny Monitor `watch` dla każdego;
+   - **od razu** uruchom Monitor z `watch --player P --port N`: dopiero on łączy cię z grą (kropka przy poziomie
+     znika, karta się chowa) i dopiero wtedy rusza twój zegar — do tego czasu gra czeka; `wait-turn` też łączy, ale
+     tylko w trakcie czekania;
+   - „Z komentarzem” = dodatkowo Monitor z `commentate` i komentarz według rozdziału 9; „Bez komentarza” = bez niego;
+   - Monitor wygasa po 30 min: od razu uruchom go ponownie (`--since` = ostatnie `seq`), inaczej gra znów pokaże
+     „nie jest połączony” i zatrzyma twój zegar.
 
 ## 2. Czekanie na turę
 

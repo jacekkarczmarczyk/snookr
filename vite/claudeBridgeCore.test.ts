@@ -78,4 +78,36 @@ describe('the bridge to the page of the app', () => {
         vi.advanceTimersByTime(10000);
         expect(await none).toEqual([]);
     });
+
+    it('tells who waits for the events: a client counts until its last request is over and the grace time after it (SNKR-102)', () => {
+        vi.useFakeTimers();
+        const core = new ClaudeBridgeCore(5000, 500, { clientGrace: 1000 });
+        const told: string[][] = [];
+        core.onClients(clients => told.push(clients));
+
+        const stream = core.connect('1');
+        const poll = core.connect('1');
+        core.connect('commentator');
+        expect(core.connectedClients()).toEqual(['1', 'commentator']);
+        expect(told).toEqual([['1'], ['1', 'commentator']]);
+
+        // one of two requests of the player is over: still connected
+        poll();
+        vi.advanceTimersByTime(1000);
+        expect(core.connectedClients()).toEqual(['1', 'commentator']);
+
+        // the next request comes within the grace time: nothing changes
+        stream();
+        stream();
+        vi.advanceTimersByTime(500);
+        const again = core.connect('1');
+        vi.advanceTimersByTime(500);
+        expect(core.connectedClients()).toEqual(['1', 'commentator']);
+        expect(told).toHaveLength(2);
+
+        again();
+        vi.advanceTimersByTime(1000);
+        expect(core.connectedClients()).toEqual(['commentator']);
+        expect(told.at(-1)).toEqual(['commentator']);
+    });
 });

@@ -16,8 +16,8 @@ import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks, PlanOnTable } from './SnookrRenderer';
-import { HUMAN, isClaudeSeat } from './seats';
-import type { Seat } from './seats';
+import { claudeAway, HUMAN, isClaudeSeat } from './seats';
+import type { ClaudeConnection, Seat } from './seats';
 import { snapshotOrder } from './gameRecord';
 import type { FiredShot, GameSnapshot, ShotResult } from './gameRecord';
 import { isFoulMessage, MatchStats, scoresPoints } from './matchStats';
@@ -94,7 +94,13 @@ export interface GameState {
     /** Seconds left of the frame clock (Snooker Shootout), null: none, or the time is up */
     frameClock: number | null;
     muted: boolean;
+    /**
+     * Who of Claude outside of the page waits for the events now, as the bridge of the dev server says (SNKR-102);
+     * null: no bridge says it (the build, the tests), Claude counts as connected
+     */
+    claudeConnection: ClaudeConnection | null;
 }
+
 
 /** The end of a frame shown before the next one (SNKR-90) */
 export interface FrameOver {
@@ -214,6 +220,7 @@ export class SnookrController {
             shotClock: null,
             frameClock: null,
             muted: this.audioPlayer.isMuted(),
+            claudeConnection: null,
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
         watch(() => crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
@@ -769,11 +776,11 @@ export class SnookrController {
     /**
      * The clocks stop while a question is open; the shot clock runs only while the player may shoot, the frame clock
      * also while the balls roll. When the frame time is up the stroke being played is completed (Snooker Shootout
-     * R11) and the frame ends once the balls are at rest.
+     * R11) and the frame ends once the balls are at rest. They wait while Claude to play is not connected (SNKR-102).
      */
     private tickClocks(elapsed: number): void {
         const { shotClock, frameClock, currentGameState, choice } = this.gameState;
-        if (choice || !this.snookr) {
+        if (choice || !this.snookr || claudeAway(this.gameState, this.gameState.currentPlayer)) {
             return;
         }
         if (frameClock !== null && this.frameClockRunning) {

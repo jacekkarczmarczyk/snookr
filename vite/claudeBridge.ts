@@ -45,6 +45,9 @@ export interface ClaudeBridgeOptions extends BridgeCoreOptions {
  * - GET  {path}/events?since=N&wait=S      the events after N, waiting up to S seconds for the next one
  * - GET  {path}/stream[?since=N]           the events as they come, one JSON per line
  *
+ * With `client=C` the requests that wait for the events (/stream, /events with wait) say who waits (e.g. a player):
+ * the page is told the clients connected (`${name}:clients`, SNKR-102).
+ *
  * Every request carries the header `x-${name}-claude: 1`: a page of another site cannot send it without a CORS
  * preflight the bridge ignores. Only the page that opened last gets the commands (the others are told they are not
  * used).
@@ -63,7 +66,10 @@ export function claudeBridge({ name, path = '/__claude', timeout, bufferSize, ..
                     page.send(`${name}:inactive`);
                 }
                 page = client;
+                client.send(`${name}:clients`, { clients: core.connectedClients() });
             });
+            // who waits for the events now (SNKR-102): the page shows whether Claude is connected
+            core.onClients(clients => page?.send(`${name}:clients`, { clients }));
             server.hot.on(`${name}:reply`, ({ id, result }: { id: number; result: unknown }) => core.reply(id, result));
             server.hot.on(`${name}:event`, (event: Record<string, unknown>) => core.event(event));
 
@@ -90,6 +96,8 @@ async function handle(req: Request, res: Response, core: ClaudeBridgeCore, send:
     const url = new URL(req.url ?? '/', 'http://localhost');
     const player = url.searchParams.has('player') ? Number(url.searchParams.get('player')) : undefined;
     const since = Number(url.searchParams.get('since') ?? 0);
+    /** Who waits for the events (?client=1: the player 1, ?client=commentator), SNKR-102 */
+    const client = url.searchParams.get('client');
 
     if (req.method === 'GET' && url.pathname === '/state') {
         answer(res, await core.request(send, 'getState', undefined, player));
@@ -108,13 +116,19 @@ async function handle(req: Request, res: Response, core: ClaudeBridgeCore, send:
         answer(res, await core.request(send, command.cmd, command.args, typeof command.player === 'number' ? command.player : undefined));
     } else if (req.method === 'GET' && url.pathname === '/events') {
         const wait = Math.min(MAX_WAIT, Math.max(0, Number(url.searchParams.get('wait') ?? 0))) * 1000;
+        const release = client && wait > 0 ? core.connect(client) : null;
         const events = await core.waitForEvents(since, wait);
+        release?.();
         answer(res, { status: 200, body: { ok: true, events, last: core.lastSeq() } });
     } else if (req.method === 'GET' && url.pathname === '/stream') {
         res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache' });
         core.eventsSince(since).forEach(event => res.write(`${JSON.stringify(event)}\n`));
         const stop = core.subscribe(event => res.write(`${JSON.stringify(event)}\n`));
-        req.on('close', stop);
+        const release = client ? core.connect(client) : null;
+        req.on('close', () => {
+            stop();
+            release?.();
+        });
     } else {
         answer(res, { status: 404, body: { ok: false, error: 'GET /state, POST /cmd, GET /events, GET /stream' } });
     }

@@ -29,6 +29,11 @@ export interface BridgeCoreOptions {
     slowCommands?: Readonly<Record<string, number>>;
     /** What the page is, in the errors: "no page of {page} is open: open {page} in the browser" */
     page?: string;
+    /**
+     * How long a client counts as connected after its last request ended (ms): a client that waits for the events
+     * in a loop (wait-turn) is between two requests for a moment (SNKR-102)
+     */
+    clientGrace?: number;
 }
 
 export class ClaudeBridgeCore {
@@ -44,10 +49,59 @@ export class ClaudeBridgeCore {
      */
     private readonly slowCommands: Readonly<Record<string, number>>;
     private readonly page: string;
+    private readonly clientGrace: number;
+    /** The open requests of each client that waits for the events (SNKR-102) */
+    private readonly clients = new Map<string, number>();
+    private readonly clientListeners = new Set<(clients: string[]) => void>();
 
-    constructor(private readonly timeout = 5000, private readonly bufferSize = 500, { slowCommands = {}, page = 'the app' }: BridgeCoreOptions = {}) {
+    constructor(private readonly timeout = 5000, private readonly bufferSize = 500, { slowCommands = {}, page = 'the app', clientGrace = 10000 }: BridgeCoreOptions = {}) {
         this.slowCommands = slowCommands;
         this.page = page;
+        this.clientGrace = clientGrace;
+    }
+
+    /**
+     * A client (e.g. a player of the app) waits for the events: it counts as connected until the function returned is
+     * called and the grace time after it is over (SNKR-102).
+     */
+    connect(client: string): () => void {
+        const count = this.clients.get(client) ?? 0;
+        this.clients.set(client, count + 1);
+        if (count === 0) {
+            this.tellClients();
+        }
+        let released = false;
+        return () => {
+            if (released) {
+                return;
+            }
+            released = true;
+            setTimeout(() => {
+                const left = (this.clients.get(client) ?? 1) - 1;
+                if (left > 0) {
+                    this.clients.set(client, left);
+                    return;
+                }
+                this.clients.delete(client);
+                this.tellClients();
+            }, this.clientGrace);
+        };
+    }
+
+    /** The clients connected now, sorted */
+    connectedClients(): string[] {
+        return [...this.clients.keys()].sort();
+    }
+
+    /** Told the clients connected after every change; returns the function that stops it */
+    onClients(listener: (clients: string[]) => void): () => void {
+        this.clientListeners.add(listener);
+        return () => this.clientListeners.delete(listener);
+    }
+
+    private tellClients(): void {
+        const clients = this.connectedClients();
+        this.clientListeners.forEach(listener => listener(clients));
     }
 
     /**

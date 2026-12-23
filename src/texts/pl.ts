@@ -117,6 +117,19 @@ export const pl: Texts = {
             showPlans: 'Plan na stole',
             breakScore: points => `Break ${points}`,
             pocket: (along, across) => `${{ left: 'lewa', middle: 'środkowa', right: 'prawa' }[along]} ${across === 'top' ? 'górna' : 'dolna'}`,
+            notConnected: names => `${names.join(' i ')}: Claude nie jest połączony`,
+            connectHint: 'Claude gra przez sesję Claude Code otwartą w katalogu gry. Wklej jej:',
+            withCommentary: 'Z komentarzem',
+            withoutCommentary: 'Bez komentarza',
+            connectPrompt: (port, players, commentary) => {
+                const who = players.map(player => `gracza ${player.number} (${player.name}, poziom ${player.level})`).join(' i ');
+                return `Zagraj w Snookr na porcie ${port} za ${who}. ${commentary ? 'Z komentarzem.' : 'Bez komentarza.'}`;
+            },
+            copy: 'Kopiuj',
+            copied: 'Skopiowano',
+            hide: 'Ukryj',
+            clocksWait: 'Zegar czeka, aż Claude się połączy.',
+            away: 'nie jest połączony',
         },
     },
 

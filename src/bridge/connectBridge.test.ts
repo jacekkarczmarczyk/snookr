@@ -46,6 +46,16 @@ describe('the page side of the bridge (SNKR-63)', () => {
         expect(await runCommand(handlers, { cmd: 'toString' })).toMatchObject({ ok: false });
     });
 
+    it('tells who waits for the events, as the dev server says (SNKR-102)', () => {
+        const { hot, fromServer } = fakeHot();
+        const told: string[][] = [];
+        connectBridge(hot, { name: 'app', handlers: {}, onClients: clients => told.push(clients) });
+
+        fromServer('app:clients', { clients: ['1', 'commentator'] });
+        fromServer('app:clients', {});
+        expect(told).toEqual([['1', 'commentator'], []]);
+    });
+
     it('does nothing without the dev server', () => {
         expect(() => connectBridge(undefined, { name: 'app', handlers: {} })).not.toThrow();
     });

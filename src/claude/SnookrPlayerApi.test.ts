@@ -4,7 +4,7 @@ import { Point } from '../classes/Point';
 import type { GameRecorder, GameSnapshot } from '../classes/gameRecord';
 import type { GameState } from '../classes/SnookrController';
 import type { PlanOnTable } from '../classes/SnookrRenderer';
-import { HUMAN } from '../classes/seats';
+import { claudeAway, HUMAN } from '../classes/seats';
 import { claudeView } from './claudeView';
 import { SpinPower } from '../classes/SpinPower';
 import type { Vector } from '../classes/Vector';
@@ -41,6 +41,7 @@ function setup() {
         shotClock: null,
         frameClock: null,
         muted: true,
+        claudeConnection: null,
     }) as GameState;
     const frameState: FrameState = game.getRuleset().startFrame(0, game.getBallSet().map(ball => ball));
     const fired: Vector[] = [];
@@ -85,6 +86,25 @@ function setup() {
     api.on(event => events.push(event));
     return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, aims, targets, restored };
 }
+
+describe('the API of the player: Claude connected (SNKR-102)', () => {
+    it('keeps who of Claude waits for the events; Claude not connected is away only in its seat', () => {
+        const { api, gameState } = setup();
+        gameState.seats = [HUMAN, { kind: 'claude', level: 'club' }];
+
+        // no bridge said anything yet (the build, the tests): Claude counts as connected
+        expect(claudeAway(gameState, 1)).toBe(false);
+
+        api.setConnection({ players: [false, false], commentator: true });
+        expect(gameState.claudeConnection).toEqual({ players: [false, false], commentator: true });
+        expect(claudeAway(gameState, 1)).toBe(true);
+        // a human is never away
+        expect(claudeAway(gameState, 0)).toBe(false);
+
+        api.setConnection({ players: [false, true], commentator: false });
+        expect(claudeAway(gameState, 1)).toBe(false);
+    });
+});
 
 describe('the API of the player: a position set up for a test', () => {
     const ids = (game: ReturnType<typeof setup>['game']) => {

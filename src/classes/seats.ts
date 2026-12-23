@@ -27,6 +27,22 @@ export function isClaudeSeat(seat: Seat | undefined): seat is Extract<Seat, { ki
     return seat?.kind === 'claude';
 }
 
+/** Who of Claude outside of the page waits for the events now, as the bridge of the dev server says (SNKR-102) */
+export interface ClaudeConnection {
+    /** A session plays for the player */
+    players: [boolean, boolean];
+    /** A session commentates the match */
+    commentator: boolean;
+}
+
+/**
+ * Claude does not play yet for the player of the seat: the game waits for it (SNKR-102). Without the word of the
+ * bridge (null: the build, the tests) Claude counts as connected.
+ */
+export function claudeAway(state: { seats: readonly Seat[]; claudeConnection: ClaudeConnection | null }, player: number): boolean {
+    return isClaudeSeat(state.seats[player]) && state.claudeConnection !== null && !state.claudeConnection.players[player];
+}
+
 export function sameSeats(a: readonly Seat[], b: readonly Seat[]): boolean {
     return a.length === b.length && a.every((seat, index) => seatParam(seat) === seatParam(b[index]));
 }

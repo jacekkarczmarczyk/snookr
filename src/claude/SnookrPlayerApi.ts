@@ -3,6 +3,7 @@ import { LineArc } from '../classes/LineArc';
 import { Point } from '../classes/Point';
 import type { SnookrBall } from '../classes/SnookrBall';
 import type { GameState } from '../classes/SnookrController';
+import type { ClaudeConnection } from '../classes/seats';
 import type { SnookrGame } from '../classes/SnookrGame';
 import { railLines } from '../classes/snookrPoolTable';
 import type { Vector } from '../classes/Vector';
@@ -243,6 +244,17 @@ export class SnookrPlayerApi {
         this.simulated = [0, 0];
         this.random = seededRandom(seed);
         return { ok: true };
+    }
+
+    /**
+     * Who of Claude waits for the events (SNKR-102), from the bridge of the dev server: the game shows it and its clocks
+     * wait for Claude to play.
+     */
+    setConnection(connection: ClaudeConnection): void {
+        this.host.getGameState().claudeConnection = {
+            players: [connection.players[0], connection.players[1]],
+            commentator: connection.commentator,
+        };
     }
 
     private levelOf(player: number): ClaudeLevel | null {

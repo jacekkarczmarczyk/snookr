@@ -28,6 +28,8 @@ export interface BridgeOptions {
     subscribe?: (listener: (event: Record<string, unknown>) => void) => void;
     /** Told when another page of the app gets the commands now */
     onInactive?: () => void;
+    /** Told who waits for the events of the app (e.g. the players outside of the page), at the start and on a change */
+    onClients?: (clients: string[]) => void;
 }
 
 /**
@@ -35,10 +37,15 @@ export interface BridgeOptions {
  *
  * @param hot import.meta.hot of the page (left out in the build)
  */
-export function connectBridge(hot: BridgeHot | undefined, { name, handlers, subscribe, onInactive }: BridgeOptions): void {
+export function connectBridge(hot: BridgeHot | undefined, { name, handlers, subscribe, onInactive, onClients }: BridgeOptions): void {
     if (!hot) {
         return;
     }
+    // the answer to the hello says who is connected
+    hot.on(`${name}:clients`, data => {
+        const clients = (data as { clients?: unknown } | undefined)?.clients;
+        onClients?.(Array.isArray(clients) ? clients.map(String) : []);
+    });
     hot.send(`${name}:hello`, {});
     subscribe?.(event => hot.send(`${name}:event`, event));
     hot.on(`${name}:cmd`, data => {

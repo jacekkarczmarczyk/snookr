@@ -11,6 +11,8 @@ export const SnookrUiPlayerPanel = defineComponent({
         player: { type: Object as PropType<PlayerState>, required: true },
         /** Who plays: for Claude its level next to the name */
         seat: { type: Object as PropType<Seat>, default: undefined },
+        /** No session of Claude plays for the player yet (SNKR-102) */
+        away: Boolean,
         current: Boolean,
         right: Boolean,
     },
@@ -18,7 +20,10 @@ export const SnookrUiPlayerPanel = defineComponent({
         return () => {
             const { claude } = texts().ui;
             const level = isClaudeSeat(props.seat) && (
-                <span class="snookr-ui-player-panel__level" title={`Claude · ${claude.levels[props.seat.level]}`}>
+                <span
+                    class={['snookr-ui-player-panel__level', { 'snookr-ui-player-panel__level--away': props.away }]}
+                    title={`Claude · ${claude.levels[props.seat.level]}${props.away ? ` · ${claude.away}` : ''}`}
+                >
                     {claude.levelShort[props.seat.level]}
                 </span>
             );

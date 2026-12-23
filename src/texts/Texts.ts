@@ -114,6 +114,21 @@ export interface UiTexts {
         breakScore(points: number): string;
         /** The pocket as seen on the screen (ApiPocket.along, ApiPocket.across) */
         pocket(along: 'left' | 'middle' | 'right', across: 'top' | 'bottom'): string;
+        /** The card of Claude not connected (SNKR-102): the title with the names of the players of Claude */
+        notConnected(names: readonly string[]): string;
+        /** Where to paste the words of the card */
+        connectHint: string;
+        withCommentary: string;
+        withoutCommentary: string;
+        /** The words for the session of Claude Code: the port of the game, the players to play for, the commentary */
+        connectPrompt(port: number, players: readonly { number: number; name: string; level: string }[], commentary: boolean): string;
+        copy: string;
+        copied: string;
+        hide: string;
+        /** The clocks wait for Claude */
+        clocksWait: string;
+        /** The chip of the level when no session plays for the player */
+        away: string;
     };
 }
 

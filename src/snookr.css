@@ -584,6 +584,18 @@ html, body {
     margin: 0 8px 0 0;
 }
 
+/* No session of Claude plays for the player yet (SNKR-102): a red dot before the level */
+.snookr-ui-player-panel__level--away::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: #e0574a;
+    vertical-align: middle;
+}
+
 .snookr-ui-player-panel__score {
     width: 62px;
     height: 100%;
@@ -1017,6 +1029,134 @@ html, body {
     color: #111;
     font-size: 14px;
     font-weight: 900;
+}
+
+/* Claude is not connected (SNKR-102): a card over the top of the table, the words to paste into Claude Code */
+
+.snookr-ui-claude-connect {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    z-index: 20;
+    width: min(560px, calc(100vw - 32px));
+    translate: -50% 0;
+    font: 600 15px/1.45 var(--snookr-font);
+    color: #fff;
+
+    @starting-style {
+        opacity: 0;
+        translate: -50% -12px;
+    }
+
+    transition: opacity .25s, translate .25s;
+}
+
+.snookr-ui-claude-connect__panel {
+    --snookr-bar-radius: 8px;
+    --snookr-bar-shadow: 0 16px 40px rgba(0, 0, 0, .7);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px 14px;
+}
+
+.snookr-ui-claude-connect__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.snookr-ui-claude-connect__dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #e0574a;
+    box-shadow: 0 0 8px rgba(224, 87, 74, .8);
+}
+
+.snookr-ui-claude-connect__close {
+    margin-left: auto;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #9a9aa2;
+    font-size: 20px;
+    line-height: 1;
+
+    &:hover,
+    &:focus-visible {
+        outline: 0;
+        color: #fff;
+        background: rgba(255, 255, 255, .08);
+    }
+}
+
+.snookr-ui-claude-connect__text,
+.snookr-ui-claude-connect__note {
+    margin: 0;
+    color: #d8d8de;
+}
+
+.snookr-ui-claude-connect__note {
+    font-size: 13px;
+    color: #9a9aa2;
+}
+
+.snookr-ui-claude-connect__switch {
+    display: flex;
+    gap: 6px;
+}
+
+.snookr-ui-claude-connect__option,
+.snookr-ui-claude-connect__copy {
+    padding: 6px 12px;
+    border: 1px solid rgba(201, 164, 58, .3);
+    border-radius: 6px;
+    background: linear-gradient(#26262b, #0e0e10);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    transition: border-color .15s, background .15s;
+
+    &:hover,
+    &:focus-visible {
+        outline: 0;
+        border-color: var(--snookr-frame);
+    }
+}
+
+.snookr-ui-claude-connect__option.is-active {
+    border-color: var(--snookr-frame);
+    background: var(--snookr-gold);
+    color: #111;
+    font-weight: 800;
+}
+
+.snookr-ui-claude-connect__prompt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 8px 12px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, .45);
+
+    & code {
+        flex: 1;
+        font: 500 14px/1.4 Consolas, "Cascadia Mono", monospace;
+        color: var(--snookr-gold-text);
+        user-select: all;
+    }
+}
+
+.snookr-ui-claude-connect__copy {
+    flex: none;
 }
 
 /* Welcome screen - TV studio (mock W1f); --u scales with the window: 1% of the width, at most 1.75% of the height */

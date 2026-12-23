@@ -53,5 +53,10 @@ export function connectBridge(api: SnookrPlayerApi): void {
         handlers: bridgeCommands(api),
         subscribe: listener => api.on(event => listener(event as unknown as Record<string, unknown>)),
         onInactive: () => console.warn('Snookr: another page of the game gets the commands of the bridge now'),
+        // scripts/claude.mjs says who waits: the player (watch, wait-turn) or the commentator (commentate), SNKR-102
+        onClients: clients => api.setConnection({
+            players: [clients.includes('0'), clients.includes('1')],
+            commentator: clients.includes('commentator'),
+        }),
     });
 }

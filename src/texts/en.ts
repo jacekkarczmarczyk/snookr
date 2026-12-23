@@ -117,6 +117,19 @@ export const en: Texts = {
             showPlans: 'Plan on the table',
             breakScore: points => `Break ${points}`,
             pocket: (along, across) => `${across} ${along}`,
+            notConnected: names => `${names.join(' and ')}: Claude is not connected`,
+            connectHint: 'Claude plays through a Claude Code session open in the folder of the game. Paste this there:',
+            withCommentary: 'With commentary',
+            withoutCommentary: 'No commentary',
+            connectPrompt: (port, players, commentary) => {
+                const who = players.map(player => `player ${player.number} (${player.name}, level ${player.level})`).join(' and ');
+                return `Play Snookr on port ${port} for ${who}. ${commentary ? 'With commentary.' : 'No commentary.'}`;
+            },
+            copy: 'Copy',
+            copied: 'Copied',
+            hide: 'Hide',
+            clocksWait: 'The clock waits until Claude connects.',
+            away: 'not connected',
         },
     },
 
