@@ -175,10 +175,14 @@ prosty plan. `extend` (przedłużenie) tylko w trudnej pozycji, raz na frejm. Po
 | poziom | błąd kierunku | symulacje na uderzenie | `planDepth` |
 |---|---|---|---|
 | amateur | 0,12° | 1 | 1 |
-| club | 0,1° | 10 | 2 |
-| pro | 0,03° | 100 | 3 |
-| master (mistrz) | 0,015° | 0 | 4 |
+| club | 0,1° | 10 | 3, czasem 4 |
+| pro | 0,03° | 100 | co najmniej 4 |
+| master (mistrz) | 0,015° | 0 | co najmniej 4 |
 | efren | 0 | 1000 | 5 |
+
+`planDepth` z tabeli obowiązuje także wtedy, gdy `turn` podaje mniej. Klub planuje 3 bile, a 4, gdy układ jest otwarty
+albo do końca frejma zostały 4; pro, mistrz i Efren zawsze co najmniej 4. Gdy bil zostało mniej, plan sięga do ostatniej.
+Plan ma mówić, gdzie staje biała na każdą z tych bil (`cueBallAt`), i po każdym uderzeniu sprawdzasz go od nowa.
 
 Błąd kierunku rośnie z siłą i z bocznym spinem. Gra psuje też siłę (amator ok. ±35 %, klub ±6 %, pro ±3 %, mistrz
 ±2 %) i spin (o ok. 0,6 / 0,12 / 0,05 / 0,03), co ma znaczenie dla pozycji białej: amator wbija łatwe bile prawie
