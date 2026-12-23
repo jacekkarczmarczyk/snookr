@@ -36,7 +36,7 @@ export const en: Texts = {
             'straight.wpa': 'WPA',
         },
         noClock: 'No shot clock',
-        breaks: { alternate: 'In turn', winner: 'The winner' },
+        breaks: { alternate: 'Alternate', winner: 'The winner' },
         start: {
             reds: 'Reds', rules: 'Variant', clock: 'Shot clock', table: 'Size', breaks: 'Next frame breaks', look: 'Look', cloth: 'Cloth', play: 'Play',
             groups: { rules: 'Rules', table: 'Table' },
