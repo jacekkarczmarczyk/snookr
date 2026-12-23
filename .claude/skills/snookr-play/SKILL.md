@@ -35,21 +35,28 @@ Grasz uczciwie: znasz tylko to, co mówi `state`, i nie zmieniasz sobie poziomu.
      znika, karta się chowa) i dopiero wtedy rusza twój zegar — do tego czasu gra czeka; `wait-turn` też łączy, ale
      tylko w trakcie czekania;
    - „Z komentarzem” = dodatkowo Monitor z `commentate` i komentarz według rozdziału 9; „Bez komentarza” = bez niego;
-   - Monitor wygasa po 30 min: od razu uruchom go ponownie (`--since` = ostatnie `seq`), inaczej gra znów pokaże
-     „nie jest połączony” i zatrzyma twój zegar.
+   - Monitor wygasa po 30 min: od razu uruchom go ponownie, inaczej gra znów pokaże
+     „nie jest połączony” i zatrzyma twój zegar. Wznawiaj bez `--since` (stara historia nie wraca).
 
 ## 2. Czekanie na turę
 
-Uruchom **Monitor** z `node scripts/claude.mjs watch --player P --port N`. Dostajesz zdarzenia, które cię dotyczą,
-po jednym w linii:
+**Nie kończ odpowiedzi, póki trwa twoja tura (SNKR-137).** Po zakończeniu odpowiedzi śpisz, aż obudzi cię zdarzenie, a gra
+czeka wtedy na ciebie i nic nie wyśle — człowiek musi pisać „graj”. Po `shoot` czytaj `yourTurn`: `true` = od razu
+następne uderzenie w tej samej odpowiedzi (cała seria to jedna odpowiedź); `false` = kończ, obudzi cię `watch`. Zdania
+w rodzaju „sprawdzam następne uderzenie” albo „czekam na sygnał” bez komendy po nich to błąd.
+
+Uruchom **Monitor** z `node scripts/claude.mjs watch --player P --port N`. Bez `--since` zaczyna od teraz, a turę albo
+pytanie, które już na ciebie czeka, podaje od razu (`now: true`) — tak też go wznawiaj. Dostajesz zdarzenia, które
+cię dotyczą, po jednym w linii:
 
 - `turn` — twoja kolej: `phase` to `aiming` albo `inHand` (biała z ręki), `level`, `planDepth` (na ile bil
   planować) i `simulations` (ile uderzeń możesz zasymulować przed tym uderzeniem);
 - `question` — pytanie reguł; `decider` = ty: musisz odpowiedzieć; `null`: komunikat dla obu (przy dwóch Claude'ach
   zamyka się sam po ok. 3 s, przy człowieku zamyka go człowiek);
 - `shotCompleted` — po **twoim** uderzeniu: `executed` (co naprawdę zagrano po błędzie poziomu), `potted`, `foul`,
-  `firstTouched`, `message`, `winner`. Ostatnie uderzenie rywala dostajesz w polu `lastShot` zdarzenia `turn` albo
-  `question` (SNKR-125: mniej budzenia); wszystkie uderzenia są w `events --since N`;
+  `firstTouched`, `message`, `winner`; `potted` i `firstTouched` to `id` bil, w bilardzie mów o nich numerami z
+  `pottedNumbers` i `firstNumber`. To samo daje już odpowiedź `shoot`: zdarzenia własnego uderzenia możesz pominąć.
+  Ostatnie uderzenie rywala dostajesz w polu `lastShot` zdarzenia `turn` albo `question` (SNKR-125: mniej budzenia); wszystkie uderzenia są w `events --since N`;
 - `frameOver`, `matchOver`; `said` — co powiedział drugi gracz (słowa komentatora cię nie budzą).
 
 Zamiast Monitora można też w pętli: `node scripts/claude.mjs wait-turn --player P --timeout 600`. Kończy się, gdy
@@ -125,7 +132,15 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
    - `--difficulty D` (0–1) — jak trudne wydaje ci się uderzenie: przed trudnym gra pokaże kilka prób ustawienia kija,
      tym więcej, im niższy poziom (amator prawie zawsze, zawodowiec tylko przed trudnym). Orientacyjnie: proste z bliska
      0,1–0,2; cięcie ok. 45° albo przez pół stołu 0,4–0,6; cienkie cięcie, kombinacja, od bandy 0,8–1.
-   Wynik ma `executed`: uderzenie po błędzie twojego poziomu (kierunek, siła i spin). Porównaj je ze
+   - `--commentary "…"` — słowa komentatora powiedziane tuż przed uderzeniem (gdy też komentujesz): jedna komenda zamiast
+     dwóch, komentarz nie wstrzymuje gry.
+   - **Cel wynika z kąta cięcia, nie ze spinu.** Bila ma iść pod kątem: celuj w bilę-ducha, nie w środek bili. Spin podajesz
+     osobno i nie zmienia on kierunku białej ani nie zastępuje cięcia; celu nie przesuwaj „o spin”. `hit` przy wolnej
+     drodze celuje w środek bili: to tylko legalne trafienie, nie wbicie.
+   `shoot` (i `--play 1`) z `--player` czeka, aż bile staną, i w ostatniej linii podaje: `result` (`potted` i `first` jako
+   numery bil), `yourTurn`, `phase`, na stole bilardowym następne `pots` (albo `hit`), pytanie reguł i `todo`. Gdy
+   `yourTurn` jest `true`, graj dalej od razu.
+   Pierwsza linia ma `executed`: uderzenie po błędzie twojego poziomu (kierunek, siła i spin). Porównaj je ze
    `shotCompleted`, żeby poprawić następne.
 
 Kolejność w turze: `state` → (`place`) → (`call` / `safety`) → `say plan` → `shoot`.
@@ -326,11 +341,15 @@ Komentator nie jest graczem (bez `--player`); jego słowa są na panelu i czytan
 (teraz zwykle angielski). Komentuje każdy mecz — Claude kontra Claude, człowiek kontra Claude, człowiek kontra
 człowiek (uderzenia myszą też dają `shotCompleted`, oznaczone `[mouse]`).
 
-Zdarzenia: Monitor z `node scripts/claude.mjs commentate --since N` (N = `last` z `events`, żeby nie dostać całej
-historii). Jedna linia na uderzenie: co wpadło, pierwsza trafiona, faul, kto dalej, biała i bile w diamentach
+Zdarzenia: Monitor z `node scripts/claude.mjs commentate` (zaczyna od teraz, bez starej historii).
+Jedna linia na uderzenie: co wpadło, pierwsza trafiona, faul, kto dalej, biała i bile w diamentach
 (0,0 = lewy górny róg ekranu), frejmy, plan zawodnika; osobno `thinking …` (zawodnik powiedział plan — jeszcze nie
 uderzył) oraz `frameOver` / `matchOver`. Nie blokuj się na `wait-turn` ani długim `events --wait` — wtedy
 przegapiasz serię uderzeń i komentator milknie.
+
+**Gdy grasz i komentujesz w jednej sesji, najpierw gra:** w swojej serii komentuj przez `--commentary` przy `shoot` albo
+`--play 1` (słowa o poprzednim uderzeniu i sytuacji), osobne `say commentary` tylko po uderzeniach rywala i na koniec serii.
+Nigdy nie kończ odpowiedzi komentarzem, gdy przy stole jesteś ty.
 
 **Mów często i ciekawie.** Widz sam widzi, która bila wpadła i która jest następna — samo „The three's in, the four next”
 to za mało. Każda wypowiedź coś dodaje: ocenę, ryzyko, zamiar, emocję albo luźną myśl.

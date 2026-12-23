@@ -4,6 +4,9 @@
 //
 //   node scripts/claude.mjs state                                  the state of the game
 //   node scripts/claude.mjs shoot --aim 50,41 --power 40 [--spin 0.5,-0.2] [--show 1500] [--difficulty 0.6]
+//                           [--commentary "text"] [--wait 0]       with --player it waits till the balls stop and says
+//                                  what came of the shot, whose turn it is and the next pots (SNKR-137); --commentary:
+//                                  words of the commentator said just before the shot; --wait 0: does not wait
 //   node scripts/claude.mjs place 50,163                           the cue ball in hand
 //   node scripts/claude.mjs call --ball 3 | --number 9 [--pocket 1] [--rails 2,5]   (--number: the pool ball's number)
 //   node scripts/claude.mjs safety | pushout | extend | concede
@@ -31,18 +34,21 @@
 //   node scripts/claude.mjs cmd <name> '<json args>'               any command of the API
 //   node scripts/claude.mjs events [--since N] [--wait S]          the events after N
 //   node scripts/claude.mjs watch [--since N] [--player P]         the events as they come, one per line (for Monitor);
-//                                                                  with --player only those that matter to them
+//                                                                  with --player only those that matter to them, first
+//                                                                  the turn that waits; from now on without --since
 //   node scripts/claude.mjs wait-turn --player P [--timeout S]     waits until the player is to play or to answer
 //   node scripts/claude.mjs commentate [--since N]                 for the commentator (Monitor): a line a shot (balls
-//                                                                  in diamonds), the plans said, the ends of frames
+//                                                                  in diamonds), the plans said, the ends of frames;
+//                                                                  from now on without --since
 //   node scripts/claude.mjs pots --player P [--top 5] [--play 1]   pool: the clean pots (aim, power, the place of the
 //                                                                  cue ball in hand); --play 1: the first one played
 //   node scripts/claude.mjs hit --player P [--play 1]              pool: a legal hit of a ball on (straight or off one
-//                                                                  cushion), no pot
+//                                                                  cushion), no pot; --play 1 takes --commentary and
+//                                                                  waits as shoot does (pots too)
 //
 // Every command takes --player P (the player who gives it: 0 or 1) and --port N (or SNOOKR_PORT, 5173).
 
-import { concerns, watchFilter } from './claudeWatch.mjs';
+import { concerns, isSettled, isTurnOf, waitingEvent, watchFilter, withNumbers } from './claudeWatch.mjs';
 
 const HEADERS = { 'x-snookr-claude': '1', 'content-type': 'application/json' };
 
@@ -112,8 +118,88 @@ function cmd(name, args) {
 /** Who waits for the events, for the page (SNKR-102: it shows whether Claude plays for the player) */
 const client = player === undefined ? '' : `&client=${player}`;
 
+/** The number of the last event of the bridge */
+async function lastSeq() {
+    return (await (await request(`/events?since=${Number.MAX_SAFE_INTEGER}`)).json()).last;
+}
+
+async function stateNow() {
+    return (await (await request(`/state${player === undefined ? '' : `?player=${player}`}`)).json())?.state;
+}
+
+/** How long a shot may take till the balls stop and the next turn comes (ms) */
+const SHOT_TIME = 45000;
+
+/**
+ * The shot, and what came of it (SNKR-137): the player who gets the result, whose turn it is and the next pots with
+ * the answer goes on playing; told only later by an event, a model tends to end its answer and the game waits.
+ */
+async function shoot(shot) {
+    if (options.commentary) {
+        // words that cannot be said do not stop the shot
+        const said = await (await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'say', args: { kind: 'commentary', text: options.commentary } }) })).json();
+        if (!said.ok) {
+            console.log(JSON.stringify({ commentary: said.error }));
+        }
+    }
+    if (player === undefined || options.wait === '0') {
+        await cmd('shoot', shot);
+        return;
+    }
+    let since = await lastSeq();
+    await cmd('shoot', shot);
+    const deadline = Date.now() + SHOT_TIME;
+    const events = [];
+    while (!isSettled(events) && Date.now() < deadline) {
+        const { events: more, last } = await (await request(`/events?since=${since}&wait=5${client}`)).json();
+        since = last;
+        events.push(...more);
+        // no event for some seconds: the turn may be there without one
+        if (!more.length && events.some(event => event.type === 'shotCompleted') && isTurnOf(await stateNow(), player)) {
+            break;
+        }
+    }
+    const state = await stateNow();
+    const own = events.find(event => event.type === 'shotCompleted');
+    const result = own && withNumbers(own, state?.balls);
+    const over = events.find(event => event.type === 'matchOver');
+    const yourTurn = !over && isTurnOf(state, player);
+    const next = { phase: state?.turn?.phase };
+    if (yourTurn && next.phase === 'question') {
+        next.question = state.question;
+    } else if (yourTurn && state.table?.pool) {
+        const { findHit, findPots } = await import('./claudeShots.mjs');
+        next.pots = findPots(state, player).pots?.slice(0, 3) ?? [];
+        if (!next.pots.length) {
+            next.hit = findHit(state, player).hit ?? null;
+        }
+    }
+    console.log(JSON.stringify({
+        ok: true,
+        result: result ? {
+            potted: result.pottedNumbers ?? result.potted, first: result.firstNumber ?? result.firstTouched, foul: result.foul,
+            message: result.message?.kind ?? null, points: result.points,
+        } : null,
+        ...(events.some(event => event.type === 'frameOver') ? { frameOver: events.find(event => event.type === 'frameOver') } : {}),
+        ...(over ? { matchOver: over.winner } : {}),
+        yourTurn,
+        ...next,
+        todo: yourTurn
+            ? (next.phase === 'question' ? 'answer the question now (choose)' : 'STILL YOUR TURN: play the next shot now, in this answer')
+            : over ? 'the match is over' : result ? 'not your turn: the watch wakes you' : 'the balls still roll: ask for the state',
+    }));
+}
+
 async function watch() {
-    const response = await request(`/stream?since=${Number(options.since ?? 0)}${client}`);
+    const since = options.since === undefined ? await lastSeq() : Number(options.since);
+    if (options.since === undefined && player !== undefined) {
+        // the turn that waits already: its event is over
+        const waiting = waitingEvent(await stateNow(), player);
+        if (waiting) {
+            console.log(JSON.stringify(waiting));
+        }
+    }
+    const response = await request(`/stream?since=${since}${client}`);
     if (!response.ok) {
         console.log(await response.text());
         process.exit(1);
@@ -128,7 +214,8 @@ async function watch() {
         for (const line of lines.filter(Boolean)) {
             const event = filter(JSON.parse(line));
             if (event) {
-                console.log(JSON.stringify(event));
+                const shot = event.type === 'shotCompleted' || event.lastShot;
+                console.log(JSON.stringify(shot ? withNumbers(event, (await stateNow())?.balls) : event));
             }
         }
     }
@@ -173,7 +260,8 @@ function view(state) {
  * (thinking), the end of a frame and of the match. Of every player, Claude or not.
  */
 async function commentate() {
-    const response = await request(`/stream?since=${Number(options.since ?? 0)}&client=commentator`);
+    const since = options.since === undefined ? await lastSeq() : Number(options.since);
+    const response = await request(`/stream?since=${since}&client=commentator`);
     if (!response.ok) {
         console.log(await response.text());
         process.exit(1);
@@ -283,12 +371,12 @@ async function quickShot(kind) {
             await cmd('call', { ball: pot.ball, pocket: pot.pocket });
         }
         await cmd('say', { kind: 'plan', text: `${pot.number ?? pot.ball} → ${pot.pocketName}, ${Math.round(pot.cut)}°`, plan: [{ ball: pot.ball, pocket: pot.pocket, kind: 'pot' }] });
-        await cmd('shoot', { aimAt: pot.aim, power: pot.power, spin: { forward: 0, side: 0 }, showFor: 400, difficulty: pot.difficulty });
+        await shoot({ aimAt: pot.aim, power: pot.power, spin: { forward: 0, side: 0 }, showFor: 400, difficulty: pot.difficulty });
         return;
     }
     console.log(JSON.stringify({ ok: true, hit: found.hit }));
     if (play) {
-        await cmd('shoot', { aimAt: found.hit.aim, power: found.hit.power, spin: { forward: 0, side: 0 }, showFor: 300, difficulty: 0.5 });
+        await shoot({ aimAt: found.hit.aim, power: found.hit.power, spin: { forward: 0, side: 0 }, showFor: 300, difficulty: 0.5 });
     }
 }
 
@@ -298,7 +386,7 @@ switch (command) {
         break;
     case 'shoot': {
         const [forward, side] = options.spin ? numbers(options.spin, '--spin') : [0, 0];
-        await cmd('shoot', {
+        await shoot({
             aimAt: point(options.aim, '--aim'),
             power: Number(options.power),
             spin: { forward, side },
