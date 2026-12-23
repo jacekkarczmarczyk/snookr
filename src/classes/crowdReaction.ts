@@ -3,8 +3,8 @@ import type { ShotJudgment } from '../rules';
 /**
  * The crowd during a shot, as the balls still roll (SNKR-105): the applause once the shot scores, the groan once it
  * is a foul, each at most once a shot; a foul after the applause (the cue ball in-off later) groans too, a pot after
- * the groan gets no applause. A pot missed by a fraction groans, a good safety is applauded (SNKR-120, crowdMoments), when
- * the crowd has not reacted to the shot yet.
+ * the groan gets no applause. A pot missed by a fraction groans, a good safety and a legal
+ * way out of a snooker are applauded (SNKR-120, crowdMoments), when the crowd has not reacted to the shot yet.
  */
 export class CrowdReaction {
     private applauded = false;
@@ -29,8 +29,8 @@ export class CrowdReaction {
         return null;
     }
 
-    /** A pot missed by a fraction, or a good safety: nothing when the crowd has reacted already */
-    moment(kind: 'nearMiss' | 'goodSafety'): 'applause' | 'groan' | null {
+    /** A pot missed by a fraction, a good safety, a way out of a snooker: nothing when the crowd has reacted already */
+    moment(kind: 'nearMiss' | 'goodSafety' | 'snookerEscape'): 'applause' | 'groan' | null {
         if (this.applauded || this.groaned) {
             return null;
         }

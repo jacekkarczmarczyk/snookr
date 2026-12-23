@@ -39,4 +39,13 @@ describe('the crowd during a shot (SNKR-105)', () => {
         crowd.react('scoring');
         expect(crowd.moment('nearMiss')).toBeNull();
     });
+
+    it('a way out of a snooker, not when it hit a wrong ball; an in-off later still groans', () => {
+        const crowd = new CrowdReaction();
+        expect(crowd.moment('snookerEscape')).toBe('applause');
+        expect(crowd.react('foul')).toBe('groan');
+        crowd.reset();
+        crowd.react('foul');
+        expect(crowd.moment('snookerEscape')).toBeNull();
+    });
 });

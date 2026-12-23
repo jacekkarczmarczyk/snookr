@@ -5,7 +5,7 @@ import { pocketMouths } from '../claude/pocketAim';
 import type { PocketMouth } from '../claude/pocketAim';
 import { LineArc } from './LineArc';
 import { Point } from './Point';
-import { isGoodSafety, NearMiss } from './crowdMoments';
+import { isGoodSafety, isOffCushion, NearMiss } from './crowdMoments';
 import { CrowdReaction } from './crowdReaction';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
 import { crowdLevel, murmurLevel } from './soundSettings';
@@ -30,7 +30,7 @@ import { snapshotOrder } from './gameRecord';
 import type { FiredShot, GameSnapshot, ShotResult } from './gameRecord';
 import { isFoulMessage, MatchStats, scoresPoints } from './matchStats';
 import type { FrameStats, PlayerStats } from './matchStats';
-import { ShotRecorder, getPushedBall, getTouchingBalls, messageDecider } from '../rules';
+import { BallSet, ShotRecorder, getPushedBall, getTouchingBalls, isSnookered, messageDecider } from '../rules';
 import type { Shot } from '../rules';
 import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotJudgment, ShotOutcome } from '../rules';
 import { SnookrTableController } from './SnookrTableController';
@@ -176,6 +176,8 @@ export class SnookrController {
     private readonly crowd = new CrowdReaction();
     /** Watches the ball played for a pot missed by a fraction (SNKR-120); null: not on this shot */
     private nearMiss: NearMiss | null = null;
+    /** The player shot out of a snooker; the crowd waits for a legal hit */
+    private snookered = false;
     /** The pace of the physics, read once (a change in localStorage counts after a reload) */
     private readonly physicsClock = new SnookrPhysicsClock(loadStepsPerSecond());
     private readonly gameState: GameState;
@@ -949,6 +951,10 @@ export class SnookrController {
             this.playCrowd(this.crowd.react(judge()));
         }
         const played = shotData.getFirstTouched();
+        // legal in pool only once a ball got to a cushion (WPA 3.3); a wrong ball has made the crowd groan already
+        if (played && this.snookered && (!this.getGame().getTable().getPoolLayout() || shotData.getLog().isRailAfterContact())) {
+            this.applaudEscape(shotData);
+        }
         if (played && this.nearMiss) {
             const cushions = timeFrameData.getEvents().flatMap(event => event.type === 'cushion' && toRaw(event.ball) === toRaw(played) ? [{ x: event.position.getX(), y: event.position.getY() }] : []);
             if (this.nearMiss.step(played, cushions)) {
@@ -971,6 +977,22 @@ export class SnookrController {
         } else if (reaction === 'groan') {
             this.audioPlayer.playDisappointment();
         }
+    }
+
+    /** The ball on hit off a cushion out of a snooker (SNKR-120) */
+    private applaudEscape(shotData: Shot<SnookrBall>): void {
+        this.snookered = false;
+        if (isOffCushion(shotData)) {
+            this.playCrowd(this.crowd.moment('snookerEscape'));
+        }
+    }
+
+    /** No ball on can be hit full in a straight line */
+    private isPlayerSnookered(state: FrameState): boolean {
+        const cueBall = this.getGame().getCueBall();
+        const balls = this.getGame().getBallSet().unpotted().map(ball => ball);
+        const ballsOn = balls.filter(ball => ball !== cueBall && this.getRuleset().isBallOn(state, ball));
+        return ballsOn.length > 0 && isSnookered(new BallSet(balls), new BallSet(ballsOn));
     }
 
     /** The mouths of the pockets of the table */
@@ -1000,6 +1022,7 @@ export class SnookrController {
         // not on the break, nor when no pot is played
         const { call } = this.gameState;
         this.nearMiss = ('isBreak' in frameState && frameState.isBreak) || call?.safety || call?.pushOut ? null : new NearMiss(this.getMouths());
+        this.snookered = !call?.pushOut && this.isPlayerSnookered(frameState);
         // the frame clock starts with the opening stroke (Snooker Shootout R1)
         this.frameClockRunning = this.gameState.frameClock !== null;
         this.stateManager.pushState();
@@ -1059,6 +1082,10 @@ export class SnookrController {
         // no ball hit; playing away from a touching ball on counts as hitting it (snooker)
         if (!shotData.getFirstTouched() && !shotData.getTouchingBalls().some(ball => this.getRuleset().isBallOn(state, ball))) {
             this.playCrowd(this.crowd.react('foul'));
+        }
+        // the rules without a cushion after the contact
+        if (this.snookered && shotData.getFirstTouched() && !isFoulMessage(outcome.message)) {
+            this.applaudEscape(shotData);
         }
         if (this.isGoodSafety(shotData, outcome, player)) {
             this.playCrowd(this.crowd.moment('goodSafety'));

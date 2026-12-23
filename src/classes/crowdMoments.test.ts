@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PocketMouth } from '../claude/pocketAim';
-import { hasCleanPot, isGoodSafety, NearMiss } from './crowdMoments';
+import { hasCleanPot, isGoodSafety, isOffCushion, NearMiss } from './crowdMoments';
+import type { ShotEvent } from '../rules/ShotLog';
+import { ShotRecorder } from '../rules';
 import { Point } from './Point';
 import { SnookrBall } from './SnookrBall';
 import type { BallType } from './SnookrBall';
@@ -50,6 +52,26 @@ describe('a pot missed by a fraction (SNKR-120)', () => {
         nearMiss.step(rolling(1, 20), [{ x: 1, y: 20 }]);
         nearMiss.step(rolling(0.4, 47.7), [{ x: 0.4, y: 47.7 }]);
         expect(nearMiss.step(rolling(12, 50), [])).toBe(false);
+    });
+});
+
+describe('the way out of a snooker (SNKR-120)', () => {
+    const cueBall = ball('white', 40, 50);
+    const red = ball('red', 20, 50);
+    const at = Point.create(0, 0);
+    const cushion = (which: SnookrBall): ShotEvent<SnookrBall> => ({ type: 'cushion', ball: which, element: 0, position: at });
+    const hit: ShotEvent<SnookrBall> = { type: 'balls', ball1: cueBall, ball2: red, position1: at, position2: at };
+    const shot = (...events: ShotEvent<SnookrBall>[]) => {
+        const recorder = new ShotRecorder<SnookrBall>([], null);
+        recorder.getLog().add(events);
+        return isOffCushion(recorder);
+    };
+
+    it('is the first ball hit off a cushion, not a cushion after the hit, nor no ball hit', () => {
+        expect(shot(cushion(cueBall), hit)).toBe(true);
+        expect(shot(cushion(cueBall), cushion(cueBall), hit, cushion(red))).toBe(true);
+        expect(shot(hit, cushion(cueBall), cushion(red))).toBe(false);
+        expect(shot(cushion(cueBall))).toBe(false);
     });
 });
 

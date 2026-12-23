@@ -2,6 +2,7 @@ import { pocketAim } from '../claude/pocketAim';
 import type { PocketMouth } from '../claude/pocketAim';
 import type { XY } from '../claude/types';
 import { BallSet, isSnookered } from '../rules';
+import type { Shot } from '../rules';
 import type { SnookrBall } from './SnookrBall';
 
 /** A cut thinner than this is no clean pot */
@@ -83,6 +84,12 @@ export function hasCleanPot(cueBall: SnookrBall, balls: readonly SnookrBall[], b
                 && isClear(place, aim, ball.getBallRadius(), others) && isClear(cue, ghost, cueBall.getBallRadius(), others);
         });
     });
+}
+
+/** The cue ball came off a cushion to the first ball it hit, as out of a snooker; whether the hit is legal is not told */
+export function isOffCushion(shot: Shot<SnookrBall>): boolean {
+    const contact = shot.getLog().getFirstContact();
+    return !!contact && shot.getLog().getEvents().slice(0, contact.index).some(event => event.type === 'cushion' && event.ball.getBallType() === 'white');
 }
 
 /**
