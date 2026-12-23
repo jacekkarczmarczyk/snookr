@@ -249,7 +249,8 @@ class TableShape {
             // the back of the pocket circle. The rest of the circle is hidden under the cushions and the frame.
             const [E1, E2] = middle ? [A1, A2] : [B1, B2];
             const mid: Vec2 = [(E1[0] + E2[0]) / 2, (E1[1] + E2[1]) / 2];
-            const toMid = direction(c, mid);
+            // out of the table along the jaws: the centre of the pocket can lie behind their back ends (pool tables)
+            const toMid = direction(jawsMiddle, [(B1[0] + B2[0]) / 2, (B1[1] + B2[1]) / 2]);
             const T: Vec2 = [c[0] + toMid[0] * r, c[1] + toMid[1] * r];
             const dT = Math.hypot(T[0] - mid[0], T[1] - mid[1]);
             const h = Math.hypot(E2[0] - E1[0], E2[1] - E1[1]) / 2;
@@ -271,11 +272,16 @@ class TableShape {
     }
 
     /**
-     * Path from point i0 to i1 with the arcs of the corners.
+     * Path from point i0 to i1 with the arcs of the corners, a new one or going on from where the path is.
      */
-    traceBoundary(context: CanvasRenderingContext2D, i0: number, i1: number): void {
+    traceBoundary(context: CanvasRenderingContext2D, i0: number, i1: number, goOn = false): void {
         const n = this.boundary.length;
-        context.moveTo(this.boundary[i0].p1[0], this.boundary[i0].p1[1]);
+        const [u, v] = this.boundary[i0].p1;
+        if (goOn) {
+            context.lineTo(u, v);
+        } else {
+            context.moveTo(u, v);
+        }
         for (let k = i0; k < i1; k++) {
             const element = this.boundary[k % n];
             if (k > i0 && element.arc) {
@@ -288,6 +294,13 @@ class TableShape {
 
     readonly pathBoundary: PathBuilder = (context) => {
         this.traceBoundary(context, 0, this.boundary.length);
+        context.closePath();
+    };
+
+    /** The boundary without the part of the middle pockets in the frame: straight from jaw to jaw */
+    readonly pathBed: PathBuilder = (context) => {
+        this.traceBoundary(context, 1, 12);
+        this.traceBoundary(context, 15, 26, true);
         context.closePath();
     };
 
@@ -652,7 +665,7 @@ function drawPockets(context: CanvasRenderingContext2D, shape: TableShape, cloth
         // Rim of the cut-out in the frame (wrapped leather), behind the line of the jaw ends
         context.save();
         clipTo(context, behindPath);
-        clipOutside(context, shape, shape.pathBoundary, shape.pathCushions);
+        clipOutside(context, shape, shape.pathCushions);
         const rim = context.createRadialGradient(kx, ky, kr, kx, ky, kr + rimWidth);
         rim.addColorStop(0, rgb(POCKET_RIM, 0.45));
         rim.addColorStop(0.5, rgb(POCKET_RIM, 1.25));
@@ -668,7 +681,7 @@ function drawPockets(context: CanvasRenderingContext2D, shape: TableShape, cloth
 
         // The cloth falls into the hole: darker edge on the bed
         context.save();
-        clipTo(context, shape.pathBoundary);
+        clipTo(context, shape.pathBed);
         const lip = context.createRadialGradient(cx, cy, r, cx, cy, r + 0.35);
         lip.addColorStop(0, 'rgba(0,0,0,0.5)');
         lip.addColorStop(1, 'rgba(0,0,0,0)');
@@ -692,7 +705,7 @@ function drawPockets(context: CanvasRenderingContext2D, shape: TableShape, cloth
             context.fill();
         };
         context.save();
-        clipTo(context, shape.pathBoundary);
+        clipTo(context, shape.pathBed);
         clipOutside(context, shape, behindPath);
         hole(c => c.arc(cx, cy, r, 0, TAU));
         context.restore();
@@ -716,13 +729,13 @@ function drawVectorLayers(context: CanvasRenderingContext2D, shape: TableShape, 
 
     // 1. lines and spots (under the cushion shadow)
     context.save();
-    clipTo(context, shape.pathBoundary);
+    clipTo(context, shape.pathBed);
     drawMarkings(context, shape);
     context.restore();
 
     // 2. shadow of the cushions on the bed: narrow under the nose + wide and soft
     context.save();
-    clipTo(context, shape.pathBoundary);
+    clipTo(context, shape.pathBed);
     shadowOnly(context, s, 1.3, `rgba(0,0,0,${BED.soft})`, strokeBoundary(1.6));
     shadowOnly(context, s, 0.22, `rgba(0,0,0,${BED.hard})`, strokeBoundary(0.34));
     context.restore();
@@ -745,7 +758,7 @@ function drawVectorLayers(context: CanvasRenderingContext2D, shape: TableShape, 
 
     // 4. frame: rounded outer edge, bevel at the cushions, reflections of the lamps on the lacquer
     context.save();
-    clipOutside(context, shape, shape.pathBoundary, shape.pathCushions);
+    clipOutside(context, shape, shape.pathBed, shape.pathCushions);
     clipTo(context, shape.pathOuter());
     shadowOnly(context, s, RAIL.bevel, 'rgba(0,0,0,0.75)', (c) => {
         c.beginPath();
