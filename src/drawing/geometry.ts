@@ -37,6 +37,8 @@ export interface PoolMarkings {
     baulkY: number | null;
     /** The break box: the sides of it, two lines from the head string to the head cushion */
     breakBox?: { x0: number; x1: number } | null;
+    /** Heyball: the points A and B on the head string */
+    breakEnds?: { x0: number; x1: number } | null;
 }
 
 export interface TableGeometry {

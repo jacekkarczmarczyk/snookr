@@ -336,7 +336,8 @@ export class SnookrGame {
         if (!layout) {
             return undefined;
         }
-        const home = layout.cueBallHome;
+        // heyball breaks from the point A or B, not from the middle
+        const home = zone === 'breakEnds' && layout.breakEnds ? Point.create(layout.breakEnds.x1, layout.headStringY) : layout.cueBallHome;
         const candidates = [home];
         for (let d = 0.1; d < layout.y1 - layout.y0; d += 0.1) {
             candidates.push(Point.create(home.getX(), home.getY() + d), Point.create(home.getX(), home.getY() - d));

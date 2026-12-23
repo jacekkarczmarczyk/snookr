@@ -204,6 +204,7 @@ export class SnookrRenderer {
                 headStringY: pool.headStringY,
                 baulkY: pool.baulkY,
                 breakBox: pool.breakBox,
+                breakEnds: pool.breakEnds,
             },
         };
     }

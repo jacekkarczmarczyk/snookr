@@ -27,7 +27,7 @@ export { isSnookered } from './snooker/snookered';
 
 // pool
 export type { PoolEnvironment, PoolGroup, PoolTableInfo } from './pool/pool';
-export { ENGLISH_EIGHT_BALL, EightBallRuleset, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './pool/EightBallRuleset';
+export { ENGLISH_EIGHT_BALL, EightBallRuleset, EASY_BREAK_HEYBALL, IHPA_HEYBALL, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './pool/EightBallRuleset';
 export type { EightBallOptions, EightBallState } from './pool/EightBallRuleset';
 export { BREAK_BOX_NINE_BALL, BREAK_BOX_TEN_BALL, RotationRuleset, TEN_BALL_EARLY_TEN, WPA_NINE_BALL, WPA_TEN_BALL } from './pool/RotationRuleset';
 export type { RotationOptions, RotationState } from './pool/RotationRuleset';

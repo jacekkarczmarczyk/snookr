@@ -8,7 +8,7 @@ import { SnookrBallSet } from './SnookrBallSet';
 import { poolBallLook } from '../drawing';
 import { SnookrGame } from './SnookrGame';
 import type { PoolVariant } from './snookrPoolGames';
-import { createPoolTable, createPoolTableInfo, poolBalls, withBreakBox } from './snookrPoolTable';
+import { createPoolTable, createPoolTableInfo, poolBalls, withBreakBox, withBreakEnds } from './snookrPoolTable';
 import type { PoolTableSize } from './snookrPoolTable';
 import { createSnookerRuleset } from './snookrSnookerGames';
 import type { PhysicsSettings } from './SnookrPhysics';
@@ -168,7 +168,7 @@ export class SnookrGameLoader {
             balls: poolBalls(poolTable, rack),
         };
         const game = this.createGame(json);
-        game.getTable().setPoolLayout(variant.breakBox ? withBreakBox(poolTable.layout) : poolTable.layout);
+        game.getTable().setPoolLayout(variant.breakBox ? withBreakBox(poolTable.layout) : variant.breakEnds ? withBreakEnds(poolTable.layout) : poolTable.layout);
         game.setPoolRack(rack);
         game.setRuleset(variant.createRuleset({
             table: createPoolTableInfo(poolTable.layout, game.getTableBoundary().getBoundaryPoints()),

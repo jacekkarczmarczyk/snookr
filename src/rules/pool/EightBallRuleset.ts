@@ -3,18 +3,22 @@ import { BallSet } from '../BallSet';
 import type { BoardNote, Foul, RulesMessage } from '../messages';
 import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotJudgment, ShotOutcome, Ruleset } from '../Ruleset';
 import type { Shot } from '../Shot';
-import { choice, isCueBallPotted, pottedObjectBalls, rerack } from './common';
+import { choice, isCueBallPotted, pottedObjectBalls, rerack, withValue } from './common';
 import { groupOf, numberOf, objectNumbers, otherGroup } from './pool';
 import type { PoolEnvironment, PoolGroup } from './pool';
 
 /**
  * What differs between the 8-ball rules. Sources: WPA Rules of Play (2026) section 4 and the general rules,
- * WEPF/IEPF International Eightball Rules Rev 2c, Old EPA Rules (1991) for English pool.
+ * WEPF/IEPF International Eightball Rules Rev 2c, Old EPA Rules (1991) for English pool, IHPA Heyball Rules of Play
+ * (Rev. 2024) for Chinese 8-ball.
  */
 export interface EightBallOptions {
-    /** Rules of the break: WPA 4.3, WEPF 4f-4j, Old EPA 4 */
-    break: 'wpa' | 'wepf' | 'english';
-    /** Where the cue ball is placed for the break: kitchen (WPA 4.3(a)) or baulk (WEPF 4e, Old EPA 4) */
+    /** Rules of the break: WPA 4.3, WEPF 4f-4j, Old EPA 4, IHPA 6 */
+    break: 'wpa' | 'wepf' | 'english' | 'heyball';
+    /** Heyball: the crossings of the head string and pots a legal break needs (IHPA 6(c): 4); none: the rule is not played */
+    breakCrossings?: number;
+    /** Where the cue ball is placed for the break: kitchen (WPA 4.3(a)), baulk (WEPF 4e, Old EPA 4) or on the
+     * head string near the side cushions (IHPA 6(a)) */
     breakZone: CueBallZone;
     /** Without a pot some ball must reach a cushion after the contact (WPA 3.3, WEPF 6p); not in Old EPA */
     railAfterContact: boolean;
@@ -26,6 +30,8 @@ export interface EightBallOptions {
     /** Balls of both groups potted on an open table: the called ball (WPA 4.4), the group hit first (WEPF 6a(4)),
      * the player chooses (Old EPA 4(E)) */
     groupsWhenBothPotted: 'called' | 'firstHit' | 'choose';
+    /** Only a ball of the group hit first decides the groups (IHPA 12.1); elsewhere any legal pot */
+    groupOfFirstHitOnly: boolean;
     /** After a foul: one visit with the cue ball in hand (WPA 4.9, WEPF 6e), or two visits, the first shot free
      * (Old EPA 6) */
     foulPenalty: 'ballInHand' | 'twoVisits';
@@ -45,6 +51,7 @@ export const WPA_EIGHT_BALL: EightBallOptions = {
     pushIntoTouchingIsFoul: false,
     opponentBallPottedIsFoul: false,
     groupsWhenBothPotted: 'called',
+    groupOfFirstHitOnly: false,
     foulPenalty: 'ballInHand',
     inHandZone: 'anywhere',
     callShot: true,
@@ -59,6 +66,7 @@ export const WEPF_EIGHT_BALL: EightBallOptions = {
     pushIntoTouchingIsFoul: true,
     opponentBallPottedIsFoul: false,
     groupsWhenBothPotted: 'firstHit',
+    groupOfFirstHitOnly: false,
     foulPenalty: 'ballInHand',
     inHandZone: 'anywhere',
     callShot: false,
@@ -73,11 +81,37 @@ export const ENGLISH_EIGHT_BALL: EightBallOptions = {
     pushIntoTouchingIsFoul: true,
     opponentBallPottedIsFoul: true,
     groupsWhenBothPotted: 'choose',
+    groupOfFirstHitOnly: false,
     foulPenalty: 'twoVisits',
     inHandZone: 'baulk',
     callShot: false,
     eightWithOtherBallLoses: true,
 };
+
+/** IHPA Heyball Rules of Play (Rev. 2024): Chinese 8-ball */
+export const IHPA_HEYBALL: EightBallOptions = {
+    break: 'heyball',
+    breakCrossings: 4,
+    breakZone: 'breakEnds',
+    railAfterContact: true,
+    pushIntoTouchingIsFoul: false,
+    opponentBallPottedIsFoul: false,
+    groupsWhenBothPotted: 'firstHit',
+    groupOfFirstHitOnly: true,
+    foulPenalty: 'ballInHand',
+    inHandZone: 'anywhere',
+    callShot: false,
+    eightWithOtherBallLoses: false,
+};
+
+/**
+ * Heyball without the four crossings of 6(c): with the physics of the game at most one of nine strongest breaks passes them
+ * (SNKR-129, SNKR-134), and three illegal ones lose the rack; four balls to the rails or pocketed are enough
+ */
+export const EASY_BREAK_HEYBALL: EightBallOptions = { ...IHPA_HEYBALL, breakCrossings: undefined };
+
+/** IHPA 6, rule (a): so many illegal breaks in a rack lose it */
+const HEYBALL_ILLEGAL_BREAKS = 3;
 
 export interface EightBallState extends FrameState {
     readonly player: number;
@@ -94,6 +128,8 @@ export interface EightBallState extends FrameState {
     readonly visits: number;
     /** The first shot of the first visit after a foul: any ball may be hit first (Old EPA 6(C)) */
     readonly freeShot: boolean;
+    /** Heyball: illegal breaks of each player in this rack, also over the racks broken again (IHPA 6, rule (a)) */
+    readonly illegalBreaks: readonly [number, number];
 }
 
 interface ShotSummary {
@@ -212,6 +248,8 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
         switch (this.options.break) {
             case 'wpa':
                 return this.afterWpaBreak(state, shot, shotData, context);
+            case 'heyball':
+                return this.illegalHeyballBreak(state, shot, shotData, context) ?? this.afterLegalBreak(state, shot, context);
             case 'wepf':
                 return this.afterWepfBreak(state, shot, context);
             case 'english':
@@ -237,6 +275,74 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
                 rerack(breakState(breaker, this.options.breakZone)),
             ], { kind: 'illegalBreak', decides: incoming, shortfall: { unit: 'rails', reached: toRails, required: 4 } });
         }
+
+        return this.afterLegalBreak(state, shot, context);
+    }
+
+    /**
+     * IHPA 6: fewer than four object balls to the rails is a soft break (rules (b), (d)); fewer than four crossings of the
+     * head string an illegal one (c). Null: the break is legal.
+     */
+    private illegalHeyballBreak(state: EightBallState, shot: ShotSummary, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<EightBallState, B> | null {
+        const breaker = state.player;
+        const incoming = 1 - breaker;
+        const log = shotData.getLog();
+        const respot = shot.eightPotted ? this.eightBall(context) : [];
+        // IHPA 8: after a foul of the breaker the cue ball in hand behind the head string
+        const inHand = shot.cueBallPotted ? 'kitchen' : null;
+        const accept: ShotChoice<EightBallState, B> = choice(playState(state, incoming, inHand), {
+            kind: 'turn', player: incoming, how: 'fromPosition', inHand: inHand ?? undefined, eightSpotted: shot.eightPotted || undefined,
+        });
+
+        const toRails = new Set([...log.getObjectBallsToCushion(), ...shotData.getBallsPotted().filter(ball => ball !== context.cueBall)]).size;
+        if (toRails < 4) {
+            // rule (d): the incoming player accepts the table, or breaks a new rack or has it broken. The loss of the rack
+            // for a deliberate one (rule (b)) is for a referee: the game cannot tell the intention
+            return outcome([
+                accept,
+                rerack({ ...breakState(incoming, this.options.breakZone), illegalBreaks: state.illegalBreaks }),
+                rerack({ ...breakState(breaker, this.options.breakZone), illegalBreaks: state.illegalBreaks }),
+            ], { kind: 'illegalBreak', decides: incoming, shortfall: { unit: 'softBreak', reached: toRails, required: 4 } }, respot);
+        }
+
+        const required = this.options.breakCrossings;
+        if (!required) {
+            return null;
+        }
+        // (c)(1)-(5): the centre of the ball over the head string; a ball that crossed it and was potted counts twice
+        const crossings = shot.potted.length + context.balls.filter(ball => ball !== context.cueBall && this.crossedHeadString(ball, shotData)).length;
+        if (crossings >= required) {
+            return null;
+        }
+        const illegalBreaks = withValue(state.illegalBreaks, breaker, state.illegalBreaks[breaker] + 1);
+        if (illegalBreaks[breaker] >= HEYBALL_ILLEGAL_BREAKS) {
+            return { ...single<B>({ ...state, illegalBreaks }), winner: incoming };
+        }
+        // the options (1) and (2): the table as it is or a new rack, for the incoming player or for the breaker
+        const again: ShotChoice<EightBallState, B>[] = shot.cueBallPotted
+            ? []
+            : [choice(playState({ ...state, illegalBreaks }, breaker, null), { kind: 'turn', player: breaker, how: 'again', eightSpotted: shot.eightPotted || undefined })];
+        return outcome([
+            { ...accept, state: { ...accept.state, illegalBreaks } },
+            ...again,
+            rerack({ ...breakState(incoming, this.options.breakZone), illegalBreaks }),
+            rerack({ ...breakState(breaker, this.options.breakZone), illegalBreaks }),
+        ], { kind: 'illegalBreak', decides: incoming, shortfall: { unit: 'crossings', reached: crossings, required } }, respot);
+    }
+
+    private crossedHeadString(ball: B, shotData: Shot<B>): boolean {
+        const { table } = this.env;
+        const reach = shotData.getLog().getReach(ball);
+        return !!reach && [reach.minY, reach.maxY].some(y => table.along({ getX: () => reach.minX, getY: () => y }) <= table.headString);
+    }
+
+    /**
+     * After a legal break: WPA 4.3(c), (e), (f), (h); the same in heyball (IHPA 6, rules (d), (e), 8, 10).
+     */
+    private afterLegalBreak(state: EightBallState, shot: ShotSummary, context: RulesContext<B>): ShotOutcome<EightBallState, B> {
+        const breaker = state.player;
+        const incoming = 1 - breaker;
+        const kitchen = 'kitchen';
 
         if (shot.eightPotted && shot.cueBallPotted) {
             // WPA 4.3(f): the 8 and the cue ball - the incoming player has the 8 spotted and the cue ball behind
@@ -343,8 +449,10 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
 
         const call = shotData.getCall();
         if (!state.groups) {
-            // the first legal pot decides the groups (WPA 4.4 the called ball, WEPF 6a, Old EPA 4(E))
-            const assigning = this.options.callShot && call?.ball ? (shot.potted.includes(numberOf(call.ball)) && !call.safety) : shot.potted.length > 0;
+            // the first legal pot decides the groups (WPA 4.4 the called ball, WEPF 6a, Old EPA 4(E), IHPA 12.1)
+            const firstGroup = groupOf(shot.firstNumber ?? 0);
+            const deciding = this.options.groupOfFirstHitOnly ? shot.potted.filter(ballNumber => groupOf(ballNumber) === firstGroup) : shot.potted;
+            const assigning = this.options.callShot && call?.ball ? (shot.potted.includes(numberOf(call.ball)) && !call.safety) : deciding.length > 0;
             if (!assigning) {
                 return this.endOfVisit(state);
             }
@@ -497,7 +605,7 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
 }
 
 function breakState(breaker: number, zone: CueBallZone): EightBallState {
-    return { player: breaker, breaker, isBreak: true, groups: null, cleared: [false, false], inHand: zone, visits: 1, freeShot: false };
+    return { player: breaker, breaker, isBreak: true, groups: null, cleared: [false, false], inHand: zone, visits: 1, freeShot: false, illegalBreaks: [0, 0] };
 }
 
 /**

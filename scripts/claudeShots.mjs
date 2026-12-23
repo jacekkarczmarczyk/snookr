@@ -24,11 +24,11 @@ function tableOf(state) {
     return { balls, cue, pool: state.table.pool, R: cue.radius, D: 2 * cue.radius };
 }
 
-/** The balls the player may pot now: legal first; in 8-ball the own group, the 8 when it is on */
+/** The balls the player may pot now: legal first; in 8-ball and heyball the own group, the 8 when it is on */
 function targetsOf(state, player, balls) {
     const targets = balls.filter(ball => ball.legalFirst && ball.type !== 'white');
     const group = state.notes[player]?.find(note => note.kind === 'group')?.group;
-    if (state.game.name === '8ball' && group) {
+    if (['8ball', 'heyball'].includes(state.game.name) && group) {
         const own = targets.filter(ball => ball.number !== 8 && (group === 'low' ? ball.number < 8 : ball.number > 8));
         return own.length ? own : targets.filter(ball => ball.number === 8);
     }
@@ -56,6 +56,11 @@ function placesOf(state, { balls, cue, pool, R }) {
         return [cue];
     }
     const zone = state.turn.inHandZone;
+    if (zone === 'breakEnds' && pool.breakEnds) {
+        // the break of heyball: on the head string near the side cushions
+        const { x0, x1 } = pool.breakEnds;
+        return [x0, x0 - 1.5, x1 + 1.5, x1].map(x => ({ x, y: pool.headStringY }));
+    }
     const kitchen = zone === 'kitchen' || zone === 'breakBox';
     const [x0, x1] = zone === 'breakBox' && pool.breakBox ? [pool.breakBox.x0, pool.breakBox.x1] : [pool.x0 + 2.5, pool.x1 - 2.5];
     const places = [];

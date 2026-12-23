@@ -21,6 +21,7 @@ import {
     railLines,
     TEN_BALL_RACK,
     withBreakBox,
+    withBreakEnds,
 } from './snookrPoolTable';
 import type { PoolLayout, PoolTable, PoolTableSize } from './snookrPoolTable';
 import { ShotRecorder } from '../rules';
@@ -71,6 +72,14 @@ describe('pool tables', () => {
 
         const seven = createPoolTable('7');
         expect(seven.layout.y1 - seven.layout.y0).toBeCloseTo(78 * INCH);
+
+        // IHPA 3(a), (c)-(e): 2540 × 1260 mm, balls 57.15 mm, the foot spot and the head string 635 mm from the end cushions
+        const heyball = createPoolTable('9h').layout;
+        expect((heyball.y1 - heyball.y0) * 26.25).toBeCloseTo(2540);
+        expect((heyball.x1 - heyball.x0) * 26.25).toBeCloseTo(1260);
+        expect(2 * heyball.objectBallRadius * 26.25).toBeCloseTo(57.15);
+        expect((heyball.footSpot.getY() - heyball.y0) * 26.25).toBeCloseTo(635);
+        expect((heyball.y1 - heyball.headStringY) * 26.25).toBeCloseTo(635);
 
         const english = createPoolTable('7e');
         expect(english.english).toBe(true);
@@ -264,6 +273,24 @@ describe('cue ball in hand and spotting', () => {
         game.getCueBall().setPosition(at(15));
         game.setCueBallZone('breakBox');
         expect(game.getCueBall().getPosition()).toEqual(layout.headSpot);
+    });
+
+    // IHPA 3(f), 6(a), (e): on the head string, from the points A and B 16 cm from the side cushions to the cushion
+    it('the break area of heyball', () => {
+        const game = gameOn('9h');
+        const table = game.getTable();
+        const layout = withBreakEnds(table.getPoolLayout()!);
+        table.setPoolLayout(layout);
+        const r = layout.cueBallRadius;
+        const at = (mm: number, y = layout.headStringY + 0.1) => Point.create(layout.x0 + mm / 26.25, y);
+        expect(table.isInZone(at(159), 'breakEnds', r)).toBe(true);
+        expect(table.isInZone(at(1260 - 159), 'breakEnds', r)).toBe(true);
+        expect(table.isInZone(at(161), 'breakEnds', r)).toBe(false);
+        expect(table.isInZone(at(100, layout.headStringY - 0.1), 'breakEnds', r)).toBe(false);
+        expect(table.isInZone(at(100, layout.headStringY + 2 * r), 'breakEnds', r)).toBe(false);
+
+        game.setCueBallZone('breakEnds');
+        expect(game.validateCueBallPosition(game.getCueBall().getPosition())).toBe(true);
     });
 
     it('a cue ball outside of the zone goes to its home spot', () => {

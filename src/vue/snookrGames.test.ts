@@ -20,7 +20,7 @@ describe('games and their addresses', () => {
     });
 
     it('all the pool games are playable', () => {
-        ['8ball', '9ball', '10ball', 'onepocket', 'bank', 'straight'].forEach(game => expect(isPlayable('pool', game)).toBe(true));
+        ['8ball', 'heyball', '9ball', '10ball', 'onepocket', 'bank', 'straight'].forEach(game => expect(isPlayable('pool', game)).toBe(true));
         expect(isPlayable('pool', 'snake')).toBe(false);
         expect(isPlayable('snooker', 'regular')).toBe(true);
     });
@@ -44,6 +44,9 @@ describe('games and their addresses', () => {
         expect(getPoolVariant('8ball', 'wpa')).toMatchObject({ defaultTable: '9', skin: 'numbered' });
         expect(getPoolVariant('8ball', 'wepf')).toMatchObject({ defaultTable: '7e', skin: 'numbered' });
         expect(getPoolVariant('8ball', 'english')).toMatchObject({ defaultTable: '7e', skin: 'redYellow' });
+        // IHPA 3: heyball on its own table; General Principles 14: 45 seconds, an extension of 30
+        expect(getPoolVariant('heyball', '')).toMatchObject({ id: 'easybreak', defaultTable: '9h', skin: 'numbered', breakEnds: true, shotClock: { seconds: 45, extension: 30 } });
+        expect(rulesOptions('heyball').map(option => option.value)).toEqual(['easybreak', 'ihpa']);
         expect(getPoolVariant('regular', '')).toBeNull();
         // WPA by default; the break box of the tournaments; the 1 on the foot spot (SNKR-122)
         expect(getPoolVariant('9ball', '')).toMatchObject({ id: 'wpa', defaultTable: '9', skin: 'numbered' });
@@ -55,7 +58,7 @@ describe('games and their addresses', () => {
     });
 
     it('pool games are played on pool tables', () => {
-        expect(tableOptions('8ball').map(option => option.value)).toEqual(['9', '7', '7e']);
+        expect(tableOptions('8ball').map(option => option.value)).toEqual(['9', '7', '7e', '9h']);
         expect(normalizeTable('8ball', '7', 'english')).toBe('7');
         expect(normalizeTable('8ball', '12', 'english')).toBe('7e');
         expect(normalizeTable('8ball', undefined, 'wpa')).toBe('9');

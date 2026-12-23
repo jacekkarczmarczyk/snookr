@@ -80,10 +80,11 @@ export type ChoiceOption =
 
 /**
  * What a break lacked: balls driven to the rails (WPA 4.3, 13.3), balls pocketed or over the head string (WPA 5.3(c),
- * Regulation 16), or points (WEPF 4f)
+ * Regulation 16), points (WEPF 4f), crossings of the head string (IHPA 6(c)), or balls driven to the rails or pocketed
+ * on a soft break (IHPA 6, rules (b), (d))
  */
 export interface BreakShortfall {
-    unit: 'rails' | 'headString' | 'points';
+    unit: 'rails' | 'headString' | 'points' | 'crossings' | 'softBreak';
     reached: number;
     required: number;
 }

@@ -549,6 +549,17 @@ function drawPoolMarkings(context: CanvasRenderingContext2D, shape: TableShape, 
             context.stroke();
         });
     }
+    if (layout.breakEnds) {
+        // short lines across the head string at the points A and B of heyball
+        context.strokeStyle = 'rgba(238,242,234,0.5)';
+        context.lineWidth = LINE_WIDTH;
+        [layout.breakEnds.x0, layout.breakEnds.x1].forEach((x) => {
+            context.beginPath();
+            context.moveTo(...shape.toView(x, layout.headStringY - 0.6));
+            context.lineTo(...shape.toView(x, layout.headStringY + 0.6));
+            context.stroke();
+        });
+    }
     context.fillStyle = color;
     const spots = layout.baulkY === null ? [layout.footSpot, layout.centerSpot, layout.headSpot] : [layout.footSpot];
     spots.forEach((spot) => {

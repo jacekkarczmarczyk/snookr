@@ -1083,6 +1083,7 @@ export class SnookrPlayerApi {
                 headStringY: layout.headStringY,
                 baulkY: layout.baulkY,
                 breakBox: layout.breakBox,
+                breakEnds: layout.breakEnds,
                 footSpot: xy(layout.footSpot),
                 headSpot: xy(layout.headSpot),
             } : null,

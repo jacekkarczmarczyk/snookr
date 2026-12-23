@@ -12,7 +12,7 @@ import { DEFAULT_TABLE, hasRedsOption, hasTableOption } from './snookrGames';
 /**
  * The table of the game in real proportions, drawn by the game renderer (table artwork, balls in the starting
  * positions), with the marks of what makes the game different (previewMarks). Always the full-size table, whatever size
- * was chosen for the game, and without the break box: so the table does not change from game to game on the list.
+ * was chosen for the game, and without the break box and the points of heyball: so the table does not change from game to game on the list.
  */
 export const SnookrUiWelcomePreview = defineComponent({
     name: 'SnookrUiWelcomePreview',
@@ -49,7 +49,7 @@ export const SnookrUiWelcomePreview = defineComponent({
         const loadGame = (): Promise<SnookrGame> => {
             const variant = getPoolVariant(props.game, props.rules);
             if (variant) {
-                return gameLoader.loadPool({ table: DEFAULT_POOL_TABLE, variant: { ...variant, breakBox: false } });
+                return gameLoader.loadPool({ table: DEFAULT_POOL_TABLE, variant: { ...variant, breakBox: false, breakEnds: false } });
             }
             return gameLoader.load(props.game, hasRedsOption(props.game) ? props.reds : undefined, hasTableOption(props.game) ? DEFAULT_TABLE : undefined);
         };

@@ -9,7 +9,7 @@ import type { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
  * (the kitchen, like the baulk in snooker) at the big y. The cushion noses are RAIL from the edge of the table and
  * the cushions CUSHION deep, like in the snooker configurations, so the same frame and artwork fit.
  */
-export const POOL_TABLE_SIZES = ['9', '7', '7e'] as const;
+export const POOL_TABLE_SIZES = ['9', '7', '7e', '9h'] as const;
 export type PoolTableSize = typeof POOL_TABLE_SIZES[number];
 export const DEFAULT_POOL_TABLE: PoolTableSize = '9';
 
@@ -36,12 +36,14 @@ interface PoolTableSpec {
 /**
  * WPA 9 ft and 7 ft ("bar box") tables: 100 × 50 and 78 × 39 inches, balls 2¼", corner mouths 4½", side 5". The
  * English 7 ft table (approximate, the federations give ranges): 72 × 36 inches, object balls 2", cue ball 1⅞",
- * tight rounded pockets (corner 3½", side 3¾").
+ * tight rounded pockets (corner 3½", side 3¾"). The heyball table: 2540 × 1260 mm, balls 57.15 mm (IHPA 3); the pockets
+ * are not in the rules, here approximate, tight and rounded as in snooker (the exact ones: SNKR-132).
  */
 const SPECS: Record<PoolTableSize, PoolTableSpec> = {
     '9': { length: 100, width: 50, objectBall: 1.125, cueBall: 1.125, cornerMouth: 4.5, sideMouth: 5, jaw: 0.3, english: false },
     '7': { length: 78, width: 39, objectBall: 1.125, cueBall: 1.125, cornerMouth: 4.5, sideMouth: 5, jaw: 0.3, english: false },
     '7e': { length: 72, width: 36, objectBall: 1, cueBall: 0.9375, cornerMouth: 3.5, sideMouth: 3.75, jaw: 0.5, english: true },
+    '9h': { length: 100, width: 1260 / 25.4, objectBall: 1.125, cueBall: 1.125, cornerMouth: 3.5, sideMouth: 3.7, jaw: 0.8, english: false },
 };
 
 /** Facing angles of the pocket jaws: corner 142°, side 103.5° (tilt of the facing from the normal of the cushion) */
@@ -70,6 +72,8 @@ export interface PoolLayout {
     baulkY: number | null;
     /** The sides of the break box, when the rules break from it (tournaments of 9-ball and 10-ball); its front is the head string */
     breakBox: { x0: number; x1: number } | null;
+    /** Heyball: the points A and B on the head string; the break is played from it between them and the side cushions */
+    breakEnds: { x0: number; x1: number } | null;
     /** Where the cue ball is put when it comes back in hand */
     cueBallHome: Point;
     objectBallRadius: number;
@@ -144,6 +148,7 @@ export function createPoolTable(size: PoolTableSize): PoolTable {
             headStringY: y1 - L / 4,
             baulkY,
             breakBox: null,
+            breakEnds: null,
             cueBallHome: baulkY === null ? headSpot : Point.create(centerX, (baulkY + y1) / 2),
             objectBallRadius: u(spec.objectBall),
             cueBallRadius: u(spec.cueBall),
@@ -161,6 +166,15 @@ export function withBreakBox(layout: PoolLayout): PoolLayout {
     const centerX = (layout.x0 + layout.x1) / 2;
     const half = BREAK_BOX_HALF_WIDTH * UNITS_PER_INCH;
     return { ...layout, breakBox: { x0: centerX - half, x1: centerX + half } };
+}
+
+/** IHPA 3(f), 6(a): the points A and B 16 cm from the ends of the head string */
+const BREAK_ENDS_INCHES = 16 / 2.54;
+
+/** The layout with the points A and B of heyball */
+export function withBreakEnds(layout: PoolLayout): PoolLayout {
+    const length = BREAK_ENDS_INCHES * UNITS_PER_INCH;
+    return { ...layout, breakEnds: { x0: layout.x0 + length, x1: layout.x1 - length } };
 }
 
 /**

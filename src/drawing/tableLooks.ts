@@ -870,6 +870,16 @@ function drawMarkings(ctx: CanvasRenderingContext2D, shape: Shape): void {
                 ctx.stroke();
             });
         }
+        if (pool.breakEnds) {
+            ctx.strokeStyle = 'rgba(240,242,236,0.45)';
+            ctx.lineWidth = 0.1;
+            [pool.breakEnds.x0, pool.breakEnds.x1].forEach(x => {
+                ctx.beginPath();
+                ctx.moveTo(...shape.toView(x, pool.headStringY - 0.6));
+                ctx.lineTo(...shape.toView(x, pool.headStringY + 0.6));
+                ctx.stroke();
+            });
+        }
         const poolSpots = pool.baulkY === null ? [pool.footSpot, pool.centerSpot, pool.headSpot] : [pool.footSpot];
         poolSpots.forEach(spot => drawSpot(ctx, shape.toView(spot.x, spot.y), 0.24));
     } else {

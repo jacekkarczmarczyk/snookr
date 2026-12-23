@@ -26,6 +26,7 @@ export const GAMES: Record<Discipline, { id: string; soon?: boolean }[]> = {
     // soon: not implemented yet, shown as "coming soon"
     pool: [
         { id: '8ball' },
+        { id: 'heyball' },
         { id: '9ball' },
         { id: '10ball' },
         { id: 'onepocket' },

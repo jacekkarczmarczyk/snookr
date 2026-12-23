@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENGLISH_EIGHT_BALL, EightBallRuleset, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './EightBallRuleset';
+import { EASY_BREAK_HEYBALL, ENGLISH_EIGHT_BALL, EightBallRuleset, IHPA_HEYBALL, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './EightBallRuleset';
 import type { EightBallOptions, EightBallState } from './EightBallRuleset';
 import { poolBalls, poolShot, poolTable, position } from '../testing';
 import type { TestBall } from '../testing';
@@ -397,6 +397,130 @@ describe('8-ball English (Old EPA)', () => {
         const outcome = ruleset.evaluate(open(ruleset.startFrame(0)), play(cue, { first: n(2), potted: [n(2), cue] }), context);
 
         expect(outcome.choices[0].state.groups).toBeNull();
+    });
+});
+
+describe('heyball IHPA', () => {
+    /** A break: the balls over the head string (y = 50 on the table of the tests) at some time of the shot, the balls to the rails */
+    function heyballBreak({ over = [], rails = [4, 5, 6, 7], potted = [], scratch = false, state, options = IHPA_HEYBALL }: { over?: number[]; rails?: number[]; potted?: number[]; scratch?: boolean; state?: Partial<EightBallState>; options?: EightBallOptions }) {
+        const { cue, balls, n, context } = poolBalls(15, 150);
+        const ruleset = new EightBallRuleset(options, { table: poolTable() });
+        const shotData = play(cue, { first: n(1), rails: rails.map(n), potted: [...potted.map(n), ...(scratch ? [cue] : [])] });
+        shotData.getLog().track(balls);
+        over.map(n).forEach(ball => moveTo(ball, 45));
+        shotData.getLog().track(balls);
+        over.map(n).forEach(ball => moveTo(ball, 80));
+        const outcome = ruleset.evaluate({ ...ruleset.startFrame(0), ...state }, shotData, context);
+        return { n, outcome, next: outcome.choices.map(({ state: after, rerack }) => [after.player, !!rerack]) };
+    }
+
+    // IHPA 6(a): the cue ball in the break area; 11: no calls
+    it('breaks from the break area, nothing is called', () => {
+        const { ruleset } = table(IHPA_HEYBALL);
+        expect(ruleset.cueBallZone(ruleset.startFrame(0))).toBe('breakEnds');
+        expect(ruleset.callOptions(open(ruleset.startFrame(0)))).toBeNull();
+    });
+
+    // IHPA 6(c)(1)-(5): four crossings of the head string, each ball potted replaces one
+    it('four crossings or pots make a legal break', () => {
+        for (const [over, potted, player] of [[[1, 2, 3, 9], [], 1], [[1, 2, 3], [9], 0], [[], [1, 2, 9, 10], 0]] as const) {
+            const { outcome } = heyballBreak({ over: [...over], potted: [...potted] });
+            expect(outcome.message).toBeNull();
+            // 10: the groups are not decided on the break
+            expect(outcome.choices[0].state).toMatchObject({ player, groups: null, isBreak: false });
+        }
+    });
+
+    // IHPA 6(c)*: a ball that crosses the head string and is pocketed counts twice
+    it('a ball over the head string and then potted counts twice', () => {
+        expect(heyballBreak({ over: [1, 2, 3], potted: [3] }).outcome.message).toBeNull();
+        expect(heyballBreak({ over: [1, 2], potted: [3] }).outcome.message).toMatchObject({ shortfall: { reached: 3 } });
+    });
+
+    // IHPA 6(c), options (1), (2): the table or a new rack, for the incoming player or for the breaker
+    it('an illegal break: four options of the incoming player', () => {
+        const { outcome, next } = heyballBreak({ over: [1, 2, 3] });
+        expect(outcome.message).toEqual({ kind: 'illegalBreak', decides: 1, shortfall: { unit: 'crossings', reached: 3, required: 4 } });
+        expect(next).toEqual([[1, false], [0, false], [1, true], [0, true]]);
+        outcome.choices.forEach(({ state }) => expect(state.illegalBreaks).toEqual([1, 0]));
+        expect(outcome.choices[0].cueBallInHand).toBe(false);
+    });
+
+    // IHPA 6, rule (a): three illegal breaks in the rack lose it
+    it('the third illegal break loses the rack', () => {
+        expect(heyballBreak({ state: { illegalBreaks: [1, 2] } }).outcome.winner).toBeNull();
+        expect(heyballBreak({ state: { illegalBreaks: [2, 0] } }).outcome.winner).toBe(1);
+    });
+
+    // IHPA 6, rules (b), (d): fewer than four balls to the rails; not counted as an illegal break, no ball in hand
+    it('a soft break: accept the table or a new rack', () => {
+        const { outcome, next } = heyballBreak({ rails: [4, 5, 6], state: { illegalBreaks: [2, 0] } });
+        expect(outcome.message).toEqual({ kind: 'illegalBreak', decides: 1, shortfall: { unit: 'softBreak', reached: 3, required: 4 } });
+        expect(next).toEqual([[1, false], [1, true], [0, true]]);
+        expect(outcome.winner).toBeNull();
+        expect(outcome.choices[0]).toMatchObject({ cueBallInHand: false, state: { illegalBreaks: [2, 0] } });
+    });
+
+    // not IHPA 6(c): the set with the easier break needs only the four balls to the rails of the rules (b), (d)
+    it('the easier break needs no crossings', () => {
+        expect(heyballBreak({ options: EASY_BREAK_HEYBALL }).outcome.message).toBeNull();
+        expect(heyballBreak({ options: EASY_BREAK_HEYBALL, rails: [4, 5, 6] }).outcome.message).toMatchObject({ shortfall: { unit: 'softBreak', reached: 3 } });
+    });
+
+    // IHPA 6, rules (d), (e): the 8 on a legal break; with the cue ball a foul
+    it('the 8 on a legal break is spotted or the rack broken again', () => {
+        const eight = heyballBreak({ over: [1, 2, 3], potted: [8] });
+        expect(eight.next).toEqual([[0, false], [0, true]]);
+        expect(eight.outcome.ballsToRespot).toEqual([eight.n(8)]);
+
+        const scratch = heyballBreak({ over: [1, 2, 3], potted: [8], scratch: true });
+        expect(scratch.next).toEqual([[1, false], [1, true]]);
+        expect(scratch.outcome.choices[0].state.inHand).toBe('kitchen');
+    });
+
+    // IHPA 8: the breaker fouls - in hand behind the head string; 17: after another foul anywhere
+    it('the cue ball in hand after a foul', () => {
+        expect(heyballBreak({ over: [1, 2, 3, 4], scratch: true }).outcome.choices[0]).toMatchObject({ cueBallInHand: true, state: { player: 1, inHand: 'kitchen' } });
+        // on an illegal break too, when the table is accepted; the breaker cannot be made to play on
+        const illegal = heyballBreak({ over: [1], scratch: true });
+        expect(illegal.next).toEqual([[1, false], [1, true], [0, true]]);
+        expect(illegal.outcome.choices[0]).toMatchObject({ cueBallInHand: true, state: { inHand: 'kitchen' } });
+
+        const { cue, n, ruleset, context } = table(IHPA_HEYBALL);
+        const foul = ruleset.evaluate(withGroups(ruleset.startFrame(0), 'low'), play(cue, { first: n(12) }), context);
+        expect(foul.choices[0].state).toMatchObject({ player: 1, inHand: 'anywhere' });
+    });
+
+    // IHPA 12.1: the first-hit ball or a ball of its group decides the groups; 10: else the table stays open, the turn passes
+    it('the groups by the ball hit first', () => {
+        const after = (first: number, potted: number[]) => {
+            const { cue, n, ruleset, context } = table(IHPA_HEYBALL);
+            return ruleset.evaluate(open(ruleset.startFrame(0)), play(cue, { first: n(first), potted: potted.map(n) }), context).choices[0].state;
+        };
+        expect(after(2, [3])).toMatchObject({ player: 0, groups: { 0: 'low', 1: 'high' } });
+        expect(after(2, [3, 11])).toMatchObject({ player: 0, groups: { 0: 'low' } });
+        expect(after(2, [11])).toMatchObject({ player: 1, groups: null });
+    });
+
+    // IHPA 12.2: a rail after the contact; 15.1: a frozen ball may be played in any direction
+    it('no rail after the contact is a foul, playing into a frozen ball is not', () => {
+        const { cue, n, ruleset, context } = table(IHPA_HEYBALL);
+        const state = withGroups(ruleset.startFrame(0), 'low');
+        expect(ruleset.evaluate(state, play(cue, { first: n(2) }), context).message).toMatchObject({ foul: { kind: 'noRailAfterContact' } });
+        expect(ruleset.evaluate(state, play(cue, { first: n(2), rails: [n(2)], pushed: n(2) }), context).message).toBeNull();
+    });
+
+    // IHPA 20(a), (b), (d): the 8 with a foul, with the last ball of the group, before the group is cleared; 11: any pocket wins
+    it('losing and winning on the 8', () => {
+        const winner = (cleared: boolean, first: number, potted: number[], scratch = false) => {
+            const { cue, n, ruleset, context } = table(IHPA_HEYBALL);
+            const state: EightBallState = { ...withGroups(ruleset.startFrame(0), 'low'), cleared: [cleared, false] };
+            return ruleset.evaluate(state, play(cue, { first: n(first), potted: [...potted.map(n), ...(scratch ? [cue] : [])], pocket: 2 }), context).winner;
+        };
+        expect(winner(true, 8, [8])).toBe(0);
+        expect(winner(true, 8, [8], true)).toBe(1);
+        expect(winner(false, 7, [7, 8])).toBe(1);
+        expect(winner(false, 2, [8])).toBe(1);
     });
 });
 
