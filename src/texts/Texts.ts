@@ -60,8 +60,8 @@ export interface UiTexts {
     callHintRails: string;
     callHintPocket: string;
     callHintBall: string;
-    /** The menu of the sound: the game on or off, the crowd and the commentator each with its volume */
-    sound: { title: string; all: string; crowd: string; commentator: string; voice: string; close: string };
+    /** The menu of the sound: the game on or off, the murmur, the crowd and the commentator each with its volume */
+    sound: { title: string; all: string; murmur: string; crowd: string; commentator: string; voice: string; close: string };
     concedeFrame: string;
     menu: string;
     wins(player: string): string;

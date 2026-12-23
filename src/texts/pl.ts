@@ -74,7 +74,7 @@ export const pl: Texts = {
         callHintRails: 'Kliknij bilę, bandy po kolei, potem łuzę',
         callHintPocket: 'Kliknij bilę, potem łuzę',
         callHintBall: 'Kliknij bilę',
-        sound: { title: 'Dźwięk', all: 'Dźwięk gry', crowd: 'Publiczność (tło, oklaski)', commentator: 'Komentator', voice: 'Głos', close: 'Zamknij' },
+        sound: { title: 'Dźwięk', all: 'Dźwięk gry', murmur: 'Szum sali', crowd: 'Publiczność (oklaski, jęki)', commentator: 'Komentator', voice: 'Głos', close: 'Zamknij' },
         concedeFrame: 'Poddaj frejma',
         menu: 'Menu',
         wins: player => `${player} wygrywa`,

@@ -10,8 +10,8 @@ import { SnookrUiRoundButton } from './SnookrUiRoundButton';
 
 /**
  * The button of the sound with its settings in a dialog over the table: the sound of the game on or off, and the
- * crowd (the murmur, the applause, the groan) and the commentator, each on or off with its volume (SNKR-83). Escape,
- * the backdrop or the button close it.
+ * murmur of the hall (SNKR-131), the crowd (the applause, the groan) and the commentator, each on or off with its volume
+ * (SNKR-83). Escape, the backdrop or the button close it.
  */
 export const SnookrUiSoundMenu = defineComponent({
     name: 'SnookrUiSoundMenu',
@@ -41,7 +41,7 @@ export const SnookrUiSoundMenu = defineComponent({
             open.value = false;
         };
 
-        const row = (label: string, on: 'crowd' | 'commentator', volume: 'crowdVolume' | 'commentatorVolume') => (
+        const row = (label: string, on: 'murmur' | 'crowd' | 'commentator', volume: `${typeof on}Volume`) => (
             <div class="snookr-ui-sound-menu__row">
                 <label>
                     <input type="checkbox" checked={soundSettings[on]} onChange={(event: Event) => soundSettings[on] = (event.target as HTMLInputElement).checked} />
@@ -91,6 +91,7 @@ export const SnookrUiSoundMenu = defineComponent({
                                         </label>
                                     </div>
                                     <fieldset class="snookr-ui-sound-menu__group" disabled={muted}>
+                                        {row(ui.sound.murmur, 'murmur', 'murmurVolume')}
                                         {row(ui.sound.crowd, 'crowd', 'crowdVolume')}
                                         {row(ui.sound.commentator, 'commentator', 'commentatorVolume')}
                                         {voices.value.length > 0 && (

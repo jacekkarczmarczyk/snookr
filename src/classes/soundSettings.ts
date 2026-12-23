@@ -1,11 +1,13 @@
 import { reactive, watch } from 'vue';
 
 /**
- * The sound of the crowd (the murmur of the hall, the applause, the groan) and of the commentator (SNKR-83), each on
- * or off and with its volume 0 – 1, under the sound of the game (muted turns everything off). Remembered in
- * localStorage.
+ * The murmur of the hall played all the time (SNKR-131), the reactions of the crowd (the applause, the groan) and the
+ * commentator (SNKR-83), each on or off and with its volume 0 – 1, under the sound of the game (muted turns everything
+ * off). Remembered in localStorage.
  */
 export interface SoundSettings {
+    murmur: boolean;
+    murmurVolume: number;
     crowd: boolean;
     crowdVolume: number;
     commentator: boolean;
@@ -14,7 +16,7 @@ export interface SoundSettings {
 
 export const SOUND_STORAGE_KEY = 'snookr.sound';
 
-const DEFAULTS: SoundSettings = { crowd: true, crowdVolume: 1, commentator: true, commentatorVolume: 1 };
+const DEFAULTS: SoundSettings = { murmur: true, murmurVolume: 1, crowd: true, crowdVolume: 1, commentator: true, commentatorVolume: 1 };
 
 /**
  * The settings remembered, the defaults for what is missing or not valid.
@@ -25,12 +27,21 @@ export function loadSoundSettings(storage?: Pick<Storage, 'getItem'>): SoundSett
     try {
         const saved: unknown = JSON.parse((storage ?? localStorage).getItem(SOUND_STORAGE_KEY) ?? '{}');
         const value = (typeof saved === 'object' && saved !== null ? saved : {}) as Partial<Record<keyof SoundSettings, unknown>>;
-        const flag = (key: 'crowd' | 'commentator') => typeof value[key] === 'boolean' ? value[key] : DEFAULTS[key];
-        const volume = (key: 'crowdVolume' | 'commentatorVolume') => {
+        const flag = (key: 'murmur' | 'crowd' | 'commentator', missing = DEFAULTS[key]) => typeof value[key] === 'boolean' ? value[key] : missing;
+        const volume = (key: 'murmurVolume' | 'crowdVolume' | 'commentatorVolume', missing = DEFAULTS[key]) => {
             const number = value[key];
-            return typeof number === 'number' && number >= 0 && number <= 1 ? number : DEFAULTS[key];
+            return typeof number === 'number' && number >= 0 && number <= 1 ? number : missing;
         };
-        return { crowd: flag('crowd'), crowdVolume: volume('crowdVolume'), commentator: flag('commentator'), commentatorVolume: volume('commentatorVolume') };
+        const [crowd, crowdVolume] = [flag('crowd'), volume('crowdVolume')];
+        return {
+            // settings from before the murmur had its own: as the crowd was set
+            murmur: flag('murmur', crowd),
+            murmurVolume: volume('murmurVolume', crowdVolume),
+            crowd,
+            crowdVolume,
+            commentator: flag('commentator'),
+            commentatorVolume: volume('commentatorVolume'),
+        };
     } catch {
         return { ...DEFAULTS };
     }
@@ -46,7 +57,12 @@ watch(soundSettings, value => {
     }
 });
 
-/** How loud the crowd is now, 0 – 1 (0: off) */
+/** How loud the murmur of the hall is now, 0 – 1 (0: off) */
+export function murmurLevel(settings: SoundSettings = soundSettings): number {
+    return settings.murmur ? settings.murmurVolume : 0;
+}
+
+/** How loud the reactions of the crowd are now, 0 – 1 (0: off) */
 export function crowdLevel(settings: SoundSettings = soundSettings): number {
     return settings.crowd ? settings.crowdVolume : 0;
 }

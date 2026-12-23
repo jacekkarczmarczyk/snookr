@@ -26,14 +26,19 @@ export class SnookrAudioPlayer {
     private muted = SnookrAudioPlayer.loadMuted();
     private backgroundLoop = 0;
 
-    /** The sounds of the crowd: the murmur of the hall, the applause, the groan (their own volume, SNKR-83) */
+    /** The reactions of the crowd: the applause, the groan (their own volume, SNKR-83) */
     private crowdClips(): AudioClip[] {
-        return [...this.clips.applause, this.clips.background, this.clips.disappointment];
+        return [...this.clips.applause, this.clips.disappointment];
     }
 
-    /** The volume of the crowd, 0 – 1 (0: not heard); at once also for the sound playing now */
+    /** The volume of the reactions of the crowd, 0 – 1 (0: not heard); at once also for the sound playing now */
     setCrowdVolume(volume: number): void {
         this.crowdClips().forEach(clip => clip.setScale(volume));
+    }
+
+    /** The volume of the murmur of the hall played all the time, 0 – 1 (SNKR-131) */
+    setMurmurVolume(volume: number): void {
+        this.clips.background.setScale(volume);
     }
 
     /**

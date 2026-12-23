@@ -74,7 +74,7 @@ export const en: Texts = {
         callHintRails: 'Click the ball, the rails in order, then the pocket',
         callHintPocket: 'Click the ball, then the pocket',
         callHintBall: 'Click the ball',
-        sound: { title: 'Sound', all: 'Game sound', crowd: 'Crowd (murmur, applause)', commentator: 'Commentator', voice: 'Voice', close: 'Close' },
+        sound: { title: 'Sound', all: 'Game sound', murmur: 'Murmur of the hall', crowd: 'Crowd (applause, groans)', commentator: 'Commentator', voice: 'Voice', close: 'Close' },
         concedeFrame: 'Concede frame',
         menu: 'Menu',
         wins: player => `${player} wins`,

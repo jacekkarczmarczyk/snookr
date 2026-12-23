@@ -4,7 +4,7 @@ import { DEFAULT_REDS, DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../v
 import { Point } from './Point';
 import { CrowdReaction } from './crowdReaction';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
-import { crowdLevel } from './soundSettings';
+import { crowdLevel, murmurLevel } from './soundSettings';
 import type { TableAppearance } from '../drawing';
 import { cueLaunch } from './snookrCueLaunch';
 import type { SnookrBall } from './SnookrBall';
@@ -248,6 +248,7 @@ export class SnookrController {
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
         watch(() => crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
+        watch(() => murmurLevel(), volume => this.audioPlayer.setMurmurVolume(volume), { immediate: true });
 
         this.initListeners();
     }
