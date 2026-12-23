@@ -1,0 +1,47 @@
+/* The tool to choose the physics by eye (SnookrUiPhysicsPanel, the dev build) */
+
+.snookr-ui-physics-panel,
+.snookr-ui-physics-panel__opener {
+    position: fixed;
+    z-index: 1100;
+    /* under the opener of the panel of Claude, beside the table */
+    top: 44px;
+    right: 8px;
+    color-scheme: dark;
+    border: 1px solid #33363a;
+    background: rgba(24, 26, 29, 0.94);
+    color: #d9dcdf;
+    font: 13px/1.4 var(--snookr-font);
+}
+
+.snookr-ui-physics-panel__opener {
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.snookr-ui-physics-panel {
+    box-sizing: border-box;
+    width: min(262px, calc(100vw - 16px));
+    /* above the score board */
+    max-height: calc(100vh - 136px);
+    overflow-y: auto;
+    padding: 10px 12px;
+    border-radius: 10px;
+
+    & header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    & h3 { margin: 12px 0 4px; font-size: 13px; }
+    & p { margin: 4px 0; color: #a7adb3; }
+    & label { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; margin-top: 5px; }
+    & output { font-variant-numeric: tabular-nums; }
+    & input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: #5ec8ff; }
+    & button { padding: 3px 8px; border: 1px solid #44484d; border-radius: 5px; background: #2a2d31; color: inherit; font: inherit; cursor: pointer; }
+    & button:hover { background: #383c41; }
+    & button:disabled { opacity: 0.5; cursor: default; }
+    & button.is-active { border-color: #5ec8ff; color: #5ec8ff; }
+}
+
+.snookr-ui-physics-panel__presets,
+.snookr-ui-physics-panel__shots { display: flex; flex-wrap: wrap; gap: 5px; }
+.snookr-ui-physics-panel .snookr-ui-physics-panel__error { color: #ffa65e; }

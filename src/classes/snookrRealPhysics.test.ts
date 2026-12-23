@@ -6,7 +6,7 @@ import { SnookrPhysics } from './SnookrPhysics';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
 import { SnookrTablePots } from './SnookrTablePots';
 import { DEFAULT_STEPS_PER_SECOND } from './snookrPhysicsClock';
-import { METRES_PER_UNIT, ROLLING_RESISTANCE, speedToUnits, TIME_SCALE } from './snookrRealPhysics';
+import { DEFAULT_TUNING, METRES_PER_UNIT, speedToUnits } from './snookrRealPhysics';
 import { Vector } from './Vector';
 
 /** An endless cloth: no cushions, no pots */
@@ -36,8 +36,8 @@ describe('rolling resistance', () => {
         // 0.84 m/s: about one length of a snooker table (3.569 m)
         const { distance, steps } = roll(speedToUnits(0.84));
         const metres = distance * METRES_PER_UNIT;
-        const seconds = steps / DEFAULT_STEPS_PER_SECOND * TIME_SCALE;
-        expect(metres).toBeCloseTo(0.84 ** 2 / (2 * ROLLING_RESISTANCE * 9.81), 1);
-        expect(seconds).toBeCloseTo(0.84 / (ROLLING_RESISTANCE * 9.81), 0);
+        const seconds = steps / DEFAULT_STEPS_PER_SECOND * DEFAULT_TUNING.timeScale;
+        expect(metres).toBeCloseTo(0.84 ** 2 / (2 * DEFAULT_TUNING.rollingResistance * 9.81), 1);
+        expect(seconds).toBeCloseTo(0.84 / (DEFAULT_TUNING.rollingResistance * 9.81), 0);
     });
 });

@@ -1,5 +1,5 @@
 import type { SnookrPhysics } from './SnookrPhysics';
-import { MAX_TIP_OFFSET, SHOT_POWER_TO_SPEED } from './snookrRealPhysics';
+import { SHOT_POWER_TO_SPEED, SPIN_TO_SPEED } from './snookrRealPhysics';
 import type { Vector } from './Vector';
 
 export interface CueLaunch {
@@ -12,12 +12,6 @@ export interface CueLaunch {
     rollSpeed: Vector;
     sideSpin: number;
 }
-
-/**
- * The spin 1 of the player as a part of the speed of the cue ball: an impulse at the offset b from the centre of a
- * sphere gives ωR = 5/2 · b/R · v.
- */
-const SPIN_TO_SPEED = 5 / 2 * MAX_TIP_OFFSET;
 
 /**
  * How the cue ball leaves the tip: the shot of the game (its length is the shot power, at most maxShotPower) and the

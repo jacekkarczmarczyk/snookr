@@ -11,6 +11,7 @@ import { SnookrUiClaudeConnect } from './SnookrUiClaudeConnect';
 import { SnookrUiClaudePanel } from './SnookrUiClaudePanel';
 import { SnookrUiFrameOver } from './SnookrUiFrameOver';
 import { SnookrUiMatchOver } from './SnookrUiMatchOver';
+import { SnookrUiPhysicsPanel } from './SnookrUiPhysicsPanel';
 import { SnookrUiTable } from './SnookrUiTable';
 
 export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: [Seat, Seat], breaks: BreakOrder) => Promise<void>;
@@ -82,6 +83,7 @@ export const SnookrUiGameView = defineComponent({
             <SnookrUiBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} onExtendShotClock={props.onExtendShotClock} />,
             import.meta.env.DEV && <SnookrUiClaudePanel gameState={props.gameState} />,
             import.meta.env.DEV && <SnookrUiClaudeConnect gameState={props.gameState} />,
+            import.meta.env.DEV && <SnookrUiPhysicsPanel gameState={props.gameState} />,
             props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} waitingFor={claudeDecider()} onSelect={props.onChoose} />,
             props.gameState.frameOver && <SnookrUiFrameOver gameState={props.gameState} frameOver={props.gameState.frameOver} onContinue={props.onContinueMatch} />,
             props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={toMenu} onPlayAgain={playAgain} />,

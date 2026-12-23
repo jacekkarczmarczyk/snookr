@@ -4,14 +4,14 @@ import { SnookrBall } from './SnookrBall';
 import { cushionImpact, cushionResult } from './snookrCushionImpact';
 import { FlatPhysics } from './snookrFlatPhysics';
 import { SnookrPhysics } from './SnookrPhysics';
-import { MAX_TIP_OFFSET, METRES_PER_UNIT, speedToUnits } from './snookrRealPhysics';
+import { METRES_PER_UNIT, speedToUnits, SPIN_TO_SPEED } from './snookrRealPhysics';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
 import { SnookrTablePots } from './SnookrTablePots';
 import { Vector } from './Vector';
 
 /** An endless cloth: no cushions, no pots; the speeds in m/s, the places in radii of a ball */
 const CLOTH = new SnookrPhysics(new SnookrTableBoundary(), new SnookrTablePots(), {});
-const FULL_SPIN = 5 / 2 * MAX_TIP_OFFSET;
+const FULL_SPIN = SPIN_TO_SPEED;
 const RAD = Math.PI / 180;
 
 interface Shot {
