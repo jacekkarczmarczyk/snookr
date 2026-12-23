@@ -6,13 +6,13 @@ import { getPoolVariant } from '../classes/snookrPoolGames';
 import { DEFAULT_POOL_TABLE } from '../classes/snookrPoolTable';
 import { SnookrRenderer } from '../classes/SnookrRenderer';
 import { Vector } from '../classes/Vector';
-import { paintPreviewMarks, previewCueBall } from './previewMarks';
+import { apexOf, paintPreviewMarks, previewApexBall, previewCueBall } from './previewMarks';
 import { DEFAULT_TABLE, hasRedsOption, hasTableOption } from './snookrGames';
 
 /**
  * The table of the game in real proportions, drawn by the game renderer (table artwork, balls in the starting
  * positions), with the marks of what makes the game different (previewMarks). Always the full-size table, whatever size
- * was chosen for the game: so the table does not change from game to game on the list.
+ * was chosen for the game, and without the break box: so the table does not change from game to game on the list.
  */
 export const SnookrUiWelcomePreview = defineComponent({
     name: 'SnookrUiWelcomePreview',
@@ -32,13 +32,24 @@ export const SnookrUiWelcomePreview = defineComponent({
         const renderer = new SnookrRenderer();
         const gameLoader = new SnookrGameLoader(new SnookrGameConfigResolver());
         const games = new Map<string, Promise<SnookrGame>>();
-        let shown: { game: SnookrGame; id: string; variant: string } | null = null;
+        let shown: { game: SnookrGame; id: string } | null = null;
         let request = 0;
+
+        /** The balls moved from the starting positions to show the game better (previewMarks) */
+        const arrange = (game: SnookrGame, id: string): SnookrGame => {
+            const layout = game.getTable().getPoolLayout();
+            if (layout) {
+                const apex = apexOf(game.getBallSet().only('pool').map(ball => ball));
+                apex.setPosition(previewApexBall(id, layout) ?? apex.getPosition());
+                game.getCueBall().setPosition(previewCueBall(id, layout) ?? game.getCueBall().getPosition());
+            }
+            return game;
+        };
 
         const loadGame = (): Promise<SnookrGame> => {
             const variant = getPoolVariant(props.game, props.rules);
             if (variant) {
-                return gameLoader.loadPool({ table: DEFAULT_POOL_TABLE, variant });
+                return gameLoader.loadPool({ table: DEFAULT_POOL_TABLE, variant: { ...variant, breakBox: false } });
             }
             return gameLoader.load(props.game, hasRedsOption(props.game) ? props.reds : undefined, hasTableOption(props.game) ? DEFAULT_TABLE : undefined);
         };
@@ -47,7 +58,7 @@ export const SnookrUiWelcomePreview = defineComponent({
             if (view.value && shown && renderer.isMounted()) {
                 renderer.invalidateCanvasSize();
                 renderer.paintCanvas(shown.game.getBallSet(), shown.game.getCueBall(), null, false, false, Vector.create(), false);
-                paintPreviewMarks(renderer, shown.game, shown.id, shown.variant);
+                paintPreviewMarks(renderer, shown.game, shown.id);
             }
         };
 
@@ -57,7 +68,7 @@ export const SnookrUiWelcomePreview = defineComponent({
             const key = `${id}:${reds}:${rules}`;
             let gamePromise = games.get(key);
             if (!gamePromise) {
-                gamePromise = loadGame();
+                gamePromise = loadGame().then(game => arrange(game, id));
                 games.set(key, gamePromise);
             }
             const game = await gamePromise;
@@ -65,12 +76,7 @@ export const SnookrUiWelcomePreview = defineComponent({
                 return;
             }
 
-            const layout = game.getTable().getPoolLayout();
-            const cueBallAt = layout && previewCueBall(id, layout);
-            if (cueBallAt) {
-                game.getCueBall().setPosition(cueBallAt);
-            }
-            shown = { game, id, variant: getPoolVariant(id, rules)?.id ?? '' };
+            shown = { game, id };
             renderer.setTable(game.getTable());
             renderer.setResourceLoader(game.getResourceLoader());
             renderer.setBallLook(game.getBallLook());
