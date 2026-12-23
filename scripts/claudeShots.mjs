@@ -214,9 +214,12 @@ export function findHit(state, player) {
             return { hit: { ball: ball.id, number: ball.number, aim: { x: round(ball.x), y: round(ball.y) }, power: round(hitPower(diameters, Number.isFinite(rail) ? rail : 3), 1), cushions: 0 } };
         }
     }
-    // tan(out) = tan(in) / KEEP (measured on the long cushion, SNKR-136: KEEP 1.07 – 1.23 at 8 – 12 %, so the ball comes off
-    // a little closer to the normal than the mirror gives: the nose takes some of the speed along the cushion)
-    const KEEP = 1.15;
+    // tan(out) = tan(in) / KEEP: the mirror point lies ballOff / KEEP behind the cushion. Measured on the rolling ball
+    // (routes_measure, SNKR-136, the way 12 – 25 units after the bounce, 10 – 25 %): tan(out) ≈ 1.14 · tan(in), so
+    // KEEP ≈ 0.88 (the ball comes off wider than the mirror). A 4-step reading right after the bounce gave the other way
+    // round (ballOff measured near the cushion, before the sliding turns the path); the far reading is the one that
+    // reaches the target.
+    const KEEP = 0.88;
     const rails = [
         { axis: 'x', at: pool.x0 + R }, { axis: 'x', at: pool.x1 - R },
         { axis: 'y', at: pool.y0 + R }, { axis: 'y', at: pool.y1 - R },
