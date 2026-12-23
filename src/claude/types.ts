@@ -7,6 +7,7 @@
 
 import type { BoardNote, CallOptions, CueBallZone, RulesMessage } from '../rules';
 import type { ClaudeLevelId } from './levels';
+import type { ClaudeTraits } from './traits';
 
 export interface XY {
     x: number;
@@ -113,8 +114,11 @@ export interface ApiState {
         /** What is declared now */
         call: ApiCall | null;
     };
-    /** level: the level of Claude playing for the player (null: no level, the shots exactly as given) */
-    players: { name: string; score: number; break: number; frames: number; level: ClaudeLevelId | null }[];
+    /**
+     * level: the level of Claude playing for the player (null: no level, the shots exactly as given); claude: what the
+     * player is like (null: no level)
+     */
+    players: { name: string; score: number; break: number; frames: number; level: ClaudeLevelId | null; claude: ApiClaudePlayer | null }[];
     raceTo: number;
     winner: number | null;
     notes: [BoardNote[], BoardNote[]];
@@ -125,6 +129,18 @@ export interface ApiState {
     question: ApiQuestion | null;
     /** The strongest shot: power 100 (%) */
     maxShotPower: number;
+}
+
+/** A player of Claude (SNKR-142) */
+export interface ApiClaudePlayer {
+    /** 0 – 100 each; of the level when the player has none of its own */
+    traits: ClaudeTraits;
+    /** Whether the traits are its own, not those of the level */
+    own: boolean;
+    /** The level whose shots the player sees (by its head) */
+    sees: ClaudeLevelId;
+    /** Its errors, as scripts/claudeRoutes.mjs counts the chances with (the units: ClaudeLevel) */
+    errors: { aim: number; eye: number; power: number; spin: number; blunder: number };
 }
 
 export interface ApiSpin {

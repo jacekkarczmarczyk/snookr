@@ -9,15 +9,17 @@ import { railLines } from '../classes/snookrPoolTable';
 import type { Vector } from '../classes/Vector';
 import type { Ball, FrameState, Shot, ShotCall, ShotOutcome } from '../rules';
 import type { PlanOnTable } from '../classes/SnookrRenderer';
-import { isClaudeSeat } from '../classes/seats';
+import { isClaudeSeat, seatParam } from '../classes/seats';
 import { ClaudeMessages } from './ClaudeMessages';
 import { claudeView, PLAN_STYLES } from './claudeView';
 import type { ClaudeMessagesState } from './ClaudeMessages';
 import { CueThoughts } from './CueThoughts';
 import type { CueThought } from './CueThoughts';
 import { eyeError, turnShot } from './eyeError';
-import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, rehearsals, seededRandom } from './levels';
+import { CLAUDE_LEVEL_IDS, executeShot, isClaudeLevelId, rehearsals, seededRandom } from './levels';
 import type { ClaudeLevel, ClaudeLevelId } from './levels';
+import { claudePlayer, headLevel, LEVEL_TRAITS } from './traits';
+import type { ClaudeTraits } from './traits';
 import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../classes/gameRecord';
 import { isFoulMessage } from '../classes/matchStats';
 import { pocketAim, pocketMouths } from './pocketAim';
@@ -26,7 +28,7 @@ import type { ReplayHost, ReplayOptions, ReplayRecord, ReplayState } from './rec
 import { simulateShot } from './simulateShot';
 import type { SimulatedShot, SimulationResult } from './simulateShot';
 import type {
-    ApiBall, ApiCall, ApiCushion, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiMessage, ApiPhase, ApiPlanStep, ApiPlanStepAsked, ApiPocket, ApiQuestion, ApiResult,
+    ApiBall, ApiCall, ApiClaudePlayer, ApiCushion, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiMessage, ApiPhase, ApiPlanStep, ApiPlanStepAsked, ApiPocket, ApiQuestion, ApiResult,
     ApiRulesMessage, ApiSay, ApiSayKind, ApiShot, ApiState, ApiTable, XY,
 } from './types';
 
@@ -119,6 +121,8 @@ export class SnookrPlayerApi {
     private lastQuestion: unknown = null;
     /** The levels of Claude playing for the players (null: no level, the shots exactly as given) */
     private readonly levels: [ClaudeLevelId | null, ClaudeLevelId | null] = reactive([null, null]);
+    /** Their own traits (null: those of the level) */
+    private traits: [ClaudeTraits | null, ClaudeTraits | null] = [null, null];
     /** The shots each player has simulated before the shot to come (the budget of the level, SNKR-65) */
     private simulated: [number, number] = [0, 0];
     private random: () => number = seededRandom(Date.now());
@@ -160,8 +164,11 @@ export class SnookrPlayerApi {
         const gameState = host.getGameState();
         // the levels of the match chosen on the welcome screen (or in the address)
         watch(
-            () => gameState.seats.map(seat => isClaudeSeat(seat) ? seat.level : '').join(),
-            () => this.setLevels([gameState.seats[0], gameState.seats[1]].map(seat => isClaudeSeat(seat) ? seat.level : null) as [ClaudeLevelId | null, ClaudeLevelId | null]),
+            () => gameState.seats.map(seat => isClaudeSeat(seat) ? seatParam(seat) : '').join(),
+            () => {
+                const [first, second] = [gameState.seats[0], gameState.seats[1]].map(seat => isClaudeSeat(seat) ? seat : null);
+                this.setLevels([first?.level ?? null, second?.level ?? null], Date.now(), [first?.traits ?? null, second?.traits ?? null]);
+            },
             { immediate: true },
         );
         watch(
@@ -241,6 +248,7 @@ export class SnookrPlayerApi {
                 break: player.breakValue ?? 0,
                 frames: player.framesWon ?? 0,
                 level: this.levels[index] ?? null,
+                claude: this.describeClaude(index),
             })),
             raceTo: gameState.raceTo,
             winner: gameState.winner,
@@ -261,13 +269,15 @@ export class SnookrPlayerApi {
      * the bridge: Claude does not choose its own level.
      *
      * @param seed of the errors of the shots (the same seed, the same errors)
+     * @param traits of the players that have their own (SNKR-142)
      */
-    setLevels(levels: [ClaudeLevelId | null, ClaudeLevelId | null], seed: number = Date.now()): ApiResult {
+    setLevels(levels: [ClaudeLevelId | null, ClaudeLevelId | null], seed: number = Date.now(), traits: [ClaudeTraits | null, ClaudeTraits | null] = [null, null]): ApiResult {
         if (!Array.isArray(levels) || levels.length !== 2 || !levels.every(level => level === null || isClaudeLevelId(level))) {
             return fail(`two levels: null or one of ${CLAUDE_LEVEL_IDS.join(', ')}`);
         }
         this.levels[0] = levels[0];
         this.levels[1] = levels[1];
+        this.traits = [traits[0] && { ...traits[0] }, traits[1] && { ...traits[1] }];
         this.simulated = [0, 0];
         this.random = seededRandom(seed);
         return { ok: true };
@@ -286,7 +296,22 @@ export class SnookrPlayerApi {
 
     private levelOf(player: number): ClaudeLevel | null {
         const id = this.levels[player];
-        return id ? CLAUDE_LEVELS[id] : null;
+        return id ? claudePlayer(id, this.traits[player]) : null;
+    }
+
+    private describeClaude(player: number): ApiClaudePlayer | null {
+        const id = this.levels[player];
+        const level = this.levelOf(player);
+        if (!id || !level) {
+            return null;
+        }
+        const own = this.traits[player];
+        return {
+            traits: { ...(own ?? LEVEL_TRAITS[id]) },
+            own: own !== null,
+            sees: own ? headLevel(own.head) : id,
+            errors: { aim: level.aimSigma, eye: level.eyeSigma, power: level.powerSigma, spin: level.spinSigma, blunder: level.blunderRate },
+        };
     }
 
     // ---- the commands ----

@@ -1,23 +1,28 @@
 import { isClaudeLevelId } from '../claude/levels';
 import type { ClaudeLevelId } from '../claude/levels';
+import { parseTraits, traitsParam } from '../claude/traits';
+import type { ClaudeTraits } from '../claude/traits';
 import { isHumanAccuracy } from './humanAccuracy';
 import type { HumanAccuracy } from './humanAccuracy';
 
 /**
  * Who plays for a player: a human at the page (with the accuracy of the hand chosen, SNKR-36; none: exact), or
- * Claude (through the API of the player, src/claude) at a level.
+ * Claude (through the API of the player, src/claude) at a level, or with its own traits made from the level (SNKR-142).
  */
-export type Seat = { kind: 'human'; accuracy?: HumanAccuracy } | { kind: 'claude'; level: ClaudeLevelId };
+export type Seat = { kind: 'human'; accuracy?: HumanAccuracy } | { kind: 'claude'; level: ClaudeLevelId; traits?: ClaudeTraits };
 
 export const HUMAN: Seat = Object.freeze({ kind: 'human' });
 
 /**
- * The seat from the address (?p1=claude:pro&p2=human:club); anything else is an exact human.
+ * The seat from the address (?p1=claude:pro&p2=human:club, the own traits: claude:club:45-15-25-20-65); anything else is
+ * an exact human.
  */
 export function parseSeat(value: unknown): Seat {
     const [, kind, level] = typeof value === 'string' ? /^(claude|human):(.+)$/.exec(value) ?? [] : [];
-    if (kind === 'claude' && isClaudeLevelId(level)) {
-        return { kind: 'claude', level };
+    if (kind === 'claude') {
+        const [id, own, ...rest] = level.split(':');
+        const traits = parseTraits(own);
+        return isClaudeLevelId(id) && !rest.length && (own === undefined || traits) ? { kind: 'claude', level: id, ...(traits ? { traits } : {}) } : HUMAN;
     }
     return kind === 'human' && isHumanAccuracy(level) ? { kind: 'human', accuracy: level } : HUMAN;
 }
@@ -27,7 +32,7 @@ export function parseSeat(value: unknown): Seat {
  */
 export function seatParam(seat: Seat): string | undefined {
     if (seat.kind === 'claude') {
-        return `claude:${seat.level}`;
+        return `claude:${seat.level}${seat.traits ? `:${traitsParam(seat.traits)}` : ''}`;
     }
     return seat.accuracy ? `human:${seat.accuracy}` : undefined;
 }

@@ -388,6 +388,19 @@ describe('the API of the player: the commands', () => {
         expect(await play(7, 1).then(each => each.result)).toEqual({ ok: false, error: 'it is the turn of the player 0' });
     });
 
+    it('plays with the own traits of the seat, not those of its level, and tells them in the state (SNKR-142)', async () => {
+        const { api, gameState } = setup();
+        const traits = { accuracy: 100, touch: 100, eye: 100, head: 20, courage: 0 };
+        gameState.seats = [{ kind: 'claude', level: 'amateur', traits }, { kind: 'claude', level: 'club' }];
+        await nextTick();
+
+        const [first, second] = api.getState().players;
+        expect(first).toMatchObject({ level: 'amateur', claude: { traits, own: true, sees: 'amateur', errors: { aim: 0, eye: 0, power: 0, spin: 0, blunder: 0 } } });
+        expect(second).toMatchObject({ level: 'club', claude: { own: false, sees: 'club' } });
+        // a perfect hand: exactly the shot asked, though made from the amateur
+        expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 })).toMatchObject({ ok: true, executed: { aimAt: { x: 50, y: 41 }, power: 50 } });
+    });
+
     it('tells the shot as played in shotCompleted, and the level in turn', async () => {
         const { api, gameState, events, shotListeners } = setup();
         api.setLevels([null, 'efren'], 1);

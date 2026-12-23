@@ -441,7 +441,9 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
     if (state.turn.phase === 'inHand') {
         return { error: 'the cue ball is in hand: place it first (pots gives a place)' };
     }
-    const most = LEVELS[level] ?? LEVELS.pro;
+    // what the player sees and its errors are in the state (SNKR-142), unless another level is asked for
+    const { level: own, claude } = state.players?.[player] ?? {};
+    const most = claude && own === level ? { ...LEVELS[claude.sees], ...claude.errors } : LEVELS[level] ?? LEVELS.pro;
     const { wanted, bad, starts } = wantedOf(state, player, scene);
     const from = { x: scene.cue.x, y: scene.cue.y };
     // the routes of a shot, by their names

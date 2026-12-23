@@ -90,6 +90,18 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         expect([...routes, ...escapes].every(route => (route.cushions ?? 0) <= 1)).toBe(true);
     });
 
+    it('counts the chance with the errors of the player from the state, not of the name of the level (SNKR-142)', () => {
+        const table = state([[0, 20, 60], [1, 30, 30]]);
+        const chance = claude => {
+            const players = [{ level: 'club', ...(claude ? { claude } : {}) }, { level: null }];
+            return Math.max(0, ...findRoutes({ ...table, players }, 0).routes.filter(route => route.kind === 'pot').map(route => route.chance));
+        };
+        const none = { aim: 0, eye: 0, power: 0, spin: 0, blunder: 0 };
+        expect(chance({ sees: 'amateur', errors: none })).toBe(1);
+        expect(chance(null)).toBeLessThan(1);
+        expect(chance({ sees: 'club', errors: { ...none, aim: 1 } })).toBeLessThan(chance(null));
+    });
+
     // WPA 4.4: in 8-ball the 8 is potted last; the balls of the opponent do not count
     it('pots only the own group in 8-ball, never the 8 before', () => {
         const notes = [[{ kind: 'group', group: 'low' }], [{ kind: 'group', group: 'high' }]];

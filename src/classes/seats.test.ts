@@ -8,6 +8,13 @@ describe('the seats of the players', () => {
         expect(parseSeat('human')).toEqual(HUMAN);
         expect(parseSeat('claude')).toEqual(HUMAN);
         expect(parseSeat('claude:god')).toEqual(HUMAN);
+        // the own traits (SNKR-142)
+        const own = { kind: 'claude', level: 'club', traits: { accuracy: 90, touch: 10, eye: 50, head: 20, courage: 100 } } as const;
+        expect(parseSeat('claude:club:90-10-50-20-100')).toEqual(own);
+        expect(seatParam(own)).toBe('claude:club:90-10-50-20-100');
+        expect(parseSeat('claude:club:90-10')).toEqual(HUMAN);
+        expect(parseSeat('claude:club:90-10-50-20-100:1')).toEqual(HUMAN);
+        expect(sameSeats([own], [{ kind: 'claude', level: 'club' }])).toBe(false);
         expect(parseSeat(undefined)).toEqual(HUMAN);
         expect(parseSeat(['claude:pro'])).toEqual(HUMAN);
     });
