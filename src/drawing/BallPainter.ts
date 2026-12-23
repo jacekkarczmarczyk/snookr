@@ -72,6 +72,8 @@ export const FRONT_ORIENTATION: Mat3 = [0, 1, 0, 0, 0, 1, 1, 0, 0];
  */
 export class BallPainter {
     private offscreen: HTMLCanvasElement | null = null;
+    /** The pixels of the last ball painted, used again for the next one of the same size */
+    private image: ImageData | null = null;
     private readonly masks = new Map<number, Float32Array>();
     private readonly rgbCache = new Map<string, Rgb>();
 
@@ -105,83 +107,20 @@ export class BallPainter {
         ctx.drawImage(offscreen, 0, 0, size, size, ix, iy, size, size);
     }
 
-    /**
-     * The colours of the surface: every pixel averages SUPERSAMPLING² points of the sphere seen from above
-     * (orthographic); points outside the ball take the colour of its rim.
-     */
+    /** The colours of the surface (see paintSurface), into an image of the size kept for the next ball */
     private surface(c: CanvasRenderingContext2D, size: number, x: number, y: number, r: number, m: Mat3, look: BallLook): ImageData {
-        const image = c.createImageData(size, size);
-        const data = image.data;
+        if (this.image?.width !== size) {
+            this.image = c.createImageData(size, size);
+        }
         const base = this.rgb(look.base);
-        const stripe = look.stripe ? this.rgb(look.stripe) : null;
-        const mask = look.number !== null ? this.mask(look.number) : null;
-        // light print on dark balls, dark on light ones (as the snooker balls)
-        const print = look.print ? (luminance(base) > 140 ? PRINT_DARK_RGB : PRINT_LIGHT_RGB) : null;
-        const step = 1 / SUPERSAMPLING;
-        const samples = SUPERSAMPLING * SUPERSAMPLING;
-
-        for (let py = 0; py < size; py++) {
-            for (let px = 0; px < size; px++) {
-                let red = 0;
-                let green = 0;
-                let blue = 0;
-                for (let sy = 0; sy < SUPERSAMPLING; sy++) {
-                    for (let sx = 0; sx < SUPERSAMPLING; sx++) {
-                        let dx = (px + (sx + 0.5) * step - x) / r;
-                        let dy = (py + (sy + 0.5) * step - y) / r;
-                        const d2 = dx * dx + dy * dy;
-                        if (d2 > 0.998) {
-                            const scale = Math.sqrt(0.998 / d2);
-                            dx *= scale;
-                            dy *= scale;
-                        }
-                        const dz = Math.sqrt(Math.max(0, 1 - dx * dx - dy * dy));
-                        // screen = M · ball, so ball = Mᵀ · screen
-                        const bx = m[0] * dx + m[3] * dy + m[6] * dz;
-                        const by = m[1] * dx + m[4] * dy + m[7] * dz;
-                        const bz = m[2] * dx + m[5] * dy + m[8] * dz;
-                        const [sr, sg, sb] = this.sample(bx, by, bz, base, stripe, mask, print);
-                        red += sr;
-                        green += sg;
-                        blue += sb;
-                    }
-                }
-                const index = 4 * (py * size + px);
-                data[index] = red / samples;
-                data[index + 1] = green / samples;
-                data[index + 2] = blue / samples;
-                data[index + 3] = 255;
-            }
-        }
-        return image;
-    }
-
-    /**
-     * Colour of the point of the ball (in its own coordinates): the number discs around ±x, the stripe around
-     * the equator (|z| small), the base colour elsewhere.
-     */
-    private sample(bx: number, by: number, bz: number, base: Rgb, stripe: Rgb | null, mask: Float32Array | null, print: Rgb | null): Rgb {
-        const ax = Math.abs(bx);
-        if (mask && ax > DISC_COS) {
-            // gnomonic projection onto the plane of the disc; the far disc is mirrored so the number reads right
-            const u = (bx > 0 ? by : -by) / ax / DISC_TAN;
-            const v = bz / ax / DISC_TAN;
-            const ink = sampleMask(mask, (u * 0.5 + 0.5) * MASK_SIZE, (v * 0.5 + 0.5) * MASK_SIZE);
-            return mix(DISC_RGB, DIGIT_RGB, ink);
-        }
-        if (stripe && Math.abs(bz) < STRIPE_HALF_WIDTH) {
-            return stripe;
-        }
-        if (print && bx > PRINT_COS) {
-            const u = by / bx;
-            const v = bz / bx;
-            const onRing = Math.abs(Math.hypot(u, v) - PRINT_RING) < PRINT_HALF_LINE;
-            const onLine = Math.abs(v) < PRINT_HALF_LINE && Math.abs(u) < PRINT_LINE_HALF_LENGTH;
-            if (onRing || onLine) {
-                return mix(base, print, PRINT_ALPHA);
-            }
-        }
-        return base;
+        paintSurface(this.image.data, size, x, y, r, m, {
+            base,
+            stripe: look.stripe ? this.rgb(look.stripe) : null,
+            mask: look.number !== null ? this.mask(look.number) : null,
+            // light print on dark balls, dark on light ones (as the snooker balls)
+            print: look.print ? (luminance(base) > 140 ? PRINT_DARK_RGB : PRINT_LIGHT_RGB) : null,
+        });
+        return this.image;
     }
 
     private mask(ballNumber: number): Float32Array {
@@ -238,26 +177,105 @@ function renderDigitMask(ballNumber: number): Float32Array {
     return mask;
 }
 
+/** The colours of a ball for paintSurface: the base, the stripe, the digit mask (MASK_SIZE²), the print */
+export interface SurfaceLook {
+    base: Rgb;
+    stripe: Rgb | null;
+    mask: Float32Array | null;
+    print: Rgb | null;
+}
+
 /**
- * Bilinear sample of the mask; 0 outside.
+ * The colours of the surface: every pixel averages SUPERSAMPLING² points of the sphere seen from above
+ * (orthographic); points outside the ball take the colour of its rim. Each point of the ball (in its own
+ * coordinates): the number discs around ±x, the stripe around the equator (|z| small), the print around +x, the
+ * base colour elsewhere.
+ *
+ * The hot loop of the painting of pool balls, every frame (SNKR-116): no objects in it, the colours added up as
+ * numbers (the same arithmetic, so the same pixels, as when every point gave its [r, g, b]).
  */
-function sampleMask(mask: Float32Array, u: number, v: number): number {
-    const x = u - 0.5;
-    const y = v - 0.5;
-    const x0 = Math.floor(x);
-    const y0 = Math.floor(y);
-    const fx = x - x0;
-    const fy = y - y0;
-    const at = (ix: number, iy: number): number => ix < 0 || iy < 0 || ix >= MASK_SIZE || iy >= MASK_SIZE ? 0 : mask[iy * MASK_SIZE + ix];
-    return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+export function paintSurface(data: Uint8ClampedArray, size: number, x: number, y: number, r: number, m: Mat3, look: SurfaceLook): void {
+    const step = 1 / SUPERSAMPLING;
+    const samples = SUPERSAMPLING * SUPERSAMPLING;
+    const [baseR, baseG, baseB] = look.base;
+    const { stripe, mask, print } = look;
+    const [stripeR, stripeG, stripeB] = stripe ?? [0, 0, 0];
+    const [printR, printG, printB] = print ?? [0, 0, 0];
+    const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = m;
+
+    for (let py = 0; py < size; py++) {
+        for (let px = 0; px < size; px++) {
+            let red = 0;
+            let green = 0;
+            let blue = 0;
+            for (let sy = 0; sy < SUPERSAMPLING; sy++) {
+                for (let sx = 0; sx < SUPERSAMPLING; sx++) {
+                    let dx = (px + (sx + 0.5) * step - x) / r;
+                    let dy = (py + (sy + 0.5) * step - y) / r;
+                    const d2 = dx * dx + dy * dy;
+                    if (d2 > 0.998) {
+                        const scale = Math.sqrt(0.998 / d2);
+                        dx *= scale;
+                        dy *= scale;
+                    }
+                    const dz = Math.sqrt(Math.max(0, 1 - dx * dx - dy * dy));
+                    // screen = M · ball, so ball = Mᵀ · screen
+                    const bx = m0 * dx + m3 * dy + m6 * dz;
+                    const by = m1 * dx + m4 * dy + m7 * dz;
+                    const bz = m2 * dx + m5 * dy + m8 * dz;
+                    const ax = Math.abs(bx);
+                    if (mask && ax > DISC_COS) {
+                        // gnomonic projection onto the plane of the disc; the far disc is mirrored so the number
+                        // reads right; the mask sampled bilinearly, 0 outside
+                        const u = (((bx > 0 ? by : -by) / ax / DISC_TAN) * 0.5 + 0.5) * MASK_SIZE - 0.5;
+                        const v = ((bz / ax / DISC_TAN) * 0.5 + 0.5) * MASK_SIZE - 0.5;
+                        const x0 = Math.floor(u);
+                        const y0 = Math.floor(v);
+                        const fx = u - x0;
+                        const fy = v - y0;
+                        const left = x0 >= 0 && x0 < MASK_SIZE;
+                        const right = x0 + 1 >= 0 && x0 + 1 < MASK_SIZE;
+                        const top = y0 >= 0 && y0 < MASK_SIZE;
+                        const bottom = y0 + 1 >= 0 && y0 + 1 < MASK_SIZE;
+                        const in00 = left && top ? mask[y0 * MASK_SIZE + x0] : 0;
+                        const in10 = right && top ? mask[y0 * MASK_SIZE + x0 + 1] : 0;
+                        const in01 = left && bottom ? mask[(y0 + 1) * MASK_SIZE + x0] : 0;
+                        const in11 = right && bottom ? mask[(y0 + 1) * MASK_SIZE + x0 + 1] : 0;
+                        const ink = (in00 * (1 - fx) + in10 * fx) * (1 - fy) + (in01 * (1 - fx) + in11 * fx) * fy;
+                        red += DISC_RGB[0] + (DIGIT_RGB[0] - DISC_RGB[0]) * ink;
+                        green += DISC_RGB[1] + (DIGIT_RGB[1] - DISC_RGB[1]) * ink;
+                        blue += DISC_RGB[2] + (DIGIT_RGB[2] - DISC_RGB[2]) * ink;
+                    } else if (stripe && Math.abs(bz) < STRIPE_HALF_WIDTH) {
+                        red += stripeR;
+                        green += stripeG;
+                        blue += stripeB;
+                    } else if (print && bx > PRINT_COS && isOnPrint(by / bx, bz / bx)) {
+                        red += baseR + (printR - baseR) * PRINT_ALPHA;
+                        green += baseG + (printG - baseG) * PRINT_ALPHA;
+                        blue += baseB + (printB - baseB) * PRINT_ALPHA;
+                    } else {
+                        red += baseR;
+                        green += baseG;
+                        blue += baseB;
+                    }
+                }
+            }
+            const index = 4 * (py * size + px);
+            data[index] = red / samples;
+            data[index + 1] = green / samples;
+            data[index + 2] = blue / samples;
+            data[index + 3] = 255;
+        }
+    }
+}
+
+/** The print: a ring with a line inside (u, v: the gnomonic projection around +x) */
+function isOnPrint(u: number, v: number): boolean {
+    return Math.abs(Math.hypot(u, v) - PRINT_RING) < PRINT_HALF_LINE || (Math.abs(v) < PRINT_HALF_LINE && Math.abs(u) < PRINT_LINE_HALF_LENGTH);
 }
 
 function luminance([r, g, b]: Rgb): number {
     return 0.299 * r + 0.587 * g + 0.114 * b;
-}
-
-function mix(a: Rgb, b: Rgb, t: number): Rgb {
-    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
 /**
