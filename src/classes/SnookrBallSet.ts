@@ -90,8 +90,7 @@ export class SnookrBallSet {
     }
 
     allStopped(): boolean {
-        // a ball standing for a moment with a slip left (spin) still moves on
-        return !this.reduce<boolean>((ballsMoving, ball) => ballsMoving || !!ball.getSpeed().getX() || !!ball.getSpeed().getY() || !!ball.getForwardSpin().getX() || !!ball.getForwardSpin().getY(), false);
+        return !this.reduce<boolean>((ballsMoving, ball) => ballsMoving || !!ball.getSpeed().getX() || !!ball.getSpeed().getY(), false);
     }
 
     isPositionFree(position: Point, ball: SnookrBall): boolean {

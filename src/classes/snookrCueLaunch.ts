@@ -1,5 +1,5 @@
 import type { SnookrPhysics } from './SnookrPhysics';
-import { MAX_TIP_OFFSET, SHOT_POWER_TO_SPEED, slipAfterShot } from './snookrRealPhysics';
+import { SHOT_POWER_TO_SPEED } from './snookrRealPhysics';
 import type { Vector } from './Vector';
 
 export interface CueLaunch {
@@ -21,15 +21,14 @@ export interface CueLaunch {
 export function cueLaunch(physics: SnookrPhysics, shot: Vector, forward: number, side: number): CueLaunch {
     const shotPower = Math.min(physics.getSetting('maxShotPower'), shot.getLength());
     const limited = shot.clone().normalize(shotPower);
+    const forwardSpin = limited.clone().scale(forward * Math.sqrt(shotPower) * physics.getSetting('forwardSpinScale'));
     const sideSpin = -side * shotPower * physics.getSetting('sideSpinScale');
-    // the shot power of the game as the real speed of the cue ball
-    const speed = limited.clone().scale(SHOT_POWER_TO_SPEED);
     return {
         shotPower,
         shot: limited,
-        speed,
-        // the top or the bottom spin: where the tip hits the ball (forwardSpinScale of the settings is no longer used)
-        forwardSpin: slipAfterShot(speed, forward * MAX_TIP_OFFSET),
+        // the shot power of the game as the real speed of the cue ball (the spin as much)
+        speed: limited.clone().scale(SHOT_POWER_TO_SPEED),
+        forwardSpin: forwardSpin.scale(SHOT_POWER_TO_SPEED),
         sideSpin,
     };
 }

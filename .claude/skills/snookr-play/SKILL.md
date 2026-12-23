@@ -194,9 +194,8 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
   od odcinka bila→`P`.
 - **Środkowe łuzy** przyjmują bilę tylko z przodu: na stole bilardowym (wylot ok. 5,4 R) szczęki zamykają drogę przy
   ok. 63° od prostopadłej do bandy, a już powyżej ok. 50° zapas jest mały — tam wybieraj inną łuzę.
-- **Siła — dużo słabiej, niż się wydaje.** Wolna biała (bez rotacji) toczy się ok. 0,72 · p² średnic bili (p w %):
-  5 % → ok. 18 średnic, 10 % → ok. 72 (mniej więcej długość stołu snookerowego), 20 % → ok. 290, kilka długości
-  (zmierzone po SNKR-27). Z dolną rotacją biała toczy się dużo krócej (z pełnym dolnym ok. 1/4 tej drogi), z górną dalej. Bila obiektowa dostaje ok. cos²(kąt cięcia)
+- **Siła — dużo słabiej, niż się wydaje.** Wolna biała toczy się ok. 0,65 · p² średnic bili (p w %): 5 % → ok. 16
+  średnic, 10 % → ok. 52 (ponad długość stołu), 20 % → kilka długości. Bila obiektowa dostaje ok. cos²(kąt cięcia)
   energii białej. Wbicie z bliska 4–7 %, średnie 7–11 %, przez cały stół 11–16 %, odstawne 4–10 % — to typowe
   wartości, nie limit. Siłę licz z drogi, którą biała ma przejechać po zderzeniu (z bandami: każda zabiera ok. 1/3):
   gdy biała ma po wbiciu dojechać daleko albo coś rozbić, trzeba dużo mocniej — 25–45 %. Rozbicie 90–100 %.
@@ -220,20 +219,15 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
   - **pro, mistrz, Efren** planują z wyprzedzeniem: wbij i rozbij także mocniej i z pełnym górnym, uwolnienie bili
     przy bandzie, zanim stanie się ostatnią; w 8-ballu pilnują też, czy 8 i bile własnej grupy dadzą się wbić; ze
     snookera od jednej, a potem od dwóch band.
-- **Ślizg i toczenie (SNKR-27).** Po uderzeniu biała najpierw się ślizga, potem toczy; dolna rotacja (draw) ściera
-  się po drodze, więc działa tylko z bliska albo mocno. Zmierzone (snooker, pełne trafienie, biała 5 średnic przed
-  bilą; gdzie staje biała po zderzeniu, w średnicach, + za bilą, − wraca; spin forward −1 / 0 / +1):
-  - 4 %: −1,6 / +0,6 / +1,8 — pozycja już przy słabym uderzeniu, ale tylko o 1–2 średnice;
-  - 10 %: −0,2 / +5,9 / +13,8 — dolny z 5 średnic już się starł; z 1 średnicy wraca o ok. 12, z 3 o ok. 4;
-  - 15 %: −16 / +5 / +32; 25 %: −44 / +3 / +95.
-  Stop (biała staje): pełne trafienie bez rotacji z bliska (biała się jeszcze ślizga); z daleka biała już się toczy
-  i idzie lekko za bilą — wtedy na stop trzeba trochę dolnego. Daleko z dolnym: biała z pełnym dolnym hamuje
-  na stole i może nie dojechać (10 % z 40 średnic nie dojeżdża).
-- **Biała po zderzeniu przy cięciu:** toczona (górny albo bez rotacji z daleka) odchodzi ok. 30° od kierunku
-  uderzenia przy cięciach ok. 20–45° (reguła 30°; zmierzone: cięcie 10° → 20°, 22° → 31°, 30° → 33°, 45° → 28°,
-  60° → 20°); z dolnym odchodzi szerzej (22° → 83°), prawie po stycznej, czyli ok. 90° od linii bili, tylko gdy
-  w chwili zderzenia się ślizga bez rotacji. Odbicie od bandy: kąt padania ≈ kąt odbicia, banda zabiera ok. 1/3
-  pozostałej drogi i kasuje rotację (górną i dolną).
+- **Rotacja przy słabych uderzeniach prawie nic nie zmienia** (zmierzone w grze: przy 4–15 % biała po pełnym
+  trafieniu staje w miejscu z każdą rotacją; do poprawy w fizyce, SNKR-86). Przy słabym uderzeniu pozycję ustawiaj
+  kątem cięcia i siłą; górny i dolny działają przy średnich i mocnych uderzeniach. Sprawdź to symulacją, jeśli masz
+  budżet — po poprawie fizyki rotacja zacznie działać też przy słabych.
+- **Biała po zderzeniu:** bez spinu przy pełnej bili staje (stop), przy cięciu odchodzi ok. 90° od linii bili
+  (w tej grze także toczona i z górnym: przy cięciu 22° biała odeszła ok. 60° od kierunku uderzenia, nie ok. 30° jak
+  na prawdziwym stole — licz tor po stycznej);
+  zatrzymuje ok. 40 % energii przypadającej na cięcie (sin²). Górny i dolny spin działają dopiero przy mocniejszych
+  uderzeniach. Odbicie od bandy: kąt padania ≈ kąt odbicia, banda zabiera ok. 1/3 pozostałej drogi.
 - **Najpierw pewne wbicie.** Bila stojąca przy łuzie idzie do tej łuzy, lekko — nie tniesz jej cienko do innej
   łuzy dla trochę lepszej pozycji. Wbicie z małym marginesem błędu przegrywa z pewnym, nawet gdy pozycja po nim jest
   gorsza.
@@ -250,7 +244,7 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
   twojej grupy), (2) od jednej bandy, (3) od dwóch band (cel odbity lustrzanie względem drugiej bandy, potem pierwszej;
   sprawdź wolne wszystkie trzy odcinki i że punkty na bandach nie wypadają w wylotach łuz), (4) dopiero gdy nic nie
   ma — świadomy, delikatny faul z najmniejszą stratą. Banda zabiera dużo tempa: przy wyjściu od bandy weź całą drogę
-  białej w średnicach, pomnóż ją ok. 3× na każdą bandę i dopiero z tego licz siłę (0,72 · p²); od dwóch band przy
+  białej w średnicach, pomnóż ją ok. 3× na każdą bandę i dopiero z tego licz siłę (0,65 · p²); od dwóch band przy
   drodze ok. 60 średnic potrzeba ok. 30 %, a 15 % nie dochodzi.
 - **Rozbicie:** biała w strefie (`kitchen` / `D`), zwykle na środku albo trochę z boku; pełno w pierwszą bilę
   trójkąta (w bilardzie rotacyjnym jedynka), siła 90–100 %, bez bocznego spinu, lekki dolny, żeby biała nie poszła za
