@@ -14,9 +14,12 @@ export function isHumanAccuracy(value: unknown): value is HumanAccuracy {
 
 /**
  * How far the tip goes to the side (in the units of the spin, 1: the most off the centre the cue may hit) for a stroke
- * going 1 to the side per 1 forward (45°): a stroke 5° off (0.087) moves it 0.05 at pro, 0.1 at club, 0.17 at amateur.
+ * going 1 to the side per 1 forward (45°), at half the power: a stroke 5° off (0.087) moves it 0.05 at pro, 0.1 at club, 0.17 at amateur.
  */
 const SIDE_PER_DEVIATION: Record<HumanAccuracy, number> = { pro: 0.6, club: 1.2, amateur: 2 };
+
+/** A hard shot is harder to keep straight: the same crooked stroke moves the tip half as far without power, 1.5 × at full */
+const SHIFT_BY_POWER = (power: number): number => 0.5 + Math.max(0, Math.min(1, power));
 
 /** The most the tip goes to the side by a crooked stroke */
 const MAX_SHIFT = 0.8;
@@ -44,12 +47,13 @@ export interface StrokeMiss {
  * @param forward the top (+) / bottom (−) spin aimed at
  * @param side the right (+) / left (−) spin aimed at
  * @param accuracy the level; none: exact
+ * @param power of the shot, 0 … 1 of the strongest
  */
-export function strokeMiss(deviation: number, forward: number, side: number, accuracy: HumanAccuracy | undefined): StrokeMiss {
+export function strokeMiss(deviation: number, forward: number, side: number, accuracy: HumanAccuracy | undefined, power: number): StrokeMiss {
     if (!accuracy || !Number.isFinite(deviation)) {
         return { forward, side, powerFactor: 1 };
     }
-    const shift = Math.max(-MAX_SHIFT, Math.min(MAX_SHIFT, deviation * SIDE_PER_DEVIATION[accuracy]));
+    const shift = Math.max(-MAX_SHIFT, Math.min(MAX_SHIFT, deviation * SIDE_PER_DEVIATION[accuracy] * SHIFT_BY_POWER(power)));
     let hitSide = side + shift;
     let hitForward = forward;
     // the tip stays on the cue ball (the spin within the unit circle)

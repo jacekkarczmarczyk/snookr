@@ -1007,7 +1007,7 @@ export class SnookrController {
         const accuracy = deviation === undefined ? undefined : seatAccuracy(this.gameState.seats[this.stateManager.getPlayer()]);
         if (accuracy) {
             const spinPower = this.gameState.spinPower;
-            const miss = strokeMiss(deviation!, spinPower.getForwardSpinPower(), spinPower.getSideSpinPower(), accuracy);
+            const miss = strokeMiss(deviation!, spinPower.getForwardSpinPower(), spinPower.getSideSpinPower(), accuracy, aimed.getLength() / this.getGame().getPhysics().getSetting('maxShotPower'));
             spinPower.setPower(miss.forward, miss.side);
             speed = aimed.clone().scale(miss.powerFactor);
         }
