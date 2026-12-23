@@ -22,6 +22,7 @@ import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
 import { SnookrUiStartDialog } from './SnookrUiStartDialog';
 import type { StartChoice } from './SnookrUiStartDialog';
 import { SnookrUiTabs } from './SnookrUiTabs';
+import { claudeLevelName, SnookrUiTraitsDialog } from './SnookrUiTraitsDialog';
 import { SnookrUiWelcomePreview } from './SnookrUiWelcomePreview';
 
 export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: [Seat, Seat], breaks: BreakOrder) => Promise<void>;
@@ -86,6 +87,8 @@ export const SnookrUiWelcome = defineComponent({
             : [props.gameState.players[0].name, props.gameState.players[1].name]);
         /** The player whose list of the levels of Claude is open */
         const levelMenu = ref<0 | 1 | null>(null);
+        /** The player whose traits are being set (SNKR-142) */
+        const traitsOf = ref<0 | 1 | null>(null);
         const hovered = ref<string | null>(null);
         const starting = ref(false);
         let hoverTimer = 0;
@@ -212,7 +215,7 @@ export const SnookrUiWelcome = defineComponent({
         const renderLevels = (index: 0 | 1, seat: Seat) => {
             const { claude, accuracy } = texts().ui;
             const items = seat.kind === 'claude'
-                ? CLAUDE_LEVEL_IDS.map(level => ({ key: level, active: level === seat.level, label: claude.levels[level], hint: claude.levelHints[level], seat: { kind: 'claude', level } as Seat }))
+                ? CLAUDE_LEVEL_IDS.map(level => ({ key: level, active: level === seat.level && !seat.traits, label: claude.levels[level], hint: claude.levelHints[level], seat: { kind: 'claude', level } as Seat }))
                 : HUMAN_LEVELS.map(level => ({ key: level, active: level === (seat.accuracy ?? 'exact'), label: accuracy.levels[level], hint: accuracy.hints[level], seat: level === 'exact' ? HUMAN : { kind: 'human', accuracy: level } as Seat }));
             return (
                 <div class={['snookr-ui-welcome__levels', { 'snookr-ui-welcome__levels--right': index === 1 }]} role="menu">
@@ -232,7 +235,36 @@ export const SnookrUiWelcome = defineComponent({
                             <small>{item.hint}</small>
                         </button>
                     ))}
+                    {seat.kind === 'claude' && (
+                        <button
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={!!seat.traits}
+                            class={['snookr-ui-welcome__customize', { 'is-active': !!seat.traits }]}
+                            onClick={() => {
+                                traitsOf.value = index;
+                                levelMenu.value = null;
+                            }}
+                        >
+                            {claude.traits.customize}
+                            <small>{claude.traits.customizeHint}</small>
+                        </button>
+                    )}
                 </div>
+            );
+        };
+
+        const renderTraits = (index: 0 | 1) => {
+            const seat = seats[index];
+            return isClaudeSeat(seat) && (
+                <SnookrUiTraitsDialog
+                    seat={seat}
+                    onCancel={() => traitsOf.value = null}
+                    onDone={changed => {
+                        setSeat(index, changed);
+                        traitsOf.value = null;
+                    }}
+                />
             );
         };
 
@@ -267,12 +299,12 @@ export const SnookrUiWelcome = defineComponent({
                         <button
                             type="button"
                             class="snookr-ui-welcome__level"
-                            title={seat.kind === 'claude' ? ui.claude.levels[seat.level] : ui.accuracy.levels[seat.accuracy ?? 'exact']}
+                            title={seat.kind === 'claude' ? claudeLevelName(seat, 'levels') : ui.accuracy.levels[seat.accuracy ?? 'exact']}
                             aria-haspopup="menu"
                             aria-expanded={levelMenu.value === index}
                             onClick={() => levelMenu.value = levelMenu.value === index ? null : index}
                         >
-                            {seat.kind === 'claude' ? ui.claude.levelShort[seat.level] : ui.accuracy.short[seat.accuracy ?? 'exact']} ▾
+                            {seat.kind === 'claude' ? claudeLevelName(seat, 'levelShort') : ui.accuracy.short[seat.accuracy ?? 'exact']} ▾
                         </button>
                     </div>
                     {index === 1 && [toggle, arrow]}
@@ -350,6 +382,7 @@ export const SnookrUiWelcome = defineComponent({
                             />
                         )}
                     </aside>
+                    {traitsOf.value !== null && renderTraits(traitsOf.value)}
                     <main class="snookr-ui-welcome__preview">
                         <SnookrUiWelcomePreview game={preview.id} reds={optionsOf(preview.id).reds} rules={optionsOf(preview.id).rules} />
                         <div class="snookr-ui-welcome__preview-text">

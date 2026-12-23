@@ -6,6 +6,7 @@ import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiGoldButton } from './SnookrUiGoldButton';
 import { SnookrUiStats } from './SnookrUiStats';
+import { claudeLevelName } from './SnookrUiTraitsDialog';
 
 /**
  * The name of a player in the score of the frame or the match, with the level under it: of Claude, or of the hand
@@ -20,9 +21,9 @@ export const SnookrUiScoreName = defineComponent({
     },
     setup(props) {
         return () => {
-            const { claude, accuracy } = texts().ui;
+            const { accuracy } = texts().ui;
             const seat = props.seat;
-            const level = seat.kind === 'claude' ? claude.levelShort[seat.level] : accuracy.short[seat.accuracy ?? 'exact'];
+            const level = seat.kind === 'claude' ? claudeLevelName(seat, 'levelShort') : accuracy.short[seat.accuracy ?? 'exact'];
             return (
                 <span class={['snookr-ui-match-over__name', { 'snookr-ui-match-over__name--right': props.right }]}>
                     <span class="snookr-ui-match-over__player">{props.name}</span>

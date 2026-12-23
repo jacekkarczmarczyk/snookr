@@ -5,6 +5,7 @@ import { nextTick, reactive } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { HUMAN } from '../classes/seats';
 import type { Seat } from '../classes/seats';
+import { LEVEL_TRAITS } from '../claude/traits';
 import { texts } from '../texts/i18n';
 import { GAME_OPTIONS_STORAGE_KEY, saveGameOptions } from './gameOptions';
 import { LAST_GAME_STORAGE_KEY, saveLastGame } from './lastGame';
@@ -69,6 +70,37 @@ describe('the welcome screen opens with the last match started (SNKR-114)', () =
         await play();
 
         expect(onStart).toHaveBeenCalledWith('snooker', 'regular', ['Gracz 1', 'Gracz 2'], 4, 15, '12', '', false, [HUMAN, HUMAN], 'alternate');
+    });
+});
+
+describe('the own traits of a player of Claude (SNKR-142)', () => {
+    const openTraits = async () => {
+        saveLastGame('9ball', ['A', 'Claude'], 5, 15, '9', 'box', false, [HUMAN, CLUB]);
+        const all = setup();
+        await all.wrapper.findAll('.snookr-ui-welcome__level')[1].trigger('click');
+        await all.wrapper.find('.snookr-ui-welcome__customize').trigger('click');
+        const done = () => all.wrapper.find('.snookr-ui-traits .snookr-ui-start-dialog__play').trigger('click');
+        return { ...all, done };
+    };
+
+    it('a slider moved makes the own player, and the match starts with it', async () => {
+        const { wrapper, onStart, play, done } = await openTraits();
+        await wrapper.find('.snookr-ui-traits input').setValue('90');
+        await done();
+        expect(wrapper.find('.snookr-ui-traits').exists()).toBe(false);
+        expect(wrapper.findAll('.snookr-ui-welcome__level')[1].text()).toContain(texts().ui.claude.traits.own);
+
+        await play();
+        const own: Seat = { kind: 'claude', level: 'club', traits: { ...LEVEL_TRAITS.club, accuracy: 90 } };
+        expect(onStart).toHaveBeenCalledWith('pool', '9ball', ['A', 'Claude'], 5, 15, '9', 'box', false, [HUMAN, own], 'alternate');
+    });
+
+    it('the traits of a level are the level', async () => {
+        const { wrapper, onStart, play, done } = await openTraits();
+        await wrapper.findAll('.snookr-ui-traits .snookr-ui-start-dialog__tabs button').find(button => button.text() === texts().ui.claude.levelShort.pro)!.trigger('click');
+        await done();
+        await play();
+        expect(onStart).toHaveBeenCalledWith('pool', '9ball', ['A', 'Claude'], 5, 15, '9', 'box', false, [HUMAN, { kind: 'claude', level: 'pro' }], 'alternate');
     });
 });
 

@@ -2,9 +2,10 @@ import { computed, defineComponent, ref, watch } from 'vue';
 import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { claudeAway, isClaudeSeat } from '../classes/seats';
-import type { ClaudeLevelId } from '../claude/levels';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
+import { claudeLevelName } from './SnookrUiTraitsDialog';
+import type { ClaudeSeat } from './SnookrUiTraitsDialog';
 
 /** The last choice of the commentary for Claude, in localStorage */
 const COMMENTARY_KEY = 'snookr.claudeCommentary';
@@ -14,14 +15,14 @@ export interface AwayClaude {
     /** 0 or 1 */
     player: number;
     name: string;
-    level: ClaudeLevelId;
+    seat: ClaudeSeat;
 }
 
 /** The players of Claude in the seats no session plays for yet (SNKR-102) */
 export function awayClaudes(state: Pick<GameState, 'seats' | 'claudeConnection'>, names: readonly string[]): AwayClaude[] {
     return [0, 1].flatMap(player => {
         const seat = state.seats[player];
-        return claudeAway(state, player) && isClaudeSeat(seat) ? [{ player, name: names[player], level: seat.level }] : [];
+        return claudeAway(state, player) && isClaudeSeat(seat) ? [{ player, name: names[player], seat }] : [];
     });
 }
 
@@ -40,7 +41,7 @@ export const SnookrUiClaudePrompt = defineComponent({
         const prompt = computed(() => {
             const { claude } = texts().ui;
             const port = Number(location.port) || (location.protocol === 'https:' ? 443 : 80);
-            const players = props.players.map(each => ({ number: each.player + 1, name: each.name, level: claude.levels[each.level] }));
+            const players = props.players.map(each => ({ number: each.player + 1, name: each.name, level: claudeLevelName(each.seat, 'levels') }));
             return claude.connectPrompt(port, players, commentary.value);
         });
         watch(prompt, () => copied.value = false);

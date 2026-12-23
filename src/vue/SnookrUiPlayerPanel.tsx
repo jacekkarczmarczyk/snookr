@@ -4,6 +4,7 @@ import type { PlayerState } from '../classes/SnookrController';
 import { isClaudeSeat } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { texts } from '../texts/i18n';
+import { claudeLevelName } from './SnookrUiTraitsDialog';
 
 export const SnookrUiPlayerPanel = defineComponent({
     name: 'SnookrUiPlayerPanel',
@@ -23,9 +24,9 @@ export const SnookrUiPlayerPanel = defineComponent({
             const level = isClaudeSeat(seat) ? (
                 <span
                     class={['snookr-ui-player-panel__level', { 'snookr-ui-player-panel__level--away': props.away }]}
-                    title={`Claude · ${claude.levels[seat.level]}${props.away ? ` · ${claude.away}` : ''}`}
+                    title={`Claude · ${claudeLevelName(seat, 'levels')}${props.away ? ` · ${claude.away}` : ''}`}
                 >
-                    {claude.levelShort[seat.level]}
+                    {claudeLevelName(seat, 'levelShort')}
                 </span>
             ) : seat && (
                 <span class="snookr-ui-player-panel__level" title={`${accuracy.levels[seat.accuracy ?? 'exact']}: ${accuracy.hints[seat.accuracy ?? 'exact']}`}>

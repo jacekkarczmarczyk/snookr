@@ -191,8 +191,8 @@ prosty plan. `extend` (przedłużenie) tylko w trudnej pozycji, raz na frejm. Po
 
 | poziom | błąd kierunku | symulacje na uderzenie | `planDepth` |
 |---|---|---|---|
-| amateur | 0,12° | 1 | 1 |
-| club | 0,1° | 10 | 3, czasem 4 |
+| amateur | 0,09° | 1 | 1 |
+| club | 0,08° | 10 | 3, czasem 4 |
 | pro | 0,03° | 100 | co najmniej 4 |
 | master (mistrz) | 0,015° | 0 | co najmniej 4 |
 | efren | 0 | 1000 | 5 |
@@ -201,7 +201,13 @@ prosty plan. `extend` (przedłużenie) tylko w trudnej pozycji, raz na frejm. Po
 albo do końca frejma zostały 4; pro, mistrz i Efren zawsze co najmniej 4. Gdy bil zostało mniej, plan sięga do ostatniej.
 Plan ma mówić, gdzie staje biała na każdą z tych bil (`cueBallAt`), i po każdym uderzeniu sprawdzasz go od nowa.
 
-Błąd kierunku rośnie z siłą i z bocznym spinem. Gra psuje też siłę (amator ok. ±35 %, klub ±6 %, pro ±3 %, mistrz
+**Własne parametry (SNKR-142):** `players[P].claude` w stanie mówi, jaki jesteś: `traits` (0–100: `accuracy`, `touch`,
+`eye`, `head`, `courage`), `own` i `sees`. Gdy `own` jest prawdą, nazwa poziomu się nie liczy: planuj i symuluj według
+`planDepth` i `simulations` z `turn`, a zagrania dobieraj jak poziom `sees`. `courage` to twój styl przy każdym
+poziomie: poniżej 40 wolisz pewną odstawną od wbicia z szansą ok. 50 %, powyżej 70 atakujesz także trudne bile.
+
+Błąd kierunku rośnie z bocznym spinem i z siłą, tym bardziej, im słabszy gracz: przy pełnej sile amator 6 razy, klub
+3 razy, pro 1,3, mistrz 1,2. Amator i klub nie grają więc mocno bez potrzeby. Gra psuje też siłę (amator ok. ±35 %, klub ±6 %, pro ±3 %, mistrz
 ±2 %) i spin (o ok. 0,6 / 0,12 / 0,05 / 0,03), co ma znaczenie dla pozycji białej: amator wbija łatwe bile prawie
 jak klub, ale biała ląduje u niego daleko od planu wyraźnie częściej (SNKR-81). Raz na jakiś czas uderzenie
 wyraźnie nie wychodzi (amator co 10., klub co 25., pro co 100., mistrz co 200.).

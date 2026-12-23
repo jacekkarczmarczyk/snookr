@@ -105,6 +105,17 @@ export interface UiTexts {
         levelHints: Record<'amateur' | 'club' | 'pro' | 'master' | 'efren', string>;
         /** The short name of the level, in the chip under the name of the player */
         levelShort: Record<'amateur' | 'club' | 'pro' | 'master' | 'efren', string>;
+        /** The traits of a player one by one (SNKR-142): the way there from the list of the levels, the dialog */
+        traits: {
+            customize: string;
+            customizeHint: string;
+            title: string;
+            /** Instead of the name of the level */
+            own: string;
+            names: Record<'accuracy' | 'touch' | 'eye' | 'head' | 'courage', string>;
+            hints: Record<'accuracy' | 'touch' | 'eye' | 'head' | 'courage', string>;
+            done: string;
+        };
         /** The switch of the welcome screen: who plays now, and what a click makes of it */
         humanPlays: string;
         claudePlays: string;
