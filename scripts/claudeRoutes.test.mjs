@@ -50,7 +50,7 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
 
     it('has the hand of the levels of the game', () => {
         for (const [id, level] of Object.entries(CLAUDE_LEVELS)) {
-            expect(LEVELS[id]).toMatchObject({ aim: level.aimSigma, power: level.powerSigma, spin: level.spinSigma, blunder: level.blunderRate });
+            expect(LEVELS[id]).toMatchObject({ aim: level.aimSigma, eye: level.eyeSigma, power: level.powerSigma, spin: level.spinSigma, blunder: level.blunderRate });
         }
     });
 

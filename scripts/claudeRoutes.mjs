@@ -29,14 +29,15 @@ const HANDS = 100;
 /**
  * How far each level sees: cushions of the cue ball, cushions of the object ball, contacts of balls till the pot; the
  * least chance worth playing (worse players try more); its hand, as in src/claude/levels.ts (a test compares them): the
- * errors of the direction (degrees), of the power (a part) and of the spin, how often the shot is clearly spoiled
+ * errors of the direction (degrees), of the power (a part) and of the spin, how often the shot is clearly spoiled; its
+ * eye: the error of the angle off a cushion (degrees at 45°, SNKR-139)
  */
 export const LEVELS = {
-    amateur: { kick: 1, bank: 1, contacts: 2, worth: 0.2, aim: 0.12, power: 0.35, spin: 0.6, blunder: 1 / 10 },
-    club: { kick: 2, bank: 1, contacts: 2, worth: 0.3, aim: 0.1, power: 0.06, spin: 0.12, blunder: 1 / 25 },
-    pro: { kick: 2, bank: 2, contacts: 3, worth: 0.4, aim: 0.03, power: 0.03, spin: 0.05, blunder: 1 / 100 },
-    master: { kick: 2, bank: 2, contacts: 2, worth: 0.4, aim: 0.015, power: 0.02, spin: 0.03, blunder: 1 / 200 },
-    efren: { kick: 3, bank: 2, contacts: 3, worth: 0.4, aim: 0, power: 0, spin: 0, blunder: 0 },
+    amateur: { kick: 1, bank: 1, contacts: 2, worth: 0.2, aim: 0.12, eye: 2, power: 0.35, spin: 0.6, blunder: 1 / 10 },
+    club: { kick: 2, bank: 1, contacts: 2, worth: 0.3, aim: 0.1, eye: 1, power: 0.06, spin: 0.12, blunder: 1 / 25 },
+    pro: { kick: 2, bank: 2, contacts: 3, worth: 0.4, aim: 0.03, eye: 0.75, power: 0.03, spin: 0.05, blunder: 1 / 100 },
+    master: { kick: 2, bank: 2, contacts: 2, worth: 0.4, aim: 0.015, eye: 0.4, power: 0.02, spin: 0.03, blunder: 1 / 200 },
+    efren: { kick: 3, bank: 2, contacts: 3, worth: 0.4, aim: 0, eye: 0, power: 0, spin: 0, blunder: 0 },
 };
 
 /** The rails next to the pockets by their ids (POCKET_RAILS of src/classes/snookrPoolTable.ts) */
@@ -218,8 +219,10 @@ function meets(scene, from, dir, radius, gone, self) {
  * cue ball falls. Up to three contacts of balls; the times of the balls are not compared.
  *
  * @param spin as the player gives it: the tip at most half the radius off the centre (src/classes/snookrCueLaunch.ts)
+ * @param eye how much each cushion on the way was misjudged (degrees at 45°): the ball leaves it turned by that from the plan
  */
-export function follow(scene, from, angle, power, most, spin = { forward: 0, side: 0 }) {
+export function follow(scene, from, angle, power, most, spin = { forward: 0, side: 0 }, eye = []) {
+    let bounces = 0;
     const potted = [];
     const result = { first: null, cushionsBefore: 0, potted, scratch: false, rail: false };
     const gone = new Set();
@@ -274,6 +277,13 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
                 const nx = met.axis === 'x' ? Math.sign(d.x) : 0;
                 const ny = met.axis === 'y' ? Math.sign(d.y) : 0;
                 const off = cushion({ vt: next.vy * nx - next.vx * ny, vn: next.vx * nx + next.vy * ny, ut: next.uy * nx - next.ux * ny, un: next.ux * nx + next.uy * ny, w: next.w });
+                // the more askew, the harder to judge
+                const turn = (eye[bounces++] ?? 0) * DEG * Math.atan2(Math.abs(off.vt), Math.abs(off.vn)) / (45 * DEG);
+                const away = off.vt * Math.sin(turn) + off.vn * Math.cos(turn);
+                if (turn && away < -0.02 * Math.hypot(off.vt, off.vn)) {
+                    [off.vt, off.vn] = [off.vt * Math.cos(turn) - off.vn * Math.sin(turn), away];
+                    [off.ut, off.un] = [off.ut * Math.cos(turn) - off.un * Math.sin(turn), off.ut * Math.sin(turn) + off.un * Math.cos(turn)];
+                }
                 m = { vx: off.vn * nx - off.vt * ny, vy: off.vn * ny + off.vt * nx, ux: off.un * nx - off.ut * ny, uy: off.un * ny + off.ut * nx, w: off.w };
                 at = { x: point.x - nx * 0.001, y: point.y - ny * 0.001 };
                 continue;
@@ -381,7 +391,10 @@ function randomOf(seed) {
     };
 }
 
-/** The error of the hand of the level, as executeShot of src/claude/levels.ts makes it (without a spin asked) */
+/**
+ * The errors of the level, as executeShot of src/claude/levels.ts makes those of the hand (without a spin asked) and
+ * src/claude/eyeError.ts those of the eye
+ */
 function handOf(level, power, random) {
     const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
     const sigma = level.aim * (1 + power / 100);
@@ -395,6 +408,7 @@ function handOf(level, power, random) {
         turn: (normal() + spoiled * (6 + 6 * size)) * sigma,
         power: Math.min(100, Math.max(0.5, power * (1 + normal() * level.power + spoiled * (0.15 + 0.2 * size)))),
         spin: { forward: forward / length, side: side / length },
+        eye: level.eye ? Array.from({ length: 4 }, () => normal() * level.eye) : [],
     };
 }
 
@@ -431,8 +445,8 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
     const { wanted, bad, starts } = wantedOf(state, player, scene);
     const from = { x: scene.cue.x, y: scene.cue.y };
     // the routes of a shot, by their names
-    const read = (angle, power, spin) => {
-        const shot = follow(scene, from, angle, power, most, spin);
+    const read = (angle, power, spin, eye) => {
+        const shot = follow(scene, from, angle, power, most, spin, eye);
         if (!shot.first || shot.scratch || !starts(shot.first) || shot.potted.some(bad)) {
             return [];
         }
@@ -488,7 +502,7 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
         let made = 0;
         for (let shots = 0; shots < HANDS; shots++) {
             const hand = handOf(most, run.power, random);
-            made += read(middle + hand.turn, hand.power, hand.spin).some(route => (pot ? route.pot?.ball === target && route.pot.pocket === pot.pocket : route.shot.first === target)) ? 1 : 0;
+            made += read(middle + hand.turn, hand.power, hand.spin, hand.eye).some(route => (pot ? route.pot?.ball === target && route.pot.pocket === pot.pocket : route.shot.first === target)) ? 1 : 0;
         }
         const chance = made / HANDS;
         routes.push({

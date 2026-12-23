@@ -11,6 +11,11 @@ export interface ClaudeLevel {
     id: ClaudeLevelId;
     /** The error of the direction of the shot (standard deviation, degrees) for a soft shot without side spin */
     aimSigma: number;
+    /**
+     * The error of the eye (SNKR-139): how wrong the player judges the angle a ball leaves a cushion at (standard
+     * deviation, degrees at 45°, each cushion by itself); nothing on straight shots (eyeError)
+     */
+    eyeSigma: number;
     /** The error of the power (standard deviation, a part of the power) */
     powerSigma: number;
     /** The error of the spin (standard deviation, in the units of the spin −1 … 1) */
@@ -51,12 +56,12 @@ export interface ClaudeLevel {
  * simulates nothing: he knows from experience how the balls run, with the hand surer than the pro's.
  */
 export const CLAUDE_LEVELS: Record<ClaudeLevelId, ClaudeLevel> = {
-    amateur: { id: 'amateur', aimSigma: 0.12, powerSigma: 0.35, spinSigma: 0.6, blunderRate: 1 / 10, rehearse: 3.5, simulations: 1, planDepth: 1 },
-    club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, rehearse: 2, simulations: 10, planDepth: 3 },
-    pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, rehearse: 1.2, simulations: 100, planDepth: 4 },
-    master: { id: 'master', aimSigma: 0.015, powerSigma: 0.02, spinSigma: 0.03, blunderRate: 1 / 200, rehearse: 0.9, simulations: 0, planDepth: 4 },
+    amateur: { id: 'amateur', aimSigma: 0.12, eyeSigma: 2, powerSigma: 0.35, spinSigma: 0.6, blunderRate: 1 / 10, rehearse: 3.5, simulations: 1, planDepth: 1 },
+    club: { id: 'club', aimSigma: 0.1, eyeSigma: 1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, rehearse: 2, simulations: 10, planDepth: 3 },
+    pro: { id: 'pro', aimSigma: 0.03, eyeSigma: 0.75, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, rehearse: 1.2, simulations: 100, planDepth: 4 },
+    master: { id: 'master', aimSigma: 0.015, eyeSigma: 0.4, powerSigma: 0.02, spinSigma: 0.03, blunderRate: 1 / 200, rehearse: 0.9, simulations: 0, planDepth: 4 },
     // "Efren Reyes?? c'mon he's just a kid lol!"
-    efren: { id: 'efren', aimSigma: 0, powerSigma: 0, spinSigma: 0, blunderRate: 0, rehearse: 0.6, simulations: 1000, planDepth: 5 },
+    efren: { id: 'efren', aimSigma: 0, eyeSigma: 0, powerSigma: 0, spinSigma: 0, blunderRate: 0, rehearse: 0.6, simulations: 1000, planDepth: 5 },
 };
 
 export const CLAUDE_LEVEL_IDS = Object.keys(CLAUDE_LEVELS) as ClaudeLevelId[];
@@ -112,7 +117,7 @@ export function rehearsals(level: ClaudeLevel, difficulty: number, random: () =>
 /**
  * A normal number (mean 0, deviation 1), Box–Muller.
  */
-function gaussian(random: () => number): number {
+export function gaussian(random: () => number): number {
     const u = 1 - random();
     const v = random();
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);

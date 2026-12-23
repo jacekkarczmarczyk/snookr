@@ -15,6 +15,7 @@ import { claudeView, PLAN_STYLES } from './claudeView';
 import type { ClaudeMessagesState } from './ClaudeMessages';
 import { CueThoughts } from './CueThoughts';
 import type { CueThought } from './CueThoughts';
+import { eyeError, turnShot } from './eyeError';
 import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, rehearsals, seededRandom } from './levels';
 import type { ClaudeLevel, ClaudeLevelId } from './levels';
 import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../classes/gameRecord';
@@ -485,7 +486,9 @@ export class SnookrPlayerApi {
         const asked: ApiExecutedShot = { aimAt: { ...shot.aimAt }, power: shot.power, spin: this.setSpin(shot.spin) };
         // the level of the player at the table, whoever gives the command
         const level = this.levelOf(shooter);
-        const executed = level ? executeShot(level, xy(cueBall), asked, this.random) : asked;
+        // the eye aims off cushions a little wrong, then the hand plays it a little wrong
+        const aimed = level?.eyeSigma ? turnShot(xy(cueBall), asked, eyeError(game, asked, level.eyeSigma, this.random)) : asked;
+        const executed = level ? executeShot(level, xy(cueBall), aimed, this.random) : asked;
         executed.spin = this.setSpin(executed.spin);
         const speed = cueBall.createVectorTo(Point.create(executed.aimAt.x, executed.aimAt.y)).normalize(executed.power / 100 * game.getPhysics().getSetting('maxShotPower'));
         this.emit({ type: 'shotStarted', player: shooter });
