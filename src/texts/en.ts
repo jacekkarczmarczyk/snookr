@@ -135,6 +135,17 @@ export const en: Texts = {
             cancel: 'Cancel',
             playNow: 'Play without waiting',
         },
+
+        replay: {
+            title: (shot, shots) => `Replay · shot ${shot}/${shots}`,
+            pause: 'Pause',
+            resume: 'Play',
+            stop: 'End',
+            keys: 'Space: pause · Esc: end',
+            commentaries: { live: 'commentary of the match', replay: 'commentary for the replay', none: 'no commentary' },
+            otherPhysics: 'Recorded with another physics: the balls may go elsewhere than in the match.',
+            failed: error => `Cannot replay: ${error}`,
+        },
     },
 
     rules: {

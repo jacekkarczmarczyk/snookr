@@ -1,25 +1,36 @@
 import { createApp } from 'vue';
 import { GameRecorder } from './classes/gameRecord';
+import { HUMAN } from './classes/seats';
 import { SnookrController } from './classes/SnookrController';
 import { connectBridge } from './claude/bridge';
 import { CLAUDE_API } from './claude/claudeView';
 import { SnookrPlayerApi } from './claude/SnookrPlayerApi';
 import { createSnookrRouter } from './router';
+import { disciplineOf } from './vue/lastGame';
+import { gameLocation } from './vue/snookrGames';
 import { SnookrUiApp } from './vue/SnookrUiApp';
 import './snookr.css';
 
 const controller = new SnookrController();
+const router = createSnookrRouter(controller);
 
 if (import.meta.env.DEV) {
     // the game for a player outside of the page (Claude), from the console or through the dev server
     // the games are recorded for the tests (SNKR-61): what happened, shot by shot, kept in localStorage
     window.snookr = new SnookrPlayerApi(controller, new GameRecorder(controller, localStorage));
+    // a record played again opens its game, the players humans: nobody plays during the replay
+    window.snookr.setGameOpener(async position => {
+        const discipline = disciplineOf(position.game);
+        if (discipline) {
+            await router.push(gameLocation(discipline, position.game, position.reds, position.table, position.rules, undefined, [HUMAN, HUMAN]));
+        }
+    });
     connectBridge(window.snookr);
 }
 
-const app = createApp(SnookrUiApp).use(createSnookrRouter(controller));
+const app = createApp(SnookrUiApp).use(router);
 if (window.snookr) {
-    // the panel of Claude (SnookrUiClaudePanel)
+    // the panel of Claude (SnookrUiClaudePanel), the replay of the records (SnookrUiReplay)
     app.provide(CLAUDE_API, window.snookr);
 }
 app.mount('#app1');

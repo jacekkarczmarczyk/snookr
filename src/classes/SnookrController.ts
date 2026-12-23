@@ -19,6 +19,7 @@ import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks, PlanOnTable } from './SnookrRenderer';
 import { claudeAway, HUMAN, isClaudeSeat } from './seats';
 import type { ClaudeConnection, Seat } from './seats';
+import type { ReplayState } from '../claude/recordReplay';
 import { snapshotOrder } from './gameRecord';
 import type { FiredShot, GameSnapshot, ShotResult } from './gameRecord';
 import { isFoulMessage, MatchStats, scoresPoints } from './matchStats';
@@ -100,6 +101,11 @@ export interface GameState {
      * null: no bridge says it (the build, the tests), Claude counts as connected
      */
     claudeConnection: ClaudeConnection | null;
+    /**
+     * A record played again (SNKR-61): nobody plays meanwhile (the mouse, the keys of the spin and Ctrl+Z do nothing,
+     * the clocks stand); null: no replay
+     */
+    replay: ReplayState | null;
 }
 
 
@@ -223,6 +229,7 @@ export class SnookrController {
             frameClock: null,
             muted: this.audioPlayer.isMuted(),
             claudeConnection: null,
+            replay: null,
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
         watch(() => crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
@@ -380,10 +387,11 @@ export class SnookrController {
 
     /**
      * A human plays for the player at the table: the mouse and the keys of the spin play only then (in the turn of
-     * Claude it plays through its API). Ctrl+Z works in every turn: it takes back the last shot of either player.
+     * Claude it plays through its API). Ctrl+Z works in every turn: it takes back the last shot of either player. Nobody
+     * plays while a record is played again.
      */
     isHumanAtTable(): boolean {
-        return !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
+        return !this.gameState.replay && !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
     }
 
     initListeners(): void {
@@ -778,11 +786,12 @@ export class SnookrController {
     /**
      * The clocks stop while a question is open; the shot clock runs only while the player may shoot, the frame clock
      * also while the balls roll. When the frame time is up the stroke being played is completed (Snooker Shootout
-     * R11) and the frame ends once the balls are at rest. They wait while Claude to play is not connected (SNKR-102).
+     * R11) and the frame ends once the balls are at rest. They wait while Claude to play is not connected (SNKR-102)
+     * and while a record is played again.
      */
     private tickClocks(elapsed: number): void {
-        const { shotClock, frameClock, currentGameState, choice } = this.gameState;
-        if (choice || !this.snookr || claudeAway(this.gameState, this.gameState.currentPlayer)) {
+        const { shotClock, frameClock, currentGameState, choice, replay } = this.gameState;
+        if (choice || replay || !this.snookr || claudeAway(this.gameState, this.gameState.currentPlayer)) {
             return;
         }
         if (frameClock !== null && this.frameClockRunning) {
@@ -1060,7 +1069,7 @@ export class SnookrController {
      * already open (e.g. after a foul) comes back when the players do not undo.
      */
     private askUndo(): void {
-        if (!this.snookr || !this.stateManager.canPopState() || this.gameState.currentGameState.playing || this.askingUndo) {
+        if (!this.snookr || !this.stateManager.canPopState() || this.gameState.currentGameState.playing || this.askingUndo || this.gameState.replay) {
             return;
         }
         const openChoice = this.gameState.choice;

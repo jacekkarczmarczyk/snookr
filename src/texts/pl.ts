@@ -135,6 +135,17 @@ export const pl: Texts = {
             cancel: 'Anuluj',
             playNow: 'Graj bez czekania',
         },
+
+        replay: {
+            title: (shot, shots) => `Powtórka · uderzenie ${shot}/${shots}`,
+            pause: 'Pauza',
+            resume: 'Dalej',
+            stop: 'Koniec',
+            keys: 'Spacja: pauza · Esc: koniec',
+            commentaries: { live: 'komentarz z meczu', replay: 'komentarz do powtórki', none: 'bez komentarza' },
+            otherPhysics: 'Nagranie z inną fizyką: bile mogą iść inaczej niż w meczu.',
+            failed: error => `Nie da się odtworzyć: ${error}`,
+        },
     },
 
     rules: {

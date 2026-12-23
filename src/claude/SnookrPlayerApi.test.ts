@@ -44,6 +44,7 @@ function setup() {
         frameClock: null,
         muted: true,
         claudeConnection: null,
+        replay: null,
     }) as GameState;
     const frameState: FrameState = game.getRuleset().startFrame(0, game.getBallSet().map(ball => ball));
     const fired: Vector[] = [];
@@ -171,6 +172,33 @@ describe('the API of the player: a record played again (SNKR-61)', () => {
         expect(api.restoreRecord('r1', 3)).toMatchObject({ ok: true });
         expect(restored).toEqual([before]);
         expect(api.restoreRecord('r1', 4)).toMatchObject({ ok: false, error: expect.stringContaining('no shot 4') });
+    });
+
+    it('plays a record again: the first position at once, nothing recorded and nobody playing until it ends', async () => {
+        const { host, gameState, restored } = setup();
+        const before = { balls: [], names: ['A', 'B'], raceTo: 4, state: { player: 1 } } as unknown as GameSnapshot;
+        const record = { id: 'r1', game: 'regular', rules: '', names: ['A', 'B'], entries: [{ n: 1, before, shot: { player: 0, cueBall: { x: 1, y: 1 }, speed: { x: 0, y: 1 }, forward: 0, side: 0, call: null } }] };
+        const recorder = { list: () => [], load: () => null, paused: false } as unknown as GameRecorder;
+        const api = new SnookrPlayerApi(host, recorder);
+
+        const started = api.replay({ record });
+
+        expect(started).toMatchObject({ ok: true, replay: { shot: 1, shots: 1, paused: false } });
+        expect(restored).toEqual([before]);
+        expect(gameState.replay).toMatchObject({ shot: 1 });
+        expect(recorder.paused).toBe(true);
+        expect(api.replayControl('pause')).toMatchObject({ ok: true, replay: { paused: true } });
+
+        api.replayControl('stop');
+        await vi.waitFor(() => expect(gameState.replay).toBeNull());
+        expect(recorder.paused).toBe(false);
+        expect(api.replayControl('status')).toEqual({ ok: true, replay: null });
+    });
+
+    it('refuses what is not a record, and a record kept that is not there', () => {
+        const { api } = setup();
+        expect(api.replay({ record: { hello: 1 } })).toMatchObject({ ok: false, error: expect.stringContaining('not a record') });
+        expect(api.replay({ id: 'nope' })).toMatchObject({ ok: false, error: expect.stringContaining('no record nope') });
     });
 });
 

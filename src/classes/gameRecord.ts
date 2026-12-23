@@ -1,5 +1,6 @@
 import type { FrameState } from '../rules';
 import type { Seat } from './seats';
+import { PHYSICS_VERSION } from './snookrFlatPhysics';
 
 /** A ball at rest; the id is its index in the ball set (as in the API of the players) */
 export interface SnapshotBall {
@@ -108,6 +109,8 @@ export interface GameRecord {
     game: string;
     rules: string;
     names: [string, string];
+    /** The version of the physics the game was played with (PHYSICS_VERSION); left out in the older records */
+    physics?: number;
     entries: RecordEntry[];
 }
 
@@ -150,12 +153,14 @@ export class GameRecorder {
     private current: GameRecord | null = null;
     /** The shot a player of the API is about to fire: asked and executed, joined to the fired shot */
     private apiShot: Pick<FiredShot, 'asked' | 'executed'> | null = null;
+    /** Nothing is recorded meanwhile (a record played again, SNKR-61); the record of the game goes on afterwards */
+    paused = false;
 
     constructor(game: RecordedGame, private readonly storage: RecordStorage, private readonly now: () => Date = () => new Date()) {
         game.onMatchStarted(() => this.current = null);
-        game.onPosition(snapshot => this.position(snapshot));
-        game.onShotFired(shot => this.shot(shot));
-        game.onShotResult(result => this.result(result));
+        game.onPosition(snapshot => !this.paused && this.position(snapshot));
+        game.onShotFired(shot => !this.paused && this.shot(shot));
+        game.onShotResult(result => !this.paused && this.result(result));
     }
 
     list(): RecordInfo[] {
@@ -172,7 +177,7 @@ export class GameRecorder {
     /** A player said something (the plan, a debug line, a comment): kept with the shot being prepared */
     said(line: SaidLine): void {
         const last = this.current?.entries.at(-1);
-        if (this.current && last) {
+        if (this.current && last && !this.paused) {
             // said after the shot was fired (e.g. a comment on it): with that shot
             (last.said ??= []).push(line);
             this.save(this.current);
@@ -202,6 +207,7 @@ export class GameRecorder {
                 game: snapshot.game,
                 rules: snapshot.rules,
                 names: snapshot.names,
+                physics: PHYSICS_VERSION,
                 entries: [],
             };
             // two records in the same second

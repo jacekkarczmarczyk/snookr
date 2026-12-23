@@ -8,6 +8,12 @@ import { SnookrTimeFrameData } from './SnookrTimeFrameData';
 import { Vector } from './Vector';
 import type { ShotEvent } from '../rules';
 
+/**
+ * The version of the physics: a change of how the balls go (as snookrFlatPhysics.golden.json shows it) makes the next
+ * one. The records of the games keep it (a record of another physics replays the shots, the balls go elsewhere).
+ */
+export const PHYSICS_VERSION = 1;
+
 /** The kinds of the events of FlatPhysics.events (the ShotEvent types) */
 export const FLAT_POT = 0;
 export const FLAT_CUSHION = 1;

@@ -136,6 +136,19 @@ export interface UiTexts {
         /** Starts the match without waiting for Claude */
         playNow: string;
     };
+
+    /** A record played again (SNKR-61, the dev build): Ctrl+O opens the file */
+    replay: {
+        title(shot: number, shots: number): string;
+        pause: string;
+        resume: string;
+        stop: string;
+        keys: string;
+        commentaries: Record<'live' | 'replay' | 'none', string>;
+        /** The record was made with another physics */
+        otherPhysics: string;
+        failed(error: string): string;
+    };
 }
 
 export type TurnHow = Extract<ChoiceOption, { kind: 'turn' }>['how'];

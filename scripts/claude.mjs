@@ -21,6 +21,10 @@
 //   node scripts/claude.mjs record ID [--out file.json]            a game shot by shot: the game before, what was
 //                                                                  said, the shot, the result
 //   node scripts/claude.mjs restore ID N                           the game as it was before the shot N of a record
+//   node scripts/claude.mjs replay ID | --file record.json [--from N] [--to N] [--commentary live|replay|none]
+//                                                                  the page opens the game of the record and plays it
+//                                                                  again (nobody plays meanwhile)
+//   node scripts/claude.mjs replay-pause | replay-resume | replay-stop | replay-status
 //   node scripts/claude.mjs setup '[{"id":0,"x":30,"y":60},...]' --player P [--state '{"ballOn":9}']
 //                                                                  the balls given there, the others potted (tests)
 //   node scripts/claude.mjs choose 1                               answers the open question
@@ -314,6 +318,35 @@ switch (command) {
         break;
     case 'restore':
         await cmd('restoreRecord', { id: rest[0], n: Number(rest[1]) });
+        break;
+    case 'replay': {
+        // a record kept in the browser (ID) or in a file (--file): the page opens its game and plays it again
+        const replayOptions = {
+            ...(options.from ? { from: Number(options.from) } : {}),
+            ...(options.to ? { to: Number(options.to) } : {}),
+            ...(options.commentary ? { commentary: options.commentary } : {}),
+        };
+        if (options.file) {
+            const { readFile } = await import('node:fs/promises');
+            let record;
+            try {
+                record = JSON.parse(await readFile(options.file, 'utf8'));
+            } catch (error) {
+                fail(`the file ${options.file} cannot be read as JSON: ${error.message}`);
+            }
+            await cmd('replay', { record, ...replayOptions });
+        } else if (rest[0]) {
+            await cmd('replay', { id: rest[0], ...replayOptions });
+        } else {
+            fail('replay needs the id of a record (see records) or --file record.json');
+        }
+        break;
+    }
+    case 'replay-pause':
+    case 'replay-resume':
+    case 'replay-stop':
+    case 'replay-status':
+        await cmd('replayControl', { action: command.slice('replay-'.length) });
         break;
     case 'setup': {
         let balls, state;

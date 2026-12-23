@@ -262,6 +262,10 @@ zagrać — `asked` — i co wyszło po błędzie ręki — `executed`) i wynik.
 Do testów (nie w czasie gry — to nie jest uczciwe zagranie):
 
 - `node scripts/claude.mjs restore ID N` — stół i reguły jak przed uderzeniem N z zapisu;
+- `node scripts/claude.mjs replay ID` albo `replay --file plik.json` (`--from N`, `--to N`,
+  `--commentary live|replay|none`) — strona otwiera grę z zapisu i odtwarza mecz (gracze to ludzie, nikt nie gra,
+  nic się nie nagrywa); `replay-pause`, `replay-resume`, `replay-stop`, `replay-status`. Użytkownik robi to samo
+  w stronie: Ctrl+O i plik nagrania, spacja pauza, Esc koniec;
 - `node scripts/claude.mjs setup '[{"number":0,"x":28,"y":60},{"number":9,"x":7.5,"y":8}]' --player P [--state '{...}']` —
   podane bile w tych miejscach (biała obowiązkowo), pozostałe wbite; w bilardzie podawaj bile po numerze
   (`number`, biała 0) — `id` zależy od rozstawienia i zmienia się z każdym nowym rackiem (np. po przeładowaniu strony); gra gracz P, bez rozbicia i bez białej z ręki,

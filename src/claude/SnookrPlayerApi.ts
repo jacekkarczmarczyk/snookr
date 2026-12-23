@@ -18,6 +18,8 @@ import type { ClaudeLevel, ClaudeLevelId } from './levels';
 import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../classes/gameRecord';
 import { isFoulMessage } from '../classes/matchStats';
 import { pocketAim, pocketMouths } from './pocketAim';
+import { firstPosition, readReplayFile, RecordReplay, REPLAY_COMMENTARIES } from './recordReplay';
+import type { ReplayHost, ReplayOptions, ReplayRecord, ReplayState } from './recordReplay';
 import { simulateShot } from './simulateShot';
 import type { SimulatedShot, SimulationResult } from './simulateShot';
 import type {
@@ -85,6 +87,9 @@ const MAX_SIMULATIONS = 200;
  */
 const SIMULATION_TIME = 3000;
 
+/** How long a replay waits for the game of the record to be loaded (ms) */
+const REPLAY_OPEN_TIME = 15000;
+
 const SAY_KINDS: readonly ApiSayKind[] = ['debug', 'plan', 'comment', 'commentary'];
 const PLAN_KINDS: readonly NonNullable<ApiPlanStep['kind']>[] = ['pot', 'safety', 'combo', 'break'];
 const MAX_TEXT = 2000;
@@ -116,6 +121,9 @@ export class SnookrPlayerApi {
     /** What Claude says (see say); the panel of the page shows it */
     private readonly messages = new ClaudeMessages();
     private planTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The record played again now (SNKR-61) */
+    private replaying: RecordReplay | null = null;
+    private gameOpener: ((position: GameSnapshot) => Promise<void>) | null = null;
 
     /**
      * @param recorder records the games (SNKR-61): told what the players say and shoot
@@ -670,6 +678,105 @@ export class SnookrPlayerApi {
         return error ? fail(error) : { ok: true, state: this.getState() };
     }
 
+    /**
+     * Plays a record again (SNKR-61; not for playing): the record (a GameRecord, or a match of the series { record })
+     * or the id of a record kept here, in the game open with the game, the rules, the table and the reds of the record.
+     * The first position is set up at once; nobody plays and nothing is recorded until the replay ends.
+     */
+    replay(source: { id?: string; record?: unknown }, options: ReplayOptions = {}): ApiResult<{ replay: ReplayState }> {
+        const record = this.replaySource(source);
+        if (typeof record === 'string') {
+            return fail(record);
+        }
+        if (options.commentary !== undefined && !REPLAY_COMMENTARIES.includes(options.commentary)) {
+            return fail(`the commentary is one of ${REPLAY_COMMENTARIES.join(', ')}`);
+        }
+        const { restore } = this.host;
+        if (!restore) {
+            return fail('the game cannot be set up here');
+        }
+        this.replaying?.stop();
+        const error = restore.call(this.host, firstPosition(record));
+        if (error) {
+            return fail(error);
+        }
+        const gameState = this.host.getGameState();
+        const replay = new RecordReplay({ ...pickReplayHost(this.host), restore: snapshot => restore.call(this.host, snapshot) }, (say, player) => void this.say(say, player), record, options);
+        this.replaying = replay;
+        gameState.replay = replay.state;
+        if (this.recorder) {
+            this.recorder.paused = true;
+        }
+        void replay.play().then(failed => {
+            if (failed) {
+                console.warn(`Snookr replay: ${failed}`);
+            }
+            if (this.replaying === replay) {
+                this.replaying = null;
+                gameState.replay = null;
+                if (this.recorder) {
+                    this.recorder.paused = false;
+                }
+            }
+        });
+        return { ok: true, replay: replay.state };
+    }
+
+    /**
+     * Plays a record again (see replay) after the game of the record is opened (the page goes to its address, the
+     * players are humans: nobody plays during the replay); waits until the game is loaded.
+     */
+    async openReplay(source: { id?: string; record?: unknown }, options: ReplayOptions = {}): Promise<ApiResult<{ replay: ReplayState }>> {
+        const record = this.replaySource(source);
+        if (typeof record === 'string') {
+            return fail(record);
+        }
+        this.replaying?.stop();
+        await this.gameOpener?.(firstPosition(record));
+        const deadline = Date.now() + REPLAY_OPEN_TIME;
+        for (;;) {
+            const result = this.replay({ record }, options);
+            // the game of the record is still being loaded
+            if (result.ok || Date.now() > deadline || !/no game is open|open the game|the balls are rolling|the snapshot has/.test(result.error)) {
+                return result;
+            }
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+    }
+
+    /**
+     * How the game of a record is opened for its replay (the router of the page); left out: the game must be open
+     * already.
+     */
+    setGameOpener(open: (position: GameSnapshot) => Promise<void>): void {
+        this.gameOpener = open;
+    }
+
+    private replaySource(source: { id?: string; record?: unknown }): ReplayRecord | string {
+        if (source?.id !== undefined) {
+            const kept = this.recorder?.load(String(source.id));
+            return kept ? readReplayFile(kept) : `no record ${String(source.id)}: see records`;
+        }
+        return readReplayFile(source?.record);
+    }
+
+    /** The replay now, for the page (reactive; null: none) */
+    replayState(): ReplayState | null {
+        return this.host.getGameState().replay;
+    }
+
+    /** Pauses, resumes or stops the replay (SNKR-61); status: how it goes (null: no replay) */
+    replayControl(action: 'pause' | 'resume' | 'toggle' | 'stop' | 'status'): ApiResult<{ replay: ReplayState | null }> {
+        const replay = this.replaying;
+        if (!['pause', 'resume', 'toggle', 'stop', 'status'].includes(action)) {
+            return fail('the action is pause, resume, toggle, stop or status');
+        }
+        if (replay && action !== 'status') {
+            replay[action]();
+        }
+        return { ok: true, replay: replay && !replay.done ? replay.state : null };
+    }
+
     /** The record of a game: before every shot the game, what the players said, the shot and its result */
     record(id: string): ApiResult<{ record: GameRecord }> {
         const record = this.recorder?.load(String(id)) ?? null;
@@ -1017,6 +1124,18 @@ export class SnookrPlayerApi {
 
 function sleep(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/** The game for the replay: the methods of the host bound to it */
+function pickReplayHost(host: PlayerApiHost): Omit<ReplayHost, 'restore'> {
+    return {
+        findGame: () => host.findGame(),
+        getGameState: () => host.getGameState(),
+        placeCueBall: position => host.placeCueBall(position),
+        setCall: call => host.setCall(call),
+        showAim: (target, pull) => host.showAim(target, pull),
+        shotFired: data => host.shotFired(data),
+    };
 }
 
 function fail(error: string): { ok: false; error: string } {

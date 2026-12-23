@@ -1,6 +1,7 @@
 import { connectBridge as connectPage } from '../bridge/connectBridge';
 import type { BridgeHandler } from '../bridge/connectBridge';
 import { commentatorStatus, dropWaitingCommentary } from './commentatorVoice';
+import type { ReplayOptions } from './recordReplay';
 import type { SnookrPlayerApi } from './SnookrPlayerApi';
 
 /**
@@ -40,6 +41,11 @@ export function bridgeCommands(api: SnookrPlayerApi): Record<string, BridgeHandl
             const { id, n } = (args ?? {}) as { id?: string; n?: number };
             return api.restoreRecord(String(id ?? ''), Number(n));
         },
+        replay: args => {
+            const { id, record, ...options } = (args ?? {}) as { id?: string; record?: unknown } & ReplayOptions;
+            return api.openReplay(id !== undefined ? { id: String(id) } : { record }, options);
+        },
+        replayControl: args => api.replayControl(String((args as { action?: string } | undefined)?.action ?? 'status') as never),
     };
 }
 
