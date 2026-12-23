@@ -1,5 +1,5 @@
 import type { SnookrPhysics } from './SnookrPhysics';
-import { SHOT_POWER_TO_SPEED } from './snookrRealPhysics';
+import { MAX_TIP_OFFSET, SHOT_POWER_TO_SPEED } from './snookrRealPhysics';
 import type { Vector } from './Vector';
 
 export interface CueLaunch {
@@ -7,11 +7,17 @@ export interface CueLaunch {
     shotPower: number;
     /** The shot in the units of the shot power (its direction and length) */
     shot: Vector;
-    /** The speed, the forward spin and the side spin the cue ball gets (real units) */
+    /** The speed, the roll speed and the side spin the cue ball gets (see SnookrBall) */
     speed: Vector;
-    forwardSpin: Vector;
+    rollSpeed: Vector;
     sideSpin: number;
 }
+
+/**
+ * The spin 1 of the player as a part of the speed of the cue ball: an impulse at the offset b from the centre of a
+ * sphere gives ωR = 5/2 · b/R · v.
+ */
+const SPIN_TO_SPEED = 5 / 2 * MAX_TIP_OFFSET;
 
 /**
  * How the cue ball leaves the tip: the shot of the game (its length is the shot power, at most maxShotPower) and the
@@ -21,14 +27,14 @@ export interface CueLaunch {
 export function cueLaunch(physics: SnookrPhysics, shot: Vector, forward: number, side: number): CueLaunch {
     const shotPower = Math.min(physics.getSetting('maxShotPower'), shot.getLength());
     const limited = shot.clone().normalize(shotPower);
-    const forwardSpin = limited.clone().scale(forward * Math.sqrt(shotPower) * physics.getSetting('forwardSpinScale'));
-    const sideSpin = -side * shotPower * physics.getSetting('sideSpinScale');
+    // the shot power of the game as the real speed of the cue ball
+    const speed = limited.clone().scale(SHOT_POWER_TO_SPEED);
     return {
         shotPower,
         shot: limited,
-        // the shot power of the game as the real speed of the cue ball (the spin as much)
-        speed: limited.clone().scale(SHOT_POWER_TO_SPEED),
-        forwardSpin: forwardSpin.scale(SHOT_POWER_TO_SPEED),
-        sideSpin,
+        speed,
+        rollSpeed: speed.clone().scale(forward * SPIN_TO_SPEED),
+        // the tip on the right turns the ball counterclockwise
+        sideSpin: -side * SPIN_TO_SPEED * speed.getLength(),
     };
 }

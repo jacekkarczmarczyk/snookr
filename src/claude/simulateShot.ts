@@ -111,7 +111,7 @@ export function playShot(game: SnookrGame, shot: SimulatedShot): PlayedShot {
     const tracked = set.unpotted();
     shotData.getLog().track(tracked);
     cueBall.setSpeed(launch.speed);
-    cueBall.setForwardSpin(launch.forwardSpin);
+    cueBall.setRollSpeed(launch.rollSpeed);
     cueBall.setSideSpin(launch.sideSpin);
 
     const flat = new FlatPhysics(physics, copies);

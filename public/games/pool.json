@@ -4,12 +4,8 @@
     "cue": "resources/cue.png"
   },
   "physicsSettings": {
-    "slowdownBreaker": 200,
-    "forwardSpinLinearSlowdownRatio": 0.05,
-    "slowdownRatio": 0.987,
-    "sideSpinScale": 0.1,
     "maxShotPower": 8.5,
-    "forwardSpinScale": 0.15
+    "cushionNose": 0.28
   },
   "ballRandomness": 0.003,
   "tableSize": {

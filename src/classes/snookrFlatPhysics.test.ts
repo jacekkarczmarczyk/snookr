@@ -68,7 +68,7 @@ function playStepByStep(game: SnookrGame, shot: SimulatedShot): PlayedShot & { h
     const shotData = new ShotRecorder(touching, getPushedBall(cueBall, touching, launch.shot));
     shotData.getLog().track(set.unpotted());
     cueBall.setSpeed(launch.speed);
-    cueBall.setForwardSpin(launch.forwardSpin);
+    cueBall.setRollSpeed(launch.rollSpeed);
     cueBall.setSideSpin(launch.sideSpin);
 
     const at = (): XY => ({ x: cueBall.getPosition().getX(), y: cueBall.getPosition().getY() });

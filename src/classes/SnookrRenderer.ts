@@ -8,17 +8,6 @@ import type { SnookrTable } from './SnookrTable';
 import { getTableSpots } from './snookrTableSize';
 import type { Vector } from './Vector';
 
-/**
- * Sliding ball: the final speed of a ball with spin is v + forwardSpin (forwardSpin is fully transferred to the speed
- * by SnookrPhysics.slowDown). For a sphere v_final = 5/7·v + 2/7·ωr, so ωr = v + 3.5·forwardSpin.
- */
-const FORWARD_SPIN_SURFACE_RATIO = 3.5;
-
-/**
- * Side spin (SnookrBall.sideSpin, max ~0.8 for the hardest shot) to rotation angle per physics frame.
- */
-const SIDE_SPIN_ANGLE_RATIO = 0.5;
-
 export type BallLookProvider = (ball: SnookrBall) => BallLook | null;
 
 /** What is called for the shot and what can be picked (SnookrRenderer.paintCall) */
@@ -237,8 +226,11 @@ export class SnookrRenderer {
             look: this.getLook(ball),
             potted: ball.isPotted(),
             velocity: toXY(ball.getSpeed()),
-            slip: toXY(ball.getForwardSpin().clone().scale(FORWARD_SPIN_SURFACE_RATIO)),
-            spin: -ball.getSideSpin() * SIDE_SPIN_ANGLE_RATIO,
+            slip: {
+                x: ball.getRollSpeed().getX() - ball.getSpeed().getX(),
+                y: ball.getRollSpeed().getY() - ball.getSpeed().getY(),
+            },
+            spin: ball.getSideSpin() / ball.getBallRadius(),
         };
     }
 

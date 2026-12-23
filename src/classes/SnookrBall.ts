@@ -9,7 +9,12 @@ export class SnookrBall {
     private position: Point;
     private initialPosition: Point;
     private readonly speed = Vector.create();
-    private readonly forwardSpin = Vector.create();
+    /**
+     * The rolling part of the spin (around the horizontal axes) as a speed: the top of the ball moves by it relative
+     * to the centre, the bottom against it. Equal to the speed the ball rolls, more is follow, against it draw.
+     */
+    private readonly rollSpeed = Vector.create();
+    /** The spin around the vertical axis as the speed of the equator, + clockwise seen from above (left side spin) */
     private sideSpin = 0;
     private potted = false;
 
@@ -32,7 +37,7 @@ export class SnookrBall {
     resetBall(): this {
         this.setPosition(this.getInitialPosition());
         this.setSpeed(Vector.create());
-        this.setForwardSpin(Vector.create());
+        this.setRollSpeed(Vector.create());
         this.setSideSpin(0);
         this.setPotted(false);
         return this;
@@ -45,7 +50,7 @@ export class SnookrBall {
     setPotted(potted = true): this {
         this.potted = potted;
         this.setSpeed(Vector.create());
-        this.setForwardSpin(Vector.create());
+        this.setRollSpeed(Vector.create());
         this.setSideSpin(0);
         return this;
     }
@@ -96,14 +101,19 @@ export class SnookrBall {
         return this.speed;
     }
 
-    setForwardSpin(forwardSpin: Vector): this {
-        this.forwardSpin.setX(forwardSpin.getX());
-        this.forwardSpin.setY(forwardSpin.getY());
+    setRollSpeed(rollSpeed: Vector): this {
+        this.rollSpeed.setX(rollSpeed.getX());
+        this.rollSpeed.setY(rollSpeed.getY());
         return this;
     }
 
-    getForwardSpin(): Vector {
-        return this.forwardSpin;
+    getRollSpeed(): Vector {
+        return this.rollSpeed;
+    }
+
+    /** Neither moves nor is about to (a ball spinning on the spot rolls away) */
+    isStopped(): boolean {
+        return !this.speed.getX() && !this.speed.getY() && !this.rollSpeed.getX() && !this.rollSpeed.getY();
     }
 
     setSideSpin(sideSpin: number): this {

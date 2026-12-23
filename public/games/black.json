@@ -12,10 +12,6 @@
     "ball-red": "resources/ball-red.png"
   },
   "physicsSettings": {
-    "slowdownBreaker": 200,
-    "forwardSpinLinearSlowdownRatio": 0.05,
-    "slowdownRatio": 0.989,
-    "sideSpinScale": 0.1,
     "maxShotPower": 5
   },
   "ballRandomness": 0.003,

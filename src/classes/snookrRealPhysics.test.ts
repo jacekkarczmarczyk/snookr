@@ -15,7 +15,7 @@ const physics = new SnookrPhysics(new SnookrTableBoundary(), new SnookrTablePots
 /** How far (units) and how long (steps) a ball rolls from the speed (units per step) on an endless cloth */
 function roll(speed: number): { distance: number; steps: number } {
     const ball = new SnookrBall(1, 'white', Point.create());
-    ball.setSpeed(Vector.create(speed, 0));
+    ball.setSpeed(Vector.create(speed, 0)).setRollSpeed(Vector.create(speed, 0));
     const balls = new SnookrBallSet([ball]);
     let steps = 0;
     while (ball.getSpeed().getLength() > 0) {

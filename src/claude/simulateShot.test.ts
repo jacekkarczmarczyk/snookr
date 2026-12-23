@@ -21,7 +21,7 @@ function playOnTable(game: SnookrGame, aimAt: Point, power: number, forward: num
     const cueBall = game.getCueBall();
     const launch = cueLaunch(physics, cueBall.getPosition().createVectorTo(aimAt).normalize(power / 100 * physics.getSetting('maxShotPower')), forward, side);
     cueBall.setSpeed(launch.speed);
-    cueBall.setForwardSpin(launch.forwardSpin);
+    cueBall.setRollSpeed(launch.rollSpeed);
     cueBall.setSideSpin(launch.sideSpin);
     while (!game.getBallSet().allStopped()) {
         physics.recalculatePositions(game.getBallSet(), 1);

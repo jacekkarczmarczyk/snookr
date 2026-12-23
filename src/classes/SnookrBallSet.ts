@@ -90,7 +90,7 @@ export class SnookrBallSet {
     }
 
     allStopped(): boolean {
-        return !this.reduce<boolean>((ballsMoving, ball) => ballsMoving || !!ball.getSpeed().getX() || !!ball.getSpeed().getY(), false);
+        return this.balls.every(ball => ball.isStopped());
     }
 
     isPositionFree(position: Point, ball: SnookrBall): boolean {

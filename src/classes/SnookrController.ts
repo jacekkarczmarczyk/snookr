@@ -354,7 +354,7 @@ export class SnookrController {
         balls.forEach((ball, index) => {
             const { x, y, potted } = snapshot.balls[index];
             ball.setPosition(Point.create(x, y)).setPotted(potted);
-            ball.setSpeed(Vector.create()).setForwardSpin(Vector.create()).setSideSpin(0);
+            ball.setSpeed(Vector.create()).setRollSpeed(Vector.create()).setSideSpin(0);
         });
         this.stateManager.restore(snapshot.state, snapshot.score, snapshot.breakScore);
         this.breakingPlayer = snapshot.breaker;
@@ -1001,7 +1001,7 @@ export class SnookrController {
         shotData.getLog().track(this.getGame().getBallSet().unpotted());
         this.tableRenderer.startShot(this.getGame().getBallSet());
         cueBall.setSpeed(launch.speed);
-        cueBall.setForwardSpin(launch.forwardSpin);
+        cueBall.setRollSpeed(launch.rollSpeed);
         cueBall.setSideSpin(launch.sideSpin);
         this.gameState.currentGameState.playing = true;
         this.gameState.currentGameState.shooting = false;

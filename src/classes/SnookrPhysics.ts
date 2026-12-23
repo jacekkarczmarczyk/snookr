@@ -1,18 +1,14 @@
 import type { SnookrBallSet } from './SnookrBallSet';
 import { FlatPhysics } from './snookrFlatPhysics';
+import { SNOOKER_CUSHION_NOSE } from './snookrRealPhysics';
 import type { SnookrTableBoundary } from './SnookrTableBoundary';
 import type { SnookrTablePots } from './SnookrTablePots';
 import type { SnookrTimeFrameData } from './SnookrTimeFrameData';
 
 export interface PhysicsSettings {
-    ballCollisionRatio: number;
-    forwardSpinLinearSlowdownRatio: number;
-    sideSpinLinearSlowdownRatio: number;
-    slowdownBreaker: number;
-    slowdownRatio: number;
     maxShotPower: number;
-    forwardSpinScale: number;
-    sideSpinScale: number;
+    /** The height of the nose of the cushions over the centre of the ball, in its radii */
+    cushionNose: number;
 }
 
 export class SnookrPhysics {
@@ -28,14 +24,8 @@ export class SnookrPhysics {
 
     setSettings(settings: Partial<PhysicsSettings>): this {
         this.settings = Object.assign({}, {
-            ballCollisionRatio: 0,
-            forwardSpinLinearSlowdownRatio: 0.03,
-            sideSpinLinearSlowdownRatio: 0.001,
-            slowdownBreaker: 200,
-            slowdownRatio: 0.99,
             maxShotPower: 5,
-            forwardSpinScale: 0.5,
-            sideSpinScale: 1 / 15
+            cushionNose: SNOOKER_CUSHION_NOSE,
         }, settings);
         return this;
     }

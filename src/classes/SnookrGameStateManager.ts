@@ -8,7 +8,7 @@ import type { Vector } from './Vector';
 export interface BallData {
     position: Point;
     speed: Vector;
-    forwardSpin: Vector;
+    rollSpeed: Vector;
     sideSpin: number;
     potted: boolean;
 }
@@ -63,7 +63,7 @@ export class SnookrGameStateManager {
         return this._ballSet.map(ball => ({
             position: ball.getPosition(),
             speed: ball.getSpeed(),
-            forwardSpin: ball.getForwardSpin(),
+            rollSpeed: ball.getRollSpeed(),
             sideSpin: ball.getSideSpin(),
             potted: ball.isPotted()
         }));
@@ -73,7 +73,7 @@ export class SnookrGameStateManager {
         this._ballSet.forEach(function (ball, index) {
             ball.setPosition(ballSetData[index].position);
             ball.setSpeed(ballSetData[index].speed);
-            ball.setForwardSpin(ballSetData[index].forwardSpin);
+            ball.setRollSpeed(ballSetData[index].rollSpeed);
             ball.setSideSpin(ballSetData[index].sideSpin);
             ball.setPotted(ballSetData[index].potted);
         });
