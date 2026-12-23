@@ -12,6 +12,7 @@ import {
     ENGLISH_EIGHT_BALL_RACK,
     FIFTEEN_BALL_RACK,
     NINE_BALL_RACK,
+    ONE_ON_SPOT_NINE_BALL_RACK,
     poolBalls,
     POOL_TABLE_SIZES,
     rackOrder,
@@ -19,6 +20,7 @@ import {
     railAt,
     railLines,
     TEN_BALL_RACK,
+    withBreakBox,
 } from './snookrPoolTable';
 import type { PoolLayout, PoolTable, PoolTableSize } from './snookrPoolTable';
 import { ShotRecorder } from '../rules';
@@ -196,6 +198,13 @@ describe('racks', () => {
         expect(places[8].getY()).toBeLessThan(spot.getY());
     });
 
+    // not WPA: the 1 on the foot spot (SNKR-122)
+    it('9-ball with the 1 on the spot', () => {
+        const spot = Point.create(20, 30);
+        expect(rackOrder(ONE_ON_SPOT_NINE_BALL_RACK)[0]).toBe(1);
+        expect(rackPlaces(ONE_ON_SPOT_NINE_BALL_RACK, spot, 1)[0]).toEqual(spot);
+    });
+
     // WPA 6.2: the 1 at the apex on the foot spot, the 10 in the middle
     it('10-ball', () => {
         const order = rackOrder(TEN_BALL_RACK);
@@ -237,6 +246,24 @@ describe('cue ball in hand and spotting', () => {
         expect(game.validateCueBallPosition(middle)).toBe(false);
         game.setCueBallZone('anywhere');
         expect(game.validateCueBallPosition(middle)).toBe(true);
+    });
+
+    // a rule of the tournaments: 18 inches wide, between the head string and the head cushion (SNKR-122)
+    it('the break box', () => {
+        const game = gameOn('9');
+        const table = game.getTable();
+        const layout = withBreakBox(table.getPoolLayout()!);
+        table.setPoolLayout(layout);
+        const r = layout.cueBallRadius;
+        const at = (inches: number, y = layout.headStringY + 2) => Point.create(layout.centerSpot.getX() + inches * INCH, y);
+        expect(table.isInZone(at(8.9), 'breakBox', r)).toBe(true);
+        expect(table.isInZone(at(-9.1), 'breakBox', r)).toBe(false);
+        expect(table.isInZone(at(-9.1), 'kitchen', r)).toBe(true);
+        expect(table.isInZone(at(0, layout.headStringY - 1), 'breakBox', r)).toBe(false);
+
+        game.getCueBall().setPosition(at(15));
+        game.setCueBallZone('breakBox');
+        expect(game.getCueBall().getPosition()).toEqual(layout.headSpot);
     });
 
     it('a cue ball outside of the zone goes to its home spot', () => {

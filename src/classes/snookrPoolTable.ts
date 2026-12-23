@@ -68,6 +68,8 @@ export interface PoolLayout {
     headStringY: number;
     /** The baulk line (English tables, 1/5 of the length from the baulk cushion) */
     baulkY: number | null;
+    /** The sides of the break box, when the rules break from it (tournaments of 9-ball and 10-ball); its front is the head string */
+    breakBox: { x0: number; x1: number } | null;
     /** Where the cue ball is put when it comes back in hand */
     cueBallHome: Point;
     objectBallRadius: number;
@@ -141,6 +143,7 @@ export function createPoolTable(size: PoolTableSize): PoolTable {
             centerSpot: Point.create(centerX, h),
             headStringY: y1 - L / 4,
             baulkY,
+            breakBox: null,
             cueBallHome: baulkY === null ? headSpot : Point.create(centerX, (baulkY + y1) / 2),
             objectBallRadius: u(spec.objectBall),
             cueBallRadius: u(spec.cueBall),
@@ -148,6 +151,16 @@ export function createPoolTable(size: PoolTableSize): PoolTable {
         boundaryPoints: points.map(([x, y, d]) => ({ position: { x, y }, d })),
         pots: pots.map(([x, y, radius]) => ({ center: { x, y }, radius })),
     };
+}
+
+/** Half of the width of the break box, inches: usually 18 inches wide (Billiards Digest; the WPA rules have no box) */
+const BREAK_BOX_HALF_WIDTH = 9;
+
+/** The layout with the break box: two lines from the head string to the head cushion, the same way from the long string */
+export function withBreakBox(layout: PoolLayout): PoolLayout {
+    const centerX = (layout.x0 + layout.x1) / 2;
+    const half = BREAK_BOX_HALF_WIDTH * UNITS_PER_INCH;
+    return { ...layout, breakBox: { x0: centerX - half, x1: centerX + half } };
 }
 
 /**
@@ -178,6 +191,7 @@ export function createPoolTableInfo(layout: PoolLayout, boundaryPoints: SnookrTa
     return {
         along: point => layout.y1 - point.getY(),
         length: layout.y1 - layout.y0,
+        headString: layout.y1 - layout.headStringY,
         isLeftSide: point => point.getX() < centerX,
         railOf: index => rails.get(index) ?? null,
         railsNextTo: pocket => POCKET_RAILS[pocket] ?? [],
@@ -319,6 +333,8 @@ export const EIGHT_BALL_RACK: RackSpec = { shape: 'triangle', anchor: 'apex', ba
 export const ENGLISH_EIGHT_BALL_RACK: RackSpec = { ...EIGHT_BALL_RACK, anchor: 'middle' };
 /** WPA 5.2: the 1 at the apex towards the head, the 9 in the middle on the foot spot */
 export const NINE_BALL_RACK: RackSpec = { shape: 'diamond', anchor: 'middle', balls: ALL_15.slice(0, 9), fixed: { 0: 1, 4: 9 } };
+/** Not WPA (a rack of some rooms and events): the 1 on the foot spot, the 9 behind it */
+export const ONE_ON_SPOT_NINE_BALL_RACK: RackSpec = { ...NINE_BALL_RACK, anchor: 'apex' };
 /** WPA 6.2: the 1 at the apex on the foot spot, the 10 in the middle */
 export const TEN_BALL_RACK: RackSpec = { shape: 'triangle', rows: 4, anchor: 'apex', balls: ALL_15.slice(0, 10), fixed: { 0: 1, 4: 10 } };
 /** WPA 7.2, 12.2, 13.2: fifteen balls in no particular order */

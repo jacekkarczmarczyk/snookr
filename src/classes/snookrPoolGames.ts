@@ -1,7 +1,7 @@
 import type { PoolBallSkin } from '../drawing';
-import { BANK_POOL_FULL, BANK_POOL_SHORT, ENGLISH_EIGHT_BALL, EightBallRuleset, ONE_POCKET, PointsRuleset, RotationRuleset, TEN_BALL_EARLY_TEN, WEPF_EIGHT_BALL, WPA_EIGHT_BALL, WPA_NINE_BALL, WPA_TEN_BALL, straightPool } from '../rules';
+import { BANK_POOL_FULL, BANK_POOL_SHORT, BREAK_BOX_NINE_BALL, BREAK_BOX_TEN_BALL, ENGLISH_EIGHT_BALL, EightBallRuleset, ONE_POCKET, PointsRuleset, RotationRuleset, TEN_BALL_EARLY_TEN, WEPF_EIGHT_BALL, WPA_EIGHT_BALL, WPA_NINE_BALL, WPA_TEN_BALL, straightPool } from '../rules';
 import type { FrameState, PoolEnvironment, Ruleset, ShotClock } from '../rules';
-import { EIGHT_BALL_RACK, ENGLISH_EIGHT_BALL_RACK, FIFTEEN_BALL_RACK, NINE_BALL_DIAMOND_RACK, NINE_BALL_RACK, TEN_BALL_RACK } from './snookrPoolTable';
+import { EIGHT_BALL_RACK, ENGLISH_EIGHT_BALL_RACK, FIFTEEN_BALL_RACK, NINE_BALL_DIAMOND_RACK, NINE_BALL_RACK, ONE_ON_SPOT_NINE_BALL_RACK, TEN_BALL_RACK } from './snookrPoolTable';
 import type { PoolTableSize, RackSpec } from './snookrPoolTable';
 import type { SnookrBall } from './SnookrBall';
 
@@ -15,6 +15,8 @@ export interface PoolVariant {
     rack: RackSpec;
     skin: PoolBallSkin;
     defaultTable: PoolTableSize;
+    /** The break box is drawn on the cloth (its rules break from it) */
+    breakBox?: boolean;
     createRuleset(env: PoolEnvironment): Ruleset<FrameState, SnookrBall>;
     /** The shot clock when the match is played with one */
     shotClock: ShotClock;
@@ -39,15 +41,19 @@ export const POOL_GAMES: Record<string, PoolVariant[]> = {
         { id: 'wepf', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'numbered', defaultTable: '7e', createRuleset: env => new EightBallRuleset(WEPF_EIGHT_BALL, env), shotClock: WEPF_CLOCK, clockByDefault: true },
         { id: 'english', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'redYellow', defaultTable: '7e', createRuleset: env => new EightBallRuleset(ENGLISH_EIGHT_BALL, env), shotClock: CLOCK },
     ],
-    // WPA 5.2: the 1 at the apex, the 9 in the middle
+    // WPA 5.2: the 1 at the apex, the 9 in the middle on the foot spot; the tournaments: the break box and the
+        // three-ball rule (5.3(c), Regulation 16); some rooms: the 1 on the foot spot (SNKR-122)
     '9ball': [
-        { id: 'wpa', rack: NINE_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: () => new RotationRuleset(WPA_NINE_BALL), shotClock: CLOCK },
+        { id: 'wpa', rack: NINE_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(WPA_NINE_BALL, env), shotClock: CLOCK },
+        { id: 'breakbox', rack: NINE_BALL_RACK, skin: 'numbered', defaultTable: '9', breakBox: true, createRuleset: env => new RotationRuleset(BREAK_BOX_NINE_BALL, env), shotClock: CLOCK },
+        { id: 'onespot', rack: ONE_ON_SPOT_NINE_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(WPA_NINE_BALL, env), shotClock: CLOCK },
     ],
     // WPA 6.2: the 1 at the apex, the 10 in the middle
     '10ball': [
         // WPA 6.7, 6.8: the 10 pocketed early is spotted
-        { id: 'wpa', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: () => new RotationRuleset(WPA_TEN_BALL), shotClock: CLOCK },
-        { id: 'early', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: () => new RotationRuleset(TEN_BALL_EARLY_TEN), shotClock: CLOCK },
+        { id: 'wpa', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(WPA_TEN_BALL, env), shotClock: CLOCK },
+        { id: 'early', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new RotationRuleset(TEN_BALL_EARLY_TEN, env), shotClock: CLOCK },
+        { id: 'breakbox', rack: TEN_BALL_RACK, skin: 'numbered', defaultTable: '9', breakBox: true, createRuleset: env => new RotationRuleset(BREAK_BOX_TEN_BALL, env), shotClock: CLOCK },
     ],
     // WPA 12.2: fifteen balls in a triangle, no pattern; to eight balls
     'onepocket': [

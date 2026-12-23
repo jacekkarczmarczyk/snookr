@@ -15,7 +15,7 @@ function decider(outcome: ShotOutcome<{ player: number }>): number | null {
 
 function rotation(options: RotationOptions) {
     const { cue, n, context } = poolBalls(options.moneyBall, 150);
-    const ruleset = new RotationRuleset(options);
+    const ruleset = new RotationRuleset(options, { table: poolTable() });
     const start = ruleset.startFrame(0, context.balls);
     return { cue, n, ruleset, context, afterBreak: { ...start, isBreak: false, inHand: null, ballOn: 1 } };
 }

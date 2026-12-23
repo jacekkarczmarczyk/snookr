@@ -78,9 +78,12 @@ export type ChoiceOption =
     /** The player takes the group (balls of both groups potted, Old EPA 4(E)) */
     | { kind: 'group'; player: number; group: PoolGroup };
 
-/** What a break lacked: balls driven to the rails (WPA 4.3, 13.3), or points (WEPF 4f) */
+/**
+ * What a break lacked: balls driven to the rails (WPA 4.3, 13.3), balls pocketed or over the head string (WPA 5.3(c),
+ * Regulation 16), or points (WEPF 4f)
+ */
 export interface BreakShortfall {
-    unit: 'rails' | 'points';
+    unit: 'rails' | 'headString' | 'points';
     reached: number;
     required: number;
 }
@@ -109,7 +112,7 @@ export type RulesMessage =
      * a new rack, WPA 7.11)
      */
     | { kind: 'poolFoul'; offender: number; foul: Foul; decides: number | null; pointsLost?: number; foulsInRow?: number }
-    /** Pool: an illegal break; the other player decides (WPA 4.3(d), 13.3, WEPF 4g) */
+    /** Pool: an illegal break; the other player decides (WPA 4.3(d), 5.3(c), 13.3, WEPF 4g) */
     | { kind: 'illegalBreak'; decides: number; shortfall: BreakShortfall }
     /** Old EPA 4: a foul break - a new rack, the other player breaks with two visits */
     | { kind: 'breakFoulRerack'; breaker: number; shortfall: BreakShortfall }

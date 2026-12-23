@@ -35,6 +35,8 @@ export interface PoolMarkings {
     headStringY: number;
     /** The baulk line (English tables) */
     baulkY: number | null;
+    /** The break box: the sides of it, two lines from the head string to the head cushion */
+    breakBox?: { x0: number; x1: number } | null;
 }
 
 export interface TableGeometry {

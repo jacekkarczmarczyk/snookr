@@ -201,7 +201,7 @@ export function describeMessage(message: RulesMessage, choices: readonly ShotCho
             const { unit, reached, required } = message.shortfall;
             return {
                 title: `${m.illegalBreak}${decides(message.decides)}`,
-                description: unit === 'rails' ? m.railsShortfall(reached, required) : m.pointsShortfall(reached, required),
+                description: { rails: m.railsShortfall, headString: m.headStringShortfall, points: m.pointsShortfall }[unit](reached, required),
             };
         }
         case 'breakFoulRerack': {

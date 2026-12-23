@@ -55,9 +55,11 @@ function placesOf(state, { balls, cue, pool, R }) {
     if (state.turn.phase !== 'inHand') {
         return [cue];
     }
-    const kitchen = state.turn.inHandZone === 'kitchen';
+    const zone = state.turn.inHandZone;
+    const kitchen = zone === 'kitchen' || zone === 'breakBox';
+    const [x0, x1] = zone === 'breakBox' && pool.breakBox ? [pool.breakBox.x0, pool.breakBox.x1] : [pool.x0 + 2.5, pool.x1 - 2.5];
     const places = [];
-    for (let x = pool.x0 + 2.5; x <= pool.x1 - 2.5; x += 1.5) {
+    for (let x = x0; x <= x1; x += 1.5) {
         for (let y = (kitchen ? pool.headStringY : pool.y0) + 2.5; y <= pool.y1 - 2.5; y += 1.5) {
             if (balls.every(other => other === cue || Math.hypot(other.x - x, other.y - y) > 2.3 * R)) {
                 places.push({ x, y });

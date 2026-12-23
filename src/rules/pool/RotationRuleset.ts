@@ -1,14 +1,15 @@
 import type { Ball } from '../ball';
 import { BallSet } from '../BallSet';
-import type { BoardNote, Foul, RulesMessage } from '../messages';
+import type { BoardNote, BreakShortfall, Foul, RulesMessage } from '../messages';
 import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotJudgment, ShotOutcome, Ruleset } from '../Ruleset';
 import type { Shot } from '../Shot';
 import { choice, isCueBallPotted, pottedObjectBalls, withValue } from './common';
 import { numberOf, objectNumbers } from './pool';
+import type { PoolEnvironment } from './pool';
 
 /**
  * What differs between the rotation games (lowest ball first). Source: WPA Rules of Play (2026), sections 5
- * (9-Ball) and 6 (10-Ball).
+ * (9-Ball) and 6 (10-Ball), Playing Regulations (2026-10-21), Regulation 16.
  */
 export interface RotationOptions {
     /** The ball that wins the rack */
@@ -17,13 +18,29 @@ export interface RotationOptions {
     callShot: boolean;
     /** The money ball wins whenever it is legally pocketed (WPA 5.5); otherwise only as the last ball (WPA 6.7) */
     earlyMoneyBallWins: boolean;
+    /** Where the cue ball is placed for the break: the kitchen (WPA 5.3(a), 6.3(a)) or the break box of tournaments */
+    breakZone: CueBallZone;
+    /** Three object balls pocketed or over the head string on the break (WPA 5.3(c), Regulation 16) */
+    threeBallBreak: boolean;
 }
 
-/** WPA 5: 9-Ball */
-export const WPA_NINE_BALL: RotationOptions = { moneyBall: 9, callShot: false, earlyMoneyBallWins: true };
+/**
+ * WPA 5: 9-Ball, without the three-ball rule of 5.3(c): with the physics of the game two of three strongest breaks do not
+ * pass it (SNKR-122), so it is only in the set of the tournaments
+ */
+export const WPA_NINE_BALL: RotationOptions = { moneyBall: 9, callShot: false, earlyMoneyBallWins: true, breakZone: 'kitchen', threeBallBreak: false };
+
+/**
+ * 9-Ball of the tournaments: broken from the break box (not in the WPA rules: a rule of the event), with the three-ball
+ * rule (all WPA ranking events, Regulation 16)
+ */
+export const BREAK_BOX_NINE_BALL: RotationOptions = { ...WPA_NINE_BALL, breakZone: 'breakBox', threeBallBreak: true };
 
 /** WPA 6: 10-Ball (no early ten) */
-export const WPA_TEN_BALL: RotationOptions = { moneyBall: 10, callShot: true, earlyMoneyBallWins: false };
+export const WPA_TEN_BALL: RotationOptions = { moneyBall: 10, callShot: true, earlyMoneyBallWins: false, breakZone: 'kitchen', threeBallBreak: false };
+
+/** 10-Ball of the tournaments: broken from the break box */
+export const BREAK_BOX_TEN_BALL: RotationOptions = { ...WPA_TEN_BALL, breakZone: 'breakBox' };
 
 /** 10-Ball where the 10 pocketed on a called shot wins at any time */
 export const TEN_BALL_EARLY_TEN: RotationOptions = { ...WPA_TEN_BALL, earlyMoneyBallWins: true };
@@ -54,7 +71,7 @@ interface ShotSummary {
  * Rules of the rotation games: 9-ball and 10-ball.
  */
 export class RotationRuleset<B extends Ball = Ball> implements Ruleset<RotationState, B> {
-    constructor(private readonly options: RotationOptions) {
+    constructor(private readonly options: RotationOptions, private readonly env: PoolEnvironment) {
     }
 
     startFrame(breaker: number, balls: readonly B[]): RotationState {
@@ -64,7 +81,7 @@ export class RotationRuleset<B extends Ball = Ball> implements Ruleset<RotationS
             isBreak: true,
             ballOn: Math.min(...objectNumbers(new BallSet(balls).unpotted())),
             // WPA 5.3(a), 6.3(a): the cue ball in hand above the head string
-            inHand: 'kitchen',
+            inHand: this.options.breakZone,
             pushOutAllowed: false,
             fouls: [0, 0],
         };
@@ -74,8 +91,11 @@ export class RotationRuleset<B extends Ball = Ball> implements Ruleset<RotationS
         const shot = this.readShot(shotData, context);
         const foul = this.findFoul(state, shot, shotData);
         const pushOut = state.pushOutAllowed && !!shotData.getCall()?.pushOut;
-        // WPA 5.6, 6.8: the money ball is spotted when pocketed on a foul or a push out, or not as the winning ball
-        const respotMoneyBall = shot.moneyBallPotted && !this.wins(state, shot, shotData, foul, pushOut);
+        const illegalBreak = foul ? null : this.findIllegalBreak(state, shot, shotData, context);
+        // WPA 5.6, 6.8: the money ball is spotted when pocketed on a foul or a push out, or not as the winning ball;
+        // Regulation 16(5): or on an illegal break
+        const wins = !illegalBreak && this.wins(state, shot, shotData, foul, pushOut);
+        const respotMoneyBall = shot.moneyBallPotted && !wins;
         const ballsToRespot = respotMoneyBall ? context.balls.filter(ball => numberOf(ball) === this.options.moneyBall) : [];
         const left = objectNumbers(new BallSet(context.balls).unpotted().add(ballsToRespot));
         const ballOn = left.length ? Math.min(...left) : this.options.moneyBall;
@@ -92,7 +112,7 @@ export class RotationRuleset<B extends Ball = Ball> implements Ruleset<RotationS
         }
 
         const fouls = withValue(state.fouls, player, 0);
-        if (this.wins(state, shot, shotData, foul, pushOut)) {
+        if (wins) {
             return { ...result([choice(next(player, null, fouls))]), winner: player };
         }
 
@@ -102,6 +122,15 @@ export class RotationRuleset<B extends Ball = Ball> implements Ruleset<RotationS
                 choice(next(incoming, null, fouls), { kind: 'turn', player: incoming, how: 'fromPosition' }),
                 choice(next(player, null, fouls), { kind: 'turn', player, how: 'again' }),
             ], { kind: 'pushOut', decides: incoming });
+        }
+
+        if (illegalBreak) {
+            // Regulation 16(2)-(4): the other player accepts the table, without a push out, or hands the shot back to the
+            // breaker, who may push out
+            return result([
+                choice(next(incoming, null, fouls), { kind: 'turn', player: incoming, how: 'fromPosition' }),
+                choice({ ...next(player, null, fouls), pushOutAllowed: true }, { kind: 'turn', player, how: 'again' }),
+            ], { kind: 'illegalBreak', decides: incoming, shortfall: illegalBreak });
         }
 
         if (state.isBreak) {
@@ -236,6 +265,24 @@ export class RotationRuleset<B extends Ball = Ball> implements Ruleset<RotationS
             return { kind: 'noRailAfterContact' };
         }
         return null;
+    }
+
+    /**
+     * Regulation 16(1): three object balls pocketed or over the head string (the centre goes beyond it at any time of the
+     * shot), or a combination of both; null when there are enough of them or the rule is not played.
+     */
+    private findIllegalBreak(state: RotationState, shot: ShotSummary, shotData: Shot<B>, context: RulesContext<B>): BreakShortfall | null {
+        if (!state.isBreak || !this.options.threeBallBreak) {
+            return null;
+        }
+        const { table } = this.env;
+        const log = shotData.getLog();
+        const over = context.balls.filter(ball => {
+            const reach = ball === context.cueBall || shot.potted.includes(numberOf(ball)) ? null : log.getReach(ball);
+            return reach && [reach.minY, reach.maxY].some(y => table.along({ getX: () => reach.minX, getY: () => y }) < table.headString);
+        }).length;
+        const reached = shot.potted.length + over;
+        return reached >= 3 ? null : { unit: 'headString', reached, required: 3 };
     }
 
     /**

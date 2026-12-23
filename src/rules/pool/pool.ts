@@ -17,6 +17,8 @@ export interface PoolTableInfo {
     along(point: Position): number;
     /** Length of the playing surface */
     length: number;
+    /** Distance of the head string from the head cushion, along the table */
+    headString: number;
     /** The point is on the left half of the table, seen from the head cushion */
     isLeftSide(point: Position): boolean;
     /** The rail (one of the six cushions) of a boundary element; null for the curved jaws of the pockets */

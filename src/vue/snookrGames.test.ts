@@ -45,11 +45,12 @@ describe('games and their addresses', () => {
         expect(getPoolVariant('8ball', 'wepf')).toMatchObject({ defaultTable: '7e', skin: 'numbered' });
         expect(getPoolVariant('8ball', 'english')).toMatchObject({ defaultTable: '7e', skin: 'redYellow' });
         expect(getPoolVariant('regular', '')).toBeNull();
-        // one set of rules: no choice
+        // WPA by default; the break box of the tournaments; the 1 on the foot spot (SNKR-122)
         expect(getPoolVariant('9ball', '')).toMatchObject({ id: 'wpa', defaultTable: '9', skin: 'numbered' });
-        expect(rulesOptions('9ball')).toEqual([]);
+        expect(rulesOptions('9ball').map(option => option.value)).toEqual(['wpa', 'breakbox', 'onespot']);
+        expect(getPoolVariant('9ball', 'breakbox')).toMatchObject({ breakBox: true });
         // 10-ball: one entry, WPA (no early ten, WPA 6.7) by default or early ten
-        expect(rulesOptions('10ball').map(option => option.value)).toEqual(['wpa', 'early']);
+        expect(rulesOptions('10ball').map(option => option.value)).toEqual(['wpa', 'early', 'breakbox']);
         expect(getPoolVariant('10ball', '')).toMatchObject({ id: 'wpa', defaultTable: '9' });
     });
 

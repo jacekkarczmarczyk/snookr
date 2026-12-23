@@ -521,7 +521,7 @@ function pathPolygon(points: Vec2[]): PathBuilder {
 
 /**
  * Pool (WPA 2.1): the foot, center and head spots, the head string (American tables, faint) or the baulk line
- * (English tables).
+ * (English tables), the sides of the break box when the rules have one.
  */
 function drawPoolMarkings(context: CanvasRenderingContext2D, shape: TableShape, layout: PoolMarkings): void {
     const color = 'rgba(238,242,234,0.82)';
@@ -538,6 +538,16 @@ function drawPoolMarkings(context: CanvasRenderingContext2D, shape: TableShape, 
         line(layout.baulkY, 0.82);
     } else {
         line(layout.headStringY, 0.22);
+    }
+    if (layout.breakBox) {
+        context.strokeStyle = 'rgba(238,242,234,0.22)';
+        context.lineWidth = LINE_WIDTH;
+        [layout.breakBox.x0, layout.breakBox.x1].forEach((x) => {
+            context.beginPath();
+            context.moveTo(...shape.toView(x, layout.headStringY));
+            context.lineTo(...shape.toView(x, layout.y1));
+            context.stroke();
+        });
     }
     context.fillStyle = color;
     const spots = layout.baulkY === null ? [layout.footSpot, layout.centerSpot, layout.headSpot] : [layout.footSpot];

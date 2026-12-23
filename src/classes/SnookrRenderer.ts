@@ -203,6 +203,7 @@ export class SnookrRenderer {
                 centerSpot: toXY(pool.centerSpot),
                 headStringY: pool.headStringY,
                 baulkY: pool.baulkY,
+                breakBox: pool.breakBox,
             },
         };
     }

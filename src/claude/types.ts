@@ -45,7 +45,7 @@ export interface ApiTable {
     /** Snooker: the D (the cue ball in hand goes there, see turn.inHandZone) */
     d: { center: XY; radius: number } | null;
     /** Pool: the playing surface between the cushion noses and the lines (null for snooker) */
-    pool: { x0: number; x1: number; y0: number; y1: number; headStringY: number; baulkY: number | null; footSpot: XY; headSpot: XY } | null;
+    pool: { x0: number; x1: number; y0: number; y1: number; headStringY: number; baulkY: number | null; breakBox: { x0: number; x1: number } | null; footSpot: XY; headSpot: XY } | null;
     /** Bank pool: the rails a call names, by their number */
     rails: Record<number, [XY, XY]> | null;
 }

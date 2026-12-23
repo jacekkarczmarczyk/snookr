@@ -51,7 +51,7 @@ export class SnookrTable {
 
     /**
      * Whether the cue ball (of the radius) may be put there when it is in hand in the zone: the D, behind the head
-     * string (the kitchen, WPA 1.6), behind the baulk line (English pool) or anywhere on the playing surface.
+     * string (the kitchen, WPA 1.6), in the break box (the part of the kitchen between its lines), behind the baulk line (English pool) or anywhere on the playing surface.
      */
     isInZone(position: Point, zone: CueBallZone, radius: number): boolean {
         const layout = this.poolLayout;
@@ -71,6 +71,8 @@ export class SnookrTable {
         switch (zone) {
             case 'kitchen':
                 return onSurface && y >= layout.headStringY;
+            case 'breakBox':
+                return onSurface && y >= layout.headStringY && (!layout.breakBox || (x >= layout.breakBox.x0 && x <= layout.breakBox.x1));
             case 'baulk':
                 return onSurface && y >= (layout.baulkY ?? layout.headStringY);
             default:

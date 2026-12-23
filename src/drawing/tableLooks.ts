@@ -860,6 +860,16 @@ function drawMarkings(ctx: CanvasRenderingContext2D, shape: Shape): void {
         } else {
             line(pool.headStringY, 0.14, 0.08);
         }
+        if (pool.breakBox) {
+            ctx.strokeStyle = 'rgba(240,242,236,0.14)';
+            ctx.lineWidth = 0.08;
+            [pool.breakBox.x0, pool.breakBox.x1].forEach(x => {
+                ctx.beginPath();
+                ctx.moveTo(...shape.toView(x, pool.headStringY));
+                ctx.lineTo(...shape.toView(x, pool.y1));
+                ctx.stroke();
+            });
+        }
         const poolSpots = pool.baulkY === null ? [pool.footSpot, pool.centerSpot, pool.headSpot] : [pool.footSpot];
         poolSpots.forEach(spot => drawSpot(ctx, shape.toView(spot.x, spot.y), 0.24));
     } else {

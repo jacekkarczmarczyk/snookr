@@ -220,6 +220,7 @@ export interface RulesWords {
         twoFoulsInRow(player: string): string;
         illegalBreak: string;
         railsShortfall(reached: number, required: number): string;
+        headStringShortfall(reached: number, required: number): string;
         pointsShortfall(reached: number, required: number): string;
         breakFoul: string;
         breakFoulRerack(reached: number, required: number, breaker: string): string;

@@ -4,9 +4,10 @@ import type { Shot } from './Shot';
 
 /**
  * Where the player may put the cue ball in hand: the D (snooker), anywhere on the table, behind the head string
- * (kitchen, WPA) or in baulk (blackball and English pool). The table checks the zone.
+ * (kitchen, WPA), in the break box (the middle of the kitchen, tournaments of 9-ball and 10-ball) or in baulk (blackball
+ * and English pool). The table checks the zone.
  */
-export type CueBallZone = 'D' | 'anywhere' | 'kitchen' | 'baulk';
+export type CueBallZone = 'D' | 'anywhere' | 'kitchen' | 'breakBox' | 'baulk';
 
 /**
  * State of the frame between two shots, as the rules of the game see it (the ball on, misses in a row, groups, ...).

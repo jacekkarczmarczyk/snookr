@@ -299,8 +299,13 @@ export class TableRenderer {
      * the table).
      */
     setTable(geometry: TableGeometry, backgroundImage: HTMLImageElement | null = null): this {
+        // other lines on a table of the same size (the break box): the size of the canvas does not tell, draw it again
+        const sameLines = !this.geometry || JSON.stringify(this.geometry.pool) === JSON.stringify(geometry.pool);
         this.geometry = geometry;
         this.backgroundImage = backgroundImage;
+        if (!sameLines && !backgroundImage && this.canvasElement?.width) {
+            this.scheduleTableArtwork();
+        }
         return this;
     }
 

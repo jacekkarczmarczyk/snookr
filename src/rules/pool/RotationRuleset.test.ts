@@ -1,16 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { RotationRuleset, TEN_BALL_EARLY_TEN, WPA_NINE_BALL, WPA_TEN_BALL } from './RotationRuleset';
+import { BREAK_BOX_NINE_BALL, RotationRuleset, TEN_BALL_EARLY_TEN, WPA_NINE_BALL, WPA_TEN_BALL } from './RotationRuleset';
 import type { RotationOptions, RotationState } from './RotationRuleset';
-import { poolBalls, poolShot } from '../testing';
+import { poolBalls, poolShot, poolTable, position } from '../testing';
+import type { PoolShot, TestBall } from '../testing';
 
 function table(options: RotationOptions) {
     const { cue, n, context } = poolBalls(options.moneyBall, 150);
-    const ruleset = new RotationRuleset(options);
+    const ruleset = new RotationRuleset(options, { table: poolTable() });
     const start = ruleset.startFrame(0, context.balls);
     return { cue, n, ruleset, context, start };
 }
 
 const play = poolShot;
+
+/** A break with the object balls that went over the head string and came back (the head string of the tests: y = 50) */
+function playBreak(cue: TestBall, spec: PoolShot, over: TestBall[]) {
+    const shotData = play(cue, spec);
+    const log = shotData.getLog();
+    const track = (y: number) => log.track(over.map(ball => ball.setPosition(position(ball.getPosition().getX(), y))));
+    track(150);
+    track(45);
+    track(150);
+    return shotData;
+}
 
 function afterBreak(state: RotationState, ballOn = 1): RotationState {
     return { ...state, isBreak: false, inHand: null, ballOn };
@@ -46,10 +58,57 @@ describe('9-ball (WPA 5)', () => {
         expect(outcome.choices[0]).toMatchObject({ cueBallInHand: true, state: { player: 1, inHand: 'anywhere', fouls: [1, 0] } });
     });
 
+    // WPA 5.3(c), Regulation 16: fewer than three object balls pocketed or over the head string, but otherwise a legal break:
+    // the other player accepts the table without a push out, or hands the shot back to the breaker, who may push out
+    it('the three-ball break rule: two balls are an illegal break, no foul', () => {
+        const { cue, n, ruleset, context, start } = table(BREAK_BOX_NINE_BALL);
+        const outcome = ruleset.evaluate(start, playBreak(cue, { first: n(1), potted: [n(4)] }, [n(2)]), context);
+
+        expect(outcome.message).toEqual({ kind: 'illegalBreak', decides: 1, shortfall: { unit: 'headString', reached: 2, required: 3 } });
+        expect(outcome.choices.map(next => [next.state.player, next.state.pushOutAllowed, next.cueBallInHand])).toEqual([[1, false, false], [0, true, false]]);
+        expect(outcome.choices[0].state.fouls).toEqual([0, 0]);
+    });
+
+    // Regulation 16(1): pocketed, over the head string, or a combination of both
+    it('three balls pocketed or over the head string are enough', () => {
+        [[0, 3], [1, 2], [3, 0]].forEach(([pottedCount, overCount]) => {
+            const { cue, n, ruleset, context, start } = table(BREAK_BOX_NINE_BALL);
+            const potted = [n(2), n(3), n(4)].slice(0, pottedCount);
+            const over = [n(5), n(6), n(7)].slice(0, overCount);
+            const outcome = ruleset.evaluate(start, playBreak(cue, { first: n(1), potted, rails: [n(1), n(5), n(6), n(7)] }, over), context);
+            expect(outcome.message).toBeNull();
+            expect(outcome.choices[0].state).toMatchObject({ player: pottedCount ? 0 : 1, pushOutAllowed: true });
+        });
+    });
+
+    // Regulation 16(5): the 9 pocketed on an illegal break is spotted
+    it('the 9 on an illegal break is spotted and does not win', () => {
+        const { cue, n, ruleset, context, start } = table(BREAK_BOX_NINE_BALL);
+        const outcome = ruleset.evaluate(start, playBreak(cue, { first: n(1), potted: [n(9)] }, [n(2)]), context);
+
+        expect(outcome.winner).toBeNull();
+        expect(outcome.ballsToRespot).toEqual([n(9)]);
+        expect(outcome.message).toMatchObject({ kind: 'illegalBreak', shortfall: { reached: 2 } });
+    });
+
+    // WPA 5.3(b) before Regulation 16(2) ("otherwise makes a legal break"): a foul stays a foul
+    it('too few balls to the rails is a foul, not only an illegal break', () => {
+        const { cue, n, ruleset, context, start } = table(BREAK_BOX_NINE_BALL);
+        expect(ruleset.evaluate(start, play(cue, { first: n(1), rails: [n(1)] }), context).message).toMatchObject({ kind: 'poolFoul' });
+    });
+
+    // a rule of the tournaments, not of the WPA: the break from the break box
+    it('the set of the tournaments breaks from the box; the WPA set has no three-ball rule', () => {
+        const box = table(BREAK_BOX_NINE_BALL);
+        expect(box.ruleset.cueBallZone(box.start)).toBe('breakBox');
+        const { cue, n, ruleset, context, start } = table(WPA_NINE_BALL);
+        expect(ruleset.evaluate(start, play(cue, { first: n(1), potted: [n(4)] }), context).message).toBeNull();
+    });
+
     // WPA 5.4: after a legal break the next shot may be a push out
     it('a legal break allows a push out on the next shot', () => {
         const { cue, n, ruleset, context, start } = table(WPA_NINE_BALL);
-        const outcome = ruleset.evaluate(start, play(cue, { first: n(1), rails: [n(1), n(2), n(3), n(4)] }), context);
+        const outcome = ruleset.evaluate(start, playBreak(cue, { first: n(1), rails: [n(1), n(2), n(3), n(4)] }, [n(1), n(2), n(3)]), context);
         const next = outcome.choices[0].state;
 
         expect(next).toMatchObject({ player: 1, pushOutAllowed: true, isBreak: false });
@@ -112,7 +171,7 @@ describe('9-ball (WPA 5)', () => {
     // WPA 5.5: the 9 on a legal break wins
     it('the 9 on the break wins', () => {
         const { cue, n, ruleset, context, start } = table(WPA_NINE_BALL);
-        expect(ruleset.evaluate(start, play(cue, { first: n(1), potted: [n(9)] }), context).winner).toBe(0);
+        expect(ruleset.evaluate(start, playBreak(cue, { first: n(1), potted: [n(9)] }, [n(2), n(3)]), context).winner).toBe(0);
     });
 
     // WPA 3.2, 5.6, 5.7: the 9 pocketed on a foul is spotted, the cue ball in hand

@@ -114,6 +114,7 @@ export function poolTable(railsNextTo: Record<number, number[]> = {}): PoolTable
     return {
         along: point => point.getY(),
         length: 200,
+        headString: 50,
         isLeftSide: point => point.getX() < 50,
         railOf: element => element <= 5 ? element : null,
         railsNextTo: pocket => railsNextTo[pocket] ?? [],
