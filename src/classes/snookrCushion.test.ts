@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LineArc } from './LineArc';
 import type { SnookrBall } from './SnookrBall';
-import type { SnookrBallSet } from './SnookrBallSet';
 import { SnookrPhysics } from './SnookrPhysics';
 import { SnookrTableBoundary } from './SnookrTableBoundary';
 import { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
@@ -27,29 +26,13 @@ const BOUNDARY = new SnookrTableBoundary([
 /** The jaw at (0, 60) */
 const JAW = BOUNDARY.getBoundaryElements().find((element): element is LineArc => element instanceof LineArc && element.getCenter().getY() > 50)!;
 
-/** Physics that stops an endless loop of events within one frame (as it was with a collision at the time 0) */
-class GuardedPhysics extends SnookrPhysics {
-    private events = 0;
-
-    override getFirstEvent(ballSet: SnookrBallSet, frameLength: number) {
-        if (++this.events > 10000) {
-            throw new Error('Endless loop of events');
-        }
-        return super.getFirstEvent(ballSet, frameLength);
-    }
-
-    override recalculatePositions(ballSet: SnookrBallSet, frameLength: number) {
-        this.events = 0;
-        return super.recalculatePositions(ballSet, frameLength);
-    }
-}
-
 /**
  * Plays the frames (enough to reach the cushion and leave it, too few to reach another one: with the rolling
- * resistance of a real table the ball rolls far); the number of its cushion hits
+ * resistance of a real table the ball rolls far); the number of its cushion hits. An endless loop of events within
+ * one frame (as it was with a collision at the time 0) throws.
  */
 function play(played: SnookrBall, frames = 30): number {
-    const physics = new GuardedPhysics(BOUNDARY, new SnookrTablePots([]), {});
+    const physics = new SnookrPhysics(BOUNDARY, new SnookrTablePots([]), {});
     const balls = ballSet(played);
     let cushions = 0;
     for (let frame = 0; frame < frames && !balls.allStopped(); frame++) {

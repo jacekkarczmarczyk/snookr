@@ -1,9 +1,8 @@
 import { LineSegment } from './LineSegment';
 import type { Point } from './Point';
-import type { SnookrBall } from './SnookrBall';
 import type { PoolLayout } from './snookrPoolTable';
 import type { CueBallZone } from '../rules';
-import type { BoundaryTouch, SnookrTableBoundary } from './SnookrTableBoundary';
+import type { SnookrTableBoundary } from './SnookrTableBoundary';
 import type { SnookrTablePots } from './SnookrTablePots';
 
 export class SnookrTable {
@@ -44,22 +43,6 @@ export class SnookrTable {
 
     getTableLength(): number {
         return this.outerLength;
-    }
-
-    calculateBoundaryTouch(ball: SnookrBall, tMax: number): BoundaryTouch | null {
-        if (!ball.getSpeed().getX() && !ball.getSpeed().getY()) {
-            return null;
-        }
-
-        const x = ball.getPosition().getX() + ball.getSpeed().getX() * tMax;
-        const y = ball.getPosition().getY() + ball.getSpeed().getY() * tMax;
-        const r = ball.getBallRadius();
-        const border = 8.5;
-        if (x - r > border && x + r < this.outerWidth - border && y - r > border && y + r < this.outerLength - border) {
-            return null;
-        }
-
-        return this.boundary.calculateBoundaryTouch(ball, tMax);
     }
 
     isInDArea(position: Point): boolean {

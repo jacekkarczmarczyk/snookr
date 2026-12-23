@@ -1,7 +1,12 @@
 import { LineSegment } from './LineSegment';
+import { Point } from './Point';
 import type { SnookrBall } from './SnookrBall';
-import type { SnookrGame } from './SnookrGame';
+import { SnookrBallSet } from './SnookrBallSet';
+import type { SnookrPhysics } from './SnookrPhysics';
 import { CUSHION_RESTITUTION, ROLLING_DECELERATION } from './snookrRealPhysics';
+import { SnookrTimeFrameData } from './SnookrTimeFrameData';
+import { Vector } from './Vector';
+import type { ShotEvent } from '../rules';
 
 /** The kinds of the events of FlatPhysics.events (the ShotEvent types) */
 export const FLAT_POT = 0;
@@ -18,15 +23,21 @@ export const FLAT_EVENT_SIZE = 7;
 const ELEMENT_SIZE = 7;
 const SEGMENT = 0;
 
-/** The tangent of a jaw: the vector to the centre of the arc rotated by -90° (SnookrBall.calculateLineArcCollision) */
+/**
+ * The tangent of a jaw at the contact: the vector to the centre of the arc rotated by -90° (it gives the direction
+ * the side spin acts in)
+ */
 const TANGENT_SIN = Math.sin(-Math.PI / 2);
 const TANGENT_COS = Math.cos(-Math.PI / 2);
 
+/** Events in one step of the physics that can only be an endless loop (a collision at the time 0 again and again) */
+const MAX_EVENTS_PER_STEP = 10000;
+
 /**
- * The physics of SnookrPhysics (recalculatePositions and slowDown) on flat arrays of numbers, for the simulated shots
- * of Claude: no objects in the loop, several times faster than the classes. The same operations in the same order as
- * the classes, so the same result to the bit (snookrFlatPhysics.test.ts plays the same shots on both): a change of
- * the physics of the classes has to be made here too.
+ * The physics of the balls, on flat arrays of numbers: the game on the table (SnookrPhysics.recalculatePositions, one
+ * step) and the simulated shots of Claude (simulateShot, the whole shot) roll the balls by it. No objects in the loop.
+ * snookrFlatPhysics.golden.json keeps the result of random shots: the physics as it was before it moved here
+ * (SNKR-119), every number.
  */
 export class FlatPhysics {
     readonly x: Float64Array;
@@ -42,8 +53,10 @@ export class FlatPhysics {
     readonly reach: Float64Array;
     /** The events of the shot, in order, FLAT_EVENT_SIZE numbers each */
     readonly events: number[] = [];
-    /** The ball the cue ball touched first in the shot, -1 for none */
+    /** The ball the cue ball touched first, -1 for none */
     firstTouched = -1;
+    /** How hard the balls hit each other: the change of their speeds added up (the sound of the hits) */
+    hitPower = 0;
 
     private readonly count: number;
     private readonly radius: Float64Array;
@@ -54,7 +67,7 @@ export class FlatPhysics {
     private readonly forwardRatio: number;
     private readonly sideRatio: number;
 
-    // the first event of the step (getFirstEvent), kept in fields: no object for it
+    // the first event of the step (findFirstEvent), kept in fields: no object for it
     private eventTime = 0;
     private eventKind = -1;
     private eventBall = 0;
@@ -65,9 +78,10 @@ export class FlatPhysics {
     private eventDy = 0;
 
     /**
-     * @param balls the balls of the shot, as they are (positions, speeds, spins, potted)
+     * @param physics the table (the cushions, the pots) and the settings
+     * @param balls the balls, as they are (positions, speeds, spins, potted)
      */
-    constructor(game: SnookrGame, balls: readonly SnookrBall[]) {
+    constructor(physics: SnookrPhysics, balls: readonly SnookrBall[]) {
         const n = balls.length;
         this.count = n;
         this.x = new Float64Array(n);
@@ -95,11 +109,11 @@ export class FlatPhysics {
             this.reach.set([this.x[i], this.x[i], this.y[i], this.y[i]], 4 * i);
         });
 
-        const pots = game.getTablePots().getPots();
+        const pots = physics.getTablePots().getPots();
         this.pots = new Float64Array(3 * pots.length);
         pots.forEach((pot, k) => this.pots.set([pot.getCenter().getX(), pot.getCenter().getY(), pot.getRadius()], 3 * k));
 
-        const elements = game.getTableBoundary().getBoundaryElements();
+        const elements = physics.getTableBoundary().getBoundaryElements();
         this.elements = new Float64Array(ELEMENT_SIZE * elements.length);
         elements.forEach((element, e) => {
             if (element instanceof LineSegment) {
@@ -109,9 +123,49 @@ export class FlatPhysics {
                 this.elements.set([1, element.getCenter().getX(), element.getCenter().getY(), element.getRadius()], ELEMENT_SIZE * e);
             }
         });
-        this.inside = game.getTableBoundary().getInside();
-        this.forwardRatio = game.getPhysics().getSetting('forwardSpinLinearSlowdownRatio');
-        this.sideRatio = game.getPhysics().getSetting('sideSpinLinearSlowdownRatio');
+        this.inside = physics.getTableBoundary().getInside();
+        this.forwardRatio = physics.getSetting('forwardSpinLinearSlowdownRatio');
+        this.sideRatio = physics.getSetting('sideSpinLinearSlowdownRatio');
+    }
+
+    /**
+     * The state of the balls (the balls given to the constructor) set from the arrays: positions, speeds, spins,
+     * pots.
+     */
+    writeTo(balls: readonly SnookrBall[]): void {
+        const vector = Vector.create();
+        balls.forEach((ball, i) => {
+            ball.setPosition(Point.create(this.x[i], this.y[i]));
+            ball.setSpeed(vector.setX(this.vx[i]).setY(this.vy[i]));
+            ball.setForwardSpin(vector.setX(this.fx[i]).setY(this.fy[i]));
+            ball.setSideSpin(this.side[i]);
+            if (this.potted[i] && !ball.isPotted()) {
+                ball.setPotted();
+            }
+        });
+    }
+
+    /**
+     * What happened so far, for the rules and the game: the first ball touched, the balls potted, how hard the balls
+     * hit each other, the events.
+     *
+     * @param balls the balls given to the constructor
+     */
+    frameData(balls: readonly SnookrBall[]): SnookrTimeFrameData {
+        const numbers = this.events;
+        const events: ShotEvent<SnookrBall>[] = [];
+        for (let k = 0; k < numbers.length; k += FLAT_EVENT_SIZE) {
+            const ball = balls[numbers[k + 1]];
+            if (numbers[k] === FLAT_POT) {
+                events.push({ type: 'pot', ball, pot: numbers[k + 2] });
+            } else if (numbers[k] === FLAT_CUSHION) {
+                events.push({ type: 'cushion', ball, element: numbers[k + 2], position: Point.create(numbers[k + 3], numbers[k + 4]) });
+            } else {
+                events.push({ type: 'balls', ball1: ball, ball2: balls[numbers[k + 2]], position1: Point.create(numbers[k + 3], numbers[k + 4]), position2: Point.create(numbers[k + 5], numbers[k + 6]) });
+            }
+        }
+        const potted = new SnookrBallSet(events.flatMap(event => event.type === 'pot' ? [event.ball] : []));
+        return new SnookrTimeFrameData(this.firstTouched < 0 ? null : balls[this.firstTouched], potted, this.hitPower, events);
     }
 
     allStopped(): boolean {
@@ -141,12 +195,17 @@ export class FlatPhysics {
     }
 
     /**
-     * SnookrPhysics.recalculatePositions: the balls moved by one step, the events of it added.
+     * One step of the physics: the balls roll to the first event (a pot, a cushion, two balls), it changes their
+     * speeds, again till the end of the step; then the cloth slows them and the spins wear off.
      */
     step(frameLength: number): void {
         const { x, y, vx, vy, fx, fy, side, potted, count } = this;
         let timeLeft = frameLength;
+        let events = 0;
         do {
+            if (++events > MAX_EVENTS_PER_STEP) {
+                throw new Error('Endless loop of events in one step of the physics');
+            }
             this.findFirstEvent(timeLeft);
             const time = this.eventTime;
             for (let i = 0; i < count; i++) {
@@ -167,10 +226,11 @@ export class FlatPhysics {
                 this.events.push(FLAT_POT, i, this.eventOther, 0, 0, 0, 0);
             } else if (this.eventKind === FLAT_CUSHION) {
                 this.events.push(FLAT_CUSHION, i, this.eventOther, x[i], y[i], 0, 0);
+                // a little back from the cushion, then the speed across it reversed, a part of it lost, and the side
+                // spin changes the speed along it
                 const back = -0.001 * time;
                 x[i] = x[i] + back * vx[i];
                 y[i] = y[i] + back * vy[i];
-                // SnookrBall.createCushionCollision
                 const sin = this.eventSin;
                 const cos = this.eventCos;
                 const sx = vx[i];
@@ -186,7 +246,7 @@ export class FlatPhysics {
             } else if (this.eventKind === FLAT_BALLS) {
                 const j = this.eventOther;
                 this.events.push(FLAT_BALLS, i, j, x[i], y[i], x[j], y[j]);
-                // SnookrBall.calculateBallCollision
+                // the elastic collision of equal balls: the speeds along the line of the centres exchanged
                 const v1x = vx[i];
                 const v1y = vy[i];
                 const v2x = vx[j];
@@ -203,6 +263,11 @@ export class FlatPhysics {
                 vy[i] = (v2y * sin2 + v1y * cos2 + mx) / d2;
                 vx[j] = (v1x * cos2 + v2x * sin2 - my) / d2;
                 vy[j] = (v1y * sin2 + v2y * cos2 - mx) / d2;
+                const p1x = vx[i] - v1x;
+                const p1y = vy[i] - v1y;
+                const p2x = vx[j] - v2x;
+                const p2y = vy[j] - v2y;
+                this.hitPower = this.hitPower + (Math.sqrt(p1x * p1x + p1y * p1y) + Math.sqrt(p2x * p2x + p2y * p2y));
                 if (this.firstTouched < 0) {
                     if (this.white[i]) {
                         this.firstTouched = j;
@@ -219,7 +284,8 @@ export class FlatPhysics {
     }
 
     /**
-     * SnookrPhysics.slowDown of the balls on the table.
+     * The balls on the table slowed by the cloth (the rolling resistance: the same loss of speed at every speed), a
+     * part of the forward spin given to the speed, the side spin wearing off.
      */
     private slowDown(timeDiff: number): void {
         const { vx, vy, fx, fy, side, potted, count, forwardRatio, sideRatio } = this;
@@ -238,7 +304,8 @@ export class FlatPhysics {
                 leftX = leftX - toBallX;
                 leftY = leftY - toBallY;
             } else {
-                // the classes give the ball the spin vector itself and subtract it from itself: both are left zero
+                // the rest of the spin is lost, not given to the ball (as the physics did before, SNKR-86 asks about
+                // it): x - x, so also -0 comes out as the classes gave it
                 leftX = leftX - leftX;
                 leftY = leftY - leftY;
                 toBallX = leftX;
@@ -255,15 +322,15 @@ export class FlatPhysics {
     }
 
     /**
-     * SnookrPhysics.getFirstEvent: the pots, the cushions, then two balls; the earliest wins, the first found of the
-     * same time.
+     * The first event within the time: the pots, the cushions, then two balls; the earliest wins, the first found of
+     * the same time.
      */
     private findFirstEvent(frameLength: number): void {
         const { x, y, vx, vy, potted, count, radius, pots, elements, inside } = this;
         this.eventTime = frameLength;
         this.eventKind = -1;
 
-        // SnookrTablePot.calculatePot
+        // a pot: the centre of the ball enters the circle of the pot (the first crossing within the time)
         for (let i = 0; i < count; i++) {
             if (potted[i]) {
                 continue;
@@ -291,7 +358,10 @@ export class FlatPhysics {
             }
         }
 
-        // SnookrBall.calculateLineSegmentCollision and calculateLineArcCollision
+        // a cushion: a straight one in the frame of it turned along the x axis (inside: the side the table is on), a
+        // rounded jaw of a pocket as the circle of the arc hit from outside. A cushion stops only a ball moving
+        // towards it; a ball already overlapping it is stopped at once when moving into it and goes free when moving
+        // back onto the table
         for (let i = 0; i < count; i++) {
             if (potted[i]) {
                 continue;
@@ -314,6 +384,8 @@ export class FlatPhysics {
                     const p1y = elements[o + 1] * sin + elements[o + 2] * cos;
                     const x0 = x[i] * cos - y[i] * sin;
                     const y0 = x[i] * sin + y[i] * cos;
+                    // a ball whose centre is further than its radius past the line does not touch the cushion: it is
+                    // on the other side (the line of a short cushion of a pocket crosses the table)
                     const distance = inside * (y0 - p1y);
                     if (distance <= -radius[i]) {
                         continue;
@@ -366,7 +438,7 @@ export class FlatPhysics {
             }
         }
 
-        // SnookrBall.calculateBallCollision
+        // two balls: |(p2 + v2 t) - (p1 + v1 t)| = r1 + r2, the first root
         for (let i = 0; i < count; i++) {
             if (potted[i]) {
                 continue;

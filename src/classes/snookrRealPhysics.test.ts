@@ -1,27 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { Point } from './Point';
 import { SnookrBall } from './SnookrBall';
+import { SnookrBallSet } from './SnookrBallSet';
 import { SnookrPhysics } from './SnookrPhysics';
-import type { SnookrTableBoundary } from './SnookrTableBoundary';
-import type { SnookrTablePots } from './SnookrTablePots';
+import { SnookrTableBoundary } from './SnookrTableBoundary';
+import { SnookrTablePots } from './SnookrTablePots';
 import { DEFAULT_STEPS_PER_SECOND } from './snookrPhysicsClock';
 import { METRES_PER_UNIT, ROLLING_RESISTANCE, speedToUnits, TIME_SCALE } from './snookrRealPhysics';
 import { Vector } from './Vector';
 
-const physics = new SnookrPhysics({} as SnookrTableBoundary, {} as SnookrTablePots, {});
+/** An endless cloth: no cushions, no pots */
+const physics = new SnookrPhysics(new SnookrTableBoundary(), new SnookrTablePots(), {});
 
 /** How far (units) and how long (steps) a ball rolls from the speed (units per step) on an endless cloth */
 function roll(speed: number): { distance: number; steps: number } {
     const ball = new SnookrBall(1, 'white', Point.create());
     ball.setSpeed(Vector.create(speed, 0));
-    let distance = 0;
+    const balls = new SnookrBallSet([ball]);
     let steps = 0;
     while (ball.getSpeed().getLength() > 0) {
-        distance += ball.getSpeed().getLength();
-        physics.slowDown(ball, 1);
+        physics.recalculatePositions(balls, 1);
         steps++;
     }
-    return { distance, steps };
+    return { distance: ball.getPosition().getX(), steps };
 }
 
 describe('rolling resistance', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import pool from '../../public/games/pool.json';
 import regular from '../../public/games/regular.json';
+import golden from './snookrFlatPhysics.golden.json';
 import { playShot } from '../claude/simulateShot';
 import type { PlayedShot, SimulatedShot } from '../claude/simulateShot';
 import type { XY } from '../claude/types';
@@ -44,10 +45,10 @@ function eightBall(): SnookrGame {
 }
 
 /**
- * The shot rolled by the classes of the physics (SnookrPhysics.recalculatePositions), as simulateShot played it
- * before FlatPhysics (SNKR-117).
+ * The shot rolled step by step as the game rolls it on the table (SnookrPhysics.recalculatePositions), with the
+ * power of the hits of the balls of every step (the sound).
  */
-function playWithClasses(game: SnookrGame, shot: SimulatedShot): PlayedShot {
+function playStepByStep(game: SnookrGame, shot: SimulatedShot): PlayedShot & { hits: number[] } {
     const copies = game.getBallSet().map(ball => {
         const copy = new SnookrBall(ball.getBallRadius(), ball.getBallType(), ball.getPosition(), ball.getBallNumber());
         if (ball.isPotted()) {
@@ -72,9 +73,14 @@ function playWithClasses(game: SnookrGame, shot: SimulatedShot): PlayedShot {
 
     const at = (): XY => ({ x: cueBall.getPosition().getX(), y: cueBall.getPosition().getY() });
     const cuePath: XY[] = shot.path ? [at()] : [];
+    const hits: number[] = [];
     let steps = 0;
     while (!set.allStopped() && steps < 100000) {
-        shotData.update(physics.recalculatePositions(set, 1), set.unpotted());
+        const frame = physics.recalculatePositions(set, 1);
+        shotData.update(frame, set.unpotted());
+        if (frame.getBallHitsBallPower()) {
+            hits.push(steps, frame.getBallHitsBallPower());
+        }
         steps++;
         if (shot.path && steps % 10 === 0 && !cueBall.isPotted()) {
             cuePath.push(at());
@@ -83,7 +89,22 @@ function playWithClasses(game: SnookrGame, shot: SimulatedShot): PlayedShot {
     if (shot.path && !cueBall.isPotted()) {
         cuePath.push(at());
     }
-    return { copies, set, cueBall, shotData, cuePath, steps };
+    return { copies, set, cueBall, shotData, cuePath, steps, hits };
+}
+
+/**
+ * A short mark of the whole shot (the summary and the hits, every number as it is, -0 too): FNV-1a of 64 bits as
+ * two halves.
+ */
+function fingerprint(played: ReturnType<typeof playStepByStep>): string {
+    const text = JSON.stringify({ ...summary(played), hits: played.hits }, (_, value) => Object.is(value, -0) ? '-0' : value);
+    let low = 0x811c9dc5;
+    let high = 0xcbf29ce4;
+    for (let i = 0; i < text.length; i++) {
+        low = Math.imul(low ^ text.charCodeAt(i), 0x01000193) >>> 0;
+        high = Math.imul(high ^ text.charCodeAt(i) ^ (low >>> 24), 0x01000193) >>> 0;
+    }
+    return `${played.steps}:${high.toString(16).padStart(8, '0')}${low.toString(16).padStart(8, '0')}`;
 }
 
 /** Everything the rules and the result read of the played shot, the numbers as they are */
@@ -124,7 +145,7 @@ function* shots(game: SnookrGame, count: number, seed: number): Generator<Simula
         yield shot;
 
         // the next shot from where the balls stopped
-        const played = playWithClasses(game, shot);
+        const played = playStepByStep(game, shot);
         balls.forEach((ball, i) => ball.setPosition(played.copies[i].getPosition()).setPotted(played.copies[i].isPotted()));
         if (game.getCueBall().isPotted()) {
             game.getCueBall().setPotted(false).setPosition(opening[balls.indexOf(game.getCueBall())]);
@@ -137,18 +158,24 @@ function* shots(game: SnookrGame, count: number, seed: number): Generator<Simula
 
 describe('the physics on flat arrays', () => {
     it.each([
-        { name: 'snooker', game: snooker, seed: 20261223 },
-        { name: '8-ball', game: eightBall, seed: 117 },
-    ])('rolls the balls to the bit as the classes: random shots on the table of $name', ({ game: create, seed }) => {
+        { name: 'snooker' as const, game: snooker, seed: 20261223 },
+        { name: '8-ball' as const, game: eightBall, seed: 117 },
+    ])('rolls random shots on the table of $name as before, the same step by step (the game) and at once (the simulation)', ({ name, game: create, seed }) => {
         const game = create();
         const kinds = { pot: 0, cushion: 0, balls: 0 };
+        const marks: string[] = [];
         let count = 0;
         for (const shot of shots(game, 120, seed)) {
-            const reference = summary(playWithClasses(game, shot));
+            const stepByStep = playStepByStep(game, shot);
+            const reference = summary(stepByStep);
             expect(summary(playShot(game, shot)), `shot ${count}: ${JSON.stringify(shot)}`).toEqual(reference);
+            marks.push(fingerprint(stepByStep));
             reference.events.forEach(([type]) => kinds[type as keyof typeof kinds]++);
             count++;
         }
+        // the physics of the classes before the game went onto FlatPhysics (SNKR-119), every number of every shot; a
+        // change of the physics meant changes them: regenerate the file then
+        expect(marks).toEqual(golden[name]);
         // the shots went everywhere: pots, cushions and jaws, balls hit
         expect(kinds.pot).toBeGreaterThan(20);
         expect(kinds.cushion).toBeGreaterThan(200);

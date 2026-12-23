@@ -2,10 +2,10 @@ import { Point } from '../classes/Point';
 import { SnookrBall } from '../classes/SnookrBall';
 import { SnookrBallSet } from '../classes/SnookrBallSet';
 import { cueLaunch } from '../classes/snookrCueLaunch';
-import { FLAT_CUSHION, FLAT_EVENT_SIZE, FLAT_POT, FlatPhysics } from '../classes/snookrFlatPhysics';
+import { FlatPhysics } from '../classes/snookrFlatPhysics';
 import type { SnookrGame } from '../classes/SnookrGame';
 import { ShotRecorder, getPushedBall, getTouchingBalls } from '../rules';
-import type { FrameState, ShotCall, ShotEvent, ShotOutcome } from '../rules';
+import type { FrameState, ShotCall, ShotOutcome } from '../rules';
 import type { XY } from './types';
 
 /** The most physics steps of one simulated shot (the balls always stop much sooner) */
@@ -84,8 +84,8 @@ export interface PlayedShot {
 }
 
 /**
- * The shot rolled on copies of the balls by the physics of the game on flat arrays (FlatPhysics: the same to the bit
- * as the classes, several times faster), recorded for the rules.
+ * The shot rolled on copies of the balls by the physics of the game (FlatPhysics, the whole shot at once: the same to
+ * the bit as the game rolls it step by step), recorded for the rules.
  */
 export function playShot(game: SnookrGame, shot: SimulatedShot): PlayedShot {
     const originals = game.getBallSet().map(ball => ball);
@@ -114,7 +114,7 @@ export function playShot(game: SnookrGame, shot: SimulatedShot): PlayedShot {
     cueBall.setForwardSpin(launch.forwardSpin);
     cueBall.setSideSpin(launch.sideSpin);
 
-    const flat = new FlatPhysics(game, copies);
+    const flat = new FlatPhysics(physics, copies);
     const cue = copies.indexOf(cueBall);
     const cuePath: XY[] = shot.path ? [xy(cueBall.getPosition())] : [];
     let steps = 0;
@@ -130,39 +130,17 @@ export function playShot(game: SnookrGame, shot: SimulatedShot): PlayedShot {
         cuePath.push({ x: flat.x[cue], y: flat.y[cue] });
     }
 
-    record(flat, copies, tracked, shotData);
-    copies.forEach((ball, i) => {
-        ball.setPosition(Point.create(flat.x[i], flat.y[i]));
-        if (flat.potted[i] && !ball.isPotted()) {
-            ball.setPotted();
-        }
-    });
+    // the whole shot as one step for the recorder: the events, the first ball touched, the balls potted
+    shotData.update(flat.frameData(copies));
+    trackReach(flat, copies, tracked, shotData);
+    flat.writeTo(copies);
     return { copies, set, cueBall, shotData, cuePath, steps };
 }
 
 /**
- * The events, the first ball touched, the balls potted and the reach of the flat run into the recorder of the shot.
+ * The reach of the balls of the flat run into the log of the shot.
  */
-function record(flat: FlatPhysics, copies: SnookrBall[], tracked: SnookrBallSet, shotData: ShotRecorder<SnookrBall>): void {
-    const numbers = flat.events;
-    const events: ShotEvent<SnookrBall>[] = [];
-    for (let k = 0; k < numbers.length; k += FLAT_EVENT_SIZE) {
-        const ball = copies[numbers[k + 1]];
-        if (numbers[k] === FLAT_POT) {
-            events.push({ type: 'pot', ball, pot: numbers[k + 2] });
-        } else if (numbers[k] === FLAT_CUSHION) {
-            events.push({ type: 'cushion', ball, element: numbers[k + 2], position: Point.create(numbers[k + 3], numbers[k + 4]) });
-        } else {
-            events.push({ type: 'balls', ball1: ball, ball2: copies[numbers[k + 2]], position1: Point.create(numbers[k + 3], numbers[k + 4]), position2: Point.create(numbers[k + 5], numbers[k + 6]) });
-        }
-    }
-    const potted = events.flatMap(event => event.type === 'pot' ? [event.ball] : []);
-    shotData.update({
-        getFirstTouched: () => flat.firstTouched < 0 ? null : copies[flat.firstTouched],
-        getBallsPotted: () => potted,
-        getEvents: () => events,
-    });
-
+function trackReach(flat: FlatPhysics, copies: SnookrBall[], tracked: SnookrBallSet, shotData: ShotRecorder<SnookrBall>): void {
     // the log keeps the extremes of the positions it is given: the reach of every ball as its two corners
     const reach = flat.reach;
     const corner = (dx: number, dy: number) => {
