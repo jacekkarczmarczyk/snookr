@@ -158,13 +158,6 @@ export const SnookrUiWelcome = defineComponent({
         const away = (): AwayClaude[] => CLAUDE_AVAILABLE ? awayClaudes({ seats, claudeConnection: props.gameState.claudeConnection }, playerNames()) : [];
         /** The dialog after Play is open (SNKR-75) */
         const dialogOpen = ref(false);
-        // waiting there for Claude: the match starts once it is connected (SNKR-102)
-        watch(() => away().length, (now, before) => {
-            if (dialogOpen.value && before > 0 && now === 0) {
-                dialogOpen.value = false;
-                launch();
-            }
-        });
 
         const start = (): void => {
             if (canStart() && selected[discipline.value]) {
@@ -356,7 +349,7 @@ export const SnookrUiWelcome = defineComponent({
                         )}
                     </aside>
                     <main class="snookr-ui-welcome__preview">
-                        <SnookrUiWelcomePreview game={preview.id} reds={optionsOf(preview.id).reds} table={optionsOf(preview.id).table} rules={optionsOf(preview.id).rules} />
+                        <SnookrUiWelcomePreview game={preview.id} reds={optionsOf(preview.id).reds} rules={optionsOf(preview.id).rules} />
                         <div class="snookr-ui-welcome__preview-text">
                             <div class="snookr-ui-welcome__preview-name">
                                 <span>{preview.name}</span>

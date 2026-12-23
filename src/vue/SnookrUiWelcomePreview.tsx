@@ -3,15 +3,16 @@ import type { SnookrGame } from '../classes/SnookrGame';
 import { SnookrGameConfigResolver } from '../classes/SnookrGameConfigResolver';
 import { SnookrGameLoader } from '../classes/SnookrGameLoader';
 import { getPoolVariant } from '../classes/snookrPoolGames';
-import { isPoolTableSize } from '../classes/snookrPoolTable';
+import { DEFAULT_POOL_TABLE } from '../classes/snookrPoolTable';
 import { SnookrRenderer } from '../classes/SnookrRenderer';
 import { Vector } from '../classes/Vector';
-import { paintPreviewMarks } from './previewMarks';
-import { hasRedsOption, hasTableOption } from './snookrGames';
+import { paintPreviewMarks, previewCueBall } from './previewMarks';
+import { DEFAULT_TABLE, hasRedsOption, hasTableOption } from './snookrGames';
 
 /**
  * The table of the game in real proportions, drawn by the game renderer (table artwork, balls in the starting
- * positions), with the marks of what makes the game different (previewMarks).
+ * positions), with the marks of what makes the game different (previewMarks). Always the full-size table, whatever size
+ * was chosen for the game: so the table does not change from game to game on the list.
  */
 export const SnookrUiWelcomePreview = defineComponent({
     name: 'SnookrUiWelcomePreview',
@@ -19,8 +20,6 @@ export const SnookrUiWelcomePreview = defineComponent({
         game: { type: String, required: true },
         /** Number of reds in the triangle (ignored by the games with the reds fixed) */
         reds: { type: Number, required: true },
-        /** Table, e.g. 12 or 9p (ignored by the games with the table fixed) */
-        table: { type: String, required: true },
         /** Variant of the rules (pool: the rack and the look of the balls) */
         rules: { type: String, default: '' },
     },
@@ -39,9 +38,9 @@ export const SnookrUiWelcomePreview = defineComponent({
         const loadGame = (): Promise<SnookrGame> => {
             const variant = getPoolVariant(props.game, props.rules);
             if (variant) {
-                return gameLoader.loadPool({ table: isPoolTableSize(props.table) ? props.table : variant.defaultTable, variant });
+                return gameLoader.loadPool({ table: DEFAULT_POOL_TABLE, variant });
             }
-            return gameLoader.load(props.game, hasRedsOption(props.game) ? props.reds : undefined, hasTableOption(props.game) ? props.table : undefined);
+            return gameLoader.load(props.game, hasRedsOption(props.game) ? props.reds : undefined, hasTableOption(props.game) ? DEFAULT_TABLE : undefined);
         };
 
         const paint = (): void => {
@@ -54,8 +53,8 @@ export const SnookrUiWelcomePreview = defineComponent({
 
         const show = async (): Promise<void> => {
             const currentRequest = ++request;
-            const { game: id, reds, table, rules } = props;
-            const key = `${id}:${reds}:${table}:${rules}`;
+            const { game: id, reds, rules } = props;
+            const key = `${id}:${reds}:${rules}`;
             let gamePromise = games.get(key);
             if (!gamePromise) {
                 gamePromise = loadGame();
@@ -66,6 +65,11 @@ export const SnookrUiWelcomePreview = defineComponent({
                 return;
             }
 
+            const layout = game.getTable().getPoolLayout();
+            const cueBallAt = layout && previewCueBall(id, layout);
+            if (cueBallAt) {
+                game.getCueBall().setPosition(cueBallAt);
+            }
             shown = { game, id, variant: getPoolVariant(id, rules)?.id ?? '' };
             renderer.setTable(game.getTable());
             renderer.setResourceLoader(game.getResourceLoader());
@@ -83,7 +87,7 @@ export const SnookrUiWelcomePreview = defineComponent({
             void show();
         });
         onBeforeUnmount(() => window.removeEventListener('resize', onResize));
-        watch(() => [props.game, props.reds, props.table, props.rules], () => void show());
+        watch(() => [props.game, props.reds, props.rules], () => void show());
 
         return () => (
             <div class="snookr-ui-welcome__table">

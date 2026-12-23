@@ -23,6 +23,14 @@ const FOOT_RIGHT = 2;
 const FOOT_LEFT = 3;
 
 /**
+ * Where the cue ball stands on the preview, null: at its home. In bank pool to the side and nearer to the head cushion
+ * (in hand above the head string, WPA 13.3), so that the path off the cushion stays away from the side pocket.
+ */
+export function previewCueBall(game: string, { x0, x1, y0, y1 }: { x0: number; x1: number; y0: number; y1: number }): Point | null {
+    return game === 'bank' ? Point.create(x0 + 0.72 * (x1 - x0), y0 + 0.86 * (y1 - y0)) : null;
+}
+
+/**
  * The marks of the game, null when it has none.
  *
  * @param variant the variant of the rules (snookrPoolGames)

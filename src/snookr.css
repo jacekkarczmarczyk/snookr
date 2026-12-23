@@ -1341,18 +1341,43 @@ html, body {
     flex-direction: column;
     gap: 14px;
     max-height: calc(100vh - 140px);
-    padding: 4px 22px 22px;
+    padding: 16px 22px 22px;
     overflow-y: auto;
 }
 
-/* the choices of the rules, then of the table, each under its gold title */
-.snookr-ui-start-dialog__group {
+.snookr-ui-start-dialog__panel--wide {
+    width: min(1080px, calc(100vw - 32px));
+}
+
+/* the choices of the rules beside the ones of the table, each under its gold title; under each other when narrow */
+.snookr-ui-start-dialog__groups {
     display: grid;
+    gap: 14px 44px;
+
+    .snookr-ui-start-dialog__panel--wide & {
+        @media (min-width: 900px) {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+}
+
+.snookr-ui-start-dialog__group {
+    position: relative;
+    display: grid;
+    align-content: start;
     gap: 12px;
 
-    & + & {
-        padding-top: 14px;
+    & + &::before {
+        content: "";
+        position: absolute;
+        inset: -7px 0 auto;
         border-top: 1px solid rgba(201, 164, 58, .25);
+
+        @media (min-width: 900px) {
+            inset: 0 auto 0 -22px;
+            border-top: 0;
+            border-left: 1px solid rgba(201, 164, 58, .25);
+        }
     }
 }
 
@@ -1380,13 +1405,17 @@ html, body {
 
 .snookr-ui-start-dialog__tabs {
     width: 100%;
+
+    & button {
+        padding-inline: 6px;
+        font-size: 13px;
+        letter-spacing: .08em;
+    }
 }
 
 .snookr-ui-start-dialog__claude {
     display: grid;
     gap: 10px;
-    padding-top: 14px;
-    border-top: 1px solid rgba(201, 164, 58, .25);
 }
 
 .snookr-ui-start-dialog__play {

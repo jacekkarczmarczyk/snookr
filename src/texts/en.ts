@@ -38,7 +38,7 @@ export const en: Texts = {
         noClock: 'No shot clock',
         breaks: { alternate: 'Alternate', winner: 'The winner' },
         start: {
-            reds: 'Reds', rules: 'Variant', clock: 'Shot clock', table: 'Size', breaks: 'Next frame breaks', look: 'Look', cloth: 'Cloth', play: 'Play',
+            reds: 'Reds', rules: 'Variant', clock: 'Shot clock', table: 'Size', breaks: 'Next frame breaks', look: 'Look', cloth: 'Cloth', play: 'Play', back: 'Back',
             groups: { rules: 'Rules', table: 'Table' },
         },
         tableLooks: { classic: 'Classic', pro: 'Pro', oak: 'Oak', steel: 'Graphite', walnut: 'Walnut' },

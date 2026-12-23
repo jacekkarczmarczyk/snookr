@@ -38,7 +38,7 @@ export const pl: Texts = {
         noClock: 'Bez zegara',
         breaks: { alternate: 'Na zmianę', winner: 'Zwycięzca' },
         start: {
-            reds: 'Czerwone', rules: 'Odmiana', clock: 'Zegar', table: 'Rozmiar', breaks: 'Następnego frejma rozbija', look: 'Wygląd', cloth: 'Sukno', play: 'Graj',
+            reds: 'Czerwone', rules: 'Odmiana', clock: 'Zegar', table: 'Rozmiar', breaks: 'Następnego frejma rozbija', look: 'Wygląd', cloth: 'Sukno', play: 'Graj', back: 'Wstecz',
             groups: { rules: 'Reguły', table: 'Stół' },
         },
         tableLooks: { classic: 'Klasyczny', pro: 'Pro', oak: 'Dąb', steel: 'Grafit', walnut: 'Orzech' },

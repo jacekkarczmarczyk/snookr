@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { reactive } from 'vue';
+import { nextTick, reactive } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { HUMAN } from '../classes/seats';
 import type { Seat } from '../classes/seats';
@@ -31,7 +31,7 @@ function setup() {
         await open();
         await wrapper.find('.snookr-ui-start-dialog__play').trigger('click');
     };
-    return { wrapper, onStart, open, play };
+    return { wrapper, gameState, onStart, open, play };
 }
 
 beforeAll(() => {
@@ -100,5 +100,42 @@ describe('the dialog after Play (SNKR-75)', () => {
         await wrapper.find('.snookr-ui-start-dialog__play').trigger('click');
 
         expect(onStart).toHaveBeenCalledWith('snooker', 'regular', ['A', 'B'], 3, 15, '12', '', false, [HUMAN, HUMAN], 'winner');
+    });
+
+    // SNKR-133: first the rules and the table only, the connection of Claude after Play
+    describe('Claude not connected yet', () => {
+        const openWithClaude = async () => {
+            saveLastGame('9ball', ['A', 'Claude'], 5, 15, '9', '', false, [HUMAN, CLUB]);
+            const all = setup();
+            all.gameState.claudeConnection = { players: [false, false], commentator: false };
+            await all.open();
+            const connect = () => all.wrapper.find('.snookr-ui-start-dialog__claude').exists();
+            const button = (name: 'play' | 'back') => name === 'play' ? all.wrapper.find('.snookr-ui-start-dialog__play') : all.wrapper.find('.snookr-ui-claude-connect-dialog__buttons button');
+            return { ...all, connect, button };
+        };
+
+        it('Play leads to the connection, and back; Claude connecting there starts the match', async () => {
+            const { gameState, onStart, connect, button } = await openWithClaude();
+            expect(connect()).toBe(false);
+            await button('play').trigger('click');
+            expect(connect()).toBe(true);
+            expect(onStart).not.toHaveBeenCalled();
+            await button('back').trigger('click');
+            expect(connect()).toBe(false);
+
+            await button('play').trigger('click');
+            gameState.claudeConnection = { players: [false, true], commentator: false };
+            await nextTick();
+            expect(onStart).toHaveBeenCalledTimes(1);
+        });
+
+        it('Claude connecting while the options are chosen does not start the match', async () => {
+            const { gameState, onStart, button } = await openWithClaude();
+            gameState.claudeConnection = { players: [false, true], commentator: false };
+            await nextTick();
+            expect(onStart).not.toHaveBeenCalled();
+            await button('play').trigger('click');
+            expect(onStart).toHaveBeenCalledTimes(1);
+        });
     });
 });

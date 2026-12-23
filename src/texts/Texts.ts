@@ -32,8 +32,8 @@ export interface UiTexts {
     clock(seconds: number): string;
     /** Who breaks the next frame (SNKR-75) */
     breaks: Record<'alternate' | 'winner', string>;
-    /** The dialog after Play: the names of the choices, the button */
-    start: { reds: string; rules: string; clock: string; table: string; breaks: string; look: string; cloth: string; play: string; groups: Record<'rules' | 'table', string> };
+    /** The dialog after Play: the names of the choices, the buttons */
+    start: { reds: string; rules: string; clock: string; table: string; breaks: string; look: string; cloth: string; play: string; back: string; groups: Record<'rules' | 'table', string> };
     /** The looks of the table and the colours of the cloth (SNKR-30) */
     tableLooks: Record<'classic' | 'pro' | 'oak' | 'steel' | 'walnut', string>;
     cloths: Record<'green' | 'blue' | 'electric' | 'burgundy', string>;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Point } from '../classes/Point';
 import { getPoolVariant, POOL_GAMES } from '../classes/snookrPoolGames';
 import { createPoolTable, poolBalls } from '../classes/snookrPoolTable';
-import { previewMarks } from './previewMarks';
+import { previewCueBall, previewMarks } from './previewMarks';
 
 /** The marks of the game on its default table, as the welcome screen asks for them */
 function marksOf(game: string, variantId = '') {
@@ -10,7 +10,8 @@ function marksOf(game: string, variantId = '') {
     const table = createPoolTable(variant.defaultTable);
     const balls = poolBalls(table, variant.rack).map(ball => ({ type: ball.type, number: ball.number ?? null, position: Point.create(ball.position.x, ball.position.y) }));
     const objectBalls = balls.filter(ball => ball.type === 'pool');
-    return { table, objectBalls, marks: previewMarks(game, variant.id, { table: table.layout, cueBall: balls[0].position, objectBalls }) };
+    const cueBall = previewCueBall(game, table.layout) ?? balls[0].position;
+    return { table, objectBalls, marks: previewMarks(game, variant.id, { table: table.layout, cueBall, objectBalls }) };
 }
 
 // SNKR-128: the marks disappeared from the welcome screen when the games became playable
@@ -31,6 +32,10 @@ describe('marks of the games on the welcome screen', () => {
             expect(end).toEqual(ghost);
             expect(bounce.getX()).toBeCloseTo(table.layout.x1 - radius);
             expect(Math.min(...objectBalls.map(ball => ball.position.getDistance(ghost)))).toBeCloseTo(2 * radius);
+            // well away from the side pocket (the mouth is about 2.2 radii of a ball to each side of its middle)
+            expect(bounce.getY() - table.layout.centerSpot.getY()).toBeGreaterThan(8 * radius);
+            // WPA 13.3: the cue ball in hand above the head string
+            expect(from.getY()).toBeGreaterThan(table.layout.headStringY);
             const slope = (point: Point) => Math.abs((point.getY() - bounce.getY()) / (point.getX() - bounce.getX()));
             expect(slope(from)).toBeCloseTo(slope(end));
         });
