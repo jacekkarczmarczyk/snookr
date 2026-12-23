@@ -1,8 +1,8 @@
 import { isClaudeLevelId } from '../claude/levels';
 import type { ClaudeLevelId } from '../claude/levels';
-import { parseTraits, traitsParam } from '../claude/traits';
+import { claudePlayer, parseTraits, traitsParam } from '../claude/traits';
 import type { ClaudeTraits } from '../claude/traits';
-import { isHumanAccuracy } from './humanAccuracy';
+import { isHumanAccuracy, SPIN_DOT_BLUR, spinDotBlur } from './humanAccuracy';
 import type { HumanAccuracy } from './humanAccuracy';
 
 /**
@@ -40,6 +40,20 @@ export function seatParam(seat: Seat): string | undefined {
 /** The accuracy of the hand of the player of the seat; undefined: exact, or Claude (its level has its own errors) */
 export function seatAccuracy(seat: Seat | undefined): HumanAccuracy | undefined {
     return seat?.kind === 'human' ? seat.accuracy : undefined;
+}
+
+/** The spin 1 on the board in px (SnookrUiSpinnerBall) */
+const SPIN_DOT_SCALE = 24;
+
+/**
+ * How blurred the dot of the spin of the player of the seat is while aiming (px), 0: sharp. Claude (SNKR-136): by the
+ * error of the spin of its level or traits, in the scale of the board; the club player and the pro come out as the
+ * human ones, the amateur would be a cloud over the whole ball, so it has the blur of the human one.
+ */
+export function seatSpinDotBlur(seat: Seat | undefined): number {
+    return isClaudeSeat(seat)
+        ? Math.min(SPIN_DOT_BLUR.amateur, SPIN_DOT_SCALE * claudePlayer(seat.level, seat.traits).spinSigma)
+        : spinDotBlur(seatAccuracy(seat));
 }
 
 export function isClaudeSeat(seat: Seat | undefined): seat is Extract<Seat, { kind: 'claude' }> {

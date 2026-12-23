@@ -211,6 +211,8 @@ export class RecordReplay {
             const ball = shot.call.ball === undefined ? undefined : balls[idNow(shot.call.ball)];
             host.setCall({ ...(ball ? { ball: markRaw(ball) } : {}), pocket: shot.call.pocket, rails: shot.call.rails });
         }
+        // the spin is seen while the player aims (SNKR-136)
+        gameState.spinPower.setPower(shot.forward, shot.side);
         if (shot.executed?.aimAt) {
             host.showAim(Point.create(shot.executed.aimAt.x, shot.executed.aimAt.y), 2);
         }
@@ -222,6 +224,7 @@ export class RecordReplay {
             return null;
         }
         host.showAim(null);
+        // again: whatever a key pressed meanwhile did
         gameState.spinPower.setPower(shot.forward, shot.side);
 
         // the moments of the shot: the balls as they are each frame

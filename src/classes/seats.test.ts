@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { HUMAN, isClaudeSeat, parseSeat, sameSeats, seatParam } from './seats';
+import { spinDotBlur } from './humanAccuracy';
+import { HUMAN, isClaudeSeat, parseSeat, sameSeats, seatParam, seatSpinDotBlur } from './seats';
+
+describe('the dot of the spin while aiming', () => {
+    it('is blurred by the error of the spin of Claude, the amateur the most, Efren not at all (SNKR-136)', () => {
+        const [amateur, club, pro, master, efren] = (['amateur', 'club', 'pro', 'master', 'efren'] as const).map(level => seatSpinDotBlur({ kind: 'claude', level }));
+        expect(amateur).toBeGreaterThan(club);
+        expect(club).toBeGreaterThan(pro);
+        expect(pro).toBeGreaterThan(master);
+        expect(master).toBeGreaterThan(0);
+        expect(efren).toBe(0);
+        // as the human players of the same names
+        expect(amateur).toBe(spinDotBlur('amateur'));
+        expect(club).toBeCloseTo(spinDotBlur('club'), 0);
+        expect(pro).toBeCloseTo(spinDotBlur('pro'), 0);
+    });
+
+    it('goes by the own traits of Claude and by the hand of a human', () => {
+        const traits = { accuracy: 50, touch: 100, eye: 50, head: 50, courage: 50 };
+        expect(seatSpinDotBlur({ kind: 'claude', level: 'amateur', traits })).toBe(0);
+        expect(seatSpinDotBlur({ kind: 'human', accuracy: 'club' })).toBe(spinDotBlur('club'));
+        expect(seatSpinDotBlur(HUMAN)).toBe(0);
+    });
+});
 
 describe('the seats of the players', () => {
     it('reads Claude with a level from the address, anything else is a human', () => {

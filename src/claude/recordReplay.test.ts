@@ -85,8 +85,8 @@ describe('the replay of a record', () => {
         expect(await replay.play()).toBeNull();
 
         expect(game.log).toEqual([
-            'restore 22', 'place 2,1', 'no aim', 'spin 0.5,-0.25', 'shot 2,-2',
-            'restore 23', 'place 3,1', 'no aim', 'spin 0.5,-0.25', 'shot 3,-3',
+            'restore 22', 'place 2,1', 'spin 0.5,-0.25', 'no aim', 'spin 0.5,-0.25', 'shot 2,-2',
+            'restore 23', 'place 3,1', 'spin 0.5,-0.25', 'no aim', 'spin 0.5,-0.25', 'shot 3,-3',
         ]);
         expect(game.gameState.players.map(player => player.name)).toEqual(['Ann', 'Bob']);
         expect(game.gameState.raceTo).toBe(3);

@@ -30,8 +30,8 @@ const POWER_LOSS = 0.3;
 /** How blurred the ghost ball is (ball radii over its edge) */
 const GHOST_BLUR: Record<HumanAccuracy, number> = { pro: 0.025, club: 0.05, amateur: 0.09 };
 
-/** How blurred the dot of the spin on the board is (px) */
-const SPIN_DOT_BLUR: Record<HumanAccuracy, number> = { pro: 1.2, club: 2.8, amateur: 4.8 };
+/** How blurred the dot of the spin on the board is (px); the most any player has is the amateur's */
+export const SPIN_DOT_BLUR: Readonly<Record<HumanAccuracy, number>> = { pro: 1.2, club: 2.8, amateur: 4.8 };
 
 /** What a crooked stroke does to the shot: the spin the tip really gives, how much of the power is left */
 export interface StrokeMiss {

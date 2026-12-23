@@ -742,6 +742,12 @@ html, body {
     top: 0;
     left: 0;
     transform: translate(27px, 27px);
+
+    @media (prefers-reduced-motion: no-preference) {
+        &.is-played {
+            transition: top .35s ease-out, left .35s ease-out, filter .35s ease-out;
+        }
+    }
 }
 
 /* Match result over the table */
