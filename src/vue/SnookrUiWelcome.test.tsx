@@ -25,8 +25,8 @@ function setup() {
     const onStart = vi.fn(() => Promise.resolve());
     // the preview draws a table on a canvas
     const wrapper = mount(SnookrUiWelcome, { props: { gameState, onStart }, global: { stubs: { SnookrUiWelcomePreview: true } } });
-    const open = () => wrapper.find('.snookr-ui-welcome__play').trigger('click');
-    // Play on the welcome screen opens the dialog, its Play starts the match (SNKR-75)
+    // a click on the game opens its dialog, its Play starts the match (SNKR-75)
+    const open = () => wrapper.find('.snookr-ui-game-list__row.is-selected').trigger('click');
     const play = async () => {
         await open();
         await wrapper.find('.snookr-ui-start-dialog__play').trigger('click');

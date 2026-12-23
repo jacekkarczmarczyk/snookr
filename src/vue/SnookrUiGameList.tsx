@@ -21,8 +21,7 @@ export const SnookrUiGameList = defineComponent({
         available: Boolean,
         /** Game under the mouse, null when the mouse leaves the list */
         onHover: { type: Function as PropType<(gameId: string | null) => void>, required: true },
-        onSelect: { type: Function as PropType<(gameId: string) => void>, required: true },
-        /** Double click: select and start */
+        /** A click (or Enter): the game chosen, its start dialog opens */
         onStart: { type: Function as PropType<(gameId: string) => void>, required: true },
     },
     setup(props) {
@@ -34,12 +33,11 @@ export const SnookrUiGameList = defineComponent({
                 }]}
                 tabindex={0}
                 onMouseenter={() => props.onHover(game.id)}
-                onClick={() => props.onSelect(game.id)}
-                onDblclick={() => props.onStart(game.id)}
+                onClick={() => props.onStart(game.id)}
                 onKeydown={(event: KeyboardEvent) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
-                        props.onSelect(game.id);
+                        props.onStart(game.id);
                     }
                 }}
             >

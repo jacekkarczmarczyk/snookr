@@ -17,7 +17,6 @@ import { AVAILABLE, clockOptions, defaultPlayerName, defaultTable, GAMES, gameLi
 import type { Discipline } from './snookrGames';
 import { SnookrUiGameList } from './SnookrUiGameList';
 import { loadLastGame, MAX_RACE_TO } from './lastGame';
-import { SnookrUiGoldButton } from './SnookrUiGoldButton';
 import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
 import { SnookrUiStartDialog } from './SnookrUiStartDialog';
 import type { StartChoice } from './SnookrUiStartDialog';
@@ -322,15 +321,11 @@ export const SnookrUiWelcome = defineComponent({
                             selected={selected[discipline.value]}
                             available={available}
                             onHover={hover}
-                            onSelect={select}
                             onStart={gameId => {
                                 select(gameId);
                                 start();
                             }}
                         />
-                        <SnookrUiGoldButton class="snookr-ui-welcome__play" disabled={!canStart()} onClick={start}>
-                            {ui.play}
-                        </SnookrUiGoldButton>
                         {dialogOpen.value && selectedGame && (
                             <SnookrUiStartDialog
                                 title={games.find(game => game.id === selectedGame)?.name ?? ''}

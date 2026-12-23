@@ -1642,33 +1642,10 @@ html, body {
     width: 100%;
 }
 
-.snookr-ui-welcome__reds {
-    flex: none;
-    width: 100%;
-    margin-top: calc(1.4 * var(--u));
-}
-
 .snookr-ui-welcome__list {
     flex: 1;
     min-height: 0;
     margin-top: calc(1.2 * var(--u));
-}
-
-.snookr-ui-welcome__play {
-    --snookr-gold-button-radius: calc(.45 * var(--u));
-    --snookr-gold-button-shadow: 0 calc(.6 * var(--u)) calc(1.4 * var(--u)) rgba(0, 0, 0, .6);
-    flex: none;
-    width: 100%;
-    height: calc(3.9 * var(--u));
-    margin-top: calc(1.4 * var(--u));
-    padding: 0 0 0 .3em;
-    font-size: calc(1.6 * var(--u));
-    letter-spacing: .3em;
-    transition: filter .15s, box-shadow .15s;
-}
-
-.snookr-ui-welcome__play:not(:disabled):hover {
-    box-shadow: var(--snookr-gold-button-shadow), 0 0 calc(2.2 * var(--u)) rgba(242, 201, 76, .5), inset 0 1px 0 rgba(255, 255, 255, .6);
 }
 
 /* preview: the table of the game in real proportions */
