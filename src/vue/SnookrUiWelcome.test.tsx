@@ -32,11 +32,11 @@ afterEach(() => localStorage.removeItem(LAST_GAME_STORAGE_KEY));
 
 describe('the welcome screen opens with the last match started (SNKR-114)', () => {
     it('Play starts the same match again', async () => {
-        saveLastGame('9ball', ['Jacek', texts().ui.claude.name(null)], 5, 15, '7', 'wpa', true, [HUMAN, CLUB]);
+        saveLastGame('9ball', ['Jacek', texts().ui.claude.name(null)], 5, 15, '7', 'wpa', true, [HUMAN, CLUB], 'winner');
         const { onStart, play } = setup();
         await play();
 
-        expect(onStart).toHaveBeenCalledWith('pool', '9ball', ['Jacek', texts().ui.claude.name(null)], 5, 15, '7', 'wpa', true, [HUMAN, CLUB]);
+        expect(onStart).toHaveBeenCalledWith('pool', '9ball', ['Jacek', texts().ui.claude.name(null)], 5, 15, '7', 'wpa', true, [HUMAN, CLUB], 'winner');
     });
 
     it('one option changed, the others as in the last match', async () => {
@@ -45,7 +45,7 @@ describe('the welcome screen opens with the last match started (SNKR-114)', () =
         await wrapper.findAll('.snookr-ui-welcome__name input')[1].setValue('Mark');
         await play();
 
-        expect(onStart).toHaveBeenCalledWith('snooker', 'regular', ['Ronnie', 'Mark'], 9, 6, '9', '', false, [HUMAN, HUMAN]);
+        expect(onStart).toHaveBeenCalledWith('snooker', 'regular', ['Ronnie', 'Mark'], 9, 6, '9', '', false, [HUMAN, HUMAN], 'alternate');
     });
 
     it('a broken record: the welcome screen as without one', async () => {
@@ -53,6 +53,6 @@ describe('the welcome screen opens with the last match started (SNKR-114)', () =
         const { onStart, play } = setup();
         await play();
 
-        expect(onStart).toHaveBeenCalledWith('snooker', 'regular', ['Gracz 1', 'Gracz 2'], 4, 15, '12', '', false, [HUMAN, HUMAN]);
+        expect(onStart).toHaveBeenCalledWith('snooker', 'regular', ['Gracz 1', 'Gracz 2'], 4, 15, '12', '', false, [HUMAN, HUMAN], 'alternate');
     });
 });

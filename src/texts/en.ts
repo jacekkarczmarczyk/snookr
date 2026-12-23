@@ -36,6 +36,7 @@ export const en: Texts = {
             'straight.wpa': 'WPA',
         },
         noClock: 'No shot clock',
+        breaks: { alternate: 'Alternate breaks', winner: 'Winner breaks' },
         clock: seconds => `Shot clock ${seconds} s`,
         raceTo: 'Race to',
         play: 'Play',

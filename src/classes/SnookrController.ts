@@ -75,6 +75,8 @@ export interface GameState {
     rules: string;
     /** The pool match is played with the shot clock of its variant */
     clock: boolean;
+    /** Who breaks the next frame (SNKR-75): the players in turn, or the winner of the frame */
+    breaks: BreakOrder;
     /** Index of the player who won the match, null while the match goes on */
     winner: number | null;
     /** The frame is over, the next one waits for the players (SNKR-90); null otherwise */
@@ -108,6 +110,16 @@ export interface GameState {
     replay: ReplayState | null;
 }
 
+
+/** Who breaks the next frame (SNKR-75): alternate breaks, or winner breaks */
+export type BreakOrder = 'alternate' | 'winner';
+
+export const BREAK_ORDERS: readonly BreakOrder[] = ['alternate', 'winner'];
+
+/** Who breaks the next frame: the other player than this time, or the winner of the frame (SNKR-75) */
+export function nextBreaker(order: BreakOrder, breaker: number, winner: number): number {
+    return order === 'winner' ? winner : 1 - breaker;
+}
 
 /** The end of a frame shown before the next one (SNKR-90) */
 export interface FrameOver {
@@ -217,6 +229,7 @@ export class SnookrController {
             table: DEFAULT_TABLE,
             rules: '',
             clock: false,
+            breaks: 'alternate',
             winner: null,
             frameOver: null,
             matchStats: null,
@@ -237,13 +250,14 @@ export class SnookrController {
         this.initListeners();
     }
 
-    async startMatch(gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules = '', clock = false, seats: [Seat, Seat] = [HUMAN, HUMAN]): Promise<void> {
+    async startMatch(gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules = '', clock = false, seats: [Seat, Seat] = [HUMAN, HUMAN], breaks: BreakOrder = 'alternate'): Promise<void> {
         this.matchStartedListeners.forEach(listener => listener());
         this.startingMatch = true;
         this.gameState.players[0].name = playerNames[0];
         this.gameState.players[1].name = playerNames[1];
         this.gameState.seats = [seats[0], seats[1]];
         this.gameState.raceTo = raceTo;
+        this.gameState.breaks = breaks;
         // the clock of the variant, before the first frame starts
         this.matchClock = clock ? getPoolVariant(gameName, rules)?.shotClock ?? null : null;
         try {
@@ -554,9 +568,14 @@ export class SnookrController {
         this.gameState.spinPower.clear();
     }
 
-    resetGame(): void {
+    /**
+     * A new frame.
+     *
+     * @param breaker who breaks it (the other player than in the frame before when omitted)
+     */
+    resetGame(breaker: number = 1 - this.breakingPlayer): void {
         this.getGame().resetGame();
-        this.breakingPlayer = 1 - this.breakingPlayer;
+        this.breakingPlayer = breaker;
         this.stateManager.reset();
         this.resetClocks();
         this.startNextShot(this.getRuleset().startFrame(this.breakingPlayer, this.getGame().getBallSet().map(ball => ball)), true);
@@ -594,8 +613,7 @@ export class SnookrController {
         this.gameState.players[0].framesWon = 0;
         this.gameState.players[1].framesWon = 0;
 
-        this.breakingPlayer = Math.floor(Math.random() * 2);
-        this.resetGame();
+        this.resetGame(Math.floor(Math.random() * 2));
     }
 
     async resetTable(gameName: string, reds?: number, table?: string, rules = ''): Promise<void> {
@@ -1228,7 +1246,7 @@ export class SnookrController {
             this.gameState.winner = player0.framesWon > player1.framesWon ? 0 : 1;
             return;
         }
-        const frameOver: FrameOver = { stats, reason, nextBreaker: 1 - this.breakingPlayer, byPoints: scoresPoints(this.matchStats.getMatch()) };
+        const frameOver: FrameOver = { stats, reason, nextBreaker: nextBreaker(this.gameState.breaks, this.breakingPlayer, winner), byPoints: scoresPoints(this.matchStats.getMatch()) };
         this.gameState.frameOver = frameOver;
         // Claude against Claude: nobody at the page has to go on
         if (this.gameState.seats.every(isClaudeSeat)) {
@@ -1238,11 +1256,12 @@ export class SnookrController {
 
     /** The players go on from the end of the frame (SNKR-90): the next frame */
     continueMatch(): void {
-        if (!this.gameState.frameOver) {
+        const frameOver = this.gameState.frameOver;
+        if (!frameOver) {
             return;
         }
         this.gameState.frameOver = null;
-        this.resetGame();
+        this.resetGame(frameOver.nextBreaker);
     }
 
     /**

@@ -1,7 +1,8 @@
 import { parseSeat, seatParam } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { LOCALES, texts } from '../texts/i18n';
-import { GAMES, isPlayable, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './snookrGames';
+import type { BreakOrder } from '../classes/SnookrController';
+import { GAMES, isPlayable, normalizeBreaks, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './snookrGames';
 import type { Discipline } from './snookrGames';
 
 /**
@@ -20,6 +21,8 @@ export interface LastGame {
     /** The names given; null: the default name of the seat (it follows the language) */
     names: [string | null, string | null];
     seats: [Seat, Seat];
+    /** Who breaks the next frame (SNKR-75) */
+    breaks: BreakOrder;
 }
 
 export const LAST_GAME_STORAGE_KEY = 'snookr.lastGame';
@@ -48,7 +51,7 @@ function isDefaultName(name: string): boolean {
  *
  * @param storage the storage to write (localStorage when omitted)
  */
-export function saveLastGame(game: string, names: readonly [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: readonly [Seat, Seat], storage?: Pick<Storage, 'setItem'>): void {
+export function saveLastGame(game: string, names: readonly [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: readonly [Seat, Seat], breaks: BreakOrder = 'alternate', storage?: Pick<Storage, 'setItem'>): void {
     const discipline = disciplineOf(game);
     if (!discipline) {
         return;
@@ -64,6 +67,7 @@ export function saveLastGame(game: string, names: readonly [string, string], rac
         clock,
         names: names.map(name => isDefaultName(name) ? null : name),
         seats: seats.map(seat => seatParam(seat) ?? 'human'),
+        breaks,
     };
     try {
         (storage ?? localStorage).setItem(LAST_GAME_STORAGE_KEY, JSON.stringify(value));
@@ -105,6 +109,7 @@ export function loadLastGame(storage?: Pick<Storage, 'getItem'>): LastGame | nul
             clock: normalizeClock(game, rules, value.clock),
             names: [name1, name2],
             seats: [seat1, seat2],
+            breaks: normalizeBreaks(value.breaks),
         };
     } catch {
         return null;

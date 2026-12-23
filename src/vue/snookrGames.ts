@@ -1,4 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router';
+import type { BreakOrder } from '../classes/SnookrController';
 import { getPoolVariant, isPoolGame, POOL_GAMES } from '../classes/snookrPoolGames';
 import { isPoolTableSize, POOL_TABLE_SIZES } from '../classes/snookrPoolTable';
 import { isClaudeSeat, seatParam } from '../classes/seats';
@@ -150,11 +151,17 @@ export function normalizeReds(game: string, reds: unknown): number {
     return hasRedsOption(game) && RED_COUNTS.includes(value) ? value : DEFAULT_REDS;
 }
 
+/** Who breaks the next frame (SNKR-75): ?breaks=winner, else the players in turn */
+export function normalizeBreaks(breaks: unknown): BreakOrder {
+    return breaks === 'winner' ? 'winner' : 'alternate';
+}
+
 /**
  * Address of a game, e.g. /game/snooker/regular, /game/snooker/regular?reds=6&table=10 or
- * /game/pool/8ball?rules=english&clock=1 (see router.ts); the defaults are left out. Claude playing: p1=claude:pro.
+ * /game/pool/8ball?rules=english&clock=1 (see router.ts); the defaults are left out. Claude playing: p1=claude:pro;
+ * the winner breaks: breaks=winner.
  */
-export function gameLocation(discipline: string, game: string, reds: number = DEFAULT_REDS, table?: string, rules = '', clock?: boolean, seats?: readonly [Seat, Seat]): RouteLocationRaw {
+export function gameLocation(discipline: string, game: string, reds: number = DEFAULT_REDS, table?: string, rules = '', clock?: boolean, seats?: readonly [Seat, Seat], breaks: BreakOrder = 'alternate'): RouteLocationRaw {
     const query: Record<string, string> = {};
     seats?.forEach((seat, index) => {
         const param = seatParam(seat);
@@ -174,6 +181,9 @@ export function gameLocation(discipline: string, game: string, reds: number = DE
     }
     if (clock !== undefined && isPoolGame(game) && clock !== normalizeClock(game, variant, undefined)) {
         query.clock = clock ? '1' : '0';
+    }
+    if (breaks === 'winner') {
+        query.breaks = breaks;
     }
     return { name: 'game', params: { discipline, game }, query };
 }

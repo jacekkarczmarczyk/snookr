@@ -11,18 +11,18 @@ function memory(initial: Record<string, string> = {}) {
 describe('the last match started (SNKR-114)', () => {
     it('remembers the game and its options, and gives them back', () => {
         const storage = memory();
-        saveLastGame('9ball', ['Jacek', 'Efren'], 5, 15, '9', 'wpa', false, [HUMAN, { kind: 'claude', level: 'club' }], storage);
+        saveLastGame('9ball', ['Jacek', 'Efren'], 5, 15, '9', 'wpa', false, [HUMAN, { kind: 'claude', level: 'club' }], 'winner', storage);
 
         expect(loadLastGame(storage)).toEqual({
             discipline: 'pool', game: '9ball', raceTo: 5, reds: 15, table: '9', rules: 'wpa', clock: false,
-            names: ['Jacek', 'Efren'], seats: [HUMAN, { kind: 'claude', level: 'club' }],
+            names: ['Jacek', 'Efren'], seats: [HUMAN, { kind: 'claude', level: 'club' }], breaks: 'winner',
         });
     });
 
     it('does not remember the default names: they follow the seat and the language', () => {
         const storage = memory();
         const { ui } = texts('pl');
-        saveLastGame('regular', [ui.defaultPlayerNames[0], texts('en').ui.claude.name(null)], 4, 6, '12', '', false, [HUMAN, { kind: 'claude', level: 'pro' }], storage);
+        saveLastGame('regular', [ui.defaultPlayerNames[0], texts('en').ui.claude.name(null)], 4, 6, '12', '', false, [HUMAN, { kind: 'claude', level: 'pro' }], 'alternate', storage);
 
         expect(loadLastGame(storage)).toMatchObject({ discipline: 'snooker', game: 'regular', reds: 6, names: [null, null] });
     });
@@ -51,7 +51,7 @@ describe('the last match started (SNKR-114)', () => {
 
     it('remembers nothing of a game that cannot be played', () => {
         const storage = memory();
-        saveLastGame('snookball', ['A', 'B'], 3, 15, '12', '', false, [HUMAN, HUMAN], storage);
+        saveLastGame('snookball', ['A', 'B'], 3, 15, '12', '', false, [HUMAN, HUMAN], 'alternate', storage);
 
         expect(storage.items).toEqual({});
     });

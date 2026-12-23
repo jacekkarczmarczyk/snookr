@@ -3,7 +3,7 @@ import type { Router } from 'vue-router';
 import type { SnookrController } from './classes/SnookrController';
 import { HUMAN, parseSeat } from './classes/seats';
 import { saveLastGame } from './vue/lastGame';
-import { GAME_ALIASES, gameLocation, isPlayable, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './vue/snookrGames';
+import { GAME_ALIASES, gameLocation, isPlayable, normalizeBreaks, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './vue/snookrGames';
 import { SnookrUiGameView } from './vue/SnookrUiGameView';
 import { SnookrUiWelcomeView } from './vue/SnookrUiWelcomeView';
 
@@ -14,9 +14,9 @@ import { SnookrUiWelcomeView } from './vue/SnookrUiWelcomeView';
 export function createSnookrRouter(controller: SnookrController): Router {
     const gameState = controller.getGameState();
     // every match started, from the welcome screen or from an address, is the one the welcome screen opens with (SNKR-114)
-    const onStart: SnookrController['startMatch'] = (game, names, raceTo, reds, table, rules = '', clock = false, seats = [HUMAN, HUMAN]) => {
-        saveLastGame(game, names, raceTo, reds, table, rules, clock, seats);
-        return controller.startMatch(game, names, raceTo, reds, table, rules, clock, seats);
+    const onStart: SnookrController['startMatch'] = (game, names, raceTo, reds, table, rules = '', clock = false, seats = [HUMAN, HUMAN], breaks = 'alternate') => {
+        saveLastGame(game, names, raceTo, reds, table, rules, clock, seats, breaks);
+        return controller.startMatch(game, names, raceTo, reds, table, rules, clock, seats, breaks);
     };
 
     const router = createRouter({
@@ -41,6 +41,7 @@ export function createSnookrRouter(controller: SnookrController): Router {
                     rules: normalizeRules(String(route.params.game), route.query.rules),
                     clock: normalizeClock(String(route.params.game), normalizeRules(String(route.params.game), route.query.rules), route.query.clock),
                     seats: [parseSeat(route.query.p1), parseSeat(route.query.p2)],
+                    breaks: normalizeBreaks(route.query.breaks),
                     onStart,
                     onChoose: controller.choose.bind(controller),
                     onConcede: controller.concede.bind(controller),

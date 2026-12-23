@@ -32,6 +32,7 @@ function setup() {
         table: '12',
         rules: '',
         clock: false,
+        breaks: 'alternate',
         winner: null,
         frameOver: null,
         matchStats: null,

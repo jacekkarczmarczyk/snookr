@@ -30,6 +30,8 @@ export interface UiTexts {
     variants: Record<string, string>;
     noClock: string;
     clock(seconds: number): string;
+    /** Who breaks the next frame (SNKR-75) */
+    breaks: Record<'alternate' | 'winner', string>;
     raceTo: string;
     play: string;
     soon: string;

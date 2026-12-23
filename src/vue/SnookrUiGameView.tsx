@@ -1,7 +1,7 @@
 import { defineComponent, watch } from 'vue';
 import type { PropType } from 'vue';
 import { useRouter } from 'vue-router';
-import type { GameState } from '../classes/SnookrController';
+import type { BreakOrder, GameState } from '../classes/SnookrController';
 import { isClaudeSeat, sameSeats, seatParam } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { defaultPlayerName } from './snookrGames';
@@ -13,7 +13,7 @@ import { SnookrUiFrameOver } from './SnookrUiFrameOver';
 import { SnookrUiMatchOver } from './SnookrUiMatchOver';
 import { SnookrUiTable } from './SnookrUiTable';
 
-export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: [Seat, Seat]) => Promise<void>;
+export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: [Seat, Seat], breaks: BreakOrder) => Promise<void>;
 
 /**
  * The match of the game in the address (/game/snooker/regular). Opened directly (e.g. after a refresh) it starts a
@@ -35,6 +35,8 @@ export const SnookrUiGameView = defineComponent({
         clock: { type: Boolean, required: true },
         /** Who plays for the players, from the address (?p1=claude:pro) */
         seats: { type: Array as unknown as PropType<[Seat, Seat]>, required: true },
+        /** Who breaks the next frame (?breaks=winner, else in turn) */
+        breaks: { type: String as PropType<BreakOrder>, required: true },
         onStart: { type: Function as PropType<LoadMatchHandler>, required: true },
         onChoose: { type: Function as PropType<(index: number) => void>, required: true },
         onConcede: { type: Function as PropType<() => void>, required: true },
@@ -51,7 +53,7 @@ export const SnookrUiGameView = defineComponent({
         /** The same match once more: the names, the frames and the address stay (SNKR-97) */
         const playAgain = (): void => {
             const { players, raceTo } = props.gameState;
-            void props.onStart(props.game, [players[0].name, players[1].name], raceTo, props.reds, props.table, props.rules, props.clock, props.seats);
+            void props.onStart(props.game, [players[0].name, players[1].name], raceTo, props.reds, props.table, props.rules, props.clock, props.seats, props.breaks);
         };
 
         /** The name of Claude when the question is Claude's to answer (the buttons wait for it), otherwise null */
@@ -62,16 +64,16 @@ export const SnookrUiGameView = defineComponent({
 
         const isLoaded = (): boolean => props.gameState.game === props.game && props.gameState.reds === props.reds
             && props.gameState.table === props.table && props.gameState.rules === props.rules && props.gameState.clock === props.clock
-            && sameSeats(props.gameState.seats, props.seats);
+            && sameSeats(props.gameState.seats, props.seats) && props.gameState.breaks === props.breaks;
 
-        watch(() => [props.game, props.reds, props.table, props.rules, props.clock, props.seats.map(seatParam).join()] as const, ([game, reds, table, rules, clock]) => {
+        watch(() => [props.game, props.reds, props.table, props.rules, props.clock, props.seats.map(seatParam).join(), props.breaks] as const, ([game, reds, table, rules, clock, , breaks]) => {
             if (!isLoaded()) {
                 // the last names; the default ones follow the seats (Claude in the address after a refresh)
                 const name = (index: 0 | 1): string => {
                     const last = props.gameState.players[index].name;
                     return last === defaultPlayerName(index, props.gameState.seats) ? defaultPlayerName(index, props.seats) : last;
                 };
-                void props.onStart(game, [name(0), name(1)], props.gameState.raceTo, reds, table, rules, clock, props.seats);
+                void props.onStart(game, [name(0), name(1)], props.gameState.raceTo, reds, table, rules, clock, props.seats, breaks);
             }
         }, { immediate: true });
 

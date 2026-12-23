@@ -36,6 +36,7 @@ export const pl: Texts = {
             'straight.wpa': 'WPA',
         },
         noClock: 'Bez zegara',
+        breaks: { alternate: 'Rozbijanie na zmianę', winner: 'Rozbija zwycięzca' },
         clock: seconds => `Zegar ${seconds} s`,
         raceTo: 'Race to',
         play: 'Graj',

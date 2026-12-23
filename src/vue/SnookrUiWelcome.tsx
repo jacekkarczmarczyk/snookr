@@ -1,6 +1,7 @@
 import { defineComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import type { PropType } from 'vue';
-import type { GameState } from '../classes/SnookrController';
+import { BREAK_ORDERS } from '../classes/SnookrController';
+import type { BreakOrder, GameState } from '../classes/SnookrController';
 import { HUMAN, isClaudeSeat } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { CLAUDE_LEVEL_IDS } from '../claude/levels';
@@ -19,7 +20,7 @@ import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
 import { SnookrUiTabs } from './SnookrUiTabs';
 import { SnookrUiWelcomePreview } from './SnookrUiWelcomePreview';
 
-export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: [Seat, Seat]) => Promise<void>;
+export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: [Seat, Seat], breaks: BreakOrder) => Promise<void>;
 
 const DISCIPLINES: Discipline[] = ['snooker', 'pool'];
 
@@ -72,6 +73,7 @@ export const SnookrUiWelcome = defineComponent({
         // null: as the variant plays it by default
         const clock = ref<boolean | null>(last?.clock ?? null);
         const clockOf = (gameId: string): boolean => normalizeClock(gameId, normalizeRules(gameId, rules.value), clock.value ?? undefined);
+        const breaks = ref<BreakOrder>(last?.breaks ?? 'alternate');
         // Claude plays only in the dev build (its API, src/claude)
         const seats = reactive<[Seat, Seat]>(!CLAUDE_AVAILABLE ? [HUMAN, HUMAN] : last ? last.seats : [props.gameState.seats[0], props.gameState.seats[1]]);
         const names = reactive<[string, string]>(last
@@ -175,7 +177,7 @@ export const SnookrUiWelcome = defineComponent({
                 return;
             }
             starting.value = true;
-            props.onStart(discipline.value, gameId, playerNames(), raceTo[discipline.value], normalizeReds(gameId, reds.value), tableOf(gameId), normalizeRules(gameId, rules.value), clockOf(gameId), [seats[0], seats[1]]).finally(() => starting.value = false);
+            props.onStart(discipline.value, gameId, playerNames(), raceTo[discipline.value], normalizeReds(gameId, reds.value), tableOf(gameId), normalizeRules(gameId, rules.value), clockOf(gameId), [seats[0], seats[1]], breaks.value).finally(() => starting.value = false);
         };
 
         /** The levels of Claude with what they mean (mock SNKR-42, variant B) */
@@ -341,6 +343,14 @@ export const SnookrUiWelcome = defineComponent({
                                 tabs={tableOptions(selectedGame)}
                                 value={tableOf(selectedGame)}
                                 onSelect={value => tables[discipline.value] = value}
+                            />
+                        )}
+                        {selectedGame && (
+                            <SnookrUiTabs
+                                class="snookr-ui-welcome__reds"
+                                tabs={BREAK_ORDERS.map(value => ({ value, label: ui.breaks[value] }))}
+                                value={breaks.value}
+                                onSelect={value => breaks.value = value as BreakOrder}
                             />
                         )}
                         <SnookrUiGoldButton class="snookr-ui-welcome__play" disabled={!canStart()} onClick={start}>
