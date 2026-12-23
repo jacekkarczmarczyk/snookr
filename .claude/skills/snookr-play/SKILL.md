@@ -345,3 +345,21 @@ najnowsze — więc opóźnienie robisz ty, gdy mówisz za długo albo za częst
   zawodnika słowo w słowo.
 - Słowa komentatora odnoszą się do tego, co już się stało albo co widać na stole — nigdy nie zapowiadaj wyniku
   uderzenia, zanim padnie.
+
+### Komentarz do powtórki (SNKR-99)
+
+Nagranie może mieć drugi komentarz, napisany po meczu: `replayCommentary.cues` w pliku `{record, replayCommentary}`
+(Ctrl+O w stronie albo `replay --file`; `--commentary replay` go wybiera, bez niego odtwarzanie bierze ten, gdy jest,
+inaczej live). Każde zdanie to `{n, at, text}` (`n` = numer uderzenia z nagrania) z chwilą `at`:
+
+- `before` — gracz celuje; uderzenie czeka, aż głos skończy (miejsce na dłuższą analizę);
+- `strike` — kij uderza; `contact` — pierwszy kontakt białej; `pot` z `ball` (numer bili) — ta bila wpada;
+  `time` z `t` (s od uderzenia);
+- `rest` — bile stanęły; następne uderzenie czeka na słowa.
+
+Jak pisać: komentator nadal mówi, jakby nie znał przyszłości (żadnych zapowiedzi wyniku ani późniejszych frejmów),
+ale wiesz, ile jest czasu na każde zdanie, więc mów więcej niż na żywo: co sam byś zagrał, dlaczego gracz wybrał to
+uderzenie, nawiązania do wcześniejszych frejmów i stanu meczu. W trakcie toczenia (`contact`, `pot`) krótko, do
+~6 słów; dłużej w `before` i `rest`. Chwile weź z osi czasu nagrania (kontakt, wbicie każdej bili, zatrzymanie) —
+policzonej tą samą fizyką, którą nagranie ma w `physics`; przy innej fizyce bile pójdą inaczej i zdania `pot`
+przepadną.
