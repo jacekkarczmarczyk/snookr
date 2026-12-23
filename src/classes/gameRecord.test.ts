@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { GameRecorder, snapshotBallsInOrder } from './gameRecord';
+import { GameRecorder, snapshotOrder } from './gameRecord';
+import { Point } from './Point';
+import { SnookrBall } from './SnookrBall';
+import { SnookrBallSet } from './SnookrBallSet';
 import type { FiredShot, GameSnapshot, RecordedGame, RecordStorage, ShotResult } from './gameRecord';
 
 function setup(storage: RecordStorage = memoryStorage(), start = Date.UTC(2026, 11, 23, 10, 0, 0)) {
@@ -146,27 +149,32 @@ describe('GameRecorder', () => {
     });
 });
 
-describe('the balls of a snapshot set up again', () => {
-    const ball = (x: number, number?: number | null) => ({ x, y: 0, potted: false, ...(number !== undefined ? { number } : {}) });
+describe('the order of the balls of a snapshot set up again', () => {
+    const ball = (number?: number | null) => ({ x: 0, y: 0, potted: false, ...(number !== undefined ? { number } : {}) });
 
-    it('by the number, when the order of the balls in the set is not the one recorded', () => {
+    it('the order of the record by the numbers, when the set holds the balls in another order', () => {
         // recorded: the cue ball, the 1, the 3, the 2; now the set holds the cue ball, the 1, the 2, the 3
-        const recorded = [ball(10, null), ball(11, 1), ball(13, 3), ball(12, 2)];
+        const recorded = [ball(null), ball(1), ball(3), ball(2)];
 
-        expect(snapshotBallsInOrder([null, 1, 2, 3], recorded).map(each => each.x)).toEqual([10, 11, 12, 13]);
+        expect(snapshotOrder([null, 1, 2, 3], recorded)).toEqual([0, 1, 3, 2]);
     });
 
-    it('by the index in a record without the numbers, and in snooker (the balls have no numbers)', () => {
-        const old = [ball(10), ball(11), ball(12)];
-        const snooker = [ball(10, null), ball(11, null), ball(12, null)];
-
-        expect(snapshotBallsInOrder([null, 2, 1], old)).toBe(old);
-        expect(snapshotBallsInOrder([null, null, null], snooker)).toBe(snooker);
+    it('none in a record without the numbers, and in snooker (the balls have no numbers)', () => {
+        expect(snapshotOrder([null, 2, 1], [ball(), ball(), ball()])).toBeNull();
+        expect(snapshotOrder([null, null, null], [ball(null), ball(null), ball(null)])).toBeNull();
     });
 
-    it('by the index when the numbers are not those of the game', () => {
-        const other = [ball(10, null), ball(11, 1), ball(12, 7)];
+    it('none when the numbers are not those of the game', () => {
+        expect(snapshotOrder([null, 1, 2], [ball(null), ball(1), ball(7)])).toBeNull();
+    });
+});
 
-        expect(snapshotBallsInOrder([null, 1, 2], other)).toBe(other);
+describe('SnookrBallSet.reorder', () => {
+    it('puts the balls in the order given and refuses an order without every ball once', () => {
+        const balls = [0, 1, 2].map(i => SnookrBall.create(1, 'pool', Point.create(i, 0), i));
+        const set = new SnookrBallSet(balls).reorder([2, 0, 1]);
+
+        expect(set.map(each => each.getBallNumber())).toEqual([2, 0, 1]);
+        expect(() => set.reorder([0, 0, 1])).toThrow();
     });
 });

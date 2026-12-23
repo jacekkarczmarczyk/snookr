@@ -18,7 +18,7 @@ import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks, PlanOnTable } from './SnookrRenderer';
 import { HUMAN, isClaudeSeat } from './seats';
 import type { Seat } from './seats';
-import { snapshotBallsInOrder } from './gameRecord';
+import { snapshotOrder } from './gameRecord';
 import type { FiredShot, GameSnapshot, ShotResult } from './gameRecord';
 import { isFoulMessage, MatchStats, scoresPoints } from './matchStats';
 import type { FrameStats, PlayerStats } from './matchStats';
@@ -310,14 +310,17 @@ export class SnookrController {
         if (currentGameState.playing) {
             return 'the balls are rolling';
         }
-        const balls = game.getBallSet().map(ball => ball);
-        if (snapshot.balls.length !== balls.length) {
-            return `the snapshot has ${snapshot.balls.length} balls, the game ${balls.length}`;
+        if (snapshot.balls.length !== game.getBallSet().count()) {
+            return `the snapshot has ${snapshot.balls.length} balls, the game ${game.getBallSet().count()}`;
         }
         this.cancelChoice();
-        const placed = snapshotBallsInOrder(balls.map(ball => ball.getBallNumber()), snapshot.balls);
+        const order = snapshotOrder(game.getBallSet().map(ball => ball.getBallNumber()), snapshot.balls);
+        if (order) {
+            game.getBallSet().reorder(order);
+        }
+        const balls = game.getBallSet().map(ball => ball);
         balls.forEach((ball, index) => {
-            const { x, y, potted } = placed[index];
+            const { x, y, potted } = snapshot.balls[index];
             ball.setPosition(Point.create(x, y)).setPotted(potted);
             ball.setSpeed(Vector.create()).setForwardSpin(Vector.create()).setSideSpin(0);
         });

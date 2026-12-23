@@ -11,19 +11,20 @@ export interface SnapshotBall {
 }
 
 /**
- * The ball of the snapshot for each ball of the game, by index. The order of the pool balls in the set is not the same
- * on every load of the page: a snapshot with the numbers of all its balls, all different (the cue ball may have none)
- * and the same as in the game, gives every ball the place of its number; otherwise (snooker, an old record) the ball of
- * the same index.
+ * The order of the balls of the snapshot in the ball set of the game: for each ball of the snapshot the index of the
+ * ball of the game with its number. The order of the pool balls in the set is that of the first rack, drawn on every
+ * load of the page, and the physics goes through the balls in that order: the set put in the order of the snapshot
+ * plays the shots of the record exactly, with the same ids. Null when the snapshot cannot say it (snooker, a record
+ * made before the numbers were kept): the balls stay as they are, set up by the index.
  */
-export function snapshotBallsInOrder(numbers: readonly (number | null)[], balls: readonly SnapshotBall[]): readonly SnapshotBall[] {
-    const byNumber = new Map(balls.map(ball => [ball.number, ball]));
+export function snapshotOrder(numbers: readonly (number | null)[], balls: readonly SnapshotBall[]): number[] | null {
+    const indexOf = new Map(numbers.map((number, index) => [number, index]));
     const usable = balls.every(ball => ball.number !== undefined)
-        && byNumber.size === balls.length
-        && new Set(numbers).size === numbers.length
+        && new Set(balls.map(ball => ball.number)).size === balls.length
+        && indexOf.size === numbers.length
         && numbers.length === balls.length
-        && numbers.every(number => byNumber.has(number));
-    return usable ? numbers.map(number => byNumber.get(number) as SnapshotBall) : balls;
+        && balls.every(ball => indexOf.has(ball.number ?? null));
+    return usable ? balls.map(ball => indexOf.get(ball.number ?? null) as number) : null;
 }
 
 /**
