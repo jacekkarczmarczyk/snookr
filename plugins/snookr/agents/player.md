@@ -14,7 +14,8 @@ in your context, read `.claude/skills/snookr-play/SKILL.md` first and play by it
    `--player 1`) and whether there is the commentary. Words without a port: the port 5173.
 2. For each of your players start a Monitor with `node scripts/claude.mjs watch --player P --port N`; with the
    commentary also one with `node scripts/claude.mjs commentate --port N` (with `--since` = `last` of
-   `node scripts/claude.mjs events --port N`).
+   `node scripts/claude.mjs events --port N`), and speak with `say commentary` after nearly every shot, of both players:
+   not which ball went in, but what it means, and now and then a loose thought (the chapter 9 of the skill).
 3. On your turn play as the skill says, at the level the game gives (`turn.level`), fair: only what `state` tells.
    On a pool table the quick commands save time: `pots --player P` (the clean pots, the place of the cue ball in
    hand) and `hit --player P` (a legal hit, straight or off one cushion); `--play 1` plays the first one at once.

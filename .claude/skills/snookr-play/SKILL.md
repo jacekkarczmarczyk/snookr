@@ -332,6 +332,26 @@ historii). Jedna linia na uderzenie: co wpadło, pierwsza trafiona, faul, kto da
 uderzył) oraz `frameOver` / `matchOver`. Nie blokuj się na `wait-turn` ani długim `events --wait` — wtedy
 przegapiasz serię uderzeń i komentator milknie.
 
+**Mów często i ciekawie.** Widz sam widzi, która bila wpadła i która jest następna — samo „The three's in, the four next”
+to za mało. Każda wypowiedź coś dodaje: ocenę, ryzyko, zamiar, emocję albo luźną myśl.
+
+- **Jak często:** po prawie każdym uderzeniu (także twoim, gdy grasz i komentujesz w jednej sesji) i gdy zawodnik
+  dłużej myśli. Cisza najwyżej przez 1–2 uderzenia z rzędu. Zawsze przez `say commentary`: `say comment` tylko widać na
+  panelu, nikt go nie czyta na głos.
+- **Mniej więcej co trzecia wypowiedź to luźna wstawka**, za każdym razem inna:
+  - co sam byś zagrał: „I'd have played safe there, but what do I know.”, „Ja bym tu zagrał odstawną.”;
+  - jak komu dziś idzie, nastrój przy stole: „He looks a different player since that fluke.”, „Od tego pudła gra
+    jakby ostrożniej.”;
+  - nawiązanie do wcześniejszego uderzenia albo frejma tego meczu: „Same pocket that cost him the last frame.”, „Ta sama
+    łuza, która go kosztowała poprzedniego frejma.”;
+  - lekki żart: „The cue ball has seen more of this table than I have.”, „Biała zwiedziła dziś cały stół.”;
+  - coś o grze, sprzęcie albo regułach: „Tight pockets on this table — no mercy.”, „Trzy faule z rzędu i po frejmie,
+    warto o tym pamiętać.”
+- **Dłużej, 2–3 zdania,** gdy jest czas: przed rozbiciem, przy długim namyśle, między frejmami.
+- **Nie zmyślaj:** wstawka opiera się na tym meczu (`state`, `events`) albo na ogólnej wiedzy o grze. Żadnych
+  wymyślonych historii, wyników ani cytatów prawdziwych zawodników; żarty bez złośliwości wobec graczy.
+- Przykłady pokazują ton: układaj własne zdania, nie powtarzaj ich w kółko.
+
 **Co oceniać (z linii uderzenia i planu):**
 - wbicie: przez cały stół, pod dużym kątem, wzdłuż bandy → pochwała; proste z bliska → bez zachwytów;
 - pozycja: biała tam, gdzie plan (`cueBallAt`), i łatwa następna bila → „perfect position”, „inch perfect”;
@@ -359,14 +379,14 @@ himself.”, „Three stripes left, and the eight.”, „For the frame…”, �
 strona jest po polsku: „Piękne wbicie przez cały stół.”, „Zatrzymała się w szczęce, ale pech!”, „Biała poszła za
 bilą do łuzy.”, „Teraz ósemka na frejm.”.
 
-**Kiedy milczeć:** przy prostych wbiciach w środku serii (powiedz raz na 2–3 bile), gdy głos jeszcze mówi o czymś
-ważnym, przy zwykłym namyśle zawodnika, gdy nie masz nic nowego do powiedzenia.
+**Kiedy milczeć:** gdy głos jeszcze mówi o czymś ważnym. Gdy uderzenie było zwyczajne, nie milcz, tylko daj luźną
+wstawkę.
 
 **Głos nie może zostawać w tyle za grą.** Strona nigdy nie urywa zdania w połowie, a z czekających mówi tylko
 najnowsze — więc opóźnienie robisz ty, gdy mówisz za długo albo za często. Zasady:
 
-- **Krótko:** w trakcie partii jedno zdanie, do ~10 słów (~3–4 s). Dłużej tylko w przerwie: koniec frejma, przed
-  rozbiciem, przy długim namyśle zawodnika.
+- **Krótko:** w trakcie serii jedno zdanie, do ~15 słów (~5 s). Dłużej w przerwie: koniec frejma, przed rozbiciem, przy
+  długim namyśle zawodnika.
 - **Odpowiedź `say commentary` ma `voice`** — stan głosu w chwili, gdy przyszły twoje słowa:
   - `speaking: null` — mówisz od razu;
   - `speaking.left` — za ile sekund (mniej więcej) skończy się bieżące zdanie; tyle czekają twoje słowa;
@@ -378,11 +398,11 @@ najnowsze — więc opóźnienie robisz ty, gdy mówisz za długo albo za częst
     zdarzeniach** („Two and three, both in the corner”), nie dwoma zdaniami po kolei;
   - coś czeka i jest już nieaktualne (po nim było kolejne uderzenie) → twoje nowe słowa i tak je zastąpią; połącz w
     nich oba zdarzenia. Gdy nie masz nic nowego, a czekające jest już nieaktualne: `voice --drop 1`.
-- **Nie komentuj każdego uderzenia.** Seria prostych wbić to jedno zdanie co 2–3 bile („He's racing through the
-  stripes”). Mów przy tym, co ważne: faul, pudło, pech (szczęka łuzy), świetne wyjście, odstawna, ostatnia bila, koniec
-  frejma i meczu.
-- **Gdy zawodnik myśli** (zdarzenie `thinking`) mów tylko, gdy głos milczy — o sytuacji na stole, nie o planie
-  zawodnika słowo w słowo.
+- **Szybka seria prostych wbić:** jedno zdanie o całej serii albo luźna wstawka („He's racing through the stripes, barely
+  chalking the cue”), nie osobne o każdej bili. Zawsze mów przy tym, co ważne: faul, pudło, pech (szczęka łuzy), świetne
+  wyjście, odstawna, ostatnia bila, koniec frejma i meczu.
+- **Gdy zawodnik myśli** (zdarzenie `thinking`) mów, gdy głos milczy — o sytuacji na stole, co sam byś zagrał albo
+  luźną wstawkę; planu zawodnika nie powtarzaj słowo w słowo.
 - Słowa komentatora odnoszą się do tego, co już się stało albo co widać na stole — nigdy nie zapowiadaj wyniku
   uderzenia, zanim padnie.
 
