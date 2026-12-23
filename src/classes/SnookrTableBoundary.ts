@@ -59,6 +59,11 @@ export class SnookrTableBoundary {
         return this._boundaryElements;
     }
 
+    /** The side of every segment the table is on (see SnookrBall.calculateLineSegmentCollision) */
+    getInside(): number {
+        return this._inside;
+    }
+
     /**
      * The first cushion the ball hits within tMax, with the index of the boundary element.
      */
