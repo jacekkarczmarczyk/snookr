@@ -168,7 +168,8 @@ Zasięg według poziomu daje już polecenie: amator jedna banda i combo dwóch b
 dubel od 2 band.
 
 Używaj ich przy prostych uderzeniach; pozycji białej nie planują (bez rotacji), więc przy grze na pozycję
-i odstawnych planuj sam.
+i odstawnych planuj sam. Klub i lepsi biorą z `pots` cel (`aim`) i punkt wyjścia siły, a grają przez `shoot` z rotacją
+(rozdział 6); `--play 1` tylko, gdy pozycja ma być bez rotacji, i na ostatniej bili.
 
 **Sesja tylko do grania:** `pnpm claude:play "<słowa z karty Połącz Claude'a>" [--model sonnet]` otwiera Claude Code
 z agentem `snookr:player` (plugin `plugins/snookr`), któremu wolno tylko `node scripts/claude.mjs`, Monitor i czytanie.
@@ -222,11 +223,16 @@ jednej–dwóch bandach. Nigdy kombinacji wielobilowych ani wielobandowych — w
 dobrego gracza.
 - **Amator** rzadko: pozycja głównie kątem i siłą, rotacja tylko „na oko”, gdy bez niej biała wyraźnie wpadnie
   za bilą albo w łuzę.
-- **Klub** czasem: górny albo dolny, gdy sam kąt i siła nie dają następnej bili (biała ma wrócić albo pójść dalej
-  za bilą).
-- **Pro, mistrz, Efren** zawsze, gdy daje lepszą pozycję: dobierasz kąt, siłę i rotację razem (stop, krótki dolny,
-  długi górny, lekki boczny do zmiany odbicia od bandy). Błąd ręki psuje spin słabszym poziomom bardziej
-  (`spinSigma`), więc u nich mocna rotacja to większe ryzyko złej pozycji.
+- **Klub** często i wyraźnie: większość wbić z górnym albo dolnym `forward` ±0,5 do ±0,9, nie ±0,1–0,3. Stop i brak
+  rotacji tylko, gdy wymaga tego pozycja. Z kilku dróg do następnej bili bierz efektowniejszą: cofnięcie białej przez
+  stół, długi górny od bandy.
+- **Pro, mistrz, Efren** jeszcze więcej: prawie każde wbicie z rotacją, zwykle ±0,7 do ±1; dobierasz kąt, siłę i rotację
+  razem (głębokie cofnięcie, długi górny przez jedną–dwie bandy).
+- **Klub i lepsi, zawsze:** rotacja nie może kosztować pozycji ani faulu. Gdy mocniejsza daje gorszą następną bilę albo
+  biała może wpaść do łuzy, bierz słabszą, inną siłę albo żadną. Z dolnym dawaj tyle siły, żeby rotacja dotrwała do
+  bili (rozdział 7), zwłaszcza z daleka. Górny i dolny nie psują celności, psuje ją siła i boczny.
+- **Boczny** działa bardzo mocno: rzadko i delikatnie, najwyżej ±0,2, głównie do zmiany odbicia białej od bandy.
+- Błąd ręki psuje spin słabszym poziomom bardziej (`spinSigma`), więc u nich mocna rotacja to większe ryzyko złej pozycji.
 
 **Grając jako amator** myśl jak amator: wbijasz w miarę dobrze, ale pozycję planujesz tylko na następną bilę i
 z grubsza („gdzieś tam”). Nie sprawdzasz dokładnie, czy biała po drodze nie zahaczy innej bili, chętnie dokładasz
@@ -294,10 +300,10 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
 - **Najpierw pewne wbicie.** Bila stojąca przy łuzie idzie do tej łuzy, lekko — nie tniesz jej cienko do innej
   łuzy dla trochę lepszej pozycji. Wbicie z małym marginesem błędu przegrywa z pewnym, nawet gdy pozycja po nim jest
   gorsza.
-- **Najprostsze uderzenie, które wystarcza.** Graj jak człowiek: jeśli lekkie uderzenie bez rotacji zostawia
-  białą przyzwoicie pod następną bilę, wybierz je, nawet gdy mocne z rotacją i objazdem stołu dałoby pozycję odrobinę
-  lepszą. Pełna siła, mocny boczny spin, biała po kilku bandach i kombinacje tylko wtedy, gdy naprawdę trzeba albo na
-  ostatniej bili, żeby się popisać.
+- **Najprostsze uderzenie, które wystarcza (amator).** Jeśli lekkie uderzenie bez rotacji zostawia białą przyzwoicie pod
+  następną bilę, wybierz je. Od klubu w górę przy równej pozycji wygrywa wersja z wyraźnym górnym albo dolnym
+  (rozdział 6). Każdy poziom: pełna siła, mocny boczny spin, biała po wielu bandach i kombinacje tylko wtedy, gdy
+  naprawdę trzeba albo na ostatniej bili, żeby się popisać.
 - **Odstawna:** trafić legalnie bilę „na” i zostawić białą daleko od niej albo schowaną za inną bilą.
 - **Od bandy (wyjście ze snookera):** odbij cel lustrzanie względem linii, po której toczy się **środek** białej
   (banda z `table.cushions` przesunięta o promień białej do środka stołu), i celuj (`--aim`) w punkt na tej linii,
