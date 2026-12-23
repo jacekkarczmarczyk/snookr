@@ -28,4 +28,15 @@ describe('the crowd during a shot (SNKR-105)', () => {
         crowd.reset();
         expect(crowd.react('scoring')).toBe('applause');
     });
+
+    it('a near miss and a good safety only when the crowd is quiet so far (SNKR-120)', () => {
+        const crowd = new CrowdReaction();
+        expect(crowd.moment('nearMiss')).toBe('groan');
+        expect(crowd.moment('goodSafety')).toBeNull();
+        crowd.reset();
+        expect(crowd.moment('goodSafety')).toBe('applause');
+        crowd.reset();
+        crowd.react('scoring');
+        expect(crowd.moment('nearMiss')).toBeNull();
+    });
 });

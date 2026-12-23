@@ -1,7 +1,11 @@
 import { markRaw, reactive, toRaw, watch } from 'vue';
 import { bus } from '../bus';
 import { DEFAULT_REDS, DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../vue/snookrGames';
+import { pocketMouths } from '../claude/pocketAim';
+import type { PocketMouth } from '../claude/pocketAim';
+import { LineArc } from './LineArc';
 import { Point } from './Point';
+import { isGoodSafety, NearMiss } from './crowdMoments';
 import { CrowdReaction } from './crowdReaction';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
 import { crowdLevel, murmurLevel } from './soundSettings';
@@ -170,6 +174,8 @@ export class SnookrController {
     private readonly tableController = new SnookrTableController();
     private readonly audioPlayer = new SnookrAudioPlayer();
     private readonly crowd = new CrowdReaction();
+    /** Watches the ball played for a pot missed by a fraction (SNKR-120); null: not on this shot */
+    private nearMiss: NearMiss | null = null;
     /** The pace of the physics, read once (a change in localStorage counts after a reload) */
     private readonly physicsClock = new SnookrPhysicsClock(loadStepsPerSecond());
     private readonly gameState: GameState;
@@ -940,6 +946,13 @@ export class SnookrController {
         if (timeFrameData.getBallsPotted().count() || (!alreadyTouched && timeFrameData.getFirstTouched())) {
             this.playCrowd(this.crowd.react(judge()));
         }
+        const played = shotData.getFirstTouched();
+        if (played && this.nearMiss) {
+            const cushions = timeFrameData.getEvents().flatMap(event => event.type === 'cushion' && toRaw(event.ball) === toRaw(played) ? [{ x: event.position.getX(), y: event.position.getY() }] : []);
+            if (this.nearMiss.step(played, cushions)) {
+                this.playCrowd(this.crowd.moment('nearMiss'));
+            }
+        }
 
         if (this.getGame().getBallSet().allStopped()) {
             this.shotCompleted(shotData);
@@ -958,8 +971,33 @@ export class SnookrController {
         }
     }
 
+    /** The mouths of the pockets of the table */
+    private getMouths(): PocketMouth[] {
+        const pockets = this.getGame().getTable().getTablePots().getPots().map(pot => ({ x: pot.getCenter().getX(), y: pot.getCenter().getY() }));
+        const arcs = this.getGame().getTableBoundary().getBoundaryElements().flatMap(element => element instanceof LineArc
+            ? [{ center: { x: element.getCenter().getX(), y: element.getCenter().getY() }, radius: element.getRadius() }]
+            : []);
+        return pocketMouths(pockets, arcs).filter(mouth => mouth !== null);
+    }
+
+    /** The shot left the other player snookered, or without a pot after a called safety (SNKR-120) */
+    private isGoodSafety(shotData: Shot<SnookrBall>, outcome: ShotOutcome<FrameState, SnookrBall>, player: number): boolean {
+        const next = outcome.choices[0];
+        if (outcome.choices.length !== 1 || outcome.message || outcome.winner !== null || next.state.player === player || next.cueBallInHand || shotData.getBallsPotted().length) {
+            return false;
+        }
+        const cueBall = this.getGame().getCueBall();
+        const balls = this.getGame().getBallSet().unpotted().map(ball => ball);
+        const ballsOn = balls.filter(ball => ball !== cueBall && this.getRuleset().isBallOn(next.state, ball));
+        return isGoodSafety({ cueBall, balls, ballsOn, mouths: this.getMouths(), called: !!shotData.getCall()?.safety });
+    }
+
     shotFired({ speed: aimed, deviation }: MouseShot): void {
         this.crowd.reset();
+        const frameState = this.stateManager.getStateOrFail();
+        // not on the break, nor when no pot is played
+        const { call } = this.gameState;
+        this.nearMiss = ('isBreak' in frameState && frameState.isBreak) || call?.safety || call?.pushOut ? null : new NearMiss(this.getMouths());
         // the frame clock starts with the opening stroke (Snooker Shootout R1)
         this.frameClockRunning = this.gameState.frameClock !== null;
         this.stateManager.pushState();
@@ -1019,6 +1057,9 @@ export class SnookrController {
         // no ball hit; playing away from a touching ball on counts as hitting it (snooker)
         if (!shotData.getFirstTouched() && !shotData.getTouchingBalls().some(ball => this.getRuleset().isBallOn(state, ball))) {
             this.playCrowd(this.crowd.react('foul'));
+        }
+        if (this.isGoodSafety(shotData, outcome, player)) {
+            this.playCrowd(this.crowd.moment('goodSafety'));
         }
 
         this.getGame().unpotBalls(outcome.ballsToRespot);

@@ -17,7 +17,13 @@ export class SnookrAudioPlayer {
             new AudioClip('audio/new/a8.mp3', 950),
         ],
         background: new AudioClip('audio/new/background.mp3'),
-        disappointment: new AudioClip('audio/disappointment.mp3', 600),
+        // the "ooh" of the crowd (SNKR-120), each with the volume that makes it as loud as the first one
+        disappointment: [
+            { clip: new AudioClip('audio/disappointment.mp3', 600), volume: 0.1 },
+            { clip: new AudioClip('audio/new/roni2.mp3', 2200, 1900), volume: 0.1 },
+            { clip: new AudioClip('audio/new/roni2.mp3', 6100, 1150), volume: 0.14 },
+            { clip: new AudioClip('audio/new/u1.mp3', 2050, 1050), volume: 0.4 },
+        ],
         cueHitsBall: new AudioClip('audio/ball.mp3', 2400, 300),
         ballHitsBall: new AudioClip('audio/ball.mp3', 2950, 300),
         ballHitsPocket: new AudioClip('audio/ball.mp3', 3300, 300),
@@ -28,7 +34,7 @@ export class SnookrAudioPlayer {
 
     /** The reactions of the crowd: the applause, the groan (their own volume, SNKR-83) */
     private crowdClips(): AudioClip[] {
-        return [...this.clips.applause, this.clips.disappointment];
+        return [...this.clips.applause, ...this.clips.disappointment.map(({ clip }) => clip)];
     }
 
     /** The volume of the reactions of the crowd, 0 – 1 (0: not heard); at once also for the sound playing now */
@@ -100,7 +106,9 @@ export class SnookrAudioPlayer {
     }
 
     playDisappointment(): void {
-        this.play(this.clips.disappointment, 0.1);
+        const clips = this.clips.disappointment;
+        const { clip, volume } = clips[Math.floor(Math.random() * clips.length)];
+        this.play(clip, volume);
     }
 
     playCueHitsBall(shotPower: number): void {

@@ -9,6 +9,7 @@ export type { Ball, BallCollection, BallColor, BallType, Position } from './ball
 export { ShotRecorder } from './Shot';
 export type { ReadonlyShotLog, Shot, ShotCall, ShotFrame } from './Shot';
 export type { BallReach, ShotEvent, ShotLog } from './ShotLog';
+export { BallSet } from './BallSet';
 export { getPushedBall, getTouchingBalls } from './touchingBall';
 
 // the rules of a game
@@ -22,6 +23,7 @@ export { messageDecider } from './decider';
 export { SNOOKER, SNOOKER_SHOOTOUT, SNOOKER_SIX_REDS, SnookerRuleset } from './snooker/SnookerRuleset';
 export type { BlueDecider, SnookerOptions, SnookerState } from './snooker/SnookerRuleset';
 export type { SnookerBallOn } from './snooker/ballOn';
+export { isSnookered } from './snooker/snookered';
 
 // pool
 export type { PoolEnvironment, PoolGroup, PoolTableInfo } from './pool/pool';
