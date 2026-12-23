@@ -75,13 +75,50 @@ function placesOf(state, { balls, cue, pool, R }) {
 }
 
 /**
- * The power of a pot (%): the object ball to the pocket and 10 diameters on, 15 % more for the error of the hand; the
- * cut takes energy (cos²); measured in matches (SNKR-95: 6.7 % left a ball short over 14 diameters).
+ * The free roll of the cue ball (SNKR-136, physics v2, measured in the game): the way it runs to a stop is ROLL · p²
+ * diameters, p in % of the strongest shot (1 – 8 %: 0.36 D at 1 %, 22 D at 8 %).
+ */
+export const ROLL = 0.35;
+
+/**
+ * What the object ball takes of the cue ball's way (SNKR-136): on the line the object runs TRANSFER of the way the cue
+ * has left at the contact, at a cut θ it runs TRANSFER · cos²θ (measured at 6 – 12 %, cuts 22 – 60°, within a few %).
+ */
+export const TRANSFER = 0.44;
+
+/**
+ * The energy the cue ball keeps after one cushion (SNKR-136, measured on the bands of physics v2: 0.32 – 0.38 of the free
+ * roll that is left at the cushion, from 6 to 12 %).
+ */
+export const CUSHION_KEPT = 0.35;
+
+/**
+ * The power of a pot (%): the least power that pots the object ball, measured by bisection on 90 pots (SNKR-136: the
+ * mean error of the model is ×1.01 with no margin), plus 15 % for the error of the hand. The cue ball's way to the
+ * contact (cueDiameters) comes first, then the object's way to the mouth of the pocket (objectDiameters).
  */
 function potPower(cut, objectDiameters, cueDiameters) {
     const cos2 = Math.cos(cut * Math.PI / 180) ** 2;
-    const need = (objectDiameters + 10) * 1.15 / cos2 + cueDiameters * 0.3;
-    return Math.min(45, Math.max(6, 1.45 * Math.sqrt(need / 0.65)));
+    const least = Math.sqrt((objectDiameters / (TRANSFER * cos2) + cueDiameters) / ROLL);
+    return Math.min(45, Math.max(3, 1.15 * least));
+}
+
+/**
+ * The power of a hit of a ball on straight (%) with no pot: the cue ball reaches the ball, and the ball runs on to a
+ * cushion (rail after the contact, WPA 3.3: without it the shot is a foul); `railDiameters` is the way to that cushion.
+ */
+function hitPower(diameters, railDiameters) {
+    return Math.min(45, Math.max(3, Math.sqrt((diameters - 1 + railDiameters / TRANSFER) / ROLL)));
+}
+
+/** The way (in units) from the ball along the direction u to the cushion of the pool table (the centre of the ball) */
+function railUnits(ball, u, pool, R) {
+    let best = Infinity;
+    if (u.x > 1e-9) best = Math.min(best, (pool.x1 - R - ball.x) / u.x);
+    if (u.x < -1e-9) best = Math.min(best, (pool.x0 + R - ball.x) / u.x);
+    if (u.y > 1e-9) best = Math.min(best, (pool.y1 - R - ball.y) / u.y);
+    if (u.y < -1e-9) best = Math.min(best, (pool.y0 + R - ball.y) / u.y);
+    return best;
 }
 
 /**
@@ -158,7 +195,7 @@ export function findPots(state, player) {
 /**
  * A legal hit of a ball on, no pot: straight at it when the way is clear (a thick hit, the ball goes on to a cushion),
  * else off one cushion, the shortest way (the cushion keeps about 0.7 of the speed across it: the target mirrored
- * d / 0.7 behind the line the centre of the cue ball rolls along).
+ * d / KEEP behind the line the centre of the cue ball rolls along).
  */
 export function findHit(state, player) {
     const table = tableOf(state);
@@ -170,11 +207,16 @@ export function findHit(state, player) {
     const targets = targetsOf(state, player, balls);
     for (const ball of targets) {
         if (clear(cue, ball, [ball])) {
-            const diameters = Math.hypot(ball.x - cue.x, ball.y - cue.y) / D;
-            return { hit: { ball: ball.id, number: ball.number, aim: { x: round(ball.x), y: round(ball.y) }, power: round(Math.min(30, Math.sqrt((diameters + 12) / 0.65)), 1), cushions: 0 } };
+            const distance = Math.hypot(ball.x - cue.x, ball.y - cue.y);
+            const diameters = distance / D;
+            const u = { x: (ball.x - cue.x) / distance, y: (ball.y - cue.y) / distance };
+            const rail = railUnits(ball, u, pool, R) / D;
+            return { hit: { ball: ball.id, number: ball.number, aim: { x: round(ball.x), y: round(ball.y) }, power: round(hitPower(diameters, Number.isFinite(rail) ? rail : 3), 1), cushions: 0 } };
         }
     }
-    const KEEP = 0.7;
+    // tan(out) = tan(in) / KEEP (measured on the long cushion, SNKR-136: KEEP 1.07 – 1.23 at 8 – 12 %, so the ball comes off
+    // a little closer to the normal than the mirror gives: the nose takes some of the speed along the cushion)
+    const KEEP = 1.15;
     const rails = [
         { axis: 'x', at: pool.x0 + R }, { axis: 'x', at: pool.x1 - R },
         { axis: 'y', at: pool.y0 + R }, { axis: 'y', at: pool.y1 - R },
@@ -200,9 +242,13 @@ export function findHit(state, player) {
             if (!clear(cue, point, []) || !clear(point, ball, [ball])) {
                 continue;
             }
-            const way = (Math.hypot(point.x - cue.x, point.y - cue.y) + Math.hypot(ball.x - point.x, ball.y - point.y)) / D;
+            const toCushion = Math.hypot(point.x - cue.x, point.y - cue.y) / D;
+            const toBall = Math.hypot(ball.x - point.x, ball.y - point.y) / D;
+            const way = toCushion + toBall;
             if (!best || way < best.way) {
-                best = { ball: ball.id, number: ball.number, aim: { x: round(point.x), y: round(point.y) }, power: round(Math.min(40, Math.sqrt((way * 2.2 + 10) / 0.65)), 1), cushions: 1, way };
+                // the cushion keeps CUSHION_KEPT of the energy: what is left after it must reach the ball and run on
+                const energy = toCushion + (toBall + 3 / TRANSFER) / CUSHION_KEPT;
+                best = { ball: ball.id, number: ball.number, aim: { x: round(point.x), y: round(point.y) }, power: round(Math.min(40, Math.sqrt(energy / ROLL)), 1), cushions: 1, way };
             }
         }
     }
