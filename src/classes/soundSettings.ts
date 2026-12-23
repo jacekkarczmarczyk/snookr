@@ -57,9 +57,9 @@ watch(soundSettings, value => {
     }
 });
 
-/** How loud the murmur of the hall is now, 0 – 1 (0: off) */
-export function murmurLevel(settings: SoundSettings = soundSettings): number {
-    return settings.murmur ? settings.murmurVolume : 0;
+/** How loud the murmur of the hall is now, 0 – 1 (0: off); only in a game, not on the welcome screen (SNKR-148) */
+export function murmurLevel(inGame: boolean, settings: SoundSettings = soundSettings): number {
+    return inGame && settings.murmur ? settings.murmurVolume : 0;
 }
 
 /** How loud the reactions of the crowd are now, 0 – 1 (0: off) */

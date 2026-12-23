@@ -259,7 +259,7 @@ export class SnookrController {
         // the cue moves aside with the side spin (SNKR-138), whoever sets it
         watch(() => this.gameState.spinPower.getSideSpinPower(), () => this.repaint());
         watch(() => crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
-        watch(() => murmurLevel(), volume => this.audioPlayer.setMurmurVolume(volume), { immediate: true });
+        watch(() => murmurLevel(this.gameState.game !== null), volume => this.audioPlayer.setMurmurVolume(volume), { immediate: true });
 
         this.initListeners();
     }

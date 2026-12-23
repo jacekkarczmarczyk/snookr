@@ -15,8 +15,15 @@ describe('the settings of the sound', () => {
 
     it('the murmur off, the reactions of the crowd still heard', () => {
         const settings = load({ murmur: false, murmurVolume: 0.5, crowd: true, crowdVolume: 0.8 });
-        expect(murmurLevel(settings)).toBe(0);
+        expect(murmurLevel(true, settings)).toBe(0);
         expect(crowdLevel(settings)).toBe(0.8);
-        expect(murmurLevel({ ...settings, murmur: true })).toBe(0.5);
+        expect(murmurLevel(true, { ...settings, murmur: true })).toBe(0.5);
+    });
+
+    it('no murmur on the welcome screen, the settings as they were (SNKR-148)', () => {
+        const settings = load({ murmur: true, murmurVolume: 0.5 });
+        expect(murmurLevel(false, settings)).toBe(0);
+        expect(settings).toMatchObject({ murmur: true, murmurVolume: 0.5 });
+        expect(murmurLevel(true, settings)).toBe(0.5);
     });
 });
