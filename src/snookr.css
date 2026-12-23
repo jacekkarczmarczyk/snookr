@@ -570,7 +570,7 @@ html, body {
     text-align: right;
 }
 
-/* Claude plays: its level next to the name (mock SNKR-42, badge 3) */
+/* The level of the player next to the name (mock SNKR-42, badge 3; of a human too, SNKR-121) */
 .snookr-ui-player-panel__level {
     margin-left: 8px;
     color: #9a9aa2;

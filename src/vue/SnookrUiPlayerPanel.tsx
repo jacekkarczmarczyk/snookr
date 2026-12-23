@@ -9,7 +9,7 @@ export const SnookrUiPlayerPanel = defineComponent({
     name: 'SnookrUiPlayerPanel',
     props: {
         player: { type: Object as PropType<PlayerState>, required: true },
-        /** Who plays: for Claude its level next to the name */
+        /** Who plays: next to the name the level of Claude, or of the hand of the human (SNKR-121) */
         seat: { type: Object as PropType<Seat>, default: undefined },
         /** No session of Claude plays for the player yet (SNKR-102) */
         away: Boolean,
@@ -18,13 +18,18 @@ export const SnookrUiPlayerPanel = defineComponent({
     },
     setup(props) {
         return () => {
-            const { claude } = texts().ui;
-            const level = isClaudeSeat(props.seat) && (
+            const { claude, accuracy } = texts().ui;
+            const { seat } = props;
+            const level = isClaudeSeat(seat) ? (
                 <span
                     class={['snookr-ui-player-panel__level', { 'snookr-ui-player-panel__level--away': props.away }]}
-                    title={`Claude · ${claude.levels[props.seat.level]}${props.away ? ` · ${claude.away}` : ''}`}
+                    title={`Claude · ${claude.levels[seat.level]}${props.away ? ` · ${claude.away}` : ''}`}
                 >
-                    {claude.levelShort[props.seat.level]}
+                    {claude.levelShort[seat.level]}
+                </span>
+            ) : seat && (
+                <span class="snookr-ui-player-panel__level" title={`${accuracy.levels[seat.accuracy ?? 'exact']}: ${accuracy.hints[seat.accuracy ?? 'exact']}`}>
+                    {accuracy.short[seat.accuracy ?? 'exact']}
                 </span>
             );
             const arrow = <span class="snookr-ui-player-panel__arrow">{props.right ? '◀' : '▶'}</span>;
