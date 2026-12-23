@@ -1,0 +1,5 @@
+{
+    "name": "snookr",
+    "description": "Claude plays Snookr (snooker and pool in the browser) through the bridge of the dev server: the player agent and the /snookr:play command",
+    "version": "1.0.0"
+}

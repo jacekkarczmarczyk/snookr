@@ -34,6 +34,10 @@
 //   node scripts/claude.mjs wait-turn --player P [--timeout S]     waits until the player is to play or to answer
 //   node scripts/claude.mjs commentate [--since N]                 for the commentator (Monitor): a line a shot (balls
 //                                                                  in diamonds), the plans said, the ends of frames
+//   node scripts/claude.mjs pots --player P [--top 5] [--play 1]   pool: the clean pots (aim, power, the place of the
+//                                                                  cue ball in hand); --play 1: the first one played
+//   node scripts/claude.mjs hit --player P [--play 1]              pool: a legal hit of a ball on (straight or off one
+//                                                                  cushion), no pot
 //
 // Every command takes --player P (the player who gives it: 0 or 1) and --port N (or SNOOKR_PORT, 5173).
 
@@ -260,6 +264,47 @@ async function waitTurn() {
     fail('no turn within the time');
 }
 
+/**
+ * The quick shots of a pool table (scripts/claudeShots.mjs): pots lists the clean pots of the player (--top N, 5), hit
+ * the legal hit of a ball on; with --play 1 the first is played at once (the cue ball placed, the call, the plan said).
+ */
+async function quickShot(kind) {
+    if (player === undefined) {
+        fail(`${kind} needs --player`);
+    }
+    const { findHit, findPots } = await import('./claudeShots.mjs');
+    const { state } = await (await request(`/state?player=${player}`)).json() ?? {};
+    if (!state?.balls) {
+        fail('no game is open');
+    }
+    const found = kind === 'pots' ? findPots(state, player) : findHit(state, player);
+    if (found.error) {
+        fail(found.error);
+    }
+    const play = options.play !== undefined && options.play !== '0';
+    if (kind === 'pots') {
+        const pots = found.pots.slice(0, Number(options.top ?? 5));
+        console.log(JSON.stringify({ ok: true, phase: state.turn.phase, pots }));
+        if (!play || !pots.length) {
+            return;
+        }
+        const pot = pots[0];
+        if (pot.place) {
+            await cmd('placeCueBall', pot.place);
+        }
+        if (state.turn.callOptions?.pocket) {
+            await cmd('call', { ball: pot.ball, pocket: pot.pocket });
+        }
+        await cmd('say', { kind: 'plan', text: `${pot.number ?? pot.ball} → ${pot.pocketName}, ${Math.round(pot.cut)}°`, plan: [{ ball: pot.ball, pocket: pot.pocket, kind: 'pot' }] });
+        await cmd('shoot', { aimAt: pot.aim, power: pot.power, spin: { forward: 0, side: 0 }, showFor: 400, difficulty: pot.difficulty });
+        return;
+    }
+    console.log(JSON.stringify({ ok: true, hit: found.hit }));
+    if (play) {
+        await cmd('shoot', { aimAt: found.hit.aim, power: found.hit.power, spin: { forward: 0, side: 0 }, showFor: 300, difficulty: 0.5 });
+    }
+}
+
 switch (command) {
     case 'state':
         await json(`/state${player === undefined ? '' : `?player=${player}`}`);
@@ -423,6 +468,10 @@ switch (command) {
     case 'wait-turn':
         await waitTurn();
         break;
+    case 'pots':
+    case 'hit':
+        await quickShot(command);
+        break;
     default:
-        fail('commands: state, shoot, aim, simulate, say, voice, messages, place, call, safety, pushout, extend, concede, choose, cmd, events, watch, wait-turn (see the top of scripts/claude.mjs)');
+        fail('commands: state, shoot, aim, simulate, say, voice, messages, place, call, safety, pushout, extend, concede, choose, cmd, events, watch, wait-turn, pots, hit (see the top of scripts/claude.mjs)');
 }

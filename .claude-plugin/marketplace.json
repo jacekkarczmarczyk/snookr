@@ -1,0 +1,14 @@
+{
+    "name": "snookr",
+    "owner": {
+        "name": "Snookr"
+    },
+    "description": "The plugin of the game Snookr kept in its repository: Claude plays the game",
+    "plugins": [
+        {
+            "name": "snookr",
+            "source": "./plugins/snookr",
+            "description": "Claude plays Snookr: the player agent and /snookr:play"
+        }
+    ]
+}

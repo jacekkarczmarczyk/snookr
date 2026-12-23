@@ -129,6 +129,19 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
 
 Kolejność w turze: `state` → (`place`) → (`call` / `safety`) → `say plan` → `shoot`.
 
+**Szybkie uderzenia na stole bilardowym** (SNKR-104, sama geometria ze `state`, bez symulacji):
+- `node scripts/claude.mjs pots --player P [--top 5]` — czyste wbicia bili „na” (w 8-ballu twojej grupy), najlepsze
+  pierwsze: `ball`, `pocket`, `aim` (duch), `cut`, `power`, `difficulty`, przy białej z ręki `place`;
+- `node scripts/claude.mjs hit --player P` — legalne trafienie bez wbicia: wprost albo od jednej bandy;
+- `--play 1` od razu gra pierwsze (biała z ręki, deklaracja, plan, uderzenie bez rotacji).
+Używaj ich przy prostych uderzeniach; pozycji białej nie planują (bez rotacji), więc przy grze na pozycję, odstawnych
+i kombinacjach planuj sam.
+
+**Sesja tylko do grania:** `pnpm claude:play "<słowa z karty Połącz Claude'a>" [--model sonnet]` otwiera Claude Code
+z agentem `snookr:player` (plugin `plugins/snookr`), któremu wolno tylko `node scripts/claude.mjs`, Monitor i czytanie.
+W zwykłej sesji to samo daje `/snookr:play <słowa z karty>`, gdy plugin jest zainstalowany (marketplace w repo:
+`/plugin marketplace add ./` i `/plugin install snookr@snookr`).
+
 ## 4. Pytania reguł
 
 Na `question` z `decider` = ty: przeczytaj `title`, `description`, `options` i odpowiedz
