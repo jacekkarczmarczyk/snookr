@@ -4,15 +4,17 @@ const MUTED_STORAGE_KEY = 'snookr.muted';
 
 export class SnookrAudioPlayer {
     private readonly clips = {
+        // each from just before its clapping starts (SNKR-105): before it the clips have 1 – 2.7 s of the murmur of
+        // the hall (about -37 dB), barely heard at the volume of the applause, so the applause came late
         applause: [
-            new AudioClip('audio/new/a1.mp3'),
-            new AudioClip('audio/new/a2.mp3'),
-            new AudioClip('audio/new/a3.mp3'),
-            new AudioClip('audio/new/a4.mp3'),
-            new AudioClip('audio/new/a5.mp3'),
-            new AudioClip('audio/new/a6.mp3'),
-            new AudioClip('audio/new/a7.mp3'),
-            new AudioClip('audio/new/a8.mp3'),
+            new AudioClip('audio/new/a1.mp3', 1950),
+            new AudioClip('audio/new/a2.mp3', 1400),
+            new AudioClip('audio/new/a3.mp3', 2650),
+            new AudioClip('audio/new/a4.mp3', 2250),
+            new AudioClip('audio/new/a5.mp3', 1800),
+            new AudioClip('audio/new/a6.mp3', 900),
+            new AudioClip('audio/new/a7.mp3', 1450),
+            new AudioClip('audio/new/a8.mp3', 950),
         ],
         background: new AudioClip('audio/new/background.mp3'),
         disappointment: new AudioClip('audio/disappointment.mp3', 600),

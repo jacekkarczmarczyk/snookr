@@ -2,6 +2,7 @@ import { markRaw, reactive, toRaw, watch } from 'vue';
 import { bus } from '../bus';
 import { DEFAULT_REDS, DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../vue/snookrGames';
 import { Point } from './Point';
+import { CrowdReaction } from './crowdReaction';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
 import { crowdLevel } from './soundSettings';
 import { cueLaunch } from './snookrCueLaunch';
@@ -148,6 +149,7 @@ export class SnookrController {
     private readonly tableRenderer = new SnookrRenderer();
     private readonly tableController = new SnookrTableController();
     private readonly audioPlayer = new SnookrAudioPlayer();
+    private readonly crowd = new CrowdReaction();
     /** The pace of the physics, read once (a change in localStorage counts after a reload) */
     private readonly physicsClock = new SnookrPhysicsClock(loadStepsPerSecond());
     private readonly gameState: GameState;
@@ -886,7 +888,6 @@ export class SnookrController {
         const judge = (): ShotJudgment => this.getRuleset().judge(state, shotData);
         const timeFrameData = this.getGame().getPhysics().recalculatePositions(this.getGame().getBallSet(), 1);
         this.tableRenderer.advanceFrame(this.getGame().getBallSet());
-        const alreadyPotted = shotData.getBallsPotted().length > 0;
         const alreadyTouched = !!shotData.getFirstTouched();
         shotData.update(timeFrameData, this.getGame().getBallSet().unpotted());
 
@@ -897,17 +898,10 @@ export class SnookrController {
 
         if (timeFrameData.getBallsPotted().count()) {
             this.audioPlayer.playBallHitsPocket();
-
-            if (!alreadyPotted && timeFrameData.getBallsPotted().count() && judge() === 'scoring') {
-                this.audioPlayer.playApplause();
-            }
-            if (!alreadyPotted && timeFrameData.getBallsPotted().count() && judge() === 'foul') {
-                this.audioPlayer.playDisappointment();
-            }
         }
-
-        if (!alreadyTouched && timeFrameData.getFirstTouched() && judge() === 'foul') {
-            this.audioPlayer.playDisappointment();
+        // the crowd at once, as the balls still roll: at every pot and at the first ball hit (SNKR-105)
+        if (timeFrameData.getBallsPotted().count() || (!alreadyTouched && timeFrameData.getFirstTouched())) {
+            this.playCrowd(this.crowd.react(judge()));
         }
 
         if (this.getGame().getBallSet().allStopped()) {
@@ -919,7 +913,16 @@ export class SnookrController {
         this.getGame().setCueBallPosition(position);
     }
 
+    private playCrowd(reaction: 'applause' | 'groan' | null): void {
+        if (reaction === 'applause') {
+            this.audioPlayer.playApplause();
+        } else if (reaction === 'groan') {
+            this.audioPlayer.playDisappointment();
+        }
+    }
+
     shotFired({ speed }: { speed: Vector }): void {
+        this.crowd.reset();
         // the frame clock starts with the opening stroke (Snooker Shootout R1)
         this.frameClockRunning = this.gameState.frameClock !== null;
         this.stateManager.pushState();
@@ -968,7 +971,7 @@ export class SnookrController {
         const outcome = this.getRuleset().evaluate(state, shotData, this.getRulesContext());
         // no ball hit; playing away from a touching ball on counts as hitting it (snooker)
         if (!shotData.getFirstTouched() && !shotData.getTouchingBalls().some(ball => this.getRuleset().isBallOn(state, ball))) {
-            this.audioPlayer.playDisappointment();
+            this.playCrowd(this.crowd.react('foul'));
         }
 
         this.getGame().unpotBalls(outcome.ballsToRespot);

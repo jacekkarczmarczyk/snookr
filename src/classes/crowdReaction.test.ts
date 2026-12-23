@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { CrowdReaction } from './crowdReaction';
+
+describe('the crowd during a shot (SNKR-105)', () => {
+    it('applauds once, at the first scoring moment, not waiting for the balls to stop', () => {
+        const crowd = new CrowdReaction();
+
+        // the first ball hit, legal: nothing yet
+        expect(crowd.react('neutral')).toBeNull();
+        expect(crowd.react('scoring')).toBe('applause');
+        // the next ball potted
+        expect(crowd.react('scoring')).toBeNull();
+    });
+
+    it('groans once the shot is a foul, also after the applause (the cue ball in-off later)', () => {
+        const crowd = new CrowdReaction();
+
+        expect(crowd.react('scoring')).toBe('applause');
+        expect(crowd.react('foul')).toBe('groan');
+        expect(crowd.react('foul')).toBeNull();
+    });
+
+    it('no applause after the groan; a new shot starts over', () => {
+        const crowd = new CrowdReaction();
+
+        expect(crowd.react('foul')).toBe('groan');
+        expect(crowd.react('scoring')).toBeNull();
+        crowd.reset();
+        expect(crowd.react('scoring')).toBe('applause');
+    });
+});
