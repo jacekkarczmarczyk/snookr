@@ -2,11 +2,10 @@ import { defineComponent, onBeforeUnmount, onMounted, reactive, ref, watch } fro
 import type { PropType } from 'vue';
 import { BREAK_ORDERS } from '../classes/SnookrController';
 import type { BreakOrder, GameState } from '../classes/SnookrController';
-import { HUMAN_ACCURACIES, isHumanAccuracy } from '../classes/humanAccuracy';
+import { HUMAN_ACCURACIES } from '../classes/humanAccuracy';
 import { HUMAN, isClaudeSeat } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { CLAUDE_LEVEL_IDS } from '../claude/levels';
-import type { ClaudeLevelId } from '../claude/levels';
 import { getLocale, LOCALES, setLocale, texts } from '../texts/i18n';
 import type { Locale } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
@@ -39,6 +38,9 @@ const HOVER_DELAY = 120;
 
 /** Claude can play only in the dev build: its API and the bridge (src/claude) are there only */
 const CLAUDE_AVAILABLE = import.meta.env.DEV;
+
+/** The levels of the hand of a human on the list (SNKR-36): exact first, the default */
+const HUMAN_LEVELS = ['exact', ...HUMAN_ACCURACIES] as const;
 
 const PersonIcon = () => (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -75,8 +77,9 @@ export const SnookrUiWelcome = defineComponent({
         const setOptions = (gameId: string, change: Partial<GameOptions>): void => {
             options[gameId] = { ...optionsOf(gameId), ...change };
         };
-        // Claude plays only in the dev build (its API, src/claude)
-        const seats = reactive<[Seat, Seat]>(!CLAUDE_AVAILABLE ? [HUMAN, HUMAN] : last ? last.seats : [props.gameState.seats[0], props.gameState.seats[1]]);
+        // Claude plays only in the dev build (its API, src/claude); the hand of a human everywhere (SNKR-36)
+        const lastSeats: [Seat, Seat] = last ? last.seats : [props.gameState.seats[0], props.gameState.seats[1]];
+        const seats = reactive<[Seat, Seat]>(CLAUDE_AVAILABLE ? lastSeats : [lastSeats[0].kind === 'human' ? lastSeats[0] : HUMAN, lastSeats[1].kind === 'human' ? lastSeats[1] : HUMAN]);
         const names = reactive<[string, string]>(last
             ? [last.names[0] ?? defaultPlayerName(0, seats), last.names[1] ?? defaultPlayerName(1, seats)]
             : [props.gameState.players[0].name, props.gameState.players[1].name]);
@@ -197,40 +200,31 @@ export const SnookrUiWelcome = defineComponent({
                 choices.push({ key: 'clock', label: ui.start.clock, tabs: clockOptions(gameId, current.rules), value: current.clock ? '1' : '0', onSelect: clock => setOptions(gameId, { clock: clock === '1' }) });
             }
             choices.push({ key: 'breaks', label: ui.start.breaks, tabs: BREAK_ORDERS.map(value => ({ value, label: ui.breaks[value] })), value: current.breaks, onSelect: breaks => setOptions(gameId, { breaks: breaks as BreakOrder }) });
-            // the hand of each human player (SNKR-36): exact, or a crooked stroke goes off
-            ([0, 1] as const).forEach(index => {
-                const seat = seats[index];
-                if (seat.kind === 'human') {
-                    choices.push({
-                        key: `accuracy${index}`,
-                        label: ui.start.accuracy(playerNames()[index]),
-                        tabs: (['', ...HUMAN_ACCURACIES] as const).map(value => ({ value, label: ui.accuracy[value || 'exact'] })),
-                        value: seat.accuracy ?? '',
-                        onSelect: value => setSeat(index, isHumanAccuracy(value) ? { kind: 'human', accuracy: value } : HUMAN),
-                    });
-                }
-            });
             return choices;
         };
 
-        /** The levels of Claude with what they mean (mock SNKR-42, variant B) */
-        const renderLevels = (index: 0 | 1, current: ClaudeLevelId) => {
-            const { claude } = texts().ui;
+        /** The levels of the seat with what they mean (mock SNKR-42, variant B): of Claude, or of the hand of a human (SNKR-36) */
+        const renderLevels = (index: 0 | 1, seat: Seat) => {
+            const { claude, accuracy } = texts().ui;
+            const items = seat.kind === 'claude'
+                ? CLAUDE_LEVEL_IDS.map(level => ({ key: level, active: level === seat.level, label: claude.levels[level], hint: claude.levelHints[level], seat: { kind: 'claude', level } as Seat }))
+                : HUMAN_LEVELS.map(level => ({ key: level, active: level === (seat.accuracy ?? 'exact'), label: accuracy.levels[level], hint: accuracy.hints[level], seat: level === 'exact' ? HUMAN : { kind: 'human', accuracy: level } as Seat }));
             return (
                 <div class={['snookr-ui-welcome__levels', { 'snookr-ui-welcome__levels--right': index === 1 }]} role="menu">
-                    {CLAUDE_LEVEL_IDS.map(level => (
+                    {items.map(item => (
                         <button
+                            key={item.key}
                             type="button"
                             role="menuitemradio"
-                            aria-checked={level === current}
-                            class={{ 'is-active': level === current }}
+                            aria-checked={item.active}
+                            class={{ 'is-active': item.active }}
                             onClick={() => {
-                                setSeat(index, { kind: 'claude', level });
+                                setSeat(index, item.seat);
                                 levelMenu.value = null;
                             }}
                         >
-                            {claude.levels[level]}
-                            <small>{claude.levelHints[level]}</small>
+                            {item.label}
+                            <small>{item.hint}</small>
                         </button>
                     ))}
                 </div>
@@ -265,21 +259,19 @@ export const SnookrUiWelcome = defineComponent({
                             onInput={(event: Event) => names[index] = (event.target as HTMLInputElement).value}
                             onKeydown={(event: KeyboardEvent) => event.key === 'Enter' && start()}
                         />
-                        {isClaudeSeat(seat) && (
-                            <button
-                                type="button"
-                                class="snookr-ui-welcome__level"
-                                title={ui.claude.levels[seat.level]}
-                                aria-haspopup="menu"
-                                aria-expanded={levelMenu.value === index}
-                                onClick={() => levelMenu.value = levelMenu.value === index ? null : index}
-                            >
-                                {ui.claude.levelShort[seat.level]} ▾
-                            </button>
-                        )}
+                        <button
+                            type="button"
+                            class="snookr-ui-welcome__level"
+                            title={seat.kind === 'claude' ? ui.claude.levels[seat.level] : ui.accuracy.levels[seat.accuracy ?? 'exact']}
+                            aria-haspopup="menu"
+                            aria-expanded={levelMenu.value === index}
+                            onClick={() => levelMenu.value = levelMenu.value === index ? null : index}
+                        >
+                            {seat.kind === 'claude' ? ui.claude.levelShort[seat.level] : ui.accuracy.short[seat.accuracy ?? 'exact']} ▾
+                        </button>
                     </div>
                     {index === 1 && [toggle, arrow]}
-                    {isClaudeSeat(seat) && levelMenu.value === index && renderLevels(index, seat.level)}
+                    {levelMenu.value === index && renderLevels(index, seat)}
                 </div>
             );
         };

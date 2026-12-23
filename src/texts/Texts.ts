@@ -33,9 +33,9 @@ export interface UiTexts {
     /** Who breaks the next frame (SNKR-75) */
     breaks: Record<'alternate' | 'winner', string>;
     /** The dialog after Play: the names of the choices, the button */
-    start: { reds: string; rules: string; clock: string; table: string; breaks: string; play: string; accuracy(name: string): string };
-    /** The accuracy of the hand of a human (SNKR-36) */
-    accuracy: Record<'exact' | 'pro' | 'club' | 'amateur', string>;
+    start: { reds: string; rules: string; clock: string; table: string; breaks: string; play: string };
+    /** The accuracy of the hand of a human (SNKR-36): on the list under the name, its short form in the badge, what it does */
+    accuracy: Record<'levels' | 'short' | 'hints', Record<'exact' | 'pro' | 'club' | 'amateur', string>>;
     raceTo: string;
     play: string;
     soon: string;

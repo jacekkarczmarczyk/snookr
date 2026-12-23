@@ -12,6 +12,8 @@ export const SnookrUiSpinnerBall = defineComponent({
     name: 'SnookrUiSpinnerBall',
     props: {
         spinPower: { type: Object as PropType<SpinPower>, required: true },
+        /** How blurred the dot of the spin is (px): a less exact hand is not sure where the tip meets the ball (SNKR-36) */
+        blur: { type: Number, default: 0 },
     },
     setup(props) {
         let drag = false;
@@ -75,7 +77,11 @@ export const SnookrUiSpinnerBall = defineComponent({
                         class="snookr-ui-spinner-ball__indicator"
                         onMousedown={(event: MouseEvent) => mouseDownOnIndicator(toPointerData(event))}
                         onMouseup={endDrag}
-                        style={{ top: (-props.spinPower.getForwardSpinPower() * 24) + 'px', left: (props.spinPower.getSideSpinPower() * 24) + 'px' }}
+                        style={{
+                            top: (-props.spinPower.getForwardSpinPower() * 24) + 'px',
+                            left: (props.spinPower.getSideSpinPower() * 24) + 'px',
+                            ...(props.blur > 0 ? { filter: `blur(${props.blur}px)` } : {}),
+                        }}
                     ></div>
                 </div>
             </div>

@@ -1503,15 +1503,16 @@ html, body {
 
 /* Who plays (dev build): a human or Claude, next to the arrow; the level of Claude under the name (mock SNKR-42 B) */
 .snookr-ui-welcome__name {
+    position: relative;
     flex: 1;
     min-width: 0;
     height: 100%;
     display: flex;
-    flex-direction: column;
 }
 
-.snookr-ui-welcome__name input {
-    height: auto;
+/* the name in the middle of the bar as without the level; the bar a little higher, the level at its bottom */
+.snookr-ui-welcome__players:has(.snookr-ui-welcome__level) {
+    height: calc(4.7 * var(--u));
 }
 
 .snookr-ui-welcome__seat {
@@ -1546,8 +1547,10 @@ html, body {
 }
 
 .snookr-ui-welcome__level {
-    align-self: flex-start;
-    margin: 0 calc(.9 * var(--u)) calc(.35 * var(--u));
+    position: absolute;
+    bottom: calc(.2 * var(--u));
+    left: 0;
+    margin: 0 calc(.9 * var(--u));
     padding: 1px calc(.45 * var(--u));
     border: 1px solid var(--snookr-frame);
     border-radius: calc(.3 * var(--u));
@@ -1561,7 +1564,8 @@ html, body {
 }
 
 .snookr-ui-welcome__player--right .snookr-ui-welcome__level {
-    align-self: flex-end;
+    left: auto;
+    right: 0;
 }
 
 /* the list of the levels hangs under the bar of the players, so that bar does not clip it */
@@ -1571,7 +1575,7 @@ html, body {
 
 .snookr-ui-welcome__levels {
     position: absolute;
-    top: calc(100% + calc(.5 * var(--u)));
+    top: calc(100% + .5 * var(--u));
     left: 0;
     z-index: 10;
     width: calc(21 * var(--u));

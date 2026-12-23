@@ -1,7 +1,8 @@
 import { defineComponent } from 'vue';
 import type { PropType, VNode } from 'vue';
 import type { GameState } from '../classes/SnookrController';
-import { claudeAway, isClaudeSeat } from '../classes/seats';
+import { spinDotBlur } from '../classes/humanAccuracy';
+import { claudeAway, isClaudeSeat, seatAccuracy } from '../classes/seats';
 import { getPoolVariant } from '../classes/snookrPoolGames';
 import type { BoardNote } from '../rules';
 import { texts } from '../texts/i18n';
@@ -203,7 +204,7 @@ export const SnookrUiBoard = defineComponent({
                             );
                         })}
                     </div>
-                    <SnookrUiSpinnerBall spinPower={spinPower} />
+                    <SnookrUiSpinnerBall spinPower={spinPower} blur={spinDotBlur(seatAccuracy(seats[currentPlayer]))} />
                     <SnookrUiSoundMenu gameState={props.gameState} />
                     <SnookrUiRoundButton
                         title={ui.concedeFrame}
