@@ -7,7 +7,10 @@ import { texts } from '../texts/i18n';
 import { formatDuration } from './SnookrUiStats';
 import { SnookrUiFrameOver } from './SnookrUiFrameOver';
 
-const GAME_STATE = { players: [{ name: 'Ann', framesWon: 2 }, { name: 'Bob', framesWon: 1 }] } as GameState;
+const GAME_STATE = {
+    players: [{ name: 'Ann', framesWon: 2 }, { name: 'Bob', framesWon: 1 }],
+    seats: [{ kind: 'human', accuracy: 'club' }, { kind: 'claude', level: 'pro' }],
+} as GameState;
 const FRAME_OVER: FrameOver = {
     stats: {
         frame: 3,
@@ -39,6 +42,8 @@ describe('the end of a frame (SNKR-90)', () => {
         expect(text).toContain(ui.frameWon('Ann', 3));
         expect(text).toContain('Bob potted the 8 too soon');
         expect(text).toContain(ui.breaksNext('Bob'));
+        // the level under each name: of the hand of the human, of Claude
+        expect(wrapper.findAll('.snookr-ui-match-over__level').map(level => level.text())).toEqual([ui.accuracy.short.club, ui.claude.levelShort.pro]);
         expect(text).toContain(ui.stats.duration(formatDuration(125000)));
         // the pool run, not the points; the better values marked: Ann's run, balls, success; Bob's... fouls worse
         expect(text).toContain(ui.stats.bestRun);

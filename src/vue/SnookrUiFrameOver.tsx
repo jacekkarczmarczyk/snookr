@@ -4,6 +4,7 @@ import type { FrameOver, GameState } from '../classes/SnookrController';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiGoldButton } from './SnookrUiGoldButton';
+import { SnookrUiScoreName } from './SnookrUiMatchOver';
 import { SnookrUiStats } from './SnookrUiStats';
 
 /**
@@ -24,7 +25,7 @@ export const SnookrUiFrameOver = defineComponent({
 
         return () => {
             const { ui } = texts();
-            const { players } = props.gameState;
+            const { players, seats } = props.gameState;
             const { stats, reason, nextBreaker, byPoints } = props.frameOver;
 
             return (
@@ -41,11 +42,11 @@ export const SnookrUiFrameOver = defineComponent({
                         <div class="snookr-ui-frame-over__title snookr-ui-gold">{ui.frameWon(players[stats.winner].name, stats.frame)}</div>
                         {reason && <div class="snookr-ui-frame-over__reason">{reason}</div>}
                         <div class="snookr-ui-match-over__score">
-                            <span class="snookr-ui-match-over__name">{players[0].name}</span>
+                            <SnookrUiScoreName name={players[0].name} seat={seats[0]} />
                             <span class="snookr-ui-match-over__frames">{players[0].framesWon ?? 0}</span>
                             <span class="snookr-ui-match-over__colon">:</span>
                             <span class="snookr-ui-match-over__frames">{players[1].framesWon ?? 0}</span>
-                            <span class="snookr-ui-match-over__name snookr-ui-match-over__name--right">{players[1].name}</span>
+                            <SnookrUiScoreName name={players[1].name} seat={seats[1]} right />
                         </div>
                         <SnookrUiStats stats={stats.players} byPoints={byPoints} duration={stats.duration} />
                         <div class="snookr-ui-frame-over__next">{ui.breaksNext(players[nextBreaker].name)}</div>
