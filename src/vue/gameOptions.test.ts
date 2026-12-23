@@ -10,11 +10,17 @@ function memory(initial: Record<string, string> = {}) {
 describe('the options of each game as last played (the start dialog, SNKR-75)', () => {
     it('keeps the options of every game apart', () => {
         const storage = memory();
-        saveGameOptions('9ball', { reds: 15, table: '7', rules: 'wpa', clock: true, breaks: 'winner' }, storage);
+        saveGameOptions('9ball', { reds: 15, table: '7', rules: 'kitchen', clock: true, breaks: 'winner' }, storage);
         saveGameOptions('regular', { reds: 6, table: '9', rules: '', clock: false, breaks: 'alternate' }, storage);
 
-        expect(loadGameOptions('9ball', storage)).toEqual({ reds: 15, table: '7', rules: 'wpa', clock: true, breaks: 'winner', look: 'classic', cloth: 'green' });
+        expect(loadGameOptions('9ball', storage)).toEqual({ reds: 15, table: '7', rules: 'kitchen', clock: true, breaks: 'winner', look: 'classic', cloth: 'green' });
         expect(loadGameOptions('regular', storage)).toMatchObject({ reds: 6, table: '9', breaks: 'alternate' });
+    });
+
+    it('9-ball remembered as WPA, its default before the break box (SNKR-122): the default of now', () => {
+        const storage = memory();
+        saveGameOptions('9ball', { rules: 'wpa' }, storage);
+        expect(loadGameOptions('9ball', storage).rules).toBe('box');
     });
 
     it('the look of the table (SNKR-30) is saved apart from the other options and kept when they are saved', () => {

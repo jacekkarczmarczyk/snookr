@@ -2,7 +2,7 @@ import { parseSeat, seatParam } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { LOCALES, texts } from '../texts/i18n';
 import type { BreakOrder } from '../classes/SnookrController';
-import { GAMES, isPlayable, normalizeBreaks, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './snookrGames';
+import { GAMES, isPlayable, normalizeBreaks, normalizeClock, normalizeReds, normalizeSavedRules, normalizeTable } from './snookrGames';
 import type { Discipline } from './snookrGames';
 
 /**
@@ -94,7 +94,7 @@ export function loadLastGame(storage?: Pick<Storage, 'getItem'>): LastGame | nul
         if (value.version !== VERSION || !discipline || discipline !== value.discipline) {
             return null;
         }
-        const rules = normalizeRules(game, value.rules);
+        const rules = normalizeSavedRules(game, value.rules);
         const raceTo = Number(value.raceTo);
         const pair = (list: unknown): unknown[] => Array.isArray(list) ? [list[0], list[1]] : [undefined, undefined];
         const [name1, name2] = pair(value.names).map(name => typeof name === 'string' && name.trim() ? name : null);

@@ -47,11 +47,11 @@ afterEach(() => {
 
 describe('the welcome screen opens with the last match started (SNKR-114)', () => {
     it('Play starts the same match again', async () => {
-        saveLastGame('9ball', ['Jacek', texts().ui.claude.name(null)], 5, 15, '7', 'wpa', true, [HUMAN, CLUB], 'winner');
+        saveLastGame('9ball', ['Jacek', texts().ui.claude.name(null)], 5, 15, '7', 'kitchen', true, [HUMAN, CLUB], 'winner');
         const { onStart, play } = setup();
         await play();
 
-        expect(onStart).toHaveBeenCalledWith('pool', '9ball', ['Jacek', texts().ui.claude.name(null)], 5, 15, '7', 'wpa', true, [HUMAN, CLUB], 'winner');
+        expect(onStart).toHaveBeenCalledWith('pool', '9ball', ['Jacek', texts().ui.claude.name(null)], 5, 15, '7', 'kitchen', true, [HUMAN, CLUB], 'winner');
     });
 
     it('one option changed, the others as in the last match', async () => {
@@ -100,6 +100,18 @@ describe('the dialog after Play (SNKR-75)', () => {
         await wrapper.find('.snookr-ui-start-dialog__play').trigger('click');
 
         expect(onStart).toHaveBeenCalledWith('snooker', 'regular', ['A', 'B'], 3, 15, '12', '', false, [HUMAN, HUMAN], 'winner');
+    });
+
+    // SNKR-122: the break box, the three-ball rule and the ball on the spot, each on its own; the table and the clock stay
+    it('one rule of 9-ball changed leaves the other options', async () => {
+        saveLastGame('9ball', ['A', 'B'], 5, 15, '7', 'box', true, [HUMAN, HUMAN]);
+        const { wrapper, onStart, open } = setup();
+        await open();
+        const threeBalls = wrapper.findAll('.snookr-ui-start-dialog__choice').find(choice => choice.text().startsWith(texts().ui.start.threeBalls))!;
+        await threeBalls.findAll('button').find(button => button.text() === texts().ui.start.yes)!.trigger('click');
+        await wrapper.find('.snookr-ui-start-dialog__play').trigger('click');
+
+        expect(onStart).toHaveBeenCalledWith('pool', '9ball', ['A', 'B'], 5, 15, '7', 'breakbox', true, [HUMAN, HUMAN], 'alternate');
     });
 
     // SNKR-133: first the rules and the table only, the connection of Claude after Play

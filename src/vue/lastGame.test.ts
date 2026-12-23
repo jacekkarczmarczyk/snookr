@@ -11,10 +11,10 @@ function memory(initial: Record<string, string> = {}) {
 describe('the last match started (SNKR-114)', () => {
     it('remembers the game and its options, and gives them back', () => {
         const storage = memory();
-        saveLastGame('9ball', ['Jacek', 'Efren'], 5, 15, '9', 'wpa', false, [HUMAN, { kind: 'claude', level: 'club' }], 'winner', storage);
+        saveLastGame('9ball', ['Jacek', 'Efren'], 5, 15, '9', 'kitchen', false, [HUMAN, { kind: 'claude', level: 'club' }], 'winner', storage);
 
         expect(loadLastGame(storage)).toEqual({
-            discipline: 'pool', game: '9ball', raceTo: 5, reds: 15, table: '9', rules: 'wpa', clock: false,
+            discipline: 'pool', game: '9ball', raceTo: 5, reds: 15, table: '9', rules: 'kitchen', clock: false,
             names: ['Jacek', 'Efren'], seats: [HUMAN, { kind: 'claude', level: 'club' }], breaks: 'winner',
         });
     });

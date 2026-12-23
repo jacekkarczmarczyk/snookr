@@ -1,7 +1,7 @@
 import type { BreakOrder } from '../classes/SnookrController';
 import { normalizeCloth, normalizeLook } from '../drawing';
 import type { ClothColor, TableLook } from '../drawing';
-import { normalizeBreaks, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './snookrGames';
+import { normalizeBreaks, normalizeClock, normalizeReds, normalizeSavedRules, normalizeTable } from './snookrGames';
 
 /**
  * The options of a game as last played (the start dialog, SNKR-75): each game opens its dialog with them, so Play
@@ -45,7 +45,7 @@ export function loadGameOptions(game: string, storage?: Pick<Storage, 'getItem'>
         // storage not available: the defaults
     }
     const value = saved[game] ?? {};
-    const rules = normalizeRules(game, value.rules);
+    const rules = normalizeSavedRules(game, value.rules);
     const look = normalizeLook(value.look);
     return {
         reds: normalizeReds(game, value.reds),

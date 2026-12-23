@@ -1,6 +1,6 @@
 import type { RouteLocationRaw } from 'vue-router';
 import type { BreakOrder } from '../classes/SnookrController';
-import { getPoolVariant, isPoolGame, POOL_GAMES } from '../classes/snookrPoolGames';
+import { getPoolVariant, isPoolGame, nineBallRules, POOL_GAMES } from '../classes/snookrPoolGames';
 import { isPoolTableSize, POOL_TABLE_SIZES } from '../classes/snookrPoolTable';
 import { isClaudeSeat, seatParam } from '../classes/seats';
 import type { Seat } from '../classes/seats';
@@ -109,11 +109,28 @@ export function normalizeTable(game: string, table: unknown, rules = ''): string
 
 /**
  * Variants of the rules of the game to choose from (e.g. 8-ball: WPA, International, English); empty when there is
- * no choice.
+ * no choice, or when the rules are chosen one by one (rulesChoices).
  */
 export function rulesOptions(game: string): { value: string; label: string }[] {
-    const variants = POOL_GAMES[game] ?? [];
+    const variants = (POOL_GAMES[game] ?? []).filter(variant => !variant.nineBall);
     return variants.length > 1 ? variants.map(variant => ({ value: variant.id, label: texts().ui.variants[`${game}.${variant.id}`] })) : [];
+}
+
+/**
+ * The rules of 9-ball chosen one by one (SNKR-122): the break box, the three-ball rule, the ball on the foot spot; each
+ * option gives the variant with it and the other choices as they are. Empty for the other games.
+ */
+export function rulesChoices(game: string, rules: string): { key: string; label: string; tabs: { value: string; label: string }[] }[] {
+    const choice = getPoolVariant(game, rules)?.nineBall;
+    if (!choice) {
+        return [];
+    }
+    const { breakBox, threeBalls, onSpot, yes, no } = texts().ui.start;
+    return [
+        { key: 'breakBox', label: breakBox, tabs: [{ value: nineBallRules({ ...choice, breakBox: true }), label: yes }, { value: nineBallRules({ ...choice, breakBox: false }), label: no }] },
+        { key: 'threeBalls', label: threeBalls, tabs: [{ value: nineBallRules({ ...choice, threeBalls: true }), label: yes }, { value: nineBallRules({ ...choice, threeBalls: false }), label: no }] },
+        { key: 'onSpot', label: onSpot, tabs: [{ value: nineBallRules({ ...choice, oneOnSpot: false }), label: '9' }, { value: nineBallRules({ ...choice, oneOnSpot: true }), label: '1' }] },
+    ];
 }
 
 /**
@@ -122,6 +139,14 @@ export function rulesOptions(game: string): { value: string; label: string }[] {
  */
 export function normalizeRules(game: string, rules: unknown): string {
     return getPoolVariant(game, String(rules))?.id ?? '';
+}
+
+/**
+ * The variant remembered from the last match (normalizeRules). The 'wpa' of 9-ball was its default before the rules were
+ * chosen one by one, not a choice: the default of now.
+ */
+export function normalizeSavedRules(game: string, rules: unknown): string {
+    return normalizeRules(game, game === '9ball' && rules === 'wpa' ? '' : rules);
 }
 
 /**
@@ -189,7 +214,7 @@ export function gameLocation(discipline: string, game: string, reds: number = DE
     if (hasRedsOption(game) && reds !== DEFAULT_REDS) {
         query.reds = String(reds);
     }
-    if (rulesOptions(game).length && variant !== normalizeRules(game, '')) {
+    if (variant !== normalizeRules(game, '')) {
         query.rules = variant;
     }
     if (table !== undefined && hasTableOption(game) && table !== defaultTable(game, variant)) {

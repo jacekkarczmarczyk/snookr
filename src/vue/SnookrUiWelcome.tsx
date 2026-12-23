@@ -14,7 +14,7 @@ import type { AwayClaude } from './SnookrUiClaudeConnect';
 import { CLOTH_COLORS, LOOK_CLOTH, normalizeCloth, normalizeLook, TABLE_LOOKS } from '../drawing';
 import { loadGameOptions, saveGameOptions } from './gameOptions';
 import type { GameOptions } from './gameOptions';
-import { AVAILABLE, clockOptions, defaultPlayerName, defaultTable, GAMES, gameList, hasLookOption, hasRedsOption, hasTableOption, normalizeClock, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
+import { AVAILABLE, clockOptions, defaultPlayerName, defaultTable, GAMES, gameList, hasLookOption, hasRedsOption, hasTableOption, normalizeClock, RED_COUNTS, rulesChoices, rulesOptions, tableOptions } from './snookrGames';
 import type { Discipline } from './snookrGames';
 import { SnookrUiGameList } from './SnookrUiGameList';
 import { loadLastGame, MAX_RACE_TO } from './lastGame';
@@ -187,6 +187,8 @@ export const SnookrUiWelcome = defineComponent({
                 // the table and the clock the variant is usually played with
                 choices.push({ key: 'rules', group: 'rules', label: ui.start.rules, tabs: rulesOptions(gameId), value: current.rules, onSelect: rules => setOptions(gameId, { rules, table: defaultTable(gameId, rules), clock: normalizeClock(gameId, rules, undefined) }) });
             }
+            // 9-ball: its rules one by one, the table and the clock stay
+            rulesChoices(gameId, current.rules).forEach(choice => choices.push({ ...choice, group: 'rules', value: current.rules, onSelect: rules => setOptions(gameId, { rules }) }));
             if (hasRedsOption(gameId)) {
                 choices.push({ key: 'reds', group: 'rules', label: ui.start.reds, tabs: RED_COUNTS.map(count => ({ value: String(count), label: ui.reds(count) })), value: String(current.reds), onSelect: reds => setOptions(gameId, { reds: Number(reds) }) });
             }

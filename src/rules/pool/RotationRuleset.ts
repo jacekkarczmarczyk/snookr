@@ -26,21 +26,20 @@ export interface RotationOptions {
 
 /**
  * WPA 5: 9-Ball, without the three-ball rule of 5.3(c): with the physics of the game two of three strongest breaks do not
- * pass it (SNKR-122), so it is only in the set of the tournaments
+ * pass it (SNKR-122), so the players turn it on (nineBall)
  */
 export const WPA_NINE_BALL: RotationOptions = { moneyBall: 9, callShot: false, earlyMoneyBallWins: true, breakZone: 'kitchen', threeBallBreak: false };
 
 /**
- * 9-Ball of the tournaments: broken from the break box (not in the WPA rules: a rule of the event), with the three-ball
- * rule (all WPA ranking events, Regulation 16)
+ * 9-Ball with the rules of the break of the event, each on its own: the break box (not in the WPA rules; World Nineball
+ * Tour Event Rules 2026, "Break Box": all its events) and the three-ball rule (WPA ranking events, Regulation 16)
  */
-export const BREAK_BOX_NINE_BALL: RotationOptions = { ...WPA_NINE_BALL, breakZone: 'breakBox', threeBallBreak: true };
+export function nineBall({ breakBox, threeBalls }: { breakBox: boolean; threeBalls: boolean }): RotationOptions {
+    return { ...WPA_NINE_BALL, breakZone: breakBox ? 'breakBox' : 'kitchen', threeBallBreak: threeBalls };
+}
 
 /** WPA 6: 10-Ball (no early ten) */
 export const WPA_TEN_BALL: RotationOptions = { moneyBall: 10, callShot: true, earlyMoneyBallWins: false, breakZone: 'kitchen', threeBallBreak: false };
-
-/** 10-Ball of the tournaments: broken from the break box */
-export const BREAK_BOX_TEN_BALL: RotationOptions = { ...WPA_TEN_BALL, breakZone: 'breakBox' };
 
 /** 10-Ball where the 10 pocketed on a called shot wins at any time */
 export const TEN_BALL_EARLY_TEN: RotationOptions = { ...WPA_TEN_BALL, earlyMoneyBallWins: true };
