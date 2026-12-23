@@ -206,7 +206,9 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
 - **Czysta droga:** żadna bila nie może leżeć bliżej niż `r_bili + r_białej` od odcinka biała→duch ani bliżej niż 2R
   od odcinka bila→`P`.
 - **Środkowe łuzy** przyjmują bilę tylko z przodu: na stole bilardowym (wylot ok. 5,4 R) szczęki zamykają drogę przy
-  ok. 63° od prostopadłej do bandy, a już powyżej ok. 50° zapas jest mały — tam wybieraj inną łuzę.
+  ok. 63° od prostopadłej do bandy, a już powyżej ok. 50° zapas jest mały — tam wybieraj inną łuzę. Przy wyborze
+  łuzy dla środkowej liczy się kąt wejścia do bandy i odległość bili od łuzy, nie sam kąt cięcia: bila 8 średnic od
+  środkowej, wchodząca ok. 20° od prostopadłej, jest pewniejsza niż cięcie 18° do narożnej z 25 średnic.
 - **Siła — dużo słabiej, niż się wydaje.** Wolna biała toczy się ok. 0,65 · p² średnic bili (p w %): 5 % → ok. 16
   średnic, 10 % → ok. 52 (ponad długość stołu), 20 % → kilka długości. Bila obiektowa dostaje ok. cos²(kąt cięcia)
   energii białej. Wbicie z bliska 4–7 %, średnie 7–11 %, przez cały stół 11–16 %, odstawne 4–10 % — to typowe
@@ -251,7 +253,10 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
 - **Odstawna:** trafić legalnie bilę „na” i zostawić białą daleko od niej albo schowaną za inną bilą.
 - **Od bandy (wyjście ze snookera):** odbij cel lustrzanie względem linii, po której toczy się **środek** białej
   (banda z `table.cushions` przesunięta o promień białej do środka stołu), i celuj (`--aim`) w punkt na tej linii,
-  gdzie wypada prosta biała → lustrzane odbicie celu. Nie celuj prosto w bilę zasłaniającą.
+  gdzie wypada prosta biała → lustrzane odbicie celu. Nie celuj prosto w bilę zasłaniającą. **Lustro to tylko
+  pierwsze przybliżenie:** banda w tej grze odbija szerzej niż lustrzanie (traci prędkość prostopadłą), więc kick
+  policzony lustrem w symulacji często fauluje. Na stole bilardowym zacznij od `hit` (liczy drogę od bandy fizyką gry)
+  i przy małym budżecie symuluj ją z małymi przesunięciami celu (±0,1–0,3), zamiast zgadywać poprawkę do lustra.
 - **Nigdy prosto przez inną bilę (SNKR-92).** Przed każdym uderzeniem sprawdź, czy droga białej do bili „na” jest
   wolna (żadna bila bliżej niż 2 R od odcinka). Zasłonięta: kolejność (1) inna legalna bila wprost (w 8-ball każda z
   twojej grupy), (2) od jednej bandy, (3) od dwóch band (cel odbity lustrzanie względem drugiej bandy, potem pierwszej;
@@ -262,6 +267,27 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
 - **Rozbicie:** biała w strefie (`kitchen` / `D`), zwykle na środku albo trochę z boku; pełno w pierwszą bilę
   trójkąta (w bilardzie rotacyjnym jedynka), siła 90–100 %, bez bocznego spinu, lekki dolny, żeby biała nie poszła za
   bilami.
+
+### Wnioski z meczów z człowiekiem (8-ball pro 4:0, 10-ball klub 4:0)
+
+- **Planuj całą drogę do końca, nie tylko `planDepth`.** Bila przy bandzie, bila, której duch zasłania inna bila,
+  związane bile: rozwiąż je wcześnie, póki są inne bile do pozycji. Rozbijaj i wbijaj wzdłuż stycznej, po której
+  biała i tak pójdzie po wbiciu.
+- **Wbicie na wprost to pułapka pozycyjna**, gdy następna bila nie leży za białą: biała staje albo wraca po tej samej
+  linii. Zostawiaj sobie 10–30° cięcia po właściwej stronie.
+- **Wybieraj po oknie, nie po jednej najlepszej symulacji.** Sprawdź cel ±0,05–0,1 i siłę ±15 %: wbicie, które wpada
+  tylko w środku okna, przegrywa z gorszym pozycyjnie, ale szerokim. Klub i amator dostają realnie inną siłę i spin
+  (np. 13,6 % zamiast 15 %, boczny 0,1–0,2 bez proszenia), więc biała często ląduje gdzie indziej niż w symulacji.
+- **Zawsze patrz na `winner`, `cueBallInHand` i bile wbite przy okazji**, najbardziej przy cienkim cięciu, do
+  środkowej łuzy i na bili meczowej. In-off po dobrym wbiciu to oddany stół z ręki.
+- **Bila zasłania drogę? Sprawdź kombinację na niej.** Jeśli zasłaniająca bila leży prawie w linii do łuzy (do kilku
+  stopni), combo bywa łatwiejsze niż odstawna; w 10-ballu i 9-ballu combo na bilę meczową wygrywa frejm.
+- **Sprawdzaj duble (bank).** Bila tuż przy bandzie naprzeciw łuzy często ma prawie prosty dubel. Symuluj go, zanim
+  wybierzesz trudne cięcie; deklaracja musi wskazać łuzę, do której bila naprawdę wpadnie.
+- **Bez wbicia w 10-ballu** (bez `safety`): deklaruj bilę „na” do łuzy, do której nie wpadnie, i graj odstawną albo
+  kick. Kick przez całą długość stołu (od krótkiej bandy) bywa bezpieczniejszy niż od długiej przy bili.
+- **Gdy po wbiciu biała zawsze wjeżdża w inną bilę**, wybierz najprostsze uderzenie, które wbija, zamiast szukać
+  idealnej pozycji z rotacją.
 
 ## 8. Zapis gry
 
