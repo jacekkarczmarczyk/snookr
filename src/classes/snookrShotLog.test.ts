@@ -6,6 +6,7 @@ import { SnookrTableBoundary } from './SnookrTableBoundary';
 import { SnookrTableBoundaryPoint } from './SnookrTableBoundaryPoint';
 import { SnookrTablePot } from './SnookrTablePot';
 import { SnookrTablePots } from './SnookrTablePots';
+import { MAX_TIP_OFFSET, slipAfterShot } from './snookrRealPhysics';
 import { Vector } from './Vector';
 import { ball, ballSet } from './testing';
 
@@ -48,6 +49,8 @@ describe('shot log from the physics', () => {
         const white = ball('white', 20, 50);
         const red = ball('red', 40, 50);
         white.setSpeed(Vector.create(2, 0));
+        // with the bottom spin: a rolling cue ball would follow the red into the pocket
+        white.setForwardSpin(slipAfterShot(white.getSpeed(), -MAX_TIP_OFFSET));
         const pots = [new SnookrTablePot(10, 10, 3), new SnookrTablePot(80, 50, 3)];
 
         const shotData = play(ballSet(white, red), pots);

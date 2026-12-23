@@ -173,8 +173,8 @@ describe('the physics on flat arrays', () => {
             reference.events.forEach(([type]) => kinds[type as keyof typeof kinds]++);
             count++;
         }
-        // the physics of the classes before the game went onto FlatPhysics (SNKR-119), every number of every shot; a
-        // change of the physics meant changes them: regenerate the file then
+        // every number of every shot as the physics gave them when the file was made (last: the sliding and rolling,
+        // SNKR-27); a change of the physics meant changes them: make the file anew then
         expect(marks).toEqual(golden[name]);
         // the shots went everywhere: pots, cushions and jaws, balls hit
         expect(kinds.pot).toBeGreaterThan(20);

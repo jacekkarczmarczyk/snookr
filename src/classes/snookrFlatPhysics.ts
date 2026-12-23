@@ -3,7 +3,7 @@ import { Point } from './Point';
 import type { SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrPhysics } from './SnookrPhysics';
-import { CUSHION_RESTITUTION, ROLLING_DECELERATION } from './snookrRealPhysics';
+import { BALL_RESTITUTION, CUSHION_RESTITUTION, ROLLING_DECELERATION, SLIDING_DECELERATION, slipAfterCollision } from './snookrRealPhysics';
 import { SnookrTimeFrameData } from './SnookrTimeFrameData';
 import { Vector } from './Vector';
 import type { ShotEvent } from '../rules';
@@ -36,8 +36,8 @@ const MAX_EVENTS_PER_STEP = 10000;
 /**
  * The physics of the balls, on flat arrays of numbers: the game on the table (SnookrPhysics.recalculatePositions, one
  * step) and the simulated shots of Claude (simulateShot, the whole shot) roll the balls by it. No objects in the loop.
- * snookrFlatPhysics.golden.json keeps the result of random shots: the physics as it was before it moved here
- * (SNKR-119), every number.
+ * snookrFlatPhysics.golden.json keeps the result of random shots, every number: a change of the physics shows there
+ * (made anew after a change meant, as the sliding and rolling of SNKR-27).
  */
 export class FlatPhysics {
     readonly x: Float64Array;
@@ -64,7 +64,6 @@ export class FlatPhysics {
     private readonly pots: Float64Array;
     private readonly elements: Float64Array;
     private readonly inside: number;
-    private readonly forwardRatio: number;
     private readonly sideRatio: number;
 
     // the first event of the step (findFirstEvent), kept in fields: no object for it
@@ -124,7 +123,6 @@ export class FlatPhysics {
             }
         });
         this.inside = physics.getTableBoundary().getInside();
-        this.forwardRatio = physics.getSetting('forwardSpinLinearSlowdownRatio');
         this.sideRatio = physics.getSetting('sideSpinLinearSlowdownRatio');
     }
 
@@ -168,9 +166,10 @@ export class FlatPhysics {
         return new SnookrTimeFrameData(this.firstTouched < 0 ? null : balls[this.firstTouched], potted, this.hitPower, events);
     }
 
+    /** No ball moves, none has a slip left either (a ball standing for a moment with the spin moves on) */
     allStopped(): boolean {
         for (let i = 0; i < this.count; i++) {
-            if (this.vx[i] || this.vy[i]) {
+            if (this.vx[i] || this.vy[i] || this.fx[i] || this.fy[i]) {
                 return false;
             }
         }
@@ -246,23 +245,31 @@ export class FlatPhysics {
             } else if (this.eventKind === FLAT_BALLS) {
                 const j = this.eventOther;
                 this.events.push(FLAT_BALLS, i, j, x[i], y[i], x[j], y[j]);
-                // the elastic collision of equal balls: the speeds along the line of the centres exchanged
+                // equal balls: the speeds along the line of the centres exchanged, a part of their difference lost
+                // (BALL_RESTITUTION); across the line they stay
                 const v1x = vx[i];
                 const v1y = vy[i];
                 const v2x = vx[j];
                 const v2y = vy[j];
                 const dtx = this.eventDx + time * (v2x - v1x);
                 const dty = this.eventDy + time * (v2y - v1y);
-                const sin2 = dty ** 2;
-                const cos2 = dtx ** 2;
-                const d2 = sin2 + cos2;
-                const sincos = dtx * dty;
-                const mx = (v2x - v1x) * sincos;
-                const my = (v2y - v1y) * sincos;
-                vx[i] = (v2x * cos2 + v1x * sin2 + my) / d2;
-                vy[i] = (v2y * sin2 + v1y * cos2 + mx) / d2;
-                vx[j] = (v1x * cos2 + v2x * sin2 - my) / d2;
-                vy[j] = (v1y * sin2 + v2y * cos2 - mx) / d2;
+                const d = Math.sqrt(dtx * dtx + dty * dty);
+                const nx = dtx / d;
+                const ny = dty / d;
+                const v1n = v1x * nx + v1y * ny;
+                const v2n = v2x * nx + v2y * ny;
+                const change1 = ((1 - BALL_RESTITUTION) * v1n + (1 + BALL_RESTITUTION) * v2n) / 2 - v1n;
+                const change2 = ((1 + BALL_RESTITUTION) * v1n + (1 - BALL_RESTITUTION) * v2n) / 2 - v2n;
+                vx[i] = v1x + change1 * nx;
+                vy[i] = v1y + change1 * ny;
+                vx[j] = v2x + change2 * nx;
+                vy[j] = v2y + change2 * ny;
+                // the collision changes the speeds, not the spins: the slip changes with the speed (a rolling cue ball
+                // stopped on a full hit follows, one sliding stops, one with the bottom spin comes back)
+                fx[i] = slipAfterCollision(fx[i], v1x, vx[i]);
+                fy[i] = slipAfterCollision(fy[i], v1y, vy[i]);
+                fx[j] = slipAfterCollision(fx[j], v2x, vx[j]);
+                fy[j] = slipAfterCollision(fy[j], v2y, vy[j]);
                 const p1x = vx[i] - v1x;
                 const p1y = vy[i] - v1y;
                 const p2x = vx[j] - v2x;
@@ -284,32 +291,32 @@ export class FlatPhysics {
     }
 
     /**
-     * The balls on the table slowed by the cloth (the rolling resistance: the same loss of speed at every speed), a
-     * part of the forward spin given to the speed, the side spin wearing off.
+     * The balls on the table slowed by the cloth (the rolling resistance: the same loss of speed at every speed), the
+     * sliding friction moving the slip into the speed (the same amount in every step, till the ball rolls), the side
+     * spin wearing off.
      */
     private slowDown(timeDiff: number): void {
-        const { vx, vy, fx, fy, side, potted, count, forwardRatio, sideRatio } = this;
+        const { vx, vy, fx, fy, side, potted, count, sideRatio } = this;
         const deceleration = ROLLING_DECELERATION * timeDiff;
+        const sliding = SLIDING_DECELERATION * timeDiff;
         for (let i = 0; i < count; i++) {
             if (potted[i]) {
                 continue;
             }
             let leftX = fx[i];
             let leftY = fy[i];
-            let toBallX: number;
-            let toBallY: number;
-            if (Math.sqrt(leftX * leftX + leftY * leftY) > forwardRatio) {
-                toBallX = leftX * forwardRatio;
-                toBallY = leftY * forwardRatio;
+            let toBallX = leftX;
+            let toBallY = leftY;
+            const slip = Math.sqrt(leftX * leftX + leftY * leftY);
+            if (slip > sliding) {
+                toBallX = leftX * (sliding / slip);
+                toBallY = leftY * (sliding / slip);
                 leftX = leftX - toBallX;
                 leftY = leftY - toBallY;
             } else {
-                // the rest of the spin is lost, not given to the ball (as the physics did before, SNKR-86 asks about
-                // it): x - x, so also -0 comes out as the classes gave it
-                leftX = leftX - leftX;
-                leftY = leftY - leftY;
-                toBallX = leftX;
-                toBallY = leftY;
+                // the last of the slip: the ball rolls from now on
+                leftX = 0;
+                leftY = 0;
             }
             side[i] = Math.sign(side[i]) * Math.max(0, Math.abs(side[i]) - sideRatio);
             const speedLength = Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i]);
