@@ -1,4 +1,4 @@
-import { defineComponent, nextTick, ref } from 'vue';
+import { defineComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { soundSettings } from '../classes/soundSettings';
@@ -21,10 +21,17 @@ export const SnookrUiSoundMenu = defineComponent({
     setup(props) {
         const open = ref(false);
         const dialog = ref<HTMLDialogElement | null>(null);
-        /** The voices of the browser in the language of the page (read when the dialog opens: they come late) */
+        /** The voices of the browser in the language of the page (read when the dialog opens and again when they come: they come late) */
         const voices = ref<{ name: string; lang: string }[]>([]);
-        const show = async (): Promise<void> => {
+        const readVoices = (): void => {
             voices.value = typeof speechSynthesis === 'undefined' ? [] : voicesOf(speechSynthesis.getVoices(), getLocale()).map(({ name, lang }) => ({ name, lang }));
+        };
+        if (typeof speechSynthesis !== 'undefined') {
+            onMounted(() => speechSynthesis.addEventListener('voiceschanged', readVoices));
+            onBeforeUnmount(() => speechSynthesis.removeEventListener('voiceschanged', readVoices));
+        }
+        const show = async (): Promise<void> => {
+            readVoices();
             open.value = true;
             await nextTick();
             dialog.value?.showModal();
