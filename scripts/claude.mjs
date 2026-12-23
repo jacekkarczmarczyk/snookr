@@ -30,7 +30,8 @@
 //   node scripts/claude.mjs choose 1                               answers the open question
 //   node scripts/claude.mjs cmd <name> '<json args>'               any command of the API
 //   node scripts/claude.mjs events [--since N] [--wait S]          the events after N
-//   node scripts/claude.mjs watch [--since N] [--player P]         the events as they come, one per line (for Monitor)
+//   node scripts/claude.mjs watch [--since N] [--player P]         the events as they come, one per line (for Monitor);
+//                                                                  with --player only those that matter to them
 //   node scripts/claude.mjs wait-turn --player P [--timeout S]     waits until the player is to play or to answer
 //   node scripts/claude.mjs commentate [--since N]                 for the commentator (Monitor): a line a shot (balls
 //                                                                  in diamonds), the plans said, the ends of frames
@@ -40,6 +41,8 @@
 //                                                                  cushion), no pot
 //
 // Every command takes --player P (the player who gives it: 0 or 1) and --port N (or SNOOKR_PORT, 5173).
+
+import { concerns, watchFilter } from './claudeWatch.mjs';
 
 const HEADERS = { 'x-snookr-claude': '1', 'content-type': 'application/json' };
 
@@ -106,24 +109,6 @@ function cmd(name, args) {
     return json('/cmd', { method: 'POST', body: JSON.stringify({ cmd: name, args, player }) });
 }
 
-/** The event matters to the player: a turn or a question for them, the end of a frame or of the match */
-function concerns(event) {
-    if (player === undefined) {
-        return true;
-    }
-    if (event.type === 'turn') {
-        return event.player === player;
-    }
-    if (event.type === 'question') {
-        return event.question.decider === null || event.question.decider === player;
-    }
-    if (event.type === 'said') {
-        // what the player says itself does not wake it
-        return event.message.player !== player;
-    }
-    return true;
-}
-
 /** Who waits for the events, for the page (SNKR-102: it shows whether Claude plays for the player) */
 const client = player === undefined ? '' : `&client=${player}`;
 
@@ -133,6 +118,7 @@ async function watch() {
         console.log(await response.text());
         process.exit(1);
     }
+    const filter = watchFilter(player);
     const decoder = new TextDecoder();
     let buffer = '';
     for await (const chunk of response.body) {
@@ -140,8 +126,9 @@ async function watch() {
         const lines = buffer.split('\n');
         buffer = lines.pop();
         for (const line of lines.filter(Boolean)) {
-            if (concerns(JSON.parse(line))) {
-                console.log(line);
+            const event = filter(JSON.parse(line));
+            if (event) {
+                console.log(JSON.stringify(event));
             }
         }
     }
@@ -255,7 +242,7 @@ async function waitTurn() {
         const wait = Math.min(60, Math.ceil((deadline - Date.now()) / 1000));
         const { events, last } = await (await request(`/events?since=${since}&wait=${wait}${client}`)).json();
         since = last;
-        const event = events.find(each => (each.type === 'turn' || each.type === 'question' || each.type === 'matchOver') && concerns(each));
+        const event = events.find(each => (each.type === 'turn' || each.type === 'question' || each.type === 'matchOver') && concerns(each, player));
         if (event) {
             console.log(JSON.stringify({ ok: true, event }));
             return;

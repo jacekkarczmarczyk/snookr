@@ -47,9 +47,10 @@ po jednym w linii:
   planować) i `simulations` (ile uderzeń możesz zasymulować przed tym uderzeniem);
 - `question` — pytanie reguł; `decider` = ty: musisz odpowiedzieć; `null`: komunikat dla obu (przy dwóch Claude'ach
   zamyka się sam po ok. 3 s, przy człowieku zamyka go człowiek);
-- `shotCompleted` — po każdym uderzeniu: `executed` (co naprawdę zagrano po błędzie poziomu), `potted`, `foul`,
-  `firstTouched`, `message`, `winner`;
-- `frameOver`, `matchOver`; `said` — co powiedział drugi gracz.
+- `shotCompleted` — po **twoim** uderzeniu: `executed` (co naprawdę zagrano po błędzie poziomu), `potted`, `foul`,
+  `firstTouched`, `message`, `winner`. Ostatnie uderzenie rywala dostajesz w polu `lastShot` zdarzenia `turn` albo
+  `question` (SNKR-125: mniej budzenia); wszystkie uderzenia są w `events --since N`;
+- `frameOver`, `matchOver`; `said` — co powiedział drugi gracz (słowa komentatora cię nie budzą).
 
 Zamiast Monitora można też w pętli: `node scripts/claude.mjs wait-turn --player P --timeout 600`. Kończy się, gdy
 coś czeka na ciebie, i odpowiada w jednym z kształtów:
@@ -75,7 +76,7 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
      (`notes`: `group`, `onTheEight`, `openTable`), a 8 przed czasem przegrywa frejm;
    - `table.pockets[]`: `id`, `x`, `y`, `radius`, `along` (left/middle/right na ekranie), `across` (top/bottom);
      `table.pool` (bilard: `x0..x1`, `y0..y1` pole gry, `headStringY`), `table.d` (snooker: półkole D);
-   - `turn`: `phase`, `inHandZone` (`D`, `kitchen`, `baulk`, `anywhere`), `callOptions` (co trzeba zadeklarować),
+   - `turn`: `phase`, `inHandZone` (`D`, `kitchen`, `breakBox`, `baulk`, `anywhere`; box: `table.pool.breakBox`), `callOptions` (co trzeba zadeklarować),
      `pushOutAllowed`;
    - `players[]` (`score`, `break`, `frames`, `level`), `raceTo`, `winner`, `clocks`, `question`;
    - `notes` — tablica gracza (np. `{"kind":"ballOn","number":3}`, `{"kind":"break"}`), `maxShotPower` (siła 100 %
@@ -107,7 +108,7 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
      stanąć w miejscu (stop) i stamtąd jest następna bila;
    - unikaj ustawienia przy bandzie (trudno uderzyć) i tak, żeby biała po wbiciu szła na inne bile albo w łuzę;
    - bez wbicia: ustaw pod odstawną albo pod rozbicie skupiska, które blokuje bile do wbicia;
-   - przy `kitchen`/`baulk`/`D` wybór jest tylko w strefie: wybierz bilę, do której z tej strefy jest dobre wbicie,
+   - przy `kitchen`/`breakBox`/`baulk`/`D` wybór jest tylko w strefie: wybierz bilę, do której z tej strefy jest dobre wbicie,
      nie odwrotnie.
 5. **Deklaracja**, gdy `callOptions` nie jest `null`:
    - `call --ball ID --pocket ID` (bilard: `callOptions.pocket`, bilę najlepiej numerem: `call --number 9 --pocket ID`;
@@ -264,7 +265,7 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
   ma — świadomy, delikatny faul z najmniejszą stratą. Banda zabiera dużo tempa: przy wyjściu od bandy weź całą drogę
   białej w średnicach, pomnóż ją ok. 3× na każdą bandę i dopiero z tego licz siłę (0,65 · p²); od dwóch band przy
   drodze ok. 60 średnic potrzeba ok. 30 %, a 15 % nie dochodzi.
-- **Rozbicie:** biała w strefie (`kitchen` / `D`), zwykle na środku albo trochę z boku; pełno w pierwszą bilę
+- **Rozbicie:** biała w strefie (`kitchen` / `breakBox` / `D`), zwykle na środku albo trochę z boku; pełno w pierwszą bilę
   trójkąta (w bilardzie rotacyjnym jedynka), siła 90–100 %, bez bocznego spinu, lekki dolny, żeby biała nie poszła za
   bilami.
 
