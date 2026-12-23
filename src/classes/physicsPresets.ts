@@ -39,7 +39,7 @@ export interface PhysicsPreset {
 const preset = (id: string, name: string, about: string, values: Partial<PhysicsTuning>): PhysicsPreset => ({ id, name, about, tuning: { ...DEFAULT_TUNING, ...values } });
 
 export const PHYSICS_PRESETS: readonly PhysicsPreset[] = [
-    preset('balanced', 'Wyważony', 'Wartości ze środka realnych zakresów, tempo trochę szybsze niż w realu.', { timeScale: 1.7 }),
+    preset('balanced', 'Wyważony', 'Wartości ze środka realnych zakresów, tempo trochę szybsze niż w realu.', {}),
     preset('tv', 'Stół turniejowy', 'Nowe, szybkie sukno i żywe bandy. Bile toczą się długo, boczna trzyma się dłużej.', { timeScale: 1.5, rollingResistance: 0.0075, slidingFriction: 0.18, sideSpinLoss: 9, ballRestitution: 0.965, cushionRestitution: 0.99, cushionFriction: 0.26, cushionSpeedLoss: 0.035 }),
     preset('club', 'Stół klubowy', 'Wolniejsze, zużyte sukno i twardsze bandy. Bile szybciej stają, pozycja jest łatwiejsza.', { timeScale: 1.7, rollingResistance: 0.0135, slidingFriction: 0.24, sideSpinLoss: 13, ballRestitution: 0.94, cushionRestitution: 0.9, cushionFriction: 0.32, cushionSpeedLoss: 0.06 }),
     preset('spin', 'Efektowny', 'Więcej rotacji niż w realu: dłuższy powrót, szersze łuki, boczna mocno skręca na bandach.', { timeScale: 1.8, rollingResistance: 0.009, slidingFriction: 0.15, sideSpinLoss: 6, maxTipOffset: 0.6, cushionFriction: 0.4 }),

@@ -15,7 +15,7 @@ export interface PhysicsTuning {
     /**
      * How many times faster than on a real table the balls move (on the same paths).
      * Real: 1. It was 3 (chosen by the user, 2026-12-22) while the sliding and the losses in the collisions were
-     * missing.
+     * missing; 1.7 with them (2026-12-23).
      */
     timeScale: number;
     /**
@@ -76,7 +76,7 @@ export interface PhysicsTuning {
 }
 
 export const DEFAULT_TUNING: Readonly<PhysicsTuning> = {
-    timeScale: 2,
+    timeScale: 1.7,
     rollingResistance: 0.01,
     slidingFriction: 0.2,
     sideSpinLoss: 10.9,
