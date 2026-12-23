@@ -23,6 +23,11 @@ export interface ClaudeLevel {
     /** The error of the spin (standard deviation, in the units of the spin −1 … 1) */
     spinSigma: number;
     /**
+     * How much an awkward bridge spoils the aim and the spin (SNKR-127): the errors × (1 + bridge) with the cue ball
+     * frozen to the cushion behind it or a ball right behind it (bridgeTrouble). First guess, not measured
+     */
+    bridge: number;
+    /**
      * How often a shot is clearly spoiled, as people now and then do (SNKR-77): the direction off by 6 – 12 of the
      * everyday errors, the power by 15 – 35 %
      */
@@ -63,12 +68,12 @@ export interface ClaudeLevel {
  * simulates nothing: he knows from experience how the balls run, with the hand surer than the pro's.
  */
 export const CLAUDE_LEVELS: Record<ClaudeLevelId, ClaudeLevel> = {
-    amateur: { id: 'amateur', aimSigma: 0.09, aimPerPower: 5, eyeSigma: 2, powerSigma: 0.35, spinSigma: 0.6, blunderRate: 1 / 10, rehearse: 3.5, simulations: 1, planDepth: 1 },
-    club: { id: 'club', aimSigma: 0.08, aimPerPower: 2, eyeSigma: 1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, rehearse: 2, simulations: 10, planDepth: 3 },
-    pro: { id: 'pro', aimSigma: 0.03, aimPerPower: 0.3, eyeSigma: 0.75, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, rehearse: 1.2, simulations: 100, planDepth: 4 },
-    master: { id: 'master', aimSigma: 0.015, aimPerPower: 0.2, eyeSigma: 0.4, powerSigma: 0.02, spinSigma: 0.03, blunderRate: 1 / 200, rehearse: 0.9, simulations: 0, planDepth: 4 },
+    amateur: { id: 'amateur', aimSigma: 0.09, aimPerPower: 5, eyeSigma: 2, powerSigma: 0.35, spinSigma: 0.6, bridge: 2.5, blunderRate: 1 / 10, rehearse: 3.5, simulations: 1, planDepth: 1 },
+    club: { id: 'club', aimSigma: 0.08, aimPerPower: 2, eyeSigma: 1, powerSigma: 0.06, spinSigma: 0.12, bridge: 1.2, blunderRate: 1 / 25, rehearse: 2, simulations: 10, planDepth: 3 },
+    pro: { id: 'pro', aimSigma: 0.03, aimPerPower: 0.3, eyeSigma: 0.75, powerSigma: 0.03, spinSigma: 0.05, bridge: 0.3, blunderRate: 1 / 100, rehearse: 1.2, simulations: 100, planDepth: 4 },
+    master: { id: 'master', aimSigma: 0.015, aimPerPower: 0.2, eyeSigma: 0.4, powerSigma: 0.02, spinSigma: 0.03, bridge: 0.1, blunderRate: 1 / 200, rehearse: 0.9, simulations: 0, planDepth: 4 },
     // "Efren Reyes?? c'mon he's just a kid lol!"
-    efren: { id: 'efren', aimSigma: 0, aimPerPower: 0, eyeSigma: 0, powerSigma: 0, spinSigma: 0, blunderRate: 0, rehearse: 0.6, simulations: 1000, planDepth: 5 },
+    efren: { id: 'efren', aimSigma: 0, aimPerPower: 0, eyeSigma: 0, powerSigma: 0, spinSigma: 0, bridge: 0, blunderRate: 0, rehearse: 0.6, simulations: 1000, planDepth: 5 },
 };
 
 export const CLAUDE_LEVEL_IDS = Object.keys(CLAUDE_LEVELS) as ClaudeLevelId[];
@@ -79,16 +84,20 @@ export function isClaudeLevelId(value: unknown): value is ClaudeLevelId {
 
 /**
  * The shot as the player of the level plays it: the direction turned around the cue ball, the power and the spin a
- * little off. The direction errs more on a strong shot and with side spin, as with people.
+ * little off. The direction errs more on a strong shot and with side spin, as with people; the direction and the spin
+ * more with an awkward bridge.
  *
  * @param random numbers 0 … 1 (seeded in the tests)
+ * @param awkward how awkward the bridge is, 0 … 1 (bridgeTrouble)
  */
-export function executeShot(level: ClaudeLevel, cueBall: XY, shot: ApiExecutedShot, random: () => number): ApiExecutedShot {
+export function executeShot(level: ClaudeLevel, cueBall: XY, shot: ApiExecutedShot, random: () => number, awkward = 0): ApiExecutedShot {
     if (!level.aimSigma && !level.powerSigma && !level.spinSigma && !level.blunderRate) {
         return { aimAt: { ...shot.aimAt }, power: shot.power, spin: { ...shot.spin } };
     }
     const side = Math.abs(shot.spin.side);
-    const aimSigma = level.aimSigma * (1 + level.aimPerPower * shot.power / 100) * (1 + side);
+    const raised = 1 + level.bridge * awkward;
+    const aimSigma = level.aimSigma * (1 + level.aimPerPower * shot.power / 100) * (1 + side) * raised;
+    const spinSigma = level.spinSigma * raised;
     // the dice are always thrown, so that the same seed gives the same errors whatever the rate
     const blunder = random() < level.blunderRate;
     const sign = random() < 0.5 ? -1 : 1;
@@ -103,8 +112,8 @@ export function executeShot(level: ClaudeLevel, cueBall: XY, shot: ApiExecutedSh
     };
     const powerMissed = blunder ? sign * (0.15 + 0.2 * size) : 0;
     const power = Math.min(100, Math.max(0.5, shot.power * (1 + gaussian(random) * level.powerSigma + powerMissed)));
-    let forward = shot.spin.forward + gaussian(random) * level.spinSigma;
-    let sideSpin = shot.spin.side + gaussian(random) * level.spinSigma;
+    let forward = shot.spin.forward + gaussian(random) * spinSigma;
+    let sideSpin = shot.spin.side + gaussian(random) * spinSigma;
     const length = Math.hypot(forward, sideSpin);
     if (length > 1) {
         forward /= length;

@@ -29,15 +29,15 @@ const HANDS = 100;
 /**
  * How far each level sees: cushions of the cue ball, cushions of the object ball, contacts of balls till the pot; the
  * least chance worth playing (worse players try more); its hand, as in src/claude/levels.ts (a test compares them): the
- * errors of the direction (degrees), of the power (a part) and of the spin, how often the shot is clearly spoiled; its
+ * errors of the direction (degrees), of the power (a part) and of the spin, how much an awkward bridge adds, how often the shot is clearly spoiled; its
  * eye: the error of the angle off a cushion (degrees at 45°, SNKR-139)
  */
 export const LEVELS = {
-    amateur: { kick: 1, bank: 1, contacts: 2, worth: 0.2, aim: 0.09, aimPerPower: 5, eye: 2, power: 0.35, spin: 0.6, blunder: 1 / 10 },
-    club: { kick: 2, bank: 1, contacts: 2, worth: 0.3, aim: 0.08, aimPerPower: 2, eye: 1, power: 0.06, spin: 0.12, blunder: 1 / 25 },
-    pro: { kick: 2, bank: 2, contacts: 3, worth: 0.4, aim: 0.03, aimPerPower: 0.3, eye: 0.75, power: 0.03, spin: 0.05, blunder: 1 / 100 },
-    master: { kick: 2, bank: 2, contacts: 2, worth: 0.4, aim: 0.015, aimPerPower: 0.2, eye: 0.4, power: 0.02, spin: 0.03, blunder: 1 / 200 },
-    efren: { kick: 3, bank: 2, contacts: 3, worth: 0.4, aim: 0, aimPerPower: 0, eye: 0, power: 0, spin: 0, blunder: 0 },
+    amateur: { kick: 1, bank: 1, contacts: 2, worth: 0.2, aim: 0.09, aimPerPower: 5, eye: 2, power: 0.35, spin: 0.6, bridge: 2.5, blunder: 1 / 10 },
+    club: { kick: 2, bank: 1, contacts: 2, worth: 0.3, aim: 0.08, aimPerPower: 2, eye: 1, power: 0.06, spin: 0.12, bridge: 1.2, blunder: 1 / 25 },
+    pro: { kick: 2, bank: 2, contacts: 3, worth: 0.4, aim: 0.03, aimPerPower: 0.3, eye: 0.75, power: 0.03, spin: 0.05, bridge: 0.3, blunder: 1 / 100 },
+    master: { kick: 2, bank: 2, contacts: 2, worth: 0.4, aim: 0.015, aimPerPower: 0.2, eye: 0.4, power: 0.02, spin: 0.03, bridge: 0.1, blunder: 1 / 200 },
+    efren: { kick: 3, bank: 2, contacts: 3, worth: 0.4, aim: 0, aimPerPower: 0, eye: 0, power: 0, spin: 0, bridge: 0, blunder: 0 },
 };
 
 /** The rails next to the pockets by their ids (POCKET_RAILS of src/classes/snookrPoolTable.ts) */
@@ -391,18 +391,32 @@ function randomOf(seed) {
     };
 }
 
+/** How awkward the bridge of the shot is, 0 … 1, as src/claude/cueBridge.ts has it (a test compares them, SNKR-127) */
+export function bridgeTrouble(cueBall, direction, radius, rails, balls) {
+    const { x: dx, y: dy } = direction;
+    const near = (gap, reach) => Math.min(1, Math.max(0, 1 - gap / radius / reach));
+    const across = near((dx > 0 ? cueBall.x - rails.x0 : rails.x1 - cueBall.x) - radius, 3) * Math.abs(dx);
+    const along = near((dy > 0 ? cueBall.y - rails.y0 : rails.y1 - cueBall.y) - radius, 3) * Math.abs(dy);
+    return balls.reduce((most, ball) => {
+        const x = cueBall.x - ball.x;
+        const y = cueBall.y - ball.y;
+        return x * dx + y * dy > 0 && Math.abs(x * dy - y * dx) < 1.25 * radius ? Math.max(most, near(Math.hypot(x, y) - 2 * radius, 4)) : most;
+    }, Math.max(across, along));
+}
+
 /**
  * The errors of the level, as executeShot of src/claude/levels.ts makes those of the hand (without a spin asked) and
  * src/claude/eyeError.ts those of the eye
  */
-function handOf(level, power, random) {
+function handOf(level, power, random, awkward) {
     const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
-    const sigma = level.aim * (1 + level.aimPerPower * power / 100);
+    const raised = 1 + level.bridge * awkward;
+    const sigma = level.aim * (1 + level.aimPerPower * power / 100) * raised;
     const sign = random() < 0.5 ? -1 : 1;
     const spoiled = random() < level.blunder ? sign : 0;
     const size = random();
-    const forward = normal() * level.spin;
-    const side = normal() * level.spin;
+    const forward = normal() * level.spin * raised;
+    const side = normal() * level.spin * raised;
     const length = Math.max(1, Math.hypot(forward, side));
     return {
         turn: (normal() + spoiled * (6 + 6 * size)) * sigma,
@@ -501,9 +515,10 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
         const target = pot?.ball ?? shot.first;
         // the hand of the level: how many of its shots do what this one should (the ball falls, whatever the way there)
         const random = randomOf(1);
+        const awkward = bridgeTrouble(from, { x: Math.cos(middle * DEG), y: Math.sin(middle * DEG) }, scene.cue.radius, scene.pool, scene.balls.filter(ball => ball !== scene.cue));
         let made = 0;
         for (let shots = 0; shots < HANDS; shots++) {
-            const hand = handOf(most, run.power, random);
+            const hand = handOf(most, run.power, random, awkward);
             made += read(middle + hand.turn, hand.power, hand.spin, hand.eye).some(route => (pot ? route.pot?.ball === target && route.pot.pocket === pot.pocket : route.shot.first === target)) ? 1 : 0;
         }
         const chance = made / HANDS;

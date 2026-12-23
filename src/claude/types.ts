@@ -140,7 +140,7 @@ export interface ApiClaudePlayer {
     /** The level whose shots the player sees (by its head) */
     sees: ClaudeLevelId;
     /** Its errors, as scripts/claudeRoutes.mjs counts the chances with (the units: ClaudeLevel) */
-    errors: { aim: number; aimPerPower: number; eye: number; power: number; spin: number; blunder: number };
+    errors: { aim: number; aimPerPower: number; eye: number; power: number; spin: number; bridge: number; blunder: number };
 }
 
 export interface ApiSpin {

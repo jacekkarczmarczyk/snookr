@@ -213,6 +213,12 @@ Błąd kierunku rośnie z bocznym spinem i z siłą, tym bardziej, im słabszy g
 jak klub, ale biała ląduje u niego daleko od planu wyraźnie częściej (SNKR-81). Raz na jakiś czas uderzenie
 wyraźnie nie wychodzi (amator co 10., klub co 25., pro co 100., mistrz co 200.).
 
+**Trudny mostek** (SNKR-127): biała przy bandzie, od której uderzasz (najgorzej przyklejona i prosto od bandy; wzdłuż
+bandy bez różnicy), albo inna bila tuż za białą na linii kija. Błąd kierunku i spinu rośnie wtedy do 3,5 raza u amatora,
+2,2 u klubu, 1,3 u pro, 1,1 u mistrza; Efren nie traci nic. `chance` w `routes` i `pots` już to liczy, symulacja nie. Klub
+i amator grają wtedy prosto i bez mocnej rotacji, a planując pozycję zostawiają białą co najmniej 2 średnice od
+bandy. Rywalowi chętnie zostawiaj białą przy bandzie albo tuż przed inną bilą.
+
 **Grając jako mistrz** (SNKR-80) nie symulujesz nic: grasz z doświadczenia, z geometrii (rozdział 7) — bila-duch,
 odejście toczącej się białej ok. 30° od kierunku uderzenia przy cięciu, górny spin = biała idzie dalej za bilą, dolny =
 hamuje albo wraca, odbicie od bandy trochę szersze niż lustrzane. Kombinacje

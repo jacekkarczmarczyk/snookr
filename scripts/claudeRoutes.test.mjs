@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { cushionImpact, cushionResult } from '../src/classes/snookrCushionImpact';
 import { speedFromUnits, speedToUnits } from '../src/classes/snookrRealPhysics';
-import { CLAUDE_LEVELS } from '../src/claude/levels';
-import { choose, cushion, findRoutes, LEVELS } from './claudeRoutes.mjs';
+import { bridgeTrouble as bridgeOfGame } from '../src/claude/cueBridge';
+import { CLAUDE_LEVELS, seededRandom } from '../src/claude/levels';
+import { bridgeTrouble, choose, cushion, findRoutes, LEVELS } from './claudeRoutes.mjs';
 import { findPots } from './claudeShots.mjs';
 
 const R = 1.08857;
@@ -50,8 +51,27 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
 
     it('has the hand of the levels of the game', () => {
         for (const [id, level] of Object.entries(CLAUDE_LEVELS)) {
-            expect(LEVELS[id]).toMatchObject({ aim: level.aimSigma, aimPerPower: level.aimPerPower, eye: level.eyeSigma, power: level.powerSigma, spin: level.spinSigma, blunder: level.blunderRate });
+            expect(LEVELS[id]).toMatchObject({ aim: level.aimSigma, aimPerPower: level.aimPerPower, eye: level.eyeSigma, power: level.powerSigma, spin: level.spinSigma, bridge: level.bridge, blunder: level.blunderRate });
         }
+    });
+
+    it('has the awkward bridge of the game (SNKR-127)', () => {
+        const random = seededRandom(3);
+        const rails = { x0: 0, x1: 50, y0: 0, y1: 100 };
+        for (let i = 0; i < 200; i++) {
+            const cueBall = { x: 1 + (i % 2 ? 48 : 4) * random(), y: 1 + 98 * random() };
+            const balls = [{ x: 1 + 48 * random(), y: 1 + 98 * random() }, { x: cueBall.x + 2.5, y: cueBall.y + 1 }];
+            const angle = 2 * Math.PI * random();
+            const direction = { x: Math.cos(angle), y: Math.sin(angle) };
+            expect(bridgeTrouble(cueBall, direction, 1, rails, balls)).toBeCloseTo(bridgeOfGame(cueBall, direction, 1, rails, balls), 12);
+        }
+    });
+
+    it('gives a pot a smaller chance with the cue ball frozen to the cushion behind it', () => {
+        // the same straight pot to the corner, once with a ball right behind the cue ball
+        const chance = balls => findRoutes({ ...state(balls), players: [{ level: 'amateur' }, { level: null }] }, 0).routes.find(route => route.kind === 'pot' && route.number === 1 && route.pocket === 3)?.chance ?? 0;
+        const free = [[0, 28, 28], [1, 14, 14]];
+        expect(chance([...free, [9, 29.6, 29.6]])).toBeLessThan(chance(free));
     });
 
     // WPA 5.5: the 9 potted off the lowest ball wins the frame
@@ -96,7 +116,7 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
             const players = [{ level: 'club', ...(claude ? { claude } : {}) }, { level: null }];
             return Math.max(0, ...findRoutes({ ...table, players }, 0).routes.filter(route => route.kind === 'pot').map(route => route.chance));
         };
-        const none = { aim: 0, aimPerPower: 0, eye: 0, power: 0, spin: 0, blunder: 0 };
+        const none = { aim: 0, aimPerPower: 0, eye: 0, power: 0, spin: 0, bridge: 0, blunder: 0 };
         expect(chance({ sees: 'amateur', errors: none })).toBe(1);
         expect(chance(null)).toBeLessThan(1);
         expect(chance({ sees: 'club', errors: { ...none, aim: 1 } })).toBeLessThan(chance(null));

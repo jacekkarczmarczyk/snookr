@@ -10,8 +10,8 @@ describe('the traits of a player of Claude (SNKR-142)', () => {
 
     it('each trait makes only its own errors, less with a higher value', () => {
         const errors = (trait: 'accuracy' | 'touch' | 'eye', value: number) => {
-            const { aimSigma, aimPerPower, blunderRate, powerSigma, spinSigma, eyeSigma } = claudePlayer('club', { ...LEVEL_TRAITS.club, [trait]: value });
-            return { accuracy: [aimSigma, blunderRate], touch: [powerSigma, spinSigma, aimPerPower], eye: [eyeSigma] };
+            const { aimSigma, aimPerPower, blunderRate, powerSigma, spinSigma, bridge, eyeSigma } = claudePlayer('club', { ...LEVEL_TRAITS.club, [trait]: value });
+            return { accuracy: [aimSigma, blunderRate], touch: [powerSigma, spinSigma, aimPerPower, bridge], eye: [eyeSigma] };
         };
         for (const trait of ['accuracy', 'touch', 'eye'] as const) {
             for (let value = 1; value <= 100; value++) {
