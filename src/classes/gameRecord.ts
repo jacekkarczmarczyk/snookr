@@ -6,6 +6,24 @@ export interface SnapshotBall {
     x: number;
     y: number;
     potted: boolean;
+    /** The number on the ball (pool); left out in the records made before the numbers were kept */
+    number?: number | null;
+}
+
+/**
+ * The ball of the snapshot for each ball of the game, by index. The order of the pool balls in the set is not the same
+ * on every load of the page: a snapshot with the numbers of all its balls, all different (the cue ball may have none)
+ * and the same as in the game, gives every ball the place of its number; otherwise (snooker, an old record) the ball of
+ * the same index.
+ */
+export function snapshotBallsInOrder(numbers: readonly (number | null)[], balls: readonly SnapshotBall[]): readonly SnapshotBall[] {
+    const byNumber = new Map(balls.map(ball => [ball.number, ball]));
+    const usable = balls.every(ball => ball.number !== undefined)
+        && byNumber.size === balls.length
+        && new Set(numbers).size === numbers.length
+        && numbers.length === balls.length
+        && numbers.every(number => byNumber.has(number));
+    return usable ? numbers.map(number => byNumber.get(number) as SnapshotBall) : balls;
 }
 
 /**
