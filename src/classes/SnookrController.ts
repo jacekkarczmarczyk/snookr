@@ -17,7 +17,8 @@ import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks, PlanOnTable } from './SnookrRenderer';
-import { claudeAway, HUMAN, isClaudeSeat } from './seats';
+import { ghostBlur, strokeMiss } from './humanAccuracy';
+import { claudeAway, HUMAN, isClaudeSeat, seatAccuracy } from './seats';
 import type { ClaudeConnection, Seat } from './seats';
 import type { ReplayState } from '../claude/recordReplay';
 import { snapshotOrder } from './gameRecord';
@@ -28,7 +29,7 @@ import { ShotRecorder, getPushedBall, getTouchingBalls, messageDecider } from '.
 import type { Shot } from '../rules';
 import type { BoardNote, CallOptions, FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotJudgment, ShotOutcome } from '../rules';
 import { SnookrTableController } from './SnookrTableController';
-import type { CurrentGameState } from './SnookrTableController';
+import type { CurrentGameState, MouseShot } from './SnookrTableController';
 import { SpinPower } from './SpinPower';
 import { Vector } from './Vector';
 import { texts } from '../texts/i18n';
@@ -661,7 +662,9 @@ export class SnookrController {
 
     repaint(): void {
         if (this.snookr) {
-            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), this.gameState.currentGameState);
+            // the ghost ball of a less exact hand is blurred (SNKR-85)
+            const blur = ghostBlur(seatAccuracy(this.gameState.seats[this.gameState.currentPlayer]));
+            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), this.gameState.currentGameState, blur);
             const { call, calling } = this.gameState;
             if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
                 this.tableRenderer.paintCall(this.getCallMarks());
@@ -948,11 +951,21 @@ export class SnookrController {
         }
     }
 
-    shotFired({ speed }: { speed: Vector }): void {
+    shotFired({ speed: aimed, deviation }: MouseShot): void {
         this.crowd.reset();
         // the frame clock starts with the opening stroke (Snooker Shootout R1)
         this.frameClockRunning = this.gameState.frameClock !== null;
         this.stateManager.pushState();
+
+        // a crooked stroke of a human hits the cue ball off the point aimed at (SNKR-36): the spin and the power as hit
+        let speed = aimed;
+        const accuracy = deviation === undefined ? undefined : seatAccuracy(this.gameState.seats[this.stateManager.getPlayer()]);
+        if (accuracy) {
+            const spinPower = this.gameState.spinPower;
+            const miss = strokeMiss(deviation!, spinPower.getForwardSpinPower(), spinPower.getSideSpinPower(), accuracy);
+            spinPower.setPower(miss.forward, miss.side);
+            speed = aimed.clone().scale(miss.powerFactor);
+        }
 
         const physics = this.getGame().getPhysics();
         const launch = cueLaunch(physics, speed, this.gameState.spinPower.getForwardSpinPower(), this.gameState.spinPower.getSideSpinPower());

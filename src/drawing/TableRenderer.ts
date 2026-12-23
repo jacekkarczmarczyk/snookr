@@ -67,6 +67,8 @@ export interface Ghost {
     position: XY;
     /** Table units */
     radius: number;
+    /** How blurred the edge is (ball radii, SNKR-85: a less exact player); 0 or none: sharp */
+    blur?: number;
 }
 
 /**
@@ -740,9 +742,23 @@ export class TableRenderer {
         context.stroke();
     }
 
-    private paintGhost({ position, radius }: Ghost): void {
+    private paintGhost({ position, radius, blur = 0 }: Ghost): void {
         const context = this.getContext();
         const screenGhostRadius = this.getScreenSize(radius);
+
+        if (blur > 0) {
+            // the edge spread over the blur: as sure of the point as the hand is
+            const inner = screenGhostRadius * Math.max(0, 1 - blur);
+            const outer = screenGhostRadius * (1 + blur);
+            const gradient = context.createRadialGradient(position.x, position.y, inner, position.x, position.y, outer);
+            gradient.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+            gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            context.beginPath();
+            context.arc(position.x, position.y, outer, 0, 2 * Math.PI, false);
+            context.fillStyle = gradient;
+            context.fill();
+            return;
+        }
 
         context.beginPath();
         context.arc(position.x, position.y, screenGhostRadius + BALL_STROKE_OFFSET, 0, 2 * Math.PI, false);

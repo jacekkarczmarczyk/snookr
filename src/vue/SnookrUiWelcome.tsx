@@ -2,6 +2,7 @@ import { defineComponent, onBeforeUnmount, onMounted, reactive, ref, watch } fro
 import type { PropType } from 'vue';
 import { BREAK_ORDERS } from '../classes/SnookrController';
 import type { BreakOrder, GameState } from '../classes/SnookrController';
+import { HUMAN_ACCURACIES, isHumanAccuracy } from '../classes/humanAccuracy';
 import { HUMAN, isClaudeSeat } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { CLAUDE_LEVEL_IDS } from '../claude/levels';
@@ -196,6 +197,19 @@ export const SnookrUiWelcome = defineComponent({
                 choices.push({ key: 'clock', label: ui.start.clock, tabs: clockOptions(gameId, current.rules), value: current.clock ? '1' : '0', onSelect: clock => setOptions(gameId, { clock: clock === '1' }) });
             }
             choices.push({ key: 'breaks', label: ui.start.breaks, tabs: BREAK_ORDERS.map(value => ({ value, label: ui.breaks[value] })), value: current.breaks, onSelect: breaks => setOptions(gameId, { breaks: breaks as BreakOrder }) });
+            // the hand of each human player (SNKR-36): exact, or a crooked stroke goes off
+            ([0, 1] as const).forEach(index => {
+                const seat = seats[index];
+                if (seat.kind === 'human') {
+                    choices.push({
+                        key: `accuracy${index}`,
+                        label: ui.start.accuracy(playerNames()[index]),
+                        tabs: (['', ...HUMAN_ACCURACIES] as const).map(value => ({ value, label: ui.accuracy[value || 'exact'] })),
+                        value: seat.accuracy ?? '',
+                        onSelect: value => setSeat(index, isHumanAccuracy(value) ? { kind: 'human', accuracy: value } : HUMAN),
+                    });
+                }
+            });
             return choices;
         };
 

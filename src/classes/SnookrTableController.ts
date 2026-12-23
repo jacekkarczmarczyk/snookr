@@ -1,5 +1,5 @@
 import { Point } from './Point';
-import { addCueSample, getStrokePower } from './snookrCueStroke';
+import { addCueSample, getStrokeDeviation, getStrokePower } from './snookrCueStroke';
 import type { CueSample } from './snookrCueStroke';
 import type { SnookrBall } from './SnookrBall';
 import type { SnookrBallSet } from './SnookrBallSet';
@@ -12,12 +12,18 @@ export interface CurrentGameState {
     settingCueBall: boolean;
 }
 
+/** A shot of the mouse: the speed of the cue ball, how crooked the stroke was (see getStrokeDeviation) */
+export interface MouseShot {
+    speed: Vector;
+    deviation?: number;
+}
+
 type DragData =
     | { mode: 'cueBall'; startPosition: Point; dragOffset: Vector; centerOffset: Vector }
     | { mode: 'cue'; startPosition: Point; dragOffset: Vector; samples: CueSample[] };
 
 export class SnookrTableController {
-    private shotFiredCallback: (data: { speed: Vector }) => void = () => null;
+    private shotFiredCallback: (data: MouseShot) => void = () => null;
     private cueBallPositionChangedCallback: (data: { position: Point }) => void = () => null;
     private positionValidator: (position: Point) => boolean = () => true;
     private ghostScreenPosition: Point | null = null;
@@ -30,7 +36,7 @@ export class SnookrTableController {
         return this;
     }
 
-    onShotFired(callback: (data: { speed: Vector }) => void): this {
+    onShotFired(callback: (data: MouseShot) => void): this {
         this.shotFiredCallback = callback;
         return this;
     }
@@ -40,12 +46,15 @@ export class SnookrTableController {
         return this;
     }
 
-    repaint(tableRenderer: SnookrRenderer, ballSet: SnookrBallSet, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState): void {
+    /**
+     * @param ghostBlur how blurred the ghost ball is (ball radii, SNKR-85), 0: sharp
+     */
+    repaint(tableRenderer: SnookrRenderer, ballSet: SnookrBallSet, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState, ghostBlur = 0): void {
         const screenCueBallOffset = this.getScreenCueBallOffset(settingCueBall);
         const ghostScreenPosition = this.getScreenGhostPosition(shooting);
 
         tableRenderer.invalidateCanvasSize();
-        tableRenderer.paintCanvas(ballSet, cueBall, ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall());
+        tableRenderer.paintCanvas(ballSet, cueBall, ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall(), ghostBlur);
         if (this.cueScreenDistance) {
             tableRenderer.paintCue(cueBall, shooting, this.isDraggingCueBall(settingCueBall), settingCueBall, this.isPointerOnCueBall(), ghostScreenPosition, this.cueScreenDistance);
         }
@@ -149,7 +158,8 @@ export class SnookrTableController {
         if (dragData.dragOffset.getY() + initialCueScreenDistance < 0) {
             // the power from the hand speed at the end of the stroke, not from the pixels of the last mouse event
             this.shotFiredCallback({
-                speed: cueBall.getPosition().createVectorTo(tableRenderer.getTablePosition(dragData.startPosition)).normalize(getStrokePower(dragData.samples))
+                speed: cueBall.getPosition().createVectorTo(tableRenderer.getTablePosition(dragData.startPosition)).normalize(getStrokePower(dragData.samples)),
+                deviation: getStrokeDeviation(dragData.samples),
             });
             this.dragData = null;
             this.cueScreenDistance = initialCueScreenDistance;

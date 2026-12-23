@@ -30,8 +30,33 @@ export function addCueSample(samples: CueSample[], sample: CueSample): CueSample
  * not depend on how often the mouse sends its position nor on one event coming late with a longer move.
  */
 export function getStrokeSpeed(samples: CueSample[]): number {
-    if (samples.length < 2) {
+    const first = strokeStart(samples);
+    if (first === null) {
         return 0;
+    }
+    const last = samples[samples.length - 1];
+    const time = last.time - samples[first].time;
+    return time > 0 ? Math.max(0, (samples[first].y - last.y) / time) : 0;
+}
+
+/**
+ * How crooked the end of the stroke is (SNKR-36): the move of the mouse to the right (+) or left (−) per the move
+ * forward, over the same part of the stroke as the speed; 0: straight up the screen (or no move forward).
+ */
+export function getStrokeDeviation(samples: CueSample[]): number {
+    const first = strokeStart(samples);
+    if (first === null) {
+        return 0;
+    }
+    const last = samples[samples.length - 1];
+    const forward = samples[first].y - last.y;
+    return forward > 0 ? (last.x - samples[first].x) / forward : 0;
+}
+
+/** The first sample of the end of the stroke (the last STROKE_WINDOW_MS of the forward push); null: too few */
+function strokeStart(samples: CueSample[]): number | null {
+    if (samples.length < 2) {
+        return null;
     }
     const last = samples[samples.length - 1];
     // back from the end while the cue went forward and the sample is in the window: the turning point stays in
@@ -40,11 +65,7 @@ export function getStrokeSpeed(samples: CueSample[]): number {
         first--;
     }
     // no other sample in the window (one event late): the move from the one before
-    if (first === samples.length - 1) {
-        first--;
-    }
-    const time = last.time - samples[first].time;
-    return time > 0 ? Math.max(0, (samples[first].y - last.y) / time) : 0;
+    return first === samples.length - 1 ? first - 1 : first;
 }
 
 /**

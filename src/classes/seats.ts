@@ -1,26 +1,40 @@
 import { isClaudeLevelId } from '../claude/levels';
 import type { ClaudeLevelId } from '../claude/levels';
+import { isHumanAccuracy } from './humanAccuracy';
+import type { HumanAccuracy } from './humanAccuracy';
 
 /**
- * Who plays for a player: a human at the page, or Claude (through the API of the player, src/claude) at a level.
+ * Who plays for a player: a human at the page (with the accuracy of the hand chosen, SNKR-36; none: exact), or
+ * Claude (through the API of the player, src/claude) at a level.
  */
-export type Seat = { kind: 'human' } | { kind: 'claude'; level: ClaudeLevelId };
+export type Seat = { kind: 'human'; accuracy?: HumanAccuracy } | { kind: 'claude'; level: ClaudeLevelId };
 
 export const HUMAN: Seat = Object.freeze({ kind: 'human' });
 
 /**
- * The seat from the address (?p1=claude:pro&p2=human); anything else is a human.
+ * The seat from the address (?p1=claude:pro&p2=human:club); anything else is an exact human.
  */
 export function parseSeat(value: unknown): Seat {
-    const level = typeof value === 'string' ? /^claude:(.+)$/.exec(value)?.[1] : undefined;
-    return isClaudeLevelId(level) ? { kind: 'claude', level } : HUMAN;
+    const [, kind, level] = typeof value === 'string' ? /^(claude|human):(.+)$/.exec(value) ?? [] : [];
+    if (kind === 'claude' && isClaudeLevelId(level)) {
+        return { kind: 'claude', level };
+    }
+    return kind === 'human' && isHumanAccuracy(level) ? { kind: 'human', accuracy: level } : HUMAN;
 }
 
 /**
- * The value of the address for the seat; undefined for a human (the default, left out of the address).
+ * The value of the address for the seat; undefined for an exact human (the default, left out of the address).
  */
 export function seatParam(seat: Seat): string | undefined {
-    return seat.kind === 'claude' ? `claude:${seat.level}` : undefined;
+    if (seat.kind === 'claude') {
+        return `claude:${seat.level}`;
+    }
+    return seat.accuracy ? `human:${seat.accuracy}` : undefined;
+}
+
+/** The accuracy of the hand of the player of the seat; undefined: exact, or Claude (its level has its own errors) */
+export function seatAccuracy(seat: Seat | undefined): HumanAccuracy | undefined {
+    return seat?.kind === 'human' ? seat.accuracy : undefined;
 }
 
 export function isClaudeSeat(seat: Seat | undefined): seat is Extract<Seat, { kind: 'claude' }> {

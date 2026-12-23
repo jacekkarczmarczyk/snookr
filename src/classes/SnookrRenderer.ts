@@ -114,7 +114,7 @@ export class SnookrRenderer {
         this.renderer.advanceFrame(this.getMovingBalls(ballSet));
     }
 
-    paintCanvas(ballSet: SnookrBallSet, cueBall: SnookrBall, ghostScreenPosition: Point | null, shooting: boolean, settingCueBall: boolean, screenCueBallOffset: Vector, mouseOnCueBall: boolean): void {
+    paintCanvas(ballSet: SnookrBallSet, cueBall: SnookrBall, ghostScreenPosition: Point | null, shooting: boolean, settingCueBall: boolean, screenCueBallOffset: Vector, mouseOnCueBall: boolean, ghostBlur = 0): void {
         if (!this.isMounted()) {
             return;
         }
@@ -122,7 +122,7 @@ export class SnookrRenderer {
         const balls = ballSet.map(ball => ball.getBallType() === 'white'
             ? { ...this.toBall(ball), offset: toXY(screenCueBallOffset), moveArrows: settingCueBall ? (mouseOnCueBall ? 'active' as const : 'idle' as const) : null }
             : this.toBall(ball));
-        const ghost = ghostScreenPosition && !mouseOnCueBall && shooting ? { position: toXY(ghostScreenPosition), radius: cueBall.getBallRadius() } : null;
+        const ghost = ghostScreenPosition && !mouseOnCueBall && shooting ? { position: toXY(ghostScreenPosition), radius: cueBall.getBallRadius(), blur: ghostBlur } : null;
         this.renderer.paintCanvas(balls, ghost);
 
         this.canvasElement!.style.cursor = (settingCueBall && mouseOnCueBall) ? 'move' : 'default';
