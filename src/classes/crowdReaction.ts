@@ -9,11 +9,14 @@ import type { ShotJudgment } from '../rules';
 export class CrowdReaction {
     private applauded = false;
     private groaned = false;
+    /** Applauded for the way out of a snooker: a pot after it is applauded too (a kick) */
+    private escaped = false;
 
     /** A new shot */
     reset(): void {
         this.applauded = false;
         this.groaned = false;
+        this.escaped = false;
     }
 
     /** What the crowd does now that the judgment of the shot may have changed (a ball potted, the first ball hit) */
@@ -31,8 +34,12 @@ export class CrowdReaction {
 
     /** A pot missed by a fraction, a good safety, a way out of a snooker: nothing when the crowd has reacted already */
     moment(kind: 'nearMiss' | 'goodSafety' | 'snookerEscape'): 'applause' | 'groan' | null {
-        if (this.applauded || this.groaned) {
+        if (this.applauded || this.groaned || this.escaped) {
             return null;
+        }
+        if (kind === 'snookerEscape') {
+            this.escaped = true;
+            return 'applause';
         }
         return this.react(kind === 'nearMiss' ? 'foul' : 'scoring');
     }

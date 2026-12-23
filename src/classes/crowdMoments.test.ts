@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PocketMouth } from '../claude/pocketAim';
-import { hasCleanPot, isGoodSafety, isOffCushion, NearMiss } from './crowdMoments';
-import type { ShotEvent } from '../rules/ShotLog';
+import { hasCleanPot, isGoodSafety, isOffCushion, isTrickPot, NearMiss } from './crowdMoments';
 import { ShotRecorder } from '../rules';
+import type { ShotEvent } from '../rules';
 import { Point } from './Point';
 import { SnookrBall } from './SnookrBall';
 import type { BallType } from './SnookrBall';
@@ -72,6 +72,37 @@ describe('the way out of a snooker (SNKR-120)', () => {
         expect(shot(cushion(cueBall), cushion(cueBall), hit, cushion(red))).toBe(true);
         expect(shot(hit, cushion(cueBall), cushion(red))).toBe(false);
         expect(shot(cushion(cueBall))).toBe(false);
+    });
+});
+
+describe('a double and a kick (SNKR-120)', () => {
+    const RAILS = { x0: 0, x1: 50, y0: 0, y1: 100 };
+    // a corner and the middle of the cushion x = 0
+    const POCKETS = [{ x: -1, y: -1 }, { x: -1, y: 50 }];
+    const cueBall = ball('white', 40, 50);
+    const red = ball('red', 20, 50);
+    const cushion = (which: SnookrBall, x: number, y: number): ShotEvent<SnookrBall> => ({ type: 'cushion', ball: which, element: 0, position: Point.create(x, y) });
+    const hit: ShotEvent<SnookrBall> = { type: 'balls', ball1: cueBall, ball2: red, position1: Point.create(22, 50), position2: Point.create(20, 50) };
+    const pot = (index: number, which = red): ShotEvent<SnookrBall> => ({ type: 'pot', ball: which, pot: index });
+    const trick = (...events: ShotEvent<SnookrBall>[]) => {
+        const recorder = new ShotRecorder<SnookrBall>([], null);
+        recorder.getLog().add(events);
+        return isTrickPot(recorder, POCKETS, RAILS);
+    };
+
+    it('is a pot off another cushion, or with the cue ball off a cushion first', () => {
+        expect(trick(hit, cushion(red, 49, 25), pot(0))).toBe(true);
+        expect(trick(hit, cushion(red, 49, 60), pot(1))).toBe(true);
+        expect(trick(cushion(cueBall, 30, 1), hit, pot(0))).toBe(true);
+    });
+
+    it('is not a straight pot, one off the jaws or along the cushion, nor a shot without a pot', () => {
+        expect(trick(hit, pot(0))).toBe(false);
+        expect(trick(hit, cushion(red, 1, 5), pot(0))).toBe(false);
+        expect(trick(hit, cushion(red, 1, 47), pot(1))).toBe(false);
+        expect(trick(hit, cushion(cueBall, 49, 25), pot(0))).toBe(false);
+        expect(trick(cushion(cueBall, 30, 1), hit, cushion(red, 49, 25))).toBe(false);
+        expect(trick(cushion(cueBall, 30, 1), hit, pot(0, cueBall))).toBe(false);
     });
 });
 

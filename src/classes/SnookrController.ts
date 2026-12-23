@@ -1,11 +1,12 @@
 import { markRaw, reactive, toRaw, watch } from 'vue';
 import { bus } from '../bus';
 import { DEFAULT_REDS, DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../vue/snookrGames';
+import { railsOf } from '../claude/cueBridge';
 import { pocketMouths } from '../claude/pocketAim';
 import type { PocketMouth } from '../claude/pocketAim';
 import { LineArc } from './LineArc';
 import { Point } from './Point';
-import { isGoodSafety, isOffCushion, NearMiss } from './crowdMoments';
+import { isGoodSafety, isOffCushion, isTrickPot, NearMiss } from './crowdMoments';
 import { CrowdReaction } from './crowdReaction';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
 import { crowdLevel, murmurLevel } from './soundSettings';
@@ -948,7 +949,8 @@ export class SnookrController {
         }
         // the crowd at once, as the balls still roll: at every pot and at the first ball hit (SNKR-105)
         if (timeFrameData.getBallsPotted().count() || (!alreadyTouched && timeFrameData.getFirstTouched())) {
-            this.playCrowd(this.crowd.react(judge()));
+            const reaction = this.crowd.react(judge());
+            this.playCrowd(reaction, reaction === 'applause' && isTrickPot(shotData, this.getPocketCentres(), railsOf(this.getGame())));
         }
         const played = shotData.getFirstTouched();
         // legal in pool only once a ball got to a cushion (WPA 3.3); a wrong ball has made the crowd groan already
@@ -971,9 +973,9 @@ export class SnookrController {
         this.getGame().setCueBallPosition(position);
     }
 
-    private playCrowd(reaction: 'applause' | 'groan' | null): void {
+    private playCrowd(reaction: 'applause' | 'groan' | null, loud = false): void {
         if (reaction === 'applause') {
-            this.audioPlayer.playApplause();
+            this.audioPlayer.playApplause(loud);
         } else if (reaction === 'groan') {
             this.audioPlayer.playDisappointment();
         }
@@ -995,9 +997,13 @@ export class SnookrController {
         return ballsOn.length > 0 && isSnookered(new BallSet(balls), new BallSet(ballsOn));
     }
 
+    private getPocketCentres(): { x: number; y: number }[] {
+        return this.getGame().getTable().getTablePots().getPots().map(pot => ({ x: pot.getCenter().getX(), y: pot.getCenter().getY() }));
+    }
+
     /** The mouths of the pockets of the table */
     private getMouths(): PocketMouth[] {
-        const pockets = this.getGame().getTable().getTablePots().getPots().map(pot => ({ x: pot.getCenter().getX(), y: pot.getCenter().getY() }));
+        const pockets = this.getPocketCentres();
         const arcs = this.getGame().getTableBoundary().getBoundaryElements().flatMap(element => element instanceof LineArc
             ? [{ center: { x: element.getCenter().getX(), y: element.getCenter().getY() }, radius: element.getRadius() }]
             : []);
@@ -1079,8 +1085,8 @@ export class SnookrController {
         const player = this.stateManager.getPlayer();
         const state = this.stateManager.getStateOrFail();
         const outcome = this.getRuleset().evaluate(state, shotData, this.getRulesContext());
-        // no ball hit; playing away from a touching ball on counts as hitting it (snooker)
-        if (!shotData.getFirstTouched() && !shotData.getTouchingBalls().some(ball => this.getRuleset().isBallOn(state, ball))) {
+        // no ball hit; playing away from a touching ball on counts as hitting it (snooker), a push out needs none (WPA 5.4)
+        if (!shotData.getFirstTouched() && !shotData.getCall()?.pushOut && !shotData.getTouchingBalls().some(ball => this.getRuleset().isBallOn(state, ball))) {
             this.playCrowd(this.crowd.react('foul'));
         }
         // the rules without a cushion after the contact

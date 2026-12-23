@@ -45,6 +45,12 @@ describe('the crowd during a shot (SNKR-105)', () => {
         expect(crowd.moment('snookerEscape')).toBe('applause');
         expect(crowd.react('foul')).toBe('groan');
         crowd.reset();
+        // the ball drops too: applauded for the pot, not once more for the safety
+        crowd.moment('snookerEscape');
+        expect(crowd.moment('goodSafety')).toBeNull();
+        expect(crowd.react('scoring')).toBe('applause');
+        expect(crowd.react('scoring')).toBeNull();
+        crowd.reset();
         crowd.react('foul');
         expect(crowd.moment('snookerEscape')).toBeNull();
     });

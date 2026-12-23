@@ -94,9 +94,14 @@ export class SnookrAudioPlayer {
         }
     }
 
-    playApplause(): void {
-        const applauseAudioClips = this.clips.applause;
-        this.play(applauseAudioClips[Math.floor(Math.random() * applauseAudioClips.length)], 0.15);
+    /** @param loud for a double or a kick: two of the recordings together, each louder */
+    playApplause(loud = false): void {
+        const { applause } = this.clips;
+        const first = Math.floor(Math.random() * applause.length);
+        this.play(applause[first], loud ? 0.25 : 0.15);
+        if (loud) {
+            this.play(applause[(first + 1 + Math.floor(Math.random() * (applause.length - 1))) % applause.length], 0.25);
+        }
     }
 
     playDisappointment(): void {

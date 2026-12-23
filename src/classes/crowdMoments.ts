@@ -1,3 +1,4 @@
+import type { Rails } from '../claude/cueBridge';
 import { pocketAim } from '../claude/pocketAim';
 import type { PocketMouth } from '../claude/pocketAim';
 import type { XY } from '../claude/types';
@@ -90,6 +91,34 @@ export function hasCleanPot(cueBall: SnookrBall, balls: readonly SnookrBall[], b
 export function isOffCushion(shot: Shot<SnookrBall>): boolean {
     const contact = shot.getLog().getFirstContact();
     return !!contact && shot.getLog().getEvents().slice(0, contact.index).some(event => event.type === 'cushion' && event.ball.getBallType() === 'white');
+}
+
+/**
+ * A ball potted as a double (bank: off a cushion that is not beside the pocket, so not only off the jaws) or as a kick
+ * (the cue ball off a cushion first): the crowd applauds it more than a straight pot.
+ *
+ * @param pockets the centres of the pockets by their index
+ */
+export function isTrickPot(shot: Shot<SnookrBall>, pockets: readonly XY[], rails: Rails): boolean {
+    const events = shot.getLog().getEvents();
+    const away = Math.min(rails.x1 - rails.x0, rails.y1 - rails.y0) / 4;
+    const potted = events.flatMap(event => event.type === 'pot' && event.ball.getBallType() !== 'white' ? [event] : []);
+    const doubled = ({ ball, pot }: typeof potted[number]): boolean => events.some((event) => {
+        if (event.type !== 'cushion' || event.ball !== ball) {
+            return false;
+        }
+        // how far the pocket is from the line of the cushion hit, the nearest one to the ball then
+        const [x, y] = [event.position.getX(), event.position.getY()];
+        const pocket = pockets[pot];
+        const [nearest] = [
+            { gap: Math.abs(x - rails.x0), pocket: Math.abs(pocket.x - rails.x0) },
+            { gap: Math.abs(x - rails.x1), pocket: Math.abs(pocket.x - rails.x1) },
+            { gap: Math.abs(y - rails.y0), pocket: Math.abs(pocket.y - rails.y0) },
+            { gap: Math.abs(y - rails.y1), pocket: Math.abs(pocket.y - rails.y1) },
+        ].sort((a, b) => a.gap - b.gap);
+        return nearest.pocket > away;
+    });
+    return potted.length > 0 && (isOffCushion(shot) || potted.some(doubled));
 }
 
 /**
