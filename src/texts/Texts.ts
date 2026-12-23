@@ -129,6 +129,12 @@ export interface UiTexts {
         clocksWait: string;
         /** The chip of the level when no session plays for the player */
         away: string;
+        /** The dialog before the match: the match waits for Claude to connect */
+        connectTitle: string;
+        waitingForClaude(names: readonly string[]): string;
+        cancel: string;
+        /** Starts the match without waiting for Claude */
+        playNow: string;
     };
 }
 

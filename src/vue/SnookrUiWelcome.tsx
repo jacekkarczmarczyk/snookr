@@ -8,6 +8,8 @@ import type { ClaudeLevelId } from '../claude/levels';
 import { getLocale, LOCALES, setLocale, texts } from '../texts/i18n';
 import type { Locale } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
+import { awayClaudes, SnookrUiClaudeConnectDialog } from './SnookrUiClaudeConnect';
+import type { AwayClaude } from './SnookrUiClaudeConnect';
 import { AVAILABLE, clockOptions, defaultPlayerName, GAMES, gameList, hasRedsOption, hasTableOption, normalizeClock, normalizeReds, normalizeRules, normalizeTable, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
 import type { Discipline } from './snookrGames';
 import { SnookrUiGameList } from './SnookrUiGameList';
@@ -138,17 +140,37 @@ export const SnookrUiWelcome = defineComponent({
 
         const canStart = (): boolean => AVAILABLE[discipline.value] && !!selected[discipline.value] && !starting.value;
 
+        const playerNames = (): [string, string] => [names[0].trim() || defaultName(0), names[1].trim() || defaultName(1)];
+
+        /** The players of Claude no session of Claude Code plays for yet (SNKR-102) */
+        const away = (): AwayClaude[] => CLAUDE_AVAILABLE ? awayClaudes({ seats, claudeConnection: props.gameState.claudeConnection }, playerNames()) : [];
+        /** The dialog before the match is open: the match starts once Claude is connected */
+        const connecting = ref(false);
+        watch(() => connecting.value && away().length === 0, ready => {
+            if (ready) {
+                connecting.value = false;
+                launch();
+            }
+        });
+
         const start = (): void => {
+            if (!canStart() || !selected[discipline.value]) {
+                return;
+            }
+            if (away().length) {
+                connecting.value = true;
+                return;
+            }
+            launch();
+        };
+
+        const launch = (): void => {
             const gameId = selected[discipline.value];
             if (!canStart() || !gameId) {
                 return;
             }
             starting.value = true;
-            const playerNames: [string, string] = [
-                names[0].trim() || defaultName(0),
-                names[1].trim() || defaultName(1),
-            ];
-            props.onStart(discipline.value, gameId, playerNames, raceTo[discipline.value], normalizeReds(gameId, reds.value), tableOf(gameId), normalizeRules(gameId, rules.value), clockOf(gameId), [seats[0], seats[1]]).finally(() => starting.value = false);
+            props.onStart(discipline.value, gameId, playerNames(), raceTo[discipline.value], normalizeReds(gameId, reds.value), tableOf(gameId), normalizeRules(gameId, rules.value), clockOf(gameId), [seats[0], seats[1]]).finally(() => starting.value = false);
         };
 
         /** The levels of Claude with what they mean (mock SNKR-42, variant B) */
@@ -319,6 +341,16 @@ export const SnookrUiWelcome = defineComponent({
                         <SnookrUiGoldButton class="snookr-ui-welcome__play" disabled={!canStart()} onClick={start}>
                             {ui.play}
                         </SnookrUiGoldButton>
+                        {connecting.value && (
+                            <SnookrUiClaudeConnectDialog
+                                players={away()}
+                                onCancel={() => connecting.value = false}
+                                onPlayNow={() => {
+                                    connecting.value = false;
+                                    launch();
+                                }}
+                            />
+                        )}
                     </aside>
                     <main class="snookr-ui-welcome__preview">
                         <SnookrUiWelcomePreview game={preview.id} reds={normalizeReds(preview.id, reds.value)} table={tableOf(preview.id)} rules={normalizeRules(preview.id, rules.value)} />

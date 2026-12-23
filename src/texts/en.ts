@@ -130,6 +130,10 @@ export const en: Texts = {
             hide: 'Hide',
             clocksWait: 'The clock waits until Claude connects.',
             away: 'not connected',
+            connectTitle: 'Connect Claude',
+            waitingForClaude: names => `Waiting for Claude to connect (${names.join(', ')}). The match starts by itself.`,
+            cancel: 'Cancel',
+            playNow: 'Play without waiting',
         },
     },
 

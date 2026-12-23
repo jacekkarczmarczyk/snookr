@@ -24,9 +24,11 @@ Grasz uczciwie: znasz tylko to, co mówi `state`, i nie zmieniasz sobie poziomu.
    - gry: snooker `/game/snooker/{regular,arcade,funky,black,shootout}`, bilard
      `/game/pool/{8ball,9ball,10ball,onepocket,bank,straight}`.
 3. Polecenia gracza, którego miejsce zajmuje człowiek, gra odrzuca („a human plays now”). Grasz tylko za siebie.
-4. **Start z przeglądarki (SNKR-102).** Gdy żadna sesja nie słucha zdarzeń za gracza Claude, gra pokazuje kartę
-   „Claude nie jest połączony” z tekstem do wklejenia tutaj, np. „Zagraj w Snookr na porcie 5240 za gracza 2
-   (POM, poziom klub). Bez komentarza.”. Z takiego tekstu:
+4. **Start z przeglądarki (SNKR-102).** Po „Graj” z graczem Claude gra pokazuje dialog „Połącz Claude'a” z tekstem
+   do wklejenia tutaj, np. „Zagraj w Snookr na porcie 5240 za gracza 2 (POM, poziom klub). Bez komentarza.”, i
+   **czeka**: mecz zaczyna się sam, gdy połączysz się za każdego gracza Claude z tekstu (do tego czasu `state` pokazuje
+   jeszcze poprzednią grę — czekaj na `turn`). W trakcie meczu, gdy połączenie zniknie, to samo pokazuje karta
+   „Claude nie jest połączony” nad stołem. Z takiego tekstu:
    - port to `--port`, „gracz K” to `--player K-1` (gracz 2 → `--player 1`); kilku graczy (Claude kontra Claude)
      = osobny Monitor `watch` dla każdego;
    - **od razu** uruchom Monitor z `watch --player P --port N`: dopiero on łączy cię z grą (kropka przy poziomie

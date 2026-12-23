@@ -130,6 +130,10 @@ export const pl: Texts = {
             hide: 'Ukryj',
             clocksWait: 'Zegar czeka, aż Claude się połączy.',
             away: 'nie jest połączony',
+            connectTitle: 'Połącz Claude\'a',
+            waitingForClaude: names => `Czekam, aż Claude się połączy (${names.join(', ')}). Mecz zacznie się sam.`,
+            cancel: 'Anuluj',
+            playNow: 'Graj bez czekania',
         },
     },
 

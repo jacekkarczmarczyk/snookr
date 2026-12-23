@@ -1099,24 +1099,55 @@ html, body {
     }
 }
 
-.snookr-ui-claude-connect__text,
 .snookr-ui-claude-connect__note {
     margin: 0;
-    color: #d8d8de;
-}
-
-.snookr-ui-claude-connect__note {
     font-size: 13px;
     color: #9a9aa2;
 }
 
-.snookr-ui-claude-connect__switch {
+/* The card hidden: a small button at the top that shows it again */
+.snookr-ui-claude-connect--pill {
+    width: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border: 1px solid rgba(201, 164, 58, .4);
+    border-radius: 999px;
+    background: var(--snookr-panel);
+    box-shadow: var(--snookr-shadow);
+    font-size: 13px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+
+    &:hover,
+    &:focus-visible {
+        outline: 0;
+        border-color: var(--snookr-frame);
+    }
+}
+
+/* What to paste into Claude Code: the commentary or not, the words, the copy button */
+.snookr-ui-claude-prompt {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font: 600 15px/1.45 var(--snookr-font);
+    text-align: left;
+}
+
+.snookr-ui-claude-prompt__text {
+    margin: 0;
+    color: #d8d8de;
+}
+
+.snookr-ui-claude-prompt__switch {
     display: flex;
     gap: 6px;
 }
 
-.snookr-ui-claude-connect__option,
-.snookr-ui-claude-connect__copy {
+.snookr-ui-claude-prompt__option,
+.snookr-ui-claude-prompt__copy {
     padding: 6px 12px;
     border: 1px solid rgba(201, 164, 58, .3);
     border-radius: 6px;
@@ -1133,14 +1164,14 @@ html, body {
     }
 }
 
-.snookr-ui-claude-connect__option.is-active {
+.snookr-ui-claude-prompt__option.is-active {
     border-color: var(--snookr-frame);
     background: var(--snookr-gold);
     color: #111;
     font-weight: 800;
 }
 
-.snookr-ui-claude-connect__prompt {
+.snookr-ui-claude-prompt__words {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -1156,8 +1187,54 @@ html, body {
     }
 }
 
-.snookr-ui-claude-connect__copy {
+.snookr-ui-claude-prompt__copy {
     flex: none;
+}
+
+/* Before the match: the match waits for Claude to connect and starts by itself */
+.snookr-ui-claude-connect-dialog__panel {
+    width: min(560px, calc(100vw - 32px));
+}
+
+.snookr-ui-claude-connect-dialog__body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 4px 22px 22px;
+}
+
+.snookr-ui-claude-connect-dialog__waiting {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #d8d8de;
+}
+
+/* waiting: the dot pulses */
+.snookr-ui-claude-connect__dot--waiting {
+    background: #f2c94c;
+    box-shadow: 0 0 8px rgba(242, 201, 76, .8);
+    animation: snookr-ui-claude-waiting 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes snookr-ui-claude-waiting {
+    to {
+        opacity: .3;
+    }
+}
+
+.snookr-ui-claude-connect-dialog__buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+
+    & .snookr-ui-choice__option {
+        padding: 10px 16px;
+    }
 }
 
 /* Welcome screen - TV studio (mock W1f); --u scales with the window: 1% of the width, at most 1.75% of the height */
