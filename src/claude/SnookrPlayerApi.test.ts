@@ -663,6 +663,29 @@ describe('the API of the player: the plan on the table', () => {
         await nextTick();
         expect(plans.at(-1)).toBeNull();
     });
+
+    it('takes the plan off the table with the shot, till the same player tells the next one (SNKR-144)', async () => {
+        const { api, gameState, plans } = setup();
+        claudeView.look = 'tv';
+        api.say({ kind: 'plan', text: 'first', plan: [{ ball: 1 }] });
+        await nextTick();
+        expect(plans.at(-1)?.steps).toHaveLength(1);
+
+        gameState.currentGameState = { playing: true, shooting: false, settingCueBall: false };
+        await nextTick();
+        expect(plans.at(-1)).toBeNull();
+
+        // the balls at rest, other words, another look: the old plan does not come back
+        gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+        api.say({ kind: 'debug', text: 'thinking' });
+        claudeView.look = 'game';
+        await nextTick();
+        expect(plans.at(-1)).toBeNull();
+
+        api.say({ kind: 'plan', text: 'second', plan: [{ ball: 2 }, { ball: 3 }] });
+        await nextTick();
+        expect(plans.at(-1)?.steps).toHaveLength(2);
+    });
 });
 
 describe('the API of the player: the events', () => {

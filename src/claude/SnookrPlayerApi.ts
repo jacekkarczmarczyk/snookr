@@ -134,6 +134,8 @@ export class SnookrPlayerApi {
     /** What Claude says (see say); the panel of the page shows it */
     private readonly messages = new ClaudeMessages();
     private planTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The last message before the last shot: a plan up to it is played, off the table for good (SNKR-144) */
+    private playedMessage = 0;
     /** The record played again now (SNKR-61) */
     private replaying: RecordReplay | null = null;
     private gameOpener: ((position: GameSnapshot) => Promise<void>) | null = null;
@@ -181,17 +183,24 @@ export class SnookrPlayerApi {
             () => this.updatePlan(),
             { deep: true },
         );
+        watch(() => gameState.currentGameState.playing, playing => {
+            if (playing) {
+                this.playedMessage = this.messages.state.log.at(-1)?.id ?? 0;
+                this.updatePlan();
+            }
+        });
     }
 
     /**
-     * Draws the plan of the player at the table (when the plans are shown), and removes it when its time is over.
+     * Draws the plan of the player at the table (when the plans are shown), and removes it when its time is over or
+     * with the shot: the next one comes with the plan of the next shot.
      */
     private updatePlan(): void {
         clearTimeout(this.planTimer);
         const game = this.host.findGame();
         const look = claudeView.look;
         const message = claudeView.showPlans && look !== 'none' ? this.messages.state.plans[this.host.getGameState().currentPlayer] : null;
-        if (!game || !message?.plan || look === 'none') {
+        if (!game || !message?.plan || message.id <= this.playedMessage || look === 'none') {
             this.host.showPlan(null);
             return;
         }
