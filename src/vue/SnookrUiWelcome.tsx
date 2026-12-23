@@ -11,9 +11,10 @@ import type { Locale } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 import { awayClaudes } from './SnookrUiClaudeConnect';
 import type { AwayClaude } from './SnookrUiClaudeConnect';
-import { loadGameOptions } from './gameOptions';
+import { CLOTH_COLORS, LOOK_CLOTH, normalizeCloth, normalizeLook, TABLE_LOOKS } from '../drawing';
+import { loadGameOptions, saveGameOptions } from './gameOptions';
 import type { GameOptions } from './gameOptions';
-import { AVAILABLE, clockOptions, defaultPlayerName, defaultTable, GAMES, gameList, hasRedsOption, hasTableOption, normalizeClock, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
+import { AVAILABLE, clockOptions, defaultPlayerName, defaultTable, GAMES, gameList, hasLookOption, hasRedsOption, hasTableOption, normalizeClock, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
 import type { Discipline } from './snookrGames';
 import { SnookrUiGameList } from './SnookrUiGameList';
 import { loadLastGame, MAX_RACE_TO } from './lastGame';
@@ -72,7 +73,7 @@ export const SnookrUiWelcome = defineComponent({
         const selected = reactive<Record<Discipline, string | null>>({ snooker: GAMES.snooker[0].id, pool: null, ...ofLast(last?.game) });
         const raceTo = reactive<Record<Discipline, number>>({ snooker: props.gameState.raceTo, pool: POOL_DEFAULT_RACE_TO, ...ofLast(last?.raceTo) });
         // the options of each game as last played (the start dialog, SNKR-75); the last match as it was
-        const options = reactive<Record<string, GameOptions>>(last ? { [last.game]: { reds: last.reds, table: last.table, rules: last.rules, clock: last.clock, breaks: last.breaks } } : {});
+        const options = reactive<Record<string, GameOptions>>(last ? { [last.game]: { ...loadGameOptions(last.game), reds: last.reds, table: last.table, rules: last.rules, clock: last.clock, breaks: last.breaks } } : {});
         const optionsOf = (gameId: string): GameOptions => options[gameId] ?? loadGameOptions(gameId);
         const setOptions = (gameId: string, change: Partial<GameOptions>): void => {
             options[gameId] = { ...optionsOf(gameId), ...change };
@@ -176,7 +177,9 @@ export const SnookrUiWelcome = defineComponent({
             if (!canStart() || !gameId) {
                 return;
             }
-            const { reds, table, rules, clock, breaks } = optionsOf(gameId);
+            const { reds, table, rules, clock, breaks, look, cloth } = optionsOf(gameId);
+            // the look of the table goes with the options of the game (the router sets it for the match)
+            saveGameOptions(gameId, { look, cloth });
             starting.value = true;
             props.onStart(discipline.value, gameId, playerNames(), raceTo[discipline.value], reds, table, rules, clock, [seats[0], seats[1]], breaks).finally(() => starting.value = false);
         };
@@ -186,20 +189,27 @@ export const SnookrUiWelcome = defineComponent({
             const { ui } = texts();
             const current = optionsOf(gameId);
             const choices: StartChoice[] = [];
+            // the rules: the variant, the reds, the clock, who breaks the next frame
             if (rulesOptions(gameId).length) {
                 // the table and the clock the variant is usually played with
-                choices.push({ key: 'rules', label: ui.start.rules, tabs: rulesOptions(gameId), value: current.rules, onSelect: rules => setOptions(gameId, { rules, table: defaultTable(gameId, rules), clock: normalizeClock(gameId, rules, undefined) }) });
+                choices.push({ key: 'rules', group: 'rules', label: ui.start.rules, tabs: rulesOptions(gameId), value: current.rules, onSelect: rules => setOptions(gameId, { rules, table: defaultTable(gameId, rules), clock: normalizeClock(gameId, rules, undefined) }) });
             }
             if (hasRedsOption(gameId)) {
-                choices.push({ key: 'reds', label: ui.start.reds, tabs: RED_COUNTS.map(count => ({ value: String(count), label: ui.reds(count) })), value: String(current.reds), onSelect: reds => setOptions(gameId, { reds: Number(reds) }) });
-            }
-            if (hasTableOption(gameId)) {
-                choices.push({ key: 'table', label: ui.start.table, tabs: tableOptions(gameId), value: current.table, onSelect: table => setOptions(gameId, { table }) });
+                choices.push({ key: 'reds', group: 'rules', label: ui.start.reds, tabs: RED_COUNTS.map(count => ({ value: String(count), label: ui.reds(count) })), value: String(current.reds), onSelect: reds => setOptions(gameId, { reds: Number(reds) }) });
             }
             if (clockOptions(gameId, current.rules).length) {
-                choices.push({ key: 'clock', label: ui.start.clock, tabs: clockOptions(gameId, current.rules), value: current.clock ? '1' : '0', onSelect: clock => setOptions(gameId, { clock: clock === '1' }) });
+                choices.push({ key: 'clock', group: 'rules', label: ui.start.clock, tabs: clockOptions(gameId, current.rules), value: current.clock ? '1' : '0', onSelect: clock => setOptions(gameId, { clock: clock === '1' }) });
             }
-            choices.push({ key: 'breaks', label: ui.start.breaks, tabs: BREAK_ORDERS.map(value => ({ value, label: ui.breaks[value] })), value: current.breaks, onSelect: breaks => setOptions(gameId, { breaks: breaks as BreakOrder }) });
+            choices.push({ key: 'breaks', group: 'rules', label: ui.start.breaks, tabs: BREAK_ORDERS.map(value => ({ value, label: ui.breaks[value] })), value: current.breaks, onSelect: breaks => setOptions(gameId, { breaks: breaks as BreakOrder }) });
+            // the table: its size, its look and its cloth
+            if (hasTableOption(gameId)) {
+                choices.push({ key: 'table', group: 'table', label: ui.start.table, tabs: tableOptions(gameId), value: current.table, onSelect: table => setOptions(gameId, { table }) });
+            }
+            if (hasLookOption(gameId, current.table)) {
+                // the look comes with its cloth, the cloth can be changed then (SNKR-30)
+                choices.push({ key: 'look', group: 'table', label: ui.start.look, tabs: TABLE_LOOKS.map(value => ({ value, label: ui.tableLooks[value] })), value: current.look, onSelect: look => setOptions(gameId, { look: normalizeLook(look), cloth: LOOK_CLOTH[normalizeLook(look)] }) });
+                choices.push({ key: 'cloth', group: 'table', label: ui.start.cloth, tabs: CLOTH_COLORS.map(value => ({ value, label: ui.cloths[value] })), value: current.cloth, onSelect: cloth => setOptions(gameId, { cloth: normalizeCloth(cloth, current.look) }) });
+            }
             return choices;
         };
 

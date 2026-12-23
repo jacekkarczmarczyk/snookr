@@ -5,6 +5,7 @@ import { Point } from './Point';
 import { CrowdReaction } from './crowdReaction';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
 import { crowdLevel } from './soundSettings';
+import type { TableAppearance } from '../drawing';
 import { cueLaunch } from './snookrCueLaunch';
 import type { SnookrBall } from './SnookrBall';
 import type { SnookrGame } from './SnookrGame';
@@ -615,6 +616,11 @@ export class SnookrController {
         this.gameState.players[1].framesWon = 0;
 
         this.resetGame(Math.floor(Math.random() * 2));
+    }
+
+    /** How the table looks (SNKR-30): only the picture, the game and the record are the same */
+    setTableAppearance(appearance: TableAppearance): void {
+        this.tableRenderer.setAppearance(appearance);
     }
 
     async resetTable(gameName: string, reds?: number, table?: string, rules = ''): Promise<void> {

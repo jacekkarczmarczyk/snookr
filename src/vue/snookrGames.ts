@@ -5,6 +5,8 @@ import { isPoolTableSize, POOL_TABLE_SIZES } from '../classes/snookrPoolTable';
 import { isClaudeSeat, seatParam } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { BASE_TABLE_SIZE, TABLE_SIZES } from '../classes/snookrTableSize';
+import { CLASSIC_APPEARANCE } from '../drawing';
+import type { ClothColor, TableAppearance, TableLook } from '../drawing';
 import { texts } from '../texts/i18n';
 import type { SnookrUiGame } from './SnookrUiGameList';
 
@@ -60,6 +62,19 @@ const GAMES_WITH_TABLE_OPTION = ['regular', 'black'];
  */
 export function hasTableOption(game: string): boolean {
     return GAMES_WITH_TABLE_OPTION.includes(game) || isPoolGame(game);
+}
+
+/**
+ * Whether the look of the table and its cloth can be chosen (SNKR-30): pool and the smaller snooker tables; the 12 ft
+ * snooker table stays as it always was.
+ */
+export function hasLookOption(game: string, table: string): boolean {
+    return isPoolGame(game) || (hasTableOption(game) && table !== BASE_TABLE_SIZE);
+}
+
+/** How the table of the game looks: the look and the cloth chosen, the classic one where there is no choice */
+export function tableAppearance(game: string, table: string, { look, cloth }: { look: TableLook; cloth: ClothColor }): TableAppearance {
+    return hasLookOption(game, table) ? { look, cloth } : CLASSIC_APPEARANCE;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { TableRenderer } from '../drawing';
-import type { BallAppearance, BallLook, CallMarks as DrawnCallMarks, MovingBall, PlanMarks, PlanStyle, TableGeometry, XY } from '../drawing';
+import type { BallAppearance, BallLook, CallMarks as DrawnCallMarks, MovingBall, PlanMarks, PlanStyle, TableAppearance, TableGeometry, XY } from '../drawing';
 import { Point } from './Point';
 import type { ResourceLoader } from './ResourceLoader';
 import type { SnookrBall } from './SnookrBall';
@@ -75,6 +75,12 @@ export class SnookrRenderer {
      */
     setBallLook(provider: BallLookProvider | null): this {
         this.ballLook = provider;
+        return this;
+    }
+
+    /** How the table looks (SNKR-30) */
+    setAppearance(appearance: TableAppearance): this {
+        this.renderer.setAppearance(appearance);
         return this;
     }
 

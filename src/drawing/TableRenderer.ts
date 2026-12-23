@@ -4,7 +4,10 @@ import { angle, distance, length, normalize } from './geometry';
 import type { Pocket, TableGeometry, XY } from './geometry';
 import { apply, randomOrientation, roll, spin } from './orientation';
 import type { Mat3 } from './orientation';
-import { renderTableArtwork, TABLE_ARTWORK_CLOTH_RGB, TABLE_ARTWORK_MARGIN } from './tableArtwork';
+import { renderTableArtwork, TABLE_ARTWORK_MARGIN } from './tableArtwork';
+import { CLASSIC_APPEARANCE, CLOTH_RGB } from './tableAppearance';
+import type { TableAppearance } from './tableAppearance';
+import { renderTableLook } from './tableLooks';
 
 const BALL_STROKE_WIDTH = 0.3;
 const BALL_STROKE_OFFSET = 0;
@@ -122,11 +125,6 @@ const BALL_COLORS: Record<SnookerBallColor, string> = {
     black: '#151515',
 };
 
-/**
- * Color of the cloth reflected at the bottom of the balls (r, g, b).
- */
-const CLOTH_REFLECTION_RGB = TABLE_ARTWORK_CLOTH_RGB.join(', ');
-
 const TABLE_ARTWORK_RESIZE_DELAY = 150;
 
 /**
@@ -185,7 +183,10 @@ export class TableRenderer {
     private tableArtworkTimer = 0;
     private tableArtworkRequest = 0;
     private tableArtworkUrl: string | null = null;
-    private readonly ballPainter = new BallPainter(CLOTH_REFLECTION_RGB);
+    private appearance: TableAppearance = CLASSIC_APPEARANCE;
+    /** The colour of the cloth reflected at the bottom of the balls ("r, g, b") */
+    private clothReflection = CLOTH_RGB.green.join(', ');
+    private ballPainter = new BallPainter(this.clothReflection);
 
     isMounted(): boolean {
         return !!this.containerElement;
@@ -303,6 +304,23 @@ export class TableRenderer {
         return this;
     }
 
+    /**
+     * How the table artwork looks (SNKR-30): the look of the frame and the colour of the cloth (reflected on the balls
+     * too); drawn again when it changes.
+     */
+    setAppearance(appearance: TableAppearance): this {
+        if (appearance.look === this.appearance.look && appearance.cloth === this.appearance.cloth) {
+            return this;
+        }
+        this.appearance = { ...appearance };
+        this.clothReflection = CLOTH_RGB[appearance.cloth].join(', ');
+        this.ballPainter = new BallPainter(this.clothReflection);
+        if (this.geometry && !this.backgroundImage && this.canvasElement?.width) {
+            this.scheduleTableArtwork();
+        }
+        return this;
+    }
+
     mount(containerElement: HTMLElement, canvasElement: HTMLCanvasElement, backgroundImageElement: HTMLImageElement, cueElement: HTMLImageElement): this {
         this.containerElement = containerElement;
         this.canvasElement = canvasElement;
@@ -410,7 +428,11 @@ export class TableRenderer {
         const pixelRatio = window.devicePixelRatio || 1;
         const widthPx = Math.round(this.canvasElement.width * pixelRatio);
         const heightPx = Math.round(this.canvasElement.height * pixelRatio);
-        const artwork = renderTableArtwork(this.getGeometry(), widthPx, heightPx, widthPx / this.getViewLength());
+        const scale = widthPx / this.getViewLength();
+        const { look, cloth } = this.appearance;
+        const artwork = look === 'classic'
+            ? renderTableArtwork(this.getGeometry(), widthPx, heightPx, scale, CLOTH_RGB[cloth])
+            : renderTableLook(look, CLOTH_RGB[cloth], this.getGeometry(), widthPx, heightPx, scale);
 
         const request = ++this.tableArtworkRequest;
         artwork.toBlob((blob) => {
@@ -520,7 +542,7 @@ export class TableRenderer {
         } else {
             this.drawBallLogo(cx, cy, r, orientation, look === 'yellow' || look === 'pink' ? LOGO_DARK_COLOR : LOGO_LIGHT_COLOR);
         }
-        TableRenderer.shadeBall(context, cx, cy, r);
+        TableRenderer.shadeBall(context, cx, cy, r, this.clothReflection);
         context.restore();
     }
 
@@ -537,7 +559,7 @@ export class TableRenderer {
      * TV style shading: darker edge, reflection of the cloth from below, elongated highlight of the lamps above
      * the table and a small sharp highlight.
      */
-    private static shadeBall(context: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+    private static shadeBall(context: CanvasRenderingContext2D, cx: number, cy: number, r: number, cloth: string): void {
         const shade = context.createRadialGradient(cx - 0.25 * r, cy - 0.35 * r, 0, cx - 0.05 * r, cy - 0.05 * r, 1.12 * r);
         shade.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
         shade.addColorStop(0.3, 'rgba(255, 255, 255, 0.05)');
@@ -547,8 +569,8 @@ export class TableRenderer {
         TableRenderer.fillCircle(context, cx, cy, r, shade);
 
         const bounce = context.createRadialGradient(cx + 0.3 * r, cy + 0.62 * r, 0, cx + 0.3 * r, cy + 0.62 * r, 0.75 * r);
-        bounce.addColorStop(0, `rgba(${CLOTH_REFLECTION_RGB}, 0.45)`);
-        bounce.addColorStop(1, `rgba(${CLOTH_REFLECTION_RGB}, 0)`);
+        bounce.addColorStop(0, `rgba(${cloth}, 0.45)`);
+        bounce.addColorStop(1, `rgba(${cloth}, 0)`);
         TableRenderer.fillCircle(context, cx, cy, r, bounce);
 
         context.save();

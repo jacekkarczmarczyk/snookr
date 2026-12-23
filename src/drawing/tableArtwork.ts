@@ -320,7 +320,7 @@ class TableShape {
  * Cloth with noise, lighting and vignette, and the procedural wood of the frame, in the native resolution of the
  * view (one ImageData pixel = one device pixel).
  */
-function generateBase(shape: TableShape, view: View): HTMLCanvasElement {
+function generateBase(shape: TableShape, view: View, cloth: Rgb): HTMLCanvasElement {
     const { wpx, hpx, s, u0, v0 } = view;
     const { W, L } = shape;
     const { u0: inU0, u1: inU1, v0: inV0, v1: inV1 } = shape.inner;
@@ -332,7 +332,7 @@ function generateBase(shape: TableShape, view: View): HTMLCanvasElement {
     const data = image.data;
 
     const M = TABLE_ARTWORK_MARGIN;
-    const [cr, cg, cb] = TABLE_ARTWORK_CLOTH_RGB;
+    const [cr, cg, cb] = cloth;
     const [tr, tg, tb] = LIGHT.tint;
     const [fr, fg, fb] = FLOOR;
     const inv = 1 / s;
@@ -619,7 +619,7 @@ function drawMarkings(context: CanvasRenderingContext2D, shape: TableShape): voi
     });
 }
 
-function drawPockets(context: CanvasRenderingContext2D, shape: TableShape): void {
+function drawPockets(context: CanvasRenderingContext2D, shape: TableShape, cloth: Rgb): void {
     shape.pockets.forEach((pocket) => {
         const [cx, cy] = pocket.c;
         const r = pocket.r;
@@ -663,8 +663,8 @@ function drawPockets(context: CanvasRenderingContext2D, shape: TableShape): void
             gradient.addColorStop(0, 'rgb(1,1,1)');
             gradient.addColorStop(0.6, 'rgb(3,3,3)');
             gradient.addColorStop(0.86, 'rgb(8,8,8)');
-            gradient.addColorStop(0.96, rgb(TABLE_ARTWORK_CLOTH_RGB, 0.12));
-            gradient.addColorStop(1, rgb(TABLE_ARTWORK_CLOTH_RGB, 0.2));
+            gradient.addColorStop(0.96, rgb(cloth, 0.12));
+            gradient.addColorStop(1, rgb(cloth, 0.2));
             context.fillStyle = gradient;
             context.beginPath();
             path(context);
@@ -683,7 +683,7 @@ function drawPockets(context: CanvasRenderingContext2D, shape: TableShape): void
     });
 }
 
-function drawVectorLayers(context: CanvasRenderingContext2D, shape: TableShape, s: number): void {
+function drawVectorLayers(context: CanvasRenderingContext2D, shape: TableShape, s: number, cloth: Rgb): void {
     const M = TABLE_ARTWORK_MARGIN;
     const { L, W } = shape;
     const strokeBoundary = (width: number): PathBuilder => (c) => {
@@ -775,19 +775,21 @@ function drawVectorLayers(context: CanvasRenderingContext2D, shape: TableShape, 
     context.restore();
 
     // 5. pockets
-    drawPockets(context, shape);
+    drawPockets(context, shape, cloth);
 }
 
 /**
  * Renders the table (with the frame around the playing area) into a new canvas of widthPx × heightPx device pixels,
  * `scale` device pixels per table unit. The view starts TABLE_ARTWORK_MARGIN units before the table on both axes.
+ *
+ * @param cloth the colour of the cloth (SNKR-30), the tournament green when omitted
  */
-export function renderTableArtwork(geometry: TableGeometry,widthPx: number, heightPx: number, scale: number): HTMLCanvasElement {
+export function renderTableArtwork(geometry: TableGeometry, widthPx: number, heightPx: number, scale: number, cloth: Rgb = TABLE_ARTWORK_CLOTH_RGB): HTMLCanvasElement {
     const shape = new TableShape(geometry);
     const view: View = { wpx: widthPx, hpx: heightPx, s: scale, u0: -TABLE_ARTWORK_MARGIN, v0: -TABLE_ARTWORK_MARGIN };
-    const canvas = generateBase(shape, view);
+    const canvas = generateBase(shape, view, cloth);
     const context = canvas.getContext('2d')!;
     context.setTransform(scale, 0, 0, scale, -view.u0 * scale, -view.v0 * scale);
-    drawVectorLayers(context, shape, scale);
+    drawVectorLayers(context, shape, scale, cloth);
     return canvas;
 }

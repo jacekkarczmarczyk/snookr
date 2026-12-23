@@ -1322,6 +1322,26 @@ html, body {
     overflow-y: auto;
 }
 
+/* the choices of the rules, then of the table, each under its gold title */
+.snookr-ui-start-dialog__group {
+    display: grid;
+    gap: 12px;
+
+    & + & {
+        padding-top: 14px;
+        border-top: 1px solid rgba(201, 164, 58, .25);
+    }
+}
+
+.snookr-ui-start-dialog__group-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--snookr-gold-text);
+}
+
 .snookr-ui-start-dialog__choice {
     display: grid;
     gap: 6px;

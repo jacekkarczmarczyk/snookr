@@ -8,5 +8,8 @@ export type { BoundaryPoint, Pocket, PoolMarkings, TableGeometry, XY } from './g
 export { apply, axisAngle, IDENTITY, multiply, randomOrientation, roll, spin } from './orientation';
 export type { Mat3 } from './orientation';
 export { renderTableArtwork, TABLE_ARTWORK_CLOTH_RGB, TABLE_ARTWORK_MARGIN } from './tableArtwork';
+export { CLASSIC_APPEARANCE, CLOTH_COLORS, CLOTH_RGB, LOOK_CLOTH, normalizeCloth, normalizeLook, TABLE_LOOKS } from './tableAppearance';
+export type { ClothColor, TableAppearance, TableLook } from './tableAppearance';
+export { renderTableLook } from './tableLooks';
 export { TableRenderer } from './TableRenderer';
 export type { BallAppearance, CallMarks, Cue, DrawnBall, Ghost, MovingBall, PlanMarks, PlanStyle, SnookerBallColor } from './TableRenderer';

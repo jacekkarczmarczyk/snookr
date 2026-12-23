@@ -6,9 +6,14 @@ import { SnookrUiClaudePrompt } from './SnookrUiClaudeConnect';
 import type { AwayClaude } from './SnookrUiClaudeConnect';
 import { SnookrUiTabs } from './SnookrUiTabs';
 
-/** One choice of the dialog: its name and the options */
+/** The groups of the choices, in this order: of the rules, of the table */
+export const START_GROUPS = ['rules', 'table'] as const;
+export type StartGroup = typeof START_GROUPS[number];
+
+/** One choice of the dialog: its group, its name and the options */
 export interface StartChoice {
     key: string;
+    group: StartGroup;
     label: string;
     tabs: { value: string; label: string }[];
     value: string;
@@ -50,12 +55,20 @@ export const SnookrUiStartDialog = defineComponent({
                     <SnookrUiBar class="snookr-ui-choice__panel snookr-ui-start-dialog__panel">
                         <div class="snookr-ui-choice__title snookr-ui-gold">{props.title}</div>
                         <div class="snookr-ui-start-dialog__body">
-                            {props.choices.map(choice => (
-                                <div class="snookr-ui-start-dialog__choice" key={choice.key}>
-                                    <span class="snookr-ui-start-dialog__label">{choice.label}</span>
-                                    <SnookrUiTabs class="snookr-ui-start-dialog__tabs" tabs={choice.tabs} value={choice.value} onSelect={choice.onSelect} />
-                                </div>
-                            ))}
+                            {START_GROUPS.map((group) => {
+                                const choices = props.choices.filter(choice => choice.group === group);
+                                return choices.length > 0 && (
+                                    <section class="snookr-ui-start-dialog__group" key={group}>
+                                        <h3 class="snookr-ui-start-dialog__group-title">{start.groups[group]}</h3>
+                                        {choices.map(choice => (
+                                            <div class="snookr-ui-start-dialog__choice" key={choice.key}>
+                                                <span class="snookr-ui-start-dialog__label">{choice.label}</span>
+                                                <SnookrUiTabs class="snookr-ui-start-dialog__tabs" tabs={choice.tabs} value={choice.value} onSelect={choice.onSelect} />
+                                            </div>
+                                        ))}
+                                    </section>
+                                );
+                            })}
                             {props.away.length > 0 && (
                                 <div class="snookr-ui-start-dialog__claude">
                                     <div class="snookr-ui-start-dialog__label">{claude.connectTitle}</div>

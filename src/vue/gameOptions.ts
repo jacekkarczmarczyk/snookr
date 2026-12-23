@@ -1,4 +1,6 @@
 import type { BreakOrder } from '../classes/SnookrController';
+import { normalizeCloth, normalizeLook } from '../drawing';
+import type { ClothColor, TableLook } from '../drawing';
 import { normalizeBreaks, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './snookrGames';
 
 /**
@@ -11,6 +13,9 @@ export interface GameOptions {
     rules: string;
     clock: boolean;
     breaks: BreakOrder;
+    /** How the table looks and its cloth (SNKR-30); the 12 ft snooker table always looks classic (tableAppearance) */
+    look: TableLook;
+    cloth: ClothColor;
 }
 
 export const GAME_OPTIONS_STORAGE_KEY = 'snookr.gameOptions';
@@ -41,24 +46,28 @@ export function loadGameOptions(game: string, storage?: Pick<Storage, 'getItem'>
     }
     const value = saved[game] ?? {};
     const rules = normalizeRules(game, value.rules);
+    const look = normalizeLook(value.look);
     return {
         reds: normalizeReds(game, value.reds),
         table: normalizeTable(game, value.table, rules),
         rules,
         clock: normalizeClock(game, rules, value.clock),
         breaks: normalizeBreaks(value.breaks),
+        look,
+        cloth: normalizeCloth(value.cloth, look),
     };
 }
 
 /**
- * Remembers the options of the game played.
+ * Remembers the options of the game played; the ones not given stay as they were.
  *
  * @param storage the storage to write (localStorage when omitted)
  */
-export function saveGameOptions(game: string, options: GameOptions, storage?: Pick<Storage, 'getItem' | 'setItem'>): void {
+export function saveGameOptions(game: string, options: Partial<GameOptions>, storage?: Pick<Storage, 'getItem' | 'setItem'>): void {
     try {
         const target = storage ?? localStorage;
-        target.setItem(GAME_OPTIONS_STORAGE_KEY, JSON.stringify({ ...read(target), [game]: options }));
+        const saved = read(target);
+        target.setItem(GAME_OPTIONS_STORAGE_KEY, JSON.stringify({ ...saved, [game]: { ...saved[game], ...options } }));
     } catch {
         // storage not available: the dialog starts with the defaults next time
     }

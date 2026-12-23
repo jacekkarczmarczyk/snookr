@@ -2,9 +2,9 @@ import { createRouter, createWebHistory } from 'vue-router';
 import type { Router } from 'vue-router';
 import type { SnookrController } from './classes/SnookrController';
 import { HUMAN, parseSeat } from './classes/seats';
-import { saveGameOptions } from './vue/gameOptions';
+import { loadGameOptions, saveGameOptions } from './vue/gameOptions';
 import { saveLastGame } from './vue/lastGame';
-import { GAME_ALIASES, gameLocation, isPlayable, normalizeBreaks, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './vue/snookrGames';
+import { GAME_ALIASES, gameLocation, isPlayable, normalizeBreaks, normalizeClock, normalizeReds, normalizeRules, normalizeTable, tableAppearance } from './vue/snookrGames';
 import { SnookrUiGameView } from './vue/SnookrUiGameView';
 import { SnookrUiWelcomeView } from './vue/SnookrUiWelcomeView';
 
@@ -18,6 +18,8 @@ export function createSnookrRouter(controller: SnookrController): Router {
     const onStart: SnookrController['startMatch'] = (game, names, raceTo, reds, table, rules = '', clock = false, seats = [HUMAN, HUMAN], breaks = 'alternate') => {
         saveLastGame(game, names, raceTo, reds, table, rules, clock, seats, breaks);
         saveGameOptions(game, { reds, table, rules, clock, breaks });
+        // the look of the table as last chosen for the game (the start dialog, SNKR-30)
+        controller.setTableAppearance(tableAppearance(game, table, loadGameOptions(game)));
         return controller.startMatch(game, names, raceTo, reds, table, rules, clock, seats, breaks);
     };
 

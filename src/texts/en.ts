@@ -37,7 +37,12 @@ export const en: Texts = {
         },
         noClock: 'No shot clock',
         breaks: { alternate: 'In turn', winner: 'The winner' },
-        start: { reds: 'Reds', rules: 'Rules', clock: 'Shot clock', table: 'Table', breaks: 'Next frame breaks', play: 'Play' },
+        start: {
+            reds: 'Reds', rules: 'Variant', clock: 'Shot clock', table: 'Size', breaks: 'Next frame breaks', look: 'Look', cloth: 'Cloth', play: 'Play',
+            groups: { rules: 'Rules', table: 'Table' },
+        },
+        tableLooks: { classic: 'Classic', pro: 'Pro', oak: 'Oak', steel: 'Graphite', walnut: 'Walnut' },
+        cloths: { green: 'Green', blue: 'Blue', electric: 'Electric blue', burgundy: 'Burgundy' },
         accuracy: {
             levels: { exact: 'exact', pro: 'professional', club: 'club', amateur: 'amateur' },
             short: { exact: 'exact', pro: 'pro', club: 'club', amateur: 'amateur' },
