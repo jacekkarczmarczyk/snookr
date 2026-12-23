@@ -50,7 +50,7 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
 
     it('has the hand of the levels of the game', () => {
         for (const [id, level] of Object.entries(CLAUDE_LEVELS)) {
-            expect(LEVELS[id]).toMatchObject({ aim: level.aimSigma, eye: level.eyeSigma, power: level.powerSigma, spin: level.spinSigma, blunder: level.blunderRate });
+            expect(LEVELS[id]).toMatchObject({ aim: level.aimSigma, aimPerPower: level.aimPerPower, eye: level.eyeSigma, power: level.powerSigma, spin: level.spinSigma, blunder: level.blunderRate });
         }
     });
 
@@ -96,7 +96,7 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
             const players = [{ level: 'club', ...(claude ? { claude } : {}) }, { level: null }];
             return Math.max(0, ...findRoutes({ ...table, players }, 0).routes.filter(route => route.kind === 'pot').map(route => route.chance));
         };
-        const none = { aim: 0, eye: 0, power: 0, spin: 0, blunder: 0 };
+        const none = { aim: 0, aimPerPower: 0, eye: 0, power: 0, spin: 0, blunder: 0 };
         expect(chance({ sees: 'amateur', errors: none })).toBe(1);
         expect(chance(null)).toBeLessThan(1);
         expect(chance({ sees: 'club', errors: { ...none, aim: 1 } })).toBeLessThan(chance(null));

@@ -33,11 +33,11 @@ const HANDS = 100;
  * eye: the error of the angle off a cushion (degrees at 45°, SNKR-139)
  */
 export const LEVELS = {
-    amateur: { kick: 1, bank: 1, contacts: 2, worth: 0.2, aim: 0.12, eye: 2, power: 0.35, spin: 0.6, blunder: 1 / 10 },
-    club: { kick: 2, bank: 1, contacts: 2, worth: 0.3, aim: 0.1, eye: 1, power: 0.06, spin: 0.12, blunder: 1 / 25 },
-    pro: { kick: 2, bank: 2, contacts: 3, worth: 0.4, aim: 0.03, eye: 0.75, power: 0.03, spin: 0.05, blunder: 1 / 100 },
-    master: { kick: 2, bank: 2, contacts: 2, worth: 0.4, aim: 0.015, eye: 0.4, power: 0.02, spin: 0.03, blunder: 1 / 200 },
-    efren: { kick: 3, bank: 2, contacts: 3, worth: 0.4, aim: 0, eye: 0, power: 0, spin: 0, blunder: 0 },
+    amateur: { kick: 1, bank: 1, contacts: 2, worth: 0.2, aim: 0.09, aimPerPower: 5, eye: 2, power: 0.35, spin: 0.6, blunder: 1 / 10 },
+    club: { kick: 2, bank: 1, contacts: 2, worth: 0.3, aim: 0.08, aimPerPower: 2, eye: 1, power: 0.06, spin: 0.12, blunder: 1 / 25 },
+    pro: { kick: 2, bank: 2, contacts: 3, worth: 0.4, aim: 0.03, aimPerPower: 0.3, eye: 0.75, power: 0.03, spin: 0.05, blunder: 1 / 100 },
+    master: { kick: 2, bank: 2, contacts: 2, worth: 0.4, aim: 0.015, aimPerPower: 0.2, eye: 0.4, power: 0.02, spin: 0.03, blunder: 1 / 200 },
+    efren: { kick: 3, bank: 2, contacts: 3, worth: 0.4, aim: 0, aimPerPower: 0, eye: 0, power: 0, spin: 0, blunder: 0 },
 };
 
 /** The rails next to the pockets by their ids (POCKET_RAILS of src/classes/snookrPoolTable.ts) */
@@ -397,7 +397,7 @@ function randomOf(seed) {
  */
 function handOf(level, power, random) {
     const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
-    const sigma = level.aim * (1 + power / 100);
+    const sigma = level.aim * (1 + level.aimPerPower * power / 100);
     const sign = random() < 0.5 ? -1 : 1;
     const spoiled = random() < level.blunder ? sign : 0;
     const size = random();

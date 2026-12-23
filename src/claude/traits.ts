@@ -7,7 +7,7 @@ import type { ClaudeLevel, ClaudeLevelId } from './levels';
 export interface ClaudeTraits {
     /** The direction of the cue: whether the ball goes where it was aimed */
     accuracy: number;
-    /** The power and the spin: whether the cue ball stops where it should */
+    /** The power and the spin: whether the cue ball stops where it should; how much a hard shot spoils the aim */
     touch: number;
     /** The angles off the cushions (banks, kicks) */
     eye: number;
@@ -29,7 +29,7 @@ export const LEVEL_TRAITS: Record<ClaudeLevelId, ClaudeTraits> = {
 };
 
 /** The errors of a player of the trait 0: clearly worse than the amateur */
-const WORST = { aimSigma: 0.6, blunderRate: 0.2, powerSigma: 0.5, spinSigma: 0.8, eyeSigma: 6 };
+const WORST = { aimSigma: 0.6, aimPerPower: 6, blunderRate: 0.2, powerSigma: 0.5, spinSigma: 0.8, eyeSigma: 6 };
 
 /** The error for the value of the trait: straight between the levels, so that each level has exactly its own */
 function errorAt(trait: 'accuracy' | 'touch' | 'eye', error: keyof typeof WORST, value: number): number {
@@ -64,6 +64,7 @@ export function claudePlayer(id: ClaudeLevelId, traits: ClaudeTraits | null = nu
     return {
         id,
         aimSigma: errorAt('accuracy', 'aimSigma', traits.accuracy),
+        aimPerPower: errorAt('touch', 'aimPerPower', traits.touch),
         blunderRate: errorAt('accuracy', 'blunderRate', traits.accuracy),
         powerSigma: errorAt('touch', 'powerSigma', traits.touch),
         spinSigma: errorAt('touch', 'spinSigma', traits.touch),

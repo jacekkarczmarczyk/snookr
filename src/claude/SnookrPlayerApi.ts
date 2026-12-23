@@ -310,7 +310,7 @@ export class SnookrPlayerApi {
             traits: { ...(own ?? LEVEL_TRAITS[id]) },
             own: own !== null,
             sees: own ? headLevel(own.head) : id,
-            errors: { aim: level.aimSigma, eye: level.eyeSigma, power: level.powerSigma, spin: level.spinSigma, blunder: level.blunderRate },
+            errors: { aim: level.aimSigma, aimPerPower: level.aimPerPower, eye: level.eyeSigma, power: level.powerSigma, spin: level.spinSigma, blunder: level.blunderRate },
         };
     }
 

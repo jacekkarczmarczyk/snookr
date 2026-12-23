@@ -57,8 +57,8 @@ describe('the levels of Claude: the error of the shot', () => {
         const asked = shot(10);
         const executed = sample(level, asked);
 
-        // a soft shot without side spin: aimSigma × (1 + 0.1)
-        expect(deviation(executed.map(each => angleOff(asked, each)))).toBeCloseTo(level.aimSigma * 1.1, 1);
+        // a soft shot without side spin: aimSigma × (1 + aimPerPower × 0.1)
+        expect(deviation(executed.map(each => angleOff(asked, each)))).toBeCloseTo(level.aimSigma * (1 + level.aimPerPower * 0.1), 1);
         expect(deviation(executed.map(each => each.power / 10 - 1))).toBeCloseTo(level.powerSigma, 2);
         // the spin stays on the cue ball (|spin| ≤ 1): a wide spread (the amateur) is cut at the edge
         const spin = deviation(executed.map(each => each.spin.forward));
@@ -74,8 +74,19 @@ describe('the levels of Claude: the error of the shot', () => {
         const strong = deviation(sample(level, shot(100)).map(each => angleOff(shot(100), each)));
         const side = deviation(sample(level, shot(10, 0.8)).map(each => angleOff(shot(10, 0.8), each)));
 
-        expect(strong / soft).toBeCloseTo(2 / 1.1, 1);
+        expect(strong / soft).toBeCloseTo((1 + level.aimPerPower) / (1 + level.aimPerPower * 0.1), 1);
         expect(side / soft).toBeCloseTo(1.8, 1);
+    });
+
+    it('a hard shot spoils the aim of a weaker player more', () => {
+        const spoiled = (['amateur', 'club', 'pro', 'master'] as const).map((id) => {
+            const level = { ...CLAUDE_LEVELS[id], blunderRate: 0 };
+            const spread = (power: number) => deviation(sample(level, shot(power)).map(each => angleOff(shot(power), each)));
+            return spread(100) / spread(10);
+        });
+        expect(spoiled).toEqual([...spoiled].sort((a, b) => b - a));
+        expect(spoiled[0]).toBeCloseTo(6 / 1.5, 1);
+        expect(spoiled[2]).toBeCloseTo(1.3 / 1.03, 1);
     });
 
     it.each([['amateur', 1 / 10], ['club', 1 / 25], ['pro', 1 / 100]] as const)('%s: now and then a clear miss, about %f of the shots', (id, rate) => {
@@ -84,7 +95,7 @@ describe('the levels of Claude: the error of the shot', () => {
         const asked = shot(10);
         const executed = sample(level, asked, 20000);
         // far outside of the everyday error: more than 5 of its sigmas
-        const clear = executed.filter(each => Math.abs(angleOff(asked, each)) > 5 * level.aimSigma * 1.1).length / executed.length;
+        const clear = executed.filter(each => Math.abs(angleOff(asked, each)) > 5 * level.aimSigma * (1 + level.aimPerPower * 0.1)).length / executed.length;
 
         expect(clear).toBeGreaterThan(rate * 0.6);
         expect(clear).toBeLessThan(rate * 1.2);
