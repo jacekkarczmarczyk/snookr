@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { HUMAN } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { texts } from '../texts/i18n';
+import { GAME_OPTIONS_STORAGE_KEY, saveGameOptions } from './gameOptions';
 import { LAST_GAME_STORAGE_KEY, saveLastGame } from './lastGame';
 import { SnookrUiWelcome } from './SnookrUiWelcome';
 
@@ -24,11 +25,25 @@ function setup() {
     const onStart = vi.fn(() => Promise.resolve());
     // the preview draws a table on a canvas
     const wrapper = mount(SnookrUiWelcome, { props: { gameState, onStart }, global: { stubs: { SnookrUiWelcomePreview: true } } });
-    const play = () => wrapper.find('.snookr-ui-welcome__play').trigger('click');
-    return { wrapper, onStart, play };
+    const open = () => wrapper.find('.snookr-ui-welcome__play').trigger('click');
+    // Play on the welcome screen opens the dialog, its Play starts the match (SNKR-75)
+    const play = async () => {
+        await open();
+        await wrapper.find('.snookr-ui-start-dialog__play').trigger('click');
+    };
+    return { wrapper, onStart, open, play };
 }
 
-afterEach(() => localStorage.removeItem(LAST_GAME_STORAGE_KEY));
+beforeAll(() => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+        this.open = true;
+    };
+});
+
+afterEach(() => {
+    localStorage.removeItem(LAST_GAME_STORAGE_KEY);
+    localStorage.removeItem(GAME_OPTIONS_STORAGE_KEY);
+});
 
 describe('the welcome screen opens with the last match started (SNKR-114)', () => {
     it('Play starts the same match again', async () => {
@@ -54,5 +69,36 @@ describe('the welcome screen opens with the last match started (SNKR-114)', () =
         await play();
 
         expect(onStart).toHaveBeenCalledWith('snooker', 'regular', ['Gracz 1', 'Gracz 2'], 4, 15, '12', '', false, [HUMAN, HUMAN], 'alternate');
+    });
+});
+
+describe('the dialog after Play (SNKR-75)', () => {
+    it('has the choices of the game, as it was last played; Play starts with them', async () => {
+        saveLastGame('9ball', ['A', 'B'], 5, 15, '9', '', false, [HUMAN, HUMAN]);
+        saveGameOptions('9ball', { reds: 15, table: '9', rules: '', clock: false, breaks: 'winner' });
+        const { wrapper, onStart, open } = setup();
+        await open();
+
+        const labels = wrapper.findAll('.snookr-ui-start-dialog__label').map(label => label.text());
+        expect(labels).toContain(texts().ui.start.breaks);
+        expect(labels).toContain(texts().ui.start.table);
+        expect(labels).not.toContain(texts().ui.start.reds);
+        expect(onStart).not.toHaveBeenCalled();
+    });
+
+    it('a choice changed in the dialog goes into the match; Cancel starts nothing', async () => {
+        saveLastGame('regular', ['A', 'B'], 3, 15, '12', '', false, [HUMAN, HUMAN]);
+        const { wrapper, onStart, open } = setup();
+        await open();
+        await wrapper.find('.snookr-ui-claude-connect-dialog__buttons button').trigger('click');
+        expect(wrapper.find('.snookr-ui-start-dialog').exists()).toBe(false);
+        expect(onStart).not.toHaveBeenCalled();
+
+        await open();
+        const breaks = wrapper.findAll('.snookr-ui-start-dialog__choice').find(choice => choice.text().startsWith(texts().ui.start.breaks))!;
+        await breaks.findAll('button').find(button => button.text() === texts().ui.breaks.winner)!.trigger('click');
+        await wrapper.find('.snookr-ui-start-dialog__play').trigger('click');
+
+        expect(onStart).toHaveBeenCalledWith('snooker', 'regular', ['A', 'B'], 3, 15, '12', '', false, [HUMAN, HUMAN], 'winner');
     });
 });

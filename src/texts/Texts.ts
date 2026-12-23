@@ -32,6 +32,8 @@ export interface UiTexts {
     clock(seconds: number): string;
     /** Who breaks the next frame (SNKR-75) */
     breaks: Record<'alternate' | 'winner', string>;
+    /** The dialog after Play: the names of the choices, the button */
+    start: { reds: string; rules: string; clock: string; table: string; breaks: string; play: string };
     raceTo: string;
     play: string;
     soon: string;

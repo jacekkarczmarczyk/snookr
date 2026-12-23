@@ -1273,17 +1273,6 @@ html, body {
 }
 
 /* Before the match: the match waits for Claude to connect and starts by itself */
-.snookr-ui-claude-connect-dialog__panel {
-    width: min(560px, calc(100vw - 32px));
-}
-
-.snookr-ui-claude-connect-dialog__body {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 4px 22px 22px;
-}
-
 .snookr-ui-claude-connect-dialog__waiting {
     display: flex;
     align-items: center;
@@ -1316,6 +1305,50 @@ html, body {
     & .snookr-ui-choice__option {
         padding: 10px 16px;
     }
+}
+
+/* The dialog after Play (SNKR-75): the options of the game, the words for Claude, Play */
+
+.snookr-ui-start-dialog__panel {
+    width: min(600px, calc(100vw - 32px));
+}
+
+.snookr-ui-start-dialog__body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-height: calc(100vh - 140px);
+    padding: 4px 22px 22px;
+    overflow-y: auto;
+}
+
+.snookr-ui-start-dialog__choice {
+    display: grid;
+    gap: 6px;
+}
+
+.snookr-ui-start-dialog__label {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #9a9aa2;
+}
+
+.snookr-ui-start-dialog__tabs {
+    width: 100%;
+}
+
+.snookr-ui-start-dialog__claude {
+    display: grid;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(201, 164, 58, .25);
+}
+
+.snookr-ui-start-dialog__play {
+    min-width: 120px;
+    font-weight: 800;
 }
 
 /* Welcome screen - TV studio (mock W1f); --u scales with the window: 1% of the width, at most 1.75% of the height */

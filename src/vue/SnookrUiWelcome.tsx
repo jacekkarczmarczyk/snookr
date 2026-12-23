@@ -9,14 +9,18 @@ import type { ClaudeLevelId } from '../claude/levels';
 import { getLocale, LOCALES, setLocale, texts } from '../texts/i18n';
 import type { Locale } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
-import { awayClaudes, SnookrUiClaudeConnectDialog } from './SnookrUiClaudeConnect';
+import { awayClaudes } from './SnookrUiClaudeConnect';
 import type { AwayClaude } from './SnookrUiClaudeConnect';
-import { AVAILABLE, clockOptions, defaultPlayerName, GAMES, gameList, hasRedsOption, hasTableOption, normalizeClock, normalizeReds, normalizeRules, normalizeTable, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
+import { loadGameOptions } from './gameOptions';
+import type { GameOptions } from './gameOptions';
+import { AVAILABLE, clockOptions, defaultPlayerName, defaultTable, GAMES, gameList, hasRedsOption, hasTableOption, normalizeClock, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
 import type { Discipline } from './snookrGames';
 import { SnookrUiGameList } from './SnookrUiGameList';
 import { loadLastGame, MAX_RACE_TO } from './lastGame';
 import { SnookrUiGoldButton } from './SnookrUiGoldButton';
 import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
+import { SnookrUiStartDialog } from './SnookrUiStartDialog';
+import type { StartChoice } from './SnookrUiStartDialog';
 import { SnookrUiTabs } from './SnookrUiTabs';
 import { SnookrUiWelcomePreview } from './SnookrUiWelcomePreview';
 
@@ -65,15 +69,12 @@ export const SnookrUiWelcome = defineComponent({
         const discipline = ref<Discipline>(last?.discipline ?? 'snooker');
         const selected = reactive<Record<Discipline, string | null>>({ snooker: GAMES.snooker[0].id, pool: null, ...ofLast(last?.game) });
         const raceTo = reactive<Record<Discipline, number>>({ snooker: props.gameState.raceTo, pool: POOL_DEFAULT_RACE_TO, ...ofLast(last?.raceTo) });
-        const reds = ref(last?.reds ?? props.gameState.reds);
-        // snooker and pool have their own tables; a value that does not fit the game falls back to its default
-        const tables = reactive<Record<Discipline, string>>({ snooker: props.gameState.table, pool: props.gameState.table, ...ofLast(last?.table) });
-        const rules = ref(last?.rules ?? props.gameState.rules);
-        const tableOf = (gameId: string): string => normalizeTable(gameId, tables[discipline.value], normalizeRules(gameId, rules.value));
-        // null: as the variant plays it by default
-        const clock = ref<boolean | null>(last?.clock ?? null);
-        const clockOf = (gameId: string): boolean => normalizeClock(gameId, normalizeRules(gameId, rules.value), clock.value ?? undefined);
-        const breaks = ref<BreakOrder>(last?.breaks ?? 'alternate');
+        // the options of each game as last played (the start dialog, SNKR-75); the last match as it was
+        const options = reactive<Record<string, GameOptions>>(last ? { [last.game]: { reds: last.reds, table: last.table, rules: last.rules, clock: last.clock, breaks: last.breaks } } : {});
+        const optionsOf = (gameId: string): GameOptions => options[gameId] ?? loadGameOptions(gameId);
+        const setOptions = (gameId: string, change: Partial<GameOptions>): void => {
+            options[gameId] = { ...optionsOf(gameId), ...change };
+        };
         // Claude plays only in the dev build (its API, src/claude)
         const seats = reactive<[Seat, Seat]>(!CLAUDE_AVAILABLE ? [HUMAN, HUMAN] : last ? last.seats : [props.gameState.seats[0], props.gameState.seats[1]]);
         const names = reactive<[string, string]>(last
@@ -151,24 +152,20 @@ export const SnookrUiWelcome = defineComponent({
 
         /** The players of Claude no session of Claude Code plays for yet (SNKR-102) */
         const away = (): AwayClaude[] => CLAUDE_AVAILABLE ? awayClaudes({ seats, claudeConnection: props.gameState.claudeConnection }, playerNames()) : [];
-        /** The dialog before the match is open: the match starts once Claude is connected */
-        const connecting = ref(false);
-        watch(() => connecting.value && away().length === 0, ready => {
-            if (ready) {
-                connecting.value = false;
+        /** The dialog after Play is open (SNKR-75) */
+        const dialogOpen = ref(false);
+        // waiting there for Claude: the match starts once it is connected (SNKR-102)
+        watch(() => away().length, (now, before) => {
+            if (dialogOpen.value && before > 0 && now === 0) {
+                dialogOpen.value = false;
                 launch();
             }
         });
 
         const start = (): void => {
-            if (!canStart() || !selected[discipline.value]) {
-                return;
+            if (canStart() && selected[discipline.value]) {
+                dialogOpen.value = true;
             }
-            if (away().length) {
-                connecting.value = true;
-                return;
-            }
-            launch();
         };
 
         const launch = (): void => {
@@ -176,8 +173,31 @@ export const SnookrUiWelcome = defineComponent({
             if (!canStart() || !gameId) {
                 return;
             }
+            const { reds, table, rules, clock, breaks } = optionsOf(gameId);
             starting.value = true;
-            props.onStart(discipline.value, gameId, playerNames(), raceTo[discipline.value], normalizeReds(gameId, reds.value), tableOf(gameId), normalizeRules(gameId, rules.value), clockOf(gameId), [seats[0], seats[1]], breaks.value).finally(() => starting.value = false);
+            props.onStart(discipline.value, gameId, playerNames(), raceTo[discipline.value], reds, table, rules, clock, [seats[0], seats[1]], breaks).finally(() => starting.value = false);
+        };
+
+        /** The choices of the game in the dialog: only the ones it has */
+        const choicesOf = (gameId: string): StartChoice[] => {
+            const { ui } = texts();
+            const current = optionsOf(gameId);
+            const choices: StartChoice[] = [];
+            if (rulesOptions(gameId).length) {
+                // the table and the clock the variant is usually played with
+                choices.push({ key: 'rules', label: ui.start.rules, tabs: rulesOptions(gameId), value: current.rules, onSelect: rules => setOptions(gameId, { rules, table: defaultTable(gameId, rules), clock: normalizeClock(gameId, rules, undefined) }) });
+            }
+            if (hasRedsOption(gameId)) {
+                choices.push({ key: 'reds', label: ui.start.reds, tabs: RED_COUNTS.map(count => ({ value: String(count), label: ui.reds(count) })), value: String(current.reds), onSelect: reds => setOptions(gameId, { reds: Number(reds) }) });
+            }
+            if (hasTableOption(gameId)) {
+                choices.push({ key: 'table', label: ui.start.table, tabs: tableOptions(gameId), value: current.table, onSelect: table => setOptions(gameId, { table }) });
+            }
+            if (clockOptions(gameId, current.rules).length) {
+                choices.push({ key: 'clock', label: ui.start.clock, tabs: clockOptions(gameId, current.rules), value: current.clock ? '1' : '0', onSelect: clock => setOptions(gameId, { clock: clock === '1' }) });
+            }
+            choices.push({ key: 'breaks', label: ui.start.breaks, tabs: BREAK_ORDERS.map(value => ({ value, label: ui.breaks[value] })), value: current.breaks, onSelect: breaks => setOptions(gameId, { breaks: breaks as BreakOrder }) });
+            return choices;
         };
 
         /** The levels of Claude with what they mean (mock SNKR-42, variant B) */
@@ -308,67 +328,24 @@ export const SnookrUiWelcome = defineComponent({
                                 start();
                             }}
                         />
-                        {selectedGame && hasRedsOption(selectedGame) && (
-                            <SnookrUiTabs
-                                class="snookr-ui-welcome__reds"
-                                tabs={RED_COUNTS.map(count => ({ value: String(count), label: ui.reds(count) }))}
-                                value={String(reds.value)}
-                                onSelect={value => reds.value = Number(value)}
-                            />
-                        )}
-                        {selectedGame && rulesOptions(selectedGame).length > 0 && (
-                            <SnookrUiTabs
-                                class="snookr-ui-welcome__reds"
-                                tabs={rulesOptions(selectedGame)}
-                                value={normalizeRules(selectedGame, rules.value)}
-                                onSelect={(value) => {
-                                    rules.value = value;
-                                    // the table and the clock the variant is usually played with
-                                    tables[discipline.value] = '';
-                                    clock.value = null;
-                                }}
-                            />
-                        )}
-                        {selectedGame && clockOptions(selectedGame, normalizeRules(selectedGame, rules.value)).length > 0 && (
-                            <SnookrUiTabs
-                                class="snookr-ui-welcome__reds"
-                                tabs={clockOptions(selectedGame, normalizeRules(selectedGame, rules.value))}
-                                value={clockOf(selectedGame) ? '1' : '0'}
-                                onSelect={value => clock.value = value === '1'}
-                            />
-                        )}
-                        {selectedGame && hasTableOption(selectedGame) && (
-                            <SnookrUiTabs
-                                class="snookr-ui-welcome__reds"
-                                tabs={tableOptions(selectedGame)}
-                                value={tableOf(selectedGame)}
-                                onSelect={value => tables[discipline.value] = value}
-                            />
-                        )}
-                        {selectedGame && (
-                            <SnookrUiTabs
-                                class="snookr-ui-welcome__reds"
-                                tabs={BREAK_ORDERS.map(value => ({ value, label: ui.breaks[value] }))}
-                                value={breaks.value}
-                                onSelect={value => breaks.value = value as BreakOrder}
-                            />
-                        )}
                         <SnookrUiGoldButton class="snookr-ui-welcome__play" disabled={!canStart()} onClick={start}>
                             {ui.play}
                         </SnookrUiGoldButton>
-                        {connecting.value && (
-                            <SnookrUiClaudeConnectDialog
-                                players={away()}
-                                onCancel={() => connecting.value = false}
-                                onPlayNow={() => {
-                                    connecting.value = false;
+                        {dialogOpen.value && selectedGame && (
+                            <SnookrUiStartDialog
+                                title={games.find(game => game.id === selectedGame)?.name ?? ''}
+                                choices={choicesOf(selectedGame)}
+                                away={away()}
+                                onCancel={() => dialogOpen.value = false}
+                                onPlay={() => {
+                                    dialogOpen.value = false;
                                     launch();
                                 }}
                             />
                         )}
                     </aside>
                     <main class="snookr-ui-welcome__preview">
-                        <SnookrUiWelcomePreview game={preview.id} reds={normalizeReds(preview.id, reds.value)} table={tableOf(preview.id)} rules={normalizeRules(preview.id, rules.value)} />
+                        <SnookrUiWelcomePreview game={preview.id} reds={optionsOf(preview.id).reds} table={optionsOf(preview.id).table} rules={optionsOf(preview.id).rules} />
                         <div class="snookr-ui-welcome__preview-text">
                             <div class="snookr-ui-welcome__preview-name">
                                 <span>{preview.name}</span>

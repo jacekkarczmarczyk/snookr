@@ -1,4 +1,4 @@
-import { computed, defineComponent, onMounted, ref, watch } from 'vue';
+import { computed, defineComponent, ref, watch } from 'vue';
 import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { claudeAway, isClaudeSeat } from '../classes/seats';
@@ -79,53 +79,6 @@ export const SnookrUiClaudePrompt = defineComponent({
                         </button>
                     </div>
                 </div>
-            );
-        };
-    },
-});
-
-/**
- * Before the match (SNKR-102): Claude plays through a session of Claude Code, so the match waits until a session
- * plays for every player of Claude; it starts by itself then. Or the players start it without waiting.
- */
-export const SnookrUiClaudeConnectDialog = defineComponent({
-    name: 'SnookrUiClaudeConnectDialog',
-    props: {
-        players: { type: Array as PropType<AwayClaude[]>, required: true },
-        onCancel: { type: Function as PropType<() => void>, required: true },
-        onPlayNow: { type: Function as PropType<() => void>, required: true },
-    },
-    setup(props) {
-        const dialog = ref<HTMLDialogElement | null>(null);
-        onMounted(() => dialog.value?.showModal());
-
-        return () => {
-            const { claude } = texts().ui;
-            return (
-                <dialog
-                    ref={dialog}
-                    class="snookr-ui-choice snookr-ui-claude-connect-dialog"
-                    aria-label={claude.connectTitle}
-                    onCancel={(event: Event) => {
-                        event.preventDefault();
-                        props.onCancel();
-                    }}
-                >
-                    <SnookrUiBar class="snookr-ui-choice__panel snookr-ui-claude-connect-dialog__panel">
-                        <div class="snookr-ui-choice__title snookr-ui-gold">{claude.connectTitle}</div>
-                        <div class="snookr-ui-claude-connect-dialog__body">
-                            <SnookrUiClaudePrompt players={props.players} />
-                            <p class="snookr-ui-claude-connect-dialog__waiting">
-                                <span class="snookr-ui-claude-connect__dot snookr-ui-claude-connect__dot--waiting" aria-hidden="true" />
-                                {claude.waitingForClaude(props.players.map(each => each.name))}
-                            </p>
-                            <div class="snookr-ui-claude-connect-dialog__buttons">
-                                <button type="button" class="snookr-ui-choice__option" onClick={() => props.onCancel()}>{claude.cancel}</button>
-                                <button type="button" class="snookr-ui-choice__option" onClick={() => props.onPlayNow()}>{claude.playNow}</button>
-                            </div>
-                        </div>
-                    </SnookrUiBar>
-                </dialog>
             );
         };
     },

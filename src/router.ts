@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import type { Router } from 'vue-router';
 import type { SnookrController } from './classes/SnookrController';
 import { HUMAN, parseSeat } from './classes/seats';
+import { saveGameOptions } from './vue/gameOptions';
 import { saveLastGame } from './vue/lastGame';
 import { GAME_ALIASES, gameLocation, isPlayable, normalizeBreaks, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './vue/snookrGames';
 import { SnookrUiGameView } from './vue/SnookrUiGameView';
@@ -16,6 +17,7 @@ export function createSnookrRouter(controller: SnookrController): Router {
     // every match started, from the welcome screen or from an address, is the one the welcome screen opens with (SNKR-114)
     const onStart: SnookrController['startMatch'] = (game, names, raceTo, reds, table, rules = '', clock = false, seats = [HUMAN, HUMAN], breaks = 'alternate') => {
         saveLastGame(game, names, raceTo, reds, table, rules, clock, seats, breaks);
+        saveGameOptions(game, { reds, table, rules, clock, breaks });
         return controller.startMatch(game, names, raceTo, reds, table, rules, clock, seats, breaks);
     };
 
