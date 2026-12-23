@@ -1037,7 +1037,8 @@ html, body {
     position: fixed;
     top: 16px;
     left: 50%;
-    z-index: 20;
+    /* over the layers of the table (1000 – 1002), under the result of the match (2000) */
+    z-index: 1500;
     width: min(560px, calc(100vw - 32px));
     translate: -50% 0;
     font: 600 15px/1.45 var(--snookr-font);
