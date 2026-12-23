@@ -21,7 +21,7 @@ import { pocketAim, pocketMouths } from './pocketAim';
 import { simulateShot } from './simulateShot';
 import type { SimulatedShot, SimulationResult } from './simulateShot';
 import type {
-    ApiBall, ApiCall, ApiCushion, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiMessage, ApiPhase, ApiPlanStep, ApiPocket, ApiQuestion, ApiResult,
+    ApiBall, ApiCall, ApiCushion, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiMessage, ApiPhase, ApiPlanStep, ApiPlanStepAsked, ApiPocket, ApiQuestion, ApiResult,
     ApiRulesMessage, ApiSay, ApiSayKind, ApiShot, ApiState, ApiTable, XY,
 } from './types';
 
@@ -284,9 +284,10 @@ export class SnookrPlayerApi {
     }
 
     /**
-     * Declares the ball (and the pocket, the rails) of the next shot, as the rules ask (turn.callOptions).
+     * Declares the ball (and the pocket, the rails) of the next shot, as the rules ask (turn.callOptions); the ball by
+     * its id or, in pool, by its number (SNKR-110).
      */
-    call(call: { ball?: number; pocket?: number; rails?: number[] }, player?: number): ApiResult {
+    call(call: { ball?: number; number?: number; pocket?: number; rails?: number[] }, player?: number): ApiResult {
         const check = this.checkTurn(player);
         if (check) {
             return check;
@@ -305,9 +306,13 @@ export class SnookrPlayerApi {
             this.host.setCall({ pocket: call.pocket });
             return { ok: true };
         }
-        const ball = call.ball === undefined ? undefined : game.getBallSet().map(each => each)[call.ball];
+        if (call.ball !== undefined && call.number !== undefined) {
+            return fail('declare the ball by its id or by its number (pool), not both');
+        }
+        const id = call.number === undefined ? call.ball : this.idOfNumber(game, call.number);
+        const ball = id === undefined ? undefined : game.getBallSet().map(each => each)[id];
         if (!ball || ball.isPotted() || ball === game.getCueBall()) {
-            return fail('declare an object ball on the table (its id)');
+            return fail('declare an object ball on the table (its id, or its number in pool)');
         }
         const frameState = this.host.getFrameState()!;
         // pool: any ball may be called (e.g. a combination); snooker: the nominated ball must be a ball on
@@ -575,9 +580,10 @@ export class SnookrPlayerApi {
      * A debug line, the plan of the game (drawn on the table), a comment of a player or the commentary of the
      * commentator of the match (SNKR-83: not a player, also of a match of people), as plain text.
      *
+     * @param say a ball of the plan by its id or, in pool, by its number (SNKR-110)
      * @param player who says it (left out: the player at the table); not with the commentary
      */
-    say(say: ApiSay, player?: number): ApiResult<{ message: ApiMessage }> {
+    say(say: Omit<ApiSay, 'plan'> & { plan?: ApiPlanStepAsked[] }, player?: number): ApiResult<{ message: ApiMessage }> {
         const commentary = say?.kind === 'commentary';
         const speaker = commentary ? null : player ?? this.host.getGameState().currentPlayer;
         if (speaker !== null && speaker !== 0 && speaker !== 1) {
@@ -683,7 +689,7 @@ export class SnookrPlayerApi {
         return this.messages.state;
     }
 
-    private checkSay(say: ApiSay): ApiSay | { error: string } {
+    private checkSay(say: Omit<ApiSay, 'plan'> & { plan?: ApiPlanStepAsked[] }): ApiSay | { error: string } {
         if (typeof say !== 'object' || say === null || !SAY_KINDS.includes(say.kind)) {
             return { error: `kind is one of ${SAY_KINDS.join(', ')}` };
         }
@@ -709,9 +715,18 @@ export class SnookrPlayerApi {
         const pockets = game.getTable().getTablePots().getPots().length;
         const plan: ApiSay['plan'] = [];
         for (const [index, step] of say.plan.entries()) {
-            if (typeof step !== 'object' || step === null || !objectBall(step.ball)) {
+            if (typeof step !== 'object' || step === null) {
                 return { error: `plan ${index}: ball is the id of an object ball on the table` };
             }
+            const numbered = step.number !== undefined;
+            if (numbered && step.ball !== undefined) {
+                return { error: `plan ${index}: ball (the id) or number (pool), not both` };
+            }
+            const ball = numbered ? this.idOfNumber(game, step.number) : step.ball;
+            if (!objectBall(ball)) {
+                return { error: numbered ? `plan ${index}: number is the number of an object ball on the table` : `plan ${index}: ball is the id of an object ball on the table` };
+            }
+            const via = numbered && Array.isArray(step.via) ? step.via.map(number => this.idOfNumber(game, number)) : step.via;
             if (step.pocket !== undefined && !(Number.isInteger(step.pocket) && step.pocket >= 0 && step.pocket < pockets)) {
                 return { error: `plan ${index}: pocket is the id of a pocket (0 – ${pockets - 1})` };
             }
@@ -721,15 +736,15 @@ export class SnookrPlayerApi {
             if (step.kind !== undefined && !PLAN_KINDS.includes(step.kind)) {
                 return { error: `plan ${index}: kind is one of ${PLAN_KINDS.join(', ')}` };
             }
-            if (step.via !== undefined && (!Array.isArray(step.via) || !step.via.every(objectBall))) {
-                return { error: `plan ${index}: via are the ids of object balls on the table` };
+            if (via !== undefined && (!Array.isArray(via) || !via.every(objectBall))) {
+                return { error: `plan ${index}: via are the ${numbered ? 'numbers' : 'ids'} of object balls on the table` };
             }
             plan.push({
-                ball: step.ball,
+                ball: ball as number,
                 ...(step.pocket === undefined ? {} : { pocket: step.pocket }),
                 ...(step.cueBallAt === undefined ? {} : { cueBallAt: { x: step.cueBallAt.x, y: step.cueBallAt.y } }),
                 ...(step.kind === undefined ? {} : { kind: step.kind }),
-                ...(step.via === undefined ? {} : { via: [...step.via] }),
+                ...(via === undefined ? {} : { via: [...via] }),
             });
         }
         if (say.cuePath !== undefined && (!Array.isArray(say.cuePath) || say.cuePath.length > MAX_PATH || !say.cuePath.every(isXY))) {
@@ -890,6 +905,13 @@ export class SnookrPlayerApi {
         const spinPower = this.host.getGameState().spinPower;
         spinPower.setPower(spin?.forward ?? 0, spin?.side ?? 0);
         return { forward: spinPower.getForwardSpinPower(), side: spinPower.getSideSpinPower() };
+    }
+
+    /** The id of the object ball with the number (pool; SNKR-110), -1 when there is none */
+    private idOfNumber(game: SnookrGame, number: unknown): number {
+        return Number.isInteger(number) && number !== 0
+            ? game.getBallSet().map(ball => ball).findIndex(ball => ball !== game.getCueBall() && ball.getBallNumber() === number)
+            : -1;
     }
 
     private ballIds(game: SnookrGame): Map<SnookrBall, number> {

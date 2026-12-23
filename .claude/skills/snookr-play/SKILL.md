@@ -88,7 +88,9 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
    `node scripts/claude.mjs say plan "1 do lewej górnej, potem 2 do środkowej" --plan '[{"ball":3,"pocket":0,"cueBallAt":{"x":40,"y":60}},{"ball":5,"pocket":4}]' --player P`
    (`ball` i `pocket` to `id`; wymagane jest tylko `ball` — bila na stole, nie biała; `pocket`, `cueBallAt`, `kind`:
    `pot` | `safety` | `combo` | `break` i `via` (bile kombinacji) są opcjonalne; przy rozbiciu i odstawnej bez
-   `pocket`). Plan rysuje się na stole i znika przy zmianie gracza. Tekst to zwykły tekst, bez HTML-a.
+   `pocket`). **W bilardzie podawaj bilę numerem:** `{"number":4,"pocket":3}` zamiast `ball` (wtedy `via` też
+   numerami). `id` bil bilardowych nie są ich numerami i zmieniają się z każdym rackiem; pomyłka rysuje na stole
+   inną bilę (SNKR-110). Plan rysuje się na stole i znika przy zmianie gracza. Tekst to zwykły tekst, bez HTML-a.
 3. **Symulacja** w granicach budżetu poziomu (`simulations` z `turn`: amator 1, klub 10, pro 100, mistrz 0 — gra
    z doświadczenia, Efren 1000 na jedno uderzenie; budżet wraca po twoim uderzeniu). `simulate` gra uderzenia na
    kopiach bil fizyką i regułami gry, bez błędu ręki. Do 200 uderzeń na wywołanie; ponad budżet zostają odcięte
@@ -108,7 +110,8 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
    - przy `kitchen`/`baulk`/`D` wybór jest tylko w strefie: wybierz bilę, do której z tej strefy jest dobre wbicie,
      nie odwrotnie.
 5. **Deklaracja**, gdy `callOptions` nie jest `null`:
-   - `call --ball ID --pocket ID` (bilard: `callOptions.pocket`; snooker: sama bila, np. kolor po czerwonej);
+   - `call --ball ID --pocket ID` (bilard: `callOptions.pocket`, bilę najlepiej numerem: `call --number 9 --pocket ID`;
+     snooker: sama bila, np. kolor po czerwonej). `call` w `simulate` dalej bierze `id` bili;
    - `safety` — odstawna zamiast bili (`callOptions.safety`); `pushout`, gdy `pushOutAllowed`.
    - Bilard z deklaracją (np. 10-ball): bila wbita do innej łuzy niż zadeklarowana albo bez deklaracji to nie
      wbicie — rywal dostaje pytanie, czy gra sam, czy oddaje ci stół. Odstawną deklaruj przez `safety`, jeśli wolno;

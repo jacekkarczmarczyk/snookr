@@ -4,6 +4,8 @@ import { Point } from '../classes/Point';
 import type { GameRecorder, GameSnapshot } from '../classes/gameRecord';
 import type { GameState } from '../classes/SnookrController';
 import type { PlanOnTable } from '../classes/SnookrRenderer';
+import { SnookrBall } from '../classes/SnookrBall';
+import { SnookrBallSet } from '../classes/SnookrBallSet';
 import { claudeAway, HUMAN } from '../classes/seats';
 import { claudeView } from './claudeView';
 import { SpinPower } from '../classes/SpinPower';
@@ -85,6 +87,12 @@ function setup() {
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
     return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, aims, targets, restored };
+}
+
+/** Pool balls in an order other than their numbers, as after a rack: the 8 (id 0), the cue ball, the 2, the 9 */
+function setPoolBalls(game: ReturnType<typeof setup>['game']): void {
+    const ball = (type: 'white' | 'pool', x: number, y: number, number: number) => new SnookrBall(1, type, Point.create(x, y), number);
+    game.setBallSet(new SnookrBallSet([ball('pool', 50, 40, 8), ball('white', 50, 165, 0), ball('pool', 60, 40, 2), ball('pool', 40, 100, 9)]));
 }
 
 describe('the API of the player: Claude connected (SNKR-102)', () => {
@@ -351,6 +359,19 @@ describe('the API of the player: the commands', () => {
         expect(api.call({ ball: 1 })).toEqual({ ok: true });
     });
 
+    it('declares a pool ball by its number too, whatever its id (SNKR-110)', () => {
+        const { api, game, gameState } = setup();
+        setPoolBalls(game);
+        gameState.callOptions = { pocket: true, safety: true };
+
+        // the 2 has the id 2, the 8 the id 0
+        expect(api.call({ number: 8, pocket: 1 })).toEqual({ ok: true });
+        expect(api.getState().turn.call).toMatchObject({ ball: 0, pocket: 1 });
+        expect(api.call({ number: 5, pocket: 1 })).toMatchObject({ ok: false });
+        expect(api.call({ number: 0, pocket: 1 })).toMatchObject({ ok: false });
+        expect(api.call({ ball: 2, number: 2, pocket: 1 })).toMatchObject({ ok: false, error: expect.stringContaining('not both') });
+    });
+
     it('lets only the deciding player answer the question', () => {
         const { api, gameState, chosen } = setup();
         gameState.choice = { title: 'Foul', description: '', options: ['Play', 'Put back'], decider: 1 };
@@ -424,6 +445,23 @@ describe('the API of the player: what Claude says', () => {
         expect(api.getMessages().commentary?.text).toBe('what a pot!');
         expect(api.getMessages().comments).toEqual([null, null]);
         expect(api.getMessages().log.map(message => message.kind)).toEqual(['plan', 'debug', 'commentary']);
+    });
+
+    it('takes a pool ball of the plan by its number too, and keeps the plan with the ids (SNKR-110)', () => {
+        const { api, game } = setup();
+        setPoolBalls(game);
+
+        // the 8 has the id 0, the 2 the id 2, the 9 the id 3
+        expect(api.say({ kind: 'plan', text: '2, then 9 off the 8', plan: [{ number: 2, pocket: 0 }, { number: 9, kind: 'combo', via: [8] }] })).toMatchObject({ ok: true });
+        expect(api.getMessages().plans[0]?.plan).toEqual([{ ball: 2, pocket: 0 }, { ball: 3, kind: 'combo', via: [0] }]);
+        // the ids as before
+        expect(api.say({ kind: 'plan', text: 'the 8', plan: [{ ball: 0 }] })).toMatchObject({ ok: true });
+        expect(api.getMessages().plans[0]?.plan).toEqual([{ ball: 0 }]);
+
+        expect(api.say({ kind: 'plan', text: 'a', plan: [{ number: 5 }] })).toMatchObject({ ok: false, error: expect.stringMatching(/^plan 0: number/) });
+        expect(api.say({ kind: 'plan', text: 'a', plan: [{ number: 0 }] })).toMatchObject({ ok: false });
+        expect(api.say({ kind: 'plan', text: 'a', plan: [{ number: 2, via: [5] }] })).toMatchObject({ ok: false, error: expect.stringContaining('numbers') });
+        expect(api.say({ kind: 'plan', text: 'a', plan: [{ ball: 2, number: 2 } as never] })).toMatchObject({ ok: false, error: expect.stringContaining('not both') });
     });
 
     it('refuses wrong messages', () => {

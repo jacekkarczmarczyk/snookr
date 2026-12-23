@@ -5,13 +5,13 @@
 //   node scripts/claude.mjs state                                  the state of the game
 //   node scripts/claude.mjs shoot --aim 50,41 --power 40 [--spin 0.5,-0.2] [--show 1500] [--difficulty 0.6]
 //   node scripts/claude.mjs place 50,163                           the cue ball in hand
-//   node scripts/claude.mjs call --ball 3 [--pocket 1] [--rails 2,5]
+//   node scripts/claude.mjs call --ball 3 | --number 9 [--pocket 1] [--rails 2,5]   (--number: the pool ball's number)
 //   node scripts/claude.mjs safety | pushout | extend | concede
 //   node scripts/claude.mjs aim --aim 50,41 [--spin 0,0.3]         shows the cue, nothing is played
 //   node scripts/claude.mjs simulate --aim 50,41 --power 40 [--spin 0,0] [--from x,y] [--path 1]
 //   node scripts/claude.mjs simulate '[{"aimAt":{"x":50,"y":41},"power":40}, ...]'   what the shots would give
 //   node scripts/claude.mjs say debug|plan|comment|commentary "text"   (commentary: the commentator, read aloud)
-// [--plan '[{"ball":3,"pocket":1,"cueBallAt":{"x":50,"y":60}}]']
+// [--plan '[{"ball":3,"pocket":1,"cueBallAt":{"x":50,"y":60}}]']   (pool: {"number":9,...} instead of "ball")
 //                           [--path '[{"x":..,"y":..}, ...]'] [--ttl ms]   what Claude says (plain text);
 //                                  with commentary also "voice": what was said and waiting when the words came
 //   node scripts/claude.mjs voice [--drop 1]                       what the commentator says now (left: s) and what
@@ -328,6 +328,7 @@ switch (command) {
     case 'call':
         await cmd('call', {
             ball: options.ball === undefined ? undefined : Number(options.ball),
+            number: options.number === undefined ? undefined : Number(options.number),
             pocket: options.pocket === undefined ? undefined : Number(options.pocket),
             rails: options.rails === undefined ? undefined : numbers(options.rails, '--rails'),
         });

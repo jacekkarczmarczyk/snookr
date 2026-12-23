@@ -166,6 +166,12 @@ export interface ApiPlanStep {
     via?: number[];
 }
 
+/**
+ * A step of the plan as Claude gives it: the ball by its id or, in pool, by its number (SNKR-110; the ids follow the
+ * rack); with the number the balls of via are numbers too. The plan kept and drawn has the ids.
+ */
+export type ApiPlanStepAsked = Omit<ApiPlanStep, 'ball'> & ({ ball: number; number?: undefined } | { number: number; ball?: undefined });
+
 /** What Claude says; the text is plain text */
 export interface ApiSay {
     kind: ApiSayKind;
