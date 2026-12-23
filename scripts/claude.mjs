@@ -147,6 +147,32 @@ function diamonds(table, ball) {
 }
 
 /**
+ * What the next player sees of the balls on (SNKR-112: a safety is told from the table, a shot of a human has no
+ * plan): the balls on in a straight line from the cue ball, or SNOOKERED, and how far the nearest one is (diamonds).
+ */
+function view(state) {
+    const cue = state.balls.find(ball => ball.type === 'white');
+    const on = state.balls.filter(ball => !ball.potted && ball.legalFirst && ball.type !== 'white');
+    if (!cue || cue.potted || !on.length || state.turn.phase === 'inHand') {
+        return '';
+    }
+    const name = ball => ball.number ?? ball.type;
+    const hidden = ball => state.balls.some(other => {
+        if (other === ball || other === cue || other.potted) {
+            return false;
+        }
+        const [dx, dy] = [ball.x - cue.x, ball.y - cue.y];
+        const t = Math.max(0, Math.min(1, ((other.x - cue.x) * dx + (other.y - cue.y) * dy) / (dx * dx + dy * dy)));
+        return Math.hypot(cue.x + t * dx - other.x, cue.y + t * dy - other.y) < other.radius + cue.radius;
+    });
+    const seen = on.filter(ball => !hidden(ball));
+    const diamond = state.table.pool ? (state.table.pool.y1 - state.table.pool.y0) / 8 : null;
+    const nearest = Math.min(...on.map(ball => Math.hypot(ball.x - cue.x, ball.y - cue.y)));
+    const far = diamond ? ` (${(nearest / diamond).toFixed(1)} diamonds to the nearest)` : '';
+    return seen.length === on.length ? `view: on in sight${far}` : seen.length ? `view: on in sight ${seen.map(name).join(',')}, hidden ${on.filter(hidden).map(name).join(',')}${far}` : `view: SNOOKERED on ${on.map(name).join(',')}${far}`;
+}
+
+/**
  * For the commentator (SNKR-83): one line a shot (what went in, the first ball hit, a foul, the next player, the cue
  * ball and the balls left in diamonds, the frames, the plan said), a line when the player at the table says the plan
  * (thinking), the end of a frame and of the match. Of every player, Claude or not.
@@ -188,6 +214,7 @@ async function commentate() {
                     event.winner === null ? '' : `FRAME WON by ${state.players[event.winner].name}`,
                     `next ${state.players[state.turn.player].name} ${state.turn.phase}`,
                     `cue ${cue.potted ? 'potted' : diamonds(state.table, cue)}`,
+                    view(state),
                     `left ${left.join(' ')}`,
                     `frames ${state.players.map(each => each.frames).join('-')}`,
                     `plan: ${plans[event.player] ?? '-'}`,

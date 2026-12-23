@@ -294,7 +294,18 @@ przegapiasz serię uderzeń i komentator milknie.
   biała zasłonięta albo daleko → „he's left himself awkward”;
 - pech: bila zatrzymana w szczęce (bardzo blisko łuzy), biała wpadła po dobrym wbiciu (in-off), bila „wypluta”;
 - słabo: chybienie łatwej, za słabo (biała nie doszła), faul bez potrzeby;
-- odstawna i snooker: biała schowana za bilą, rywal bez czystego uderzenia; wyjście od bandy udane / nieudane;
+- odstawna i snooker: biała schowana za bilą, rywal bez czystego uderzenia (`view: SNOOKERED` w linii uderzenia);
+  wyjście od bandy udane / nieudane;
+- **uderzenie bez planu (`plan: -`, zwykle człowiek `[mouse]`) — nie zakładaj zamiaru** (SNKR-112). Wbicie nie
+  znaczy, że gracz chciał wbić. Zanim pochwalisz, spójrz na układ przed uderzeniem i po nim:
+  - bila „na” była trudna albo zasłonięta, a po uderzeniu biała jest daleko albo za bilą (`view: SNOOKERED`, duża
+    odległość w diamentach) — to była odstawna; wpadnięcie bili to **fluke**, często na złe dla grającego (gra dalej
+    z gorszej pozycji, jego snooker przepadł): „The two drops, but that looked like a safety — and the snooker's
+    gone with it.”, nie „Lovely shot”;
+  - nic nie wpadło, a rywal ma snookera — chwal odstawną, nie mów o „pudle”;
+  - przy wątpliwości opisz, co widać („The two goes in, the white ends up at the far end”), bez oceny zamiaru;
+  - pochwała wbicia tylko wtedy, gdy wyraźnie było do wbicia (bila blisko łuzy, czysta droga, biała potem pod
+    następną);
 - seria i stan meczu: ile zostało bil grupy, kto prowadzi, bila meczowa, nerwy w końcówce.
 
 **Ton i zwroty:** jak komentator telewizyjny — krótko, konkretnie, z emocją przy ważnych chwilach, bez powtarzania
