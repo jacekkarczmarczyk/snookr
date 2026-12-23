@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CUSHION_KEPT, ROLL, TRANSFER, findHit, findPots } from './claudeShots.mjs';
+import { CUSHION_KEPT, HIT_MARGIN, KICK_MARGIN, ROLL, TRANSFER, findHit, findPots } from './claudeShots.mjs';
 
 /** A pool table 50 × 100 of the shape `state` gives, one pocket in the middle of the end y = 0; the balls of radius 1 */
 function state(balls, turn = {}) {
@@ -56,11 +56,11 @@ describe('the quick shots of Claude (SNKR-104)', () => {
         }
     });
 
-    it('gives the power of a legal hit by the way to the ball: the cue touches it and the ball runs about 3 diameters', () => {
+    it('gives the power of a legal hit by the way to the ball and of the ball to the cushion, with a margin (WPA 3.3)', () => {
         // 30 diameters from the cue ball (the cue runs 29 to the contact); the ball runs to the cushion 9.5 diameters on
         // (y = 1 is the cushion for the centre of the ball), as the rule of a rail after the contact asks
         const { hit } = findHit(state([['white', 25, 80], ['on', 25, 20, 1]]), 0);
-        expect(hit.power).toBeCloseTo(Math.sqrt((29 + 9.5 / TRANSFER) / ROLL), 1);
+        expect(hit.power).toBeCloseTo(HIT_MARGIN * Math.sqrt((29 + 9.5 / TRANSFER) / ROLL), 1);
     });
 
     it('takes the energy the cushion keeps (SNKR-136) in a hit off one cushion', () => {
@@ -69,7 +69,7 @@ describe('the quick shots of Claude (SNKR-104)', () => {
         const { hit } = findHit(state([['white', 40, 90], ['on', 40, 30, 1], ['off', 40, 60, 2]]), 0);
         const toCushion = Math.hypot(hit.aim.x - 40, hit.aim.y - 90) / 2;
         const toBall = Math.hypot(40 - hit.aim.x, 30 - hit.aim.y) / 2;
-        expect(hit.power).toBeCloseTo(Math.sqrt((toCushion + (toBall + 3 / TRANSFER) / CUSHION_KEPT) / ROLL), 0);
+        expect(hit.power).toBeCloseTo(KICK_MARGIN * Math.sqrt((toCushion + (toBall + 3 / TRANSFER) / CUSHION_KEPT) / ROLL), 0);
     });
 
     it('says it works on a pool table only', () => {

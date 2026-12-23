@@ -104,11 +104,20 @@ function potPower(cut, objectDiameters, cueDiameters) {
 }
 
 /**
+ * How much over the least power a hit without a pot is played. Fair hits of 81 straight ones (×1 / 1.15 / 1.3): club 41 /
+ * 89 / 98 %, pro 39 / 97 / 100 %; of 26 off a cushion (×1 / 1.3 / 1.5 / 1.8): club 28 / 44 / 50 / 48 %, pro 35 / 52 / 60 /
+ * 51 % (harder ones leave the way counted and touch another ball first).
+ */
+export const HIT_MARGIN = 1.3;
+export const KICK_MARGIN = 1.5;
+
+/**
  * The power of a hit of a ball on straight (%) with no pot: the cue ball reaches the ball, and the ball runs on to a
  * cushion (rail after the contact, WPA 3.3: without it the shot is a foul); `railDiameters` is the way to that cushion.
+ * With HIT_MARGIN: the least power stopped the ball short of the cushion in half of the shots.
  */
 function hitPower(diameters, railDiameters) {
-    return Math.min(45, Math.max(3, Math.sqrt((diameters - 1 + railDiameters / TRANSFER) / ROLL)));
+    return Math.min(45, Math.max(3, HIT_MARGIN * Math.sqrt((diameters - 1 + railDiameters / TRANSFER) / ROLL)));
 }
 
 /** The way (in units) from the ball along the direction u to the cushion of the pool table (the centre of the ball) */
@@ -251,7 +260,7 @@ export function findHit(state, player) {
             if (!best || way < best.way) {
                 // the cushion keeps CUSHION_KEPT of the energy: what is left after it must reach the ball and run on
                 const energy = toCushion + (toBall + 3 / TRANSFER) / CUSHION_KEPT;
-                best = { ball: ball.id, number: ball.number, aim: { x: round(point.x), y: round(point.y) }, power: round(Math.min(40, Math.sqrt(energy / ROLL)), 1), cushions: 1, way };
+                best = { ball: ball.id, number: ball.number, aim: { x: round(point.x), y: round(point.y) }, power: round(Math.min(40, KICK_MARGIN * Math.sqrt(energy / ROLL)), 1), cushions: 1, way };
             }
         }
     }
