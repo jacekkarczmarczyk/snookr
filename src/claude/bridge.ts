@@ -18,6 +18,7 @@ export function bridgeCommands(api: SnookrPlayerApi): Record<string, BridgeHandl
         callSafety: (_args, player) => api.callSafety(player),
         callPushOut: (_args, player) => api.callPushOut(player),
         aim: (args, player) => api.aim(data(args), player),
+        consider: (args, player) => api.consider((args as { shots?: never } | undefined)?.shots ?? data(args), player),
         shoot: (args, player) => api.shoot(data(args), player),
         simulate: (args, player) => api.simulate((args as { shots?: never } | undefined)?.shots ?? data(args), player),
         choose: (args, player) => api.choose(Number((args as { index?: number } | undefined)?.index), player),

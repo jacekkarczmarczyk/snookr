@@ -302,6 +302,56 @@ describe('the API of the player: the commands', () => {
         }
     });
 
+    it('shows with the cue what Claude thinks about: the balls on first, then its tries, until the shot (SNKR-140)', async () => {
+        vi.useFakeTimers();
+        try {
+            const { api, gameState, targets, fired } = setup();
+            api.setLevels([null, 'efren'], 1);
+            gameState.currentPlayer = 1;
+            gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+            await vi.advanceTimersByTimeAsync(300);
+            // nothing tried yet: a ball on, not wherever the cue was left
+            const reds = api.getState().balls.filter(ball => ball.legalFirst);
+            expect(reds.some(red => targets.at(-1)?.getX() === red.x && targets.at(-1)?.getY() === red.y)).toBe(true);
+
+            const seen = (x: number, y: number) => targets.some(each => each?.getX() === x && each.getY() === y);
+            expect(api.simulate([{ aimAt: { x: 61, y: 45 }, power: 20 }], 1)).toMatchObject({ ok: true });
+            await vi.advanceTimersByTimeAsync(4000);
+            expect(seen(61, 45)).toBe(true);
+            expect(api.consider([{ aimAt: { x: 35, y: 60 } }], 1)).toEqual({ ok: true });
+            await vi.advanceTimersByTimeAsync(4000);
+            expect(seen(35, 60)).toBe(true);
+            expect(api.consider([{ aimAt: { x: 35, y: 60 } }], 0)).toMatchObject({ ok: false });
+            expect(api.consider([], 1)).toMatchObject({ ok: false });
+
+            // the shot at once: no thought after it
+            expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 }, 1)).toMatchObject({ ok: true });
+            expect(fired).toHaveLength(1);
+            gameState.currentGameState = { playing: true, shooting: false, settingCueBall: false };
+            const shown = targets.length;
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(targets).toHaveLength(shown);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('does not move the cue of a human, nor think in the turn of the other player (SNKR-140)', async () => {
+        vi.useFakeTimers();
+        try {
+            const { api, gameState, targets } = setup();
+            api.setLevels([null, 'club'], 1);
+            gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+            await vi.advanceTimersByTimeAsync(1000);
+            // Claude simulates while the human is at the table
+            api.simulate([{ aimAt: { x: 60, y: 41 }, power: 20 }], 1);
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(targets).toEqual([]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('refuses a shot of the other player, a wrong power or spin, and changes nothing', async () => {
         const { api, fired } = setup();
 

@@ -13,6 +13,8 @@ import { isClaudeSeat } from '../classes/seats';
 import { ClaudeMessages } from './ClaudeMessages';
 import { claudeView, PLAN_STYLES } from './claudeView';
 import type { ClaudeMessagesState } from './ClaudeMessages';
+import { CueThoughts } from './CueThoughts';
+import type { CueThought } from './CueThoughts';
 import { CLAUDE_LEVEL_IDS, CLAUDE_LEVELS, executeShot, isClaudeLevelId, rehearsals, seededRandom } from './levels';
 import type { ClaudeLevel, ClaudeLevelId } from './levels';
 import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../classes/gameRecord';
@@ -73,6 +75,9 @@ const REHEARSAL = { hold: 700, spread: 500 };
  */
 const FEATHER = { strokes: 3, stroke: 280, length: 1.2, lengthPerPower: 1.5, backswing: 450, back: 2, backPerPower: 5, pause: 150, strike: 60, frame: 25 };
 
+/** So many of the nearest balls on the cue looks at while Claude has not tried anything yet (SNKR-140) */
+const FIRST_LOOKS = 3;
+
 /** How many events are kept for the players who ask for the ones they missed */
 const EVENT_BUFFER = 500;
 
@@ -116,6 +121,8 @@ export class SnookrPlayerApi {
     /** The shots each player has simulated before the shot to come (the budget of the level, SNKR-65) */
     private simulated: [number, number] = [0, 0];
     private random: () => number = seededRandom(Date.now());
+    /** A shot is being shown before it is played */
+    private shooting = false;
     /** The last shot of the API as played, for its shotCompleted (null: the shot of the mouse) */
     private executed: ApiExecutedShot | null = null;
     /** What Claude says (see say); the panel of the page shows it */
@@ -124,11 +131,22 @@ export class SnookrPlayerApi {
     /** The record played again now (SNKR-61) */
     private replaying: RecordReplay | null = null;
     private gameOpener: ((position: GameSnapshot) => Promise<void>) | null = null;
+    /** The cue shows what Claude tries while it thinks (SNKR-140) */
+    private readonly thoughts: CueThoughts;
 
     /**
      * @param recorder records the games (SNKR-61): told what the players say and shoot
      */
     constructor(private readonly host: PlayerApiHost, private readonly recorder: GameRecorder | null = null) {
+        this.thoughts = new CueThoughts({
+            cueBall: () => this.checkTurn(undefined) ? null : xy(host.findGame()!.getCueBall().getPosition()),
+            show: ({ aimAt, spin }, pull) => {
+                this.setSpin(spin);
+                host.showAim(Point.create(aimAt.x, aimAt.y), pull);
+            },
+            // not the dice of the errors: the same seed keeps giving the same shots
+            random: Math.random,
+        });
         host.onShotCompleted((shot, outcome, player) => {
             this.emit(this.shotCompletedEvent(shot, outcome, player, this.executed));
             this.executed = null;
@@ -288,7 +306,11 @@ export class SnookrPlayerApi {
         if (!isXY(position)) {
             return fail('the position needs the numbers x and y');
         }
-        return this.host.placeCueBall(Point.create(position.x, position.y)) ? { ok: true } : fail('the cue ball cannot be put there (outside of the zone or on another ball)');
+        if (!this.host.placeCueBall(Point.create(position.x, position.y))) {
+            return fail('the cue ball cannot be put there (outside of the zone or on another ball)');
+        }
+        this.lookAtBallsOn();
+        return { ok: true };
     }
 
     /**
@@ -373,9 +395,52 @@ export class SnookrPlayerApi {
         if (check) {
             return check;
         }
+        this.showShot(shot);
+        this.think([shot]);
+        return { ok: true };
+    }
+
+    private showShot(shot: Pick<ApiShot, 'aimAt' | 'spin'>): void {
         this.setSpin(shot.spin);
         this.host.showAim(Point.create(shot.aimAt.x, shot.aimAt.y));
+    }
+
+    /**
+     * The shots the player at the table thinks about (SNKR-140), e.g. the pots found outside of the page: the cue shows
+     * some of them, the newest first; nothing is played. The simulated shots are shown so by themselves.
+     */
+    consider(shots: Pick<ApiShot, 'aimAt' | 'spin'>[], player?: number): ApiResult {
+        if (!Array.isArray(shots) || !shots.length || shots.length > MAX_SIMULATIONS) {
+            return fail(`give 1 – ${MAX_SIMULATIONS} shots`);
+        }
+        const check = this.checkTurn(player) ?? shots.map(shot => this.checkShot({ ...shot, power: 1 })).find(Boolean);
+        if (check) {
+            return check;
+        }
+        this.think(shots);
         return { ok: true };
+    }
+
+    /** Only Claude thinks with the cue in the hand; not once the shot is on its way */
+    private think(shots: CueThought[]): void {
+        if (!this.shooting && !this.checkTurn(undefined) && this.levelOf(this.host.getGameState().currentPlayer)) {
+            this.thoughts.add(shots.map(({ aimAt, spin }) => ({ aimAt: { ...aimAt }, spin })));
+        }
+    }
+
+    /** Before the first try the player looks at the nearest balls on */
+    private lookAtBallsOn(): void {
+        const game = this.host.findGame();
+        if (!game) {
+            return;
+        }
+        const cueBall = xy(game.getCueBall().getPosition());
+        const distance = (ball: XY): number => Math.hypot(ball.x - cueBall.x, ball.y - cueBall.y);
+        this.think(this.serializeBalls(game, this.host.getFrameState())
+            .filter(ball => ball.legalFirst)
+            .sort((one, other) => distance(one) - distance(other))
+            .slice(0, FIRST_LOOKS)
+            .map(({ x, y }) => ({ aimAt: { x, y } })));
     }
 
     /**
@@ -387,10 +452,23 @@ export class SnookrPlayerApi {
         if (check) {
             return check;
         }
+        // the choice is made: the cue does not go on with the tries
+        this.thoughts.stop();
+        this.shooting = true;
+        try {
+            return await this.playShot(shot, player);
+        } finally {
+            this.shooting = false;
+        }
+    }
+
+    private async playShot(shot: ApiShot, player: number | undefined): Promise<ApiResult<{ executed: ApiExecutedShot }>> {
         const showFor = shot.showFor ?? DEFAULT_SHOW_FOR;
         if (showFor > 0) {
             await this.rehearse(shot, player);
-            this.aim(shot, player);
+            if (!this.checkTurn(player)) {
+                this.showShot(shot);
+            }
             await sleep(showFor);
             if (!this.checkTurn(player)) {
                 await this.feather(Point.create(shot.aimAt.x, shot.aimAt.y), shot.power);
@@ -574,6 +652,9 @@ export class SnookrPlayerApi {
                 break;
             }
             results.push(simulateShot(game, frameState, scores, shot));
+        }
+        if (player === undefined || player === gameState.currentPlayer) {
+            this.think(shots.slice(0, results.length).filter(shot => !shot.cueBallAt));
         }
         if (budget === Infinity) {
             return { ok: true, results, truncated: results.length < shots.length };
@@ -917,6 +998,9 @@ export class SnookrPlayerApi {
                 this.lastTurnKey = key;
                 const level = this.levelOf(gameState.currentPlayer);
                 this.emit({ type: 'turn', player: gameState.currentPlayer, phase, level: level?.id ?? null, planDepth: level?.planDepth ?? null, simulations: level?.simulations ?? null });
+                if (phase === 'aiming') {
+                    this.lookAtBallsOn();
+                }
             }
         } else {
             this.lastTurnKey = '';

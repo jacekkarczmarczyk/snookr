@@ -209,6 +209,13 @@ async function offers(state) {
         // a straight pot that does not count there has no chance
         chosen.pots = chosen.pots.filter(pot => pot.chance !== undefined);
     }
+    if (state.turn.phase === 'aiming' && (state.turn.player === player)) {
+        // the cue on the table goes over them while the player thinks (SNKR-140); a page without it plays all the same
+        const shots = [...chosen.pots.slice(0, 2), ...chosen.routes.slice(0, 2), hit].filter(Boolean).map(({ aim }) => ({ aimAt: aim }));
+        if (shots.length) {
+            await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'consider', args: { shots }, player }) });
+        }
+    }
     return { ...chosen, hit: hit?.cushions === 0 ? hit : escape ?? hit };
 }
 
