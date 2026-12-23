@@ -37,7 +37,8 @@ export function watchFilter(player) {
             return null;
         }
         if (lastShot && (event.type === 'turn' || event.type === 'question')) {
-            const { type: _type, ...shot } = lastShot;
+            const shot = { ...lastShot };
+            delete shot.type;
             lastShot = null;
             return { ...event, lastShot: shot };
         }
