@@ -60,6 +60,8 @@ export interface Cue {
     aim: XY;
     /** Screen distance between the tip and the ball */
     distance: number;
+    /** How far the cue is moved to the right of the line of the shot, seen along it (ball radii); below 0: to the left */
+    side?: number;
 }
 
 /**
@@ -513,8 +515,9 @@ export class TableRenderer {
         const top = cueTipScreenPosition.y - this.cueElement.offsetHeight / 2;
         const left = cueTipScreenPosition.x + cue.distance + cueBallScreenRadius;
         const transformOriginX = -(cueBallScreenRadius + cue.distance);
+        // not turned the cue lies to the right of the ball and shoots to the left of the screen: its right side is up
         const rotateAngle = 90 + angle({ x: aimTablePosition.x - cue.ball.x, y: aimTablePosition.y - cue.ball.y }) * 180 / Math.PI;
-        return `display: block; top: ${top}px; left: ${left}px; transform-origin: ${transformOriginX}px 50%; transform: rotate(${rotateAngle}deg)`;
+        return `display: block; top: ${top}px; left: ${left}px; transform-origin: ${transformOriginX}px 50%; transform: rotate(${rotateAngle}deg) translateY(${-(cue.side ?? 0) * cueBallScreenRadius}px)`;
     }
 
     paintBall(ball: DrawnBall): void {

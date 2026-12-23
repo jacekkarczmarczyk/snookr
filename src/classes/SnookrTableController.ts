@@ -48,15 +48,16 @@ export class SnookrTableController {
 
     /**
      * @param ghostBlur how blurred the ghost ball is (ball radii, SNKR-85), 0: sharp
+     * @param sideSpin −1 … 1: the cue moves aside with it (SNKR-138)
      */
-    repaint(tableRenderer: SnookrRenderer, ballSet: SnookrBallSet, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState, ghostBlur = 0): void {
+    repaint(tableRenderer: SnookrRenderer, ballSet: SnookrBallSet, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState, ghostBlur = 0, sideSpin = 0): void {
         const screenCueBallOffset = this.getScreenCueBallOffset(settingCueBall);
         const ghostScreenPosition = this.getScreenGhostPosition(shooting);
 
         tableRenderer.invalidateCanvasSize();
         tableRenderer.paintCanvas(ballSet, cueBall, ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall(), ghostBlur);
         if (this.cueScreenDistance) {
-            tableRenderer.paintCue(cueBall, shooting, this.isDraggingCueBall(settingCueBall), settingCueBall, this.isPointerOnCueBall(), ghostScreenPosition, this.cueScreenDistance);
+            tableRenderer.paintCue(cueBall, shooting, this.isDraggingCueBall(settingCueBall), settingCueBall, this.isPointerOnCueBall(), ghostScreenPosition, this.cueScreenDistance, sideSpin);
         }
     }
 

@@ -253,6 +253,8 @@ export class SnookrController {
             replay: null,
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
+        // the cue moves aside with the side spin (SNKR-138), whoever sets it
+        watch(() => this.gameState.spinPower.getSideSpinPower(), () => this.repaint());
         watch(() => crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
         watch(() => murmurLevel(), volume => this.audioPlayer.setMurmurVolume(volume), { immediate: true });
 
@@ -677,7 +679,7 @@ export class SnookrController {
         if (this.snookr) {
             // the ghost ball of a less exact hand is blurred (SNKR-85)
             const blur = ghostBlur(seatAccuracy(this.gameState.seats[this.gameState.currentPlayer]));
-            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), this.gameState.currentGameState, blur);
+            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), this.gameState.currentGameState, blur, this.gameState.spinPower.getSideSpinPower());
             const { call, calling } = this.gameState;
             if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
                 this.tableRenderer.paintCall(this.getCallMarks());

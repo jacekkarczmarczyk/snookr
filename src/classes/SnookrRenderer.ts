@@ -4,6 +4,7 @@ import { Point } from './Point';
 import type { ResourceLoader } from './ResourceLoader';
 import type { SnookrBall } from './SnookrBall';
 import type { SnookrBallSet } from './SnookrBallSet';
+import { getPhysicsTuning } from './snookrRealPhysics';
 import type { SnookrTable } from './SnookrTable';
 import { getTableSpots } from './snookrTableSize';
 import type { Vector } from './Vector';
@@ -123,9 +124,12 @@ export class SnookrRenderer {
         this.canvasElement!.style.cursor = (settingCueBall && mouseOnCueBall) ? 'move' : 'default';
     }
 
-    paintCue(cueBall: SnookrBall, shooting: boolean, isDraggingCueBall: boolean, settingCueBall: boolean, mouseOnCueBall: boolean, ghostScreenPosition: Point | null, cueScreenDistance: number): void {
+    /**
+     * @param sideSpin −1 (left) … 1 (right): the cue stands where its tip hits the cue ball (SNKR-138), the aim stays
+     */
+    paintCue(cueBall: SnookrBall, shooting: boolean, isDraggingCueBall: boolean, settingCueBall: boolean, mouseOnCueBall: boolean, ghostScreenPosition: Point | null, cueScreenDistance: number, sideSpin = 0): void {
         const shown = shooting && !isDraggingCueBall && !(settingCueBall && mouseOnCueBall) && ghostScreenPosition;
-        this.renderer.paintCue(shown ? { ball: { ...toXY(cueBall.getPosition()), radius: cueBall.getBallRadius() }, aim: toXY(ghostScreenPosition), distance: cueScreenDistance } : null);
+        this.renderer.paintCue(shown ? { ball: { ...toXY(cueBall.getPosition()), radius: cueBall.getBallRadius() }, aim: toXY(ghostScreenPosition), distance: cueScreenDistance, side: sideSpin * getPhysicsTuning().maxTipOffset } : null);
     }
 
     paintCall({ ball, pocket, pocketHints, rails, railHints }: CallMarks): void {
