@@ -41,7 +41,12 @@
 //                                                                  in diamonds), the plans said, the ends of frames;
 //                                                                  from now on without --since
 //   node scripts/claude.mjs pots --player P [--top 5] [--play 1]   pool: the clean pots (aim, power, the place of the
-//                                                                  cue ball in hand); --play 1: the first one played
+//                                                                  cue ball in hand), the routes and the choice of
+//                                                                  them; --play 1: the choice played
+//   node scripts/claude.mjs routes --player P [--top 8] [--play N] pool: the combinations, caroms, banks and kicks
+//                                                                  (SNKR-108, SNKR-123): kind, ball, pocket, via (the
+//                                                                  ball hit first), aim, power, window (degrees),
+//                                                                  chance (for the level), wins; --play N: the Nth
 //   node scripts/claude.mjs hit --player P [--play 1]              pool: a legal hit of a ball on (straight or off one
 //                                                                  cushion), no pot; --play 1 takes --commentary and
 //                                                                  waits as shoot does (pots too)
@@ -168,11 +173,8 @@ async function shoot(shot) {
     if (yourTurn && next.phase === 'question') {
         next.question = state.question;
     } else if (yourTurn && state.table?.pool) {
-        const { findHit, findPots } = await import('./claudeShots.mjs');
-        next.pots = findPots(state, player).pots?.slice(0, 3) ?? [];
-        if (!next.pots.length) {
-            next.hit = findHit(state, player).hit ?? null;
-        }
+        const { pots, routes, choice, hit } = await offers(state);
+        Object.assign(next, { pots: pots.slice(0, 3), routes: routes.slice(0, 3), choice: named(choice), ...(pots.length ? {} : { hit }) });
     }
     console.log(JSON.stringify({
         ok: true,
@@ -188,6 +190,45 @@ async function shoot(shot) {
             ? (next.phase === 'question' ? 'answer the question now (choose)' : 'STILL YOUR TURN: play the next shot now, in this answer')
             : over ? 'the match is over' : result ? 'not your turn: the watch wakes you' : 'the balls still roll: ask for the state',
     }));
+}
+
+/**
+ * What there is to play on a pool table: the straight pots, the other routes (none with the cue ball in hand), the
+ * choice of them, and a legal hit without a pot: straight, else the surest way off cushions.
+ */
+async function offers(state) {
+    const [{ findHit, findPots }, { choose, findRoutes }] = await Promise.all([import('./claudeShots.mjs'), import('./claudeRoutes.mjs')]);
+    const { pots: straight = [] } = findPots(state, player);
+    const { routes: all = [], escapes = [], worth } = findRoutes(state, player);
+    const { hit = null } = findHit(state, player);
+    const escape = escapes[0] && { ball: escapes[0].ball, number: escapes[0].number, aim: escapes[0].aim, power: escapes[0].power, cushions: escapes[0].cushions };
+    const chosen = choose(straight, all, worth);
+    if (state.turn.phase === 'inHand') {
+        chosen.choice = straight[0] ?? null;
+    } else if (['bank', 'onepocket'].includes(state.game.name)) {
+        // a straight pot that does not count there has no chance
+        chosen.pots = chosen.pots.filter(pot => pot.chance !== undefined);
+    }
+    return { ...chosen, hit: hit?.cushions === 0 ? hit : escape ?? hit };
+}
+
+/** The choice in short: it is on one of the lists */
+function named(choice) {
+    return choice && { kind: choice.kind ?? 'pot', number: choice.number, pocket: choice.pocket, ...(choice.via === undefined ? {} : { via: choice.via }), chance: choice.chance, ...(choice.wins ? { wins: true } : {}) };
+}
+
+/** Plays a pot or a route: the cue ball placed, the call, the plan said, the shot */
+async function playPot(state, pot) {
+    if (pot.place) {
+        await cmd('placeCueBall', pot.place);
+    }
+    if (state.turn.callOptions?.pocket) {
+        await cmd('call', { ball: pot.ball, pocket: pot.pocket, ...(state.turn.callOptions.rails ? { rails: pot.rails } : {}) });
+    }
+    const via = pot.viaBall === undefined ? {} : { kind: 'combo', via: [pot.viaBall] };
+    const how = pot.kind ? `${pot.kind}${pot.via === undefined ? '' : ` off the ${pot.via}`}` : `${Math.round(pot.cut)}°`;
+    await cmd('say', { kind: 'plan', text: `${pot.number ?? pot.ball} → ${pot.pocketName}, ${how}`, plan: [{ ball: pot.ball, pocket: pot.pocket, kind: 'pot', ...via }] });
+    await shoot({ aimAt: pot.aim, power: pot.power, spin: { forward: 0, side: 0 }, showFor: 400, difficulty: pot.difficulty ?? Math.max(0.5, 1 - pot.chance) });
 }
 
 async function watch() {
@@ -340,39 +381,50 @@ async function waitTurn() {
 }
 
 /**
- * The quick shots of a pool table (scripts/claudeShots.mjs): pots lists the clean pots of the player (--top N, 5), hit
- * the legal hit of a ball on; with --play 1 the first is played at once (the cue ball placed, the call, the plan said).
+ * The quick shots of a pool table (scripts/claudeShots.mjs, scripts/claudeRoutes.mjs): pots lists the clean pots of the
+ * player (--top N, 5) with the best routes, routes only these, hit the legal hit of a ball on; with --play 1 the choice
+ * (routes: the Nth) is played at once (the cue ball placed, the call, the plan said).
  */
 async function quickShot(kind) {
     if (player === undefined) {
         fail(`${kind} needs --player`);
     }
-    const { findHit, findPots } = await import('./claudeShots.mjs');
     const { state } = await (await request(`/state?player=${player}`)).json() ?? {};
     if (!state?.balls) {
         fail('no game is open');
     }
-    const found = kind === 'pots' ? findPots(state, player) : findHit(state, player);
-    if (found.error) {
-        fail(found.error);
+    if (!state.table.pool) {
+        fail(`${kind} works on a pool table (snooker: by the geometry of the skill)`);
     }
+    if (state.balls.every(ball => ball.type !== 'white' || ball.potted)) {
+        fail('the cue ball is not on the table');
+    }
+    const found = await offers(state);
     const play = options.play !== undefined && options.play !== '0';
+    if (kind === 'routes') {
+        const routes = found.routes.slice(0, Number(options.top ?? 8));
+        console.log(JSON.stringify({ ok: true, phase: state.turn.phase, routes, choice: named(found.choice) }));
+        if (play) {
+            const route = routes[Number(options.play) - 1];
+            if (!route) {
+                fail(`there is no route ${options.play}`);
+            }
+            await playPot(state, route);
+        }
+        return;
+    }
     if (kind === 'pots') {
         const pots = found.pots.slice(0, Number(options.top ?? 5));
-        console.log(JSON.stringify({ ok: true, phase: state.turn.phase, pots }));
-        if (!play || !pots.length) {
-            return;
+        console.log(JSON.stringify({ ok: true, phase: state.turn.phase, pots, routes: found.routes.slice(0, 3), choice: named(found.choice) }));
+        // nothing likely: the first pot all the same, as asked
+        const pot = found.choice ?? pots[0];
+        if (play && pot) {
+            await playPot(state, pot);
         }
-        const pot = pots[0];
-        if (pot.place) {
-            await cmd('placeCueBall', pot.place);
-        }
-        if (state.turn.callOptions?.pocket) {
-            await cmd('call', { ball: pot.ball, pocket: pot.pocket });
-        }
-        await cmd('say', { kind: 'plan', text: `${pot.number ?? pot.ball} → ${pot.pocketName}, ${Math.round(pot.cut)}°`, plan: [{ ball: pot.ball, pocket: pot.pocket, kind: 'pot' }] });
-        await shoot({ aimAt: pot.aim, power: pot.power, spin: { forward: 0, side: 0 }, showFor: 400, difficulty: pot.difficulty });
         return;
+    }
+    if (!found.hit) {
+        fail('no legal hit straight nor off the cushions');
     }
     console.log(JSON.stringify({ ok: true, hit: found.hit }));
     if (play) {
@@ -544,9 +596,10 @@ switch (command) {
         await waitTurn();
         break;
     case 'pots':
+    case 'routes':
     case 'hit':
         await quickShot(command);
         break;
     default:
-        fail('commands: state, shoot, aim, simulate, say, voice, messages, place, call, safety, pushout, extend, concede, choose, cmd, events, watch, wait-turn, pots, hit (see the top of scripts/claude.mjs)');
+        fail('commands: state, shoot, aim, simulate, say, voice, messages, place, call, safety, pushout, extend, concede, choose, cmd, events, watch, wait-turn, pots, routes, hit (see the top of scripts/claude.mjs)');
 }

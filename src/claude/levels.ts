@@ -52,8 +52,8 @@ export interface ClaudeLevel {
  */
 export const CLAUDE_LEVELS: Record<ClaudeLevelId, ClaudeLevel> = {
     amateur: { id: 'amateur', aimSigma: 0.12, powerSigma: 0.35, spinSigma: 0.6, blunderRate: 1 / 10, rehearse: 3.5, simulations: 1, planDepth: 1 },
-    club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, rehearse: 2, simulations: 10, planDepth: 2 },
-    pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, rehearse: 1.2, simulations: 100, planDepth: 3 },
+    club: { id: 'club', aimSigma: 0.1, powerSigma: 0.06, spinSigma: 0.12, blunderRate: 1 / 25, rehearse: 2, simulations: 10, planDepth: 3 },
+    pro: { id: 'pro', aimSigma: 0.03, powerSigma: 0.03, spinSigma: 0.05, blunderRate: 1 / 100, rehearse: 1.2, simulations: 100, planDepth: 4 },
     master: { id: 'master', aimSigma: 0.015, powerSigma: 0.02, spinSigma: 0.03, blunderRate: 1 / 200, rehearse: 0.9, simulations: 0, planDepth: 4 },
     // "Efren Reyes?? c'mon he's just a kid lol!"
     efren: { id: 'efren', aimSigma: 0, powerSigma: 0, spinSigma: 0, blunderRate: 0, rehearse: 0.6, simulations: 1000, planDepth: 5 },

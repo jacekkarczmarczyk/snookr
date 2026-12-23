@@ -22,8 +22,10 @@ in your context, read `.claude/skills/snookr-play/SKILL.md` first and play by it
    `--commentary "…"` on `shoot` or `--play 1`, not with a command of its own.
 4. On your turn play as the skill says, at the level the game gives (`turn.level`), fair: only what `state` tells.
    On a pool table the quick commands save time: `pots --player P` (the clean pots, the place of the cue ball in
-   hand) and `hit --player P` (a legal hit, straight or off one cushion); `--play 1` plays the first one at once.
-   Use them when the shot is plain; when it is not, plan as the skill says. `hit` goes for the centre of the ball: it is
+   hand), `routes --player P` (combinations, caroms, banks and kicks with the chance for your level) and
+   `hit --player P` (a legal hit, straight or off the cushions); `--play 1` plays at once (`pots`: the `choice`).
+   The order: a shot that wins the frame, a likely straight pot, a combination, carom, bank or kick with a good
+   chance (the `choice` knows the least one for your level), and only then a safety or `hit`. Use them when the shot is plain; when it is not, plan as the skill says. `hit` goes for the centre of the ball: it is
    no pot. A pot at an angle is aimed at the ghost ball; the spin does not replace the angle and does not move the aim.
    `call` only when `turn.callOptions` is not null (never at 9-ball).
 5. Be quick: the clock runs. Say little to the user; plans and reasons go to `say plan` / `say debug`.

@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { cushionImpact, cushionResult } from '../src/classes/snookrCushionImpact';
+import { speedFromUnits, speedToUnits } from '../src/classes/snookrRealPhysics';
+import { CLAUDE_LEVELS } from '../src/claude/levels';
+import { choose, cushion, findRoutes, LEVELS } from './claudeRoutes.mjs';
+import { findPots } from './claudeShots.mjs';
+
+const R = 1.08857;
+const mouth = (x1, y1, x2, y2, radius) => ({ from: { x: x1, y: y1 }, to: { x: x2, y: y2 }, radius });
+/** The 9 ft table as `state` gives it */
+const TABLE = {
+    pool: { x0: 4, x1: 52.381, y0: 4, y1: 100.762, headStringY: 76.571 },
+    pockets: [
+        { id: 0, along: 'middle', across: 'top', mouth: mouth(52.6098, 49.6716, 52.6098, 55.0903, 0.2288) },
+        { id: 1, along: 'middle', across: 'bottom', mouth: mouth(3.7712, 49.6716, 3.7712, 55.0903, 0.2288) },
+        { id: 2, along: 'left', across: 'top', mouth: mouth(49.0117, 3.1569, 53.224, 7.3692, 0.8431) },
+        { id: 3, along: 'left', across: 'bottom', mouth: mouth(3.1569, 7.3692, 7.3692, 3.1569, 0.8431) },
+        { id: 4, along: 'right', across: 'top', mouth: mouth(49.0117, 101.605, 53.224, 97.3927, 0.8431) },
+        { id: 5, along: 'right', across: 'bottom', mouth: mouth(7.3692, 101.605, 3.1569, 97.3927, 0.8431) },
+    ],
+};
+
+/** The balls as [number, x, y] (0: the cue ball); in the rotation games the lowest is on */
+function state(balls, { game = { name: '9ball', rules: 'box' }, notes = [[], []] } = {}) {
+    const lowest = Math.min(...balls.map(([number]) => number).filter(Boolean));
+    const rotation = /^(9|10)ball/.test(game.name);
+    return {
+        game,
+        notes,
+        maxShotPower: 6.0493,
+        players: [{ level: 'pro' }, { level: null }],
+        balls: balls.map(([number, x, y], id) => ({ id, type: number ? 'pool' : 'white', number: number || null, x, y, radius: R, potted: false, legalFirst: number > 0 && (!rotation || number === lowest) })),
+        table: TABLE,
+        turn: { phase: 'aiming', inHandZone: null, callOptions: null },
+    };
+}
+
+const kinds = routes => routes.map(route => route.kind);
+
+describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
+    it('has the impact on a cushion of the game', () => {
+        for (const [vt, vn, ut, un, w] of [[0.5, 1, 0.5, 1, 0], [1.2, 0.7, 1.2, 0.7, 0.4], [0.3, 4, 0, 0, -1], [2, 2, 1, -1, 0]]) {
+            // the game has units a step, the search m/s
+            const [a, b, c, d, e] = [vt, vn, ut, un, w].map(speedToUnits);
+            cushionImpact(a, b, c, d, e, 0.28);
+            const off = cushion({ vt, vn, ut, un, w });
+            [off.vt, off.vn, off.ut, off.un, off.w].forEach((value, index) => expect(value).toBeCloseTo(speedFromUnits(cushionResult[index]), 6));
+        }
+    });
+
+    it('has the hand of the levels of the game', () => {
+        for (const [id, level] of Object.entries(CLAUDE_LEVELS)) {
+            expect(LEVELS[id]).toMatchObject({ aim: level.aimSigma, power: level.powerSigma, spin: level.spinSigma, blunder: level.blunderRate });
+        }
+    });
+
+    // WPA 5.5: the 9 potted off the lowest ball wins the frame
+    it('chooses the combination on the 9 by the pocket, not the straight pot of the ball on', () => {
+        // the 1 on the way to the 9 in the jaws of the corner; the 1 also has a pot of its own
+        const table = state([[0, 28, 32], [1, 14, 15.5], [9, 8.5, 9]]);
+        const { routes } = findRoutes(table, 0);
+        const combo = routes.find(route => route.kind === 'combo' && route.number === 9);
+        expect(combo).toMatchObject({ pocket: 3, via: 1, wins: true });
+        expect(choose(findPots(table, 0).pots, routes).choice).toMatchObject({ kind: 'combo', number: 9 });
+    });
+
+    it('sees a carom: the cue ball goes off the ball on into the 9', () => {
+        const { routes } = findRoutes(state([[0, 20, 44], [1, 20, 22], [9, 7, 7.2]]), 0);
+        expect(routes.find(route => route.kind === 'carom')).toMatchObject({ number: 9, via: 1, pocket: 3 });
+    });
+
+    it('sees a bank and a kick when the straight pots are closed', () => {
+        // the 1 near a long cushion opposite the middle pocket
+        const bank = findRoutes(state([[0, 28, 70], [1, 10, 45]]), 0);
+        expect(kinds(bank.routes)).toContain('bank');
+        // the 1 in the jaws of the corner, the 2 on the way
+        const kick = findRoutes(state([[0, 10, 60], [1, 6.8, 6.8], [2, 8.5, 35]]), 0);
+        expect(kick.routes.some(route => route.kind === 'kick' && route.cushions >= 1)).toBe(true);
+    });
+
+    it('gives the way out of a snooker off a cushion, only without a straight pot', () => {
+        const hidden = findRoutes(state([[0, 28, 80], [1, 28, 30], [2, 25.9, 60], [3, 28.1, 60], [4, 30.3, 60]]), 0);
+        expect(hidden.escapes[0]).toMatchObject({ kind: 'escape', number: 1 });
+        expect(findRoutes(state([[0, 20, 20], [1, 10, 10]]), 0).escapes).toEqual([]);
+    });
+
+    it('looks as far as the level: the amateur one cushion, no more', () => {
+        const table = state([[0, 28, 80], [1, 28, 30], [2, 25.9, 60], [3, 28.1, 60], [4, 30.3, 60]]);
+        const { routes, escapes } = findRoutes(table, 0, 'amateur');
+        expect([...routes, ...escapes].every(route => (route.cushions ?? 0) <= 1)).toBe(true);
+    });
+
+    // WPA 4.4: in 8-ball the 8 is potted last; the balls of the opponent do not count
+    it('pots only the own group in 8-ball, never the 8 before', () => {
+        const notes = [[{ kind: 'group', group: 'low' }], [{ kind: 'group', group: 'high' }]];
+        const { routes } = findRoutes(state([[0, 28, 32], [1, 14, 15.5], [8, 8.5, 9], [3, 40, 80], [12, 45, 92]], { game: { name: '8ball', rules: 'wpa' }, notes }), 0);
+        expect(routes.length).toBeGreaterThan(0);
+        expect(routes.every(route => route.number < 8)).toBe(true);
+    });
+
+    // WPA 13.5: the ball hit first, off a cushion; the rails next to the pocket at the end are not called
+    it('in bank pool gives only banks, with the rails to call', () => {
+        const { routes } = findRoutes(state([[0, 28, 70], [1, 10, 45], [2, 40, 30]], { game: { name: 'bank', rules: 'short' } }), 0);
+        expect(routes.length).toBeGreaterThan(0);
+        expect(routes.every(route => route.kind === 'bank' && route.rails.length > 0)).toBe(true);
+    });
+
+    // WPA 12.4: only the balls in the own foot pocket count
+    it('in one-pocket plays into the own pocket', () => {
+        const notes = [[{ kind: 'pocket', side: 'left' }], [{ kind: 'pocket', side: 'right' }]];
+        const { routes } = findRoutes(state([[0, 28, 60], [1, 14, 20], [2, 44, 18]], { game: { name: 'onepocket', rules: 'wpa' }, notes }), 0);
+        expect(routes.length).toBeGreaterThan(0);
+        expect(routes.every(route => route.pocket === 3)).toBe(true);
+    });
+
+    it('prefers a likely straight pot to a route, a route to a hopeless pot, and nothing to a poor chance', () => {
+        const pot = { ball: 1, pocket: 3 };
+        const straight = chance => ({ kind: 'pot', ball: 1, pocket: 3, chance });
+        const bank = chance => ({ kind: 'bank', ball: 1, pocket: 0, chance });
+        expect(choose([pot], [bank(0.9), straight(0.6)]).choice).toMatchObject({ pocket: 3, chance: 0.6 });
+        expect(choose([pot], [bank(0.6), straight(0.2)]).choice).toMatchObject({ kind: 'bank' });
+        expect(choose([pot], [bank(0.3), straight(0.2)]).choice).toBeNull();
+    });
+
+    it('says it works on a pool table only', () => {
+        expect(findRoutes({ ...state([[0, 28, 60]]), table: { pool: null, pockets: [] } }, 0).error).toContain('pool table');
+    });
+});

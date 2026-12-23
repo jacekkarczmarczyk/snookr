@@ -138,7 +138,7 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
      osobno i nie zmienia on kierunku białej ani nie zastępuje cięcia; celu nie przesuwaj „o spin”. `hit` przy wolnej
      drodze celuje w środek bili: to tylko legalne trafienie, nie wbicie.
    `shoot` (i `--play 1`) z `--player` czeka, aż bile staną, i w ostatniej linii podaje: `result` (`potted` i `first` jako
-   numery bil), `yourTurn`, `phase`, na stole bilardowym następne `pots` (albo `hit`), pytanie reguł i `todo`. Gdy
+   numery bil), `yourTurn`, `phase`, na stole bilardowym następne `pots`, `routes` i `choice` (bez wbić też `hit`), pytanie reguł i `todo`. Gdy
    `yourTurn` jest `true`, graj dalej od razu.
    Pierwsza linia ma `executed`: uderzenie po błędzie twojego poziomu (kierunek, siła i spin). Porównaj je ze
    `shotCompleted`, żeby poprawić następne.
@@ -148,10 +148,27 @@ Kolejność w turze: `state` → (`place`) → (`call` / `safety`) → `say plan
 **Szybkie uderzenia na stole bilardowym** (SNKR-104, sama geometria ze `state`, bez symulacji):
 - `node scripts/claude.mjs pots --player P [--top 5]` — czyste wbicia bili „na” (w 8-ballu twojej grupy), najlepsze
   pierwsze: `ball`, `pocket`, `aim` (duch), `cut`, `power`, `difficulty`, przy białej z ręki `place`;
-- `node scripts/claude.mjs hit --player P` — legalne trafienie bez wbicia: wprost albo od jednej bandy;
-- `--play 1` od razu gra pierwsze (biała z ręki, deklaracja, plan, uderzenie bez rotacji).
-Używaj ich przy prostych uderzeniach; pozycji białej nie planują (bez rotacji), więc przy grze na pozycję, odstawnych
-i kombinacjach planuj sam.
+- `node scripts/claude.mjs routes --player P [--top 8]` — pozostałe drogi do łuzy (SNKR-108, SNKR-123): `kind` to
+  `combo` (przez inną bilę), `carom` (biała od bili „na” w następną), `kiss` (bila wpada po otarciu o inną), `bank`
+  (dubel), `kick` (biała od bandy), `kick-bank` i odmiany `-cushion`; `via` = bila trafiana jako pierwsza, `window` =
+  ile stopni celu wbija, `chance` = szansa z błędem ręki twojego poziomu, `wins` = wygrywa frejm. Liczą się z fizyki gry,
+  bez zużywania symulacji, ale bez rotacji i bez pozycji białej. Nie działa przy białej z ręki: najpierw `place`;
+- `node scripts/claude.mjs hit --player P` — legalne trafienie bez wbicia: wprost albo od band;
+- `--play 1` od razu gra: `pots` uderzenie z `choice`, `routes --play N` N-te z listy, `hit` trafienie (biała z ręki,
+  deklaracja, plan, uderzenie bez rotacji).
+
+**Kolejność wyboru, zanim zagrasz odstawną albo `hit`.** `pots` i odpowiedź `shoot` podają `choice` według tej kolejności:
+1. uderzenie, które wygrywa frejm (`wins`), z szansą co najmniej 0,5 — także combo i karambol na 9 w 9-ballu;
+2. proste wbicie z szansą co najmniej 0,4 (klub 0,3, amator 0,2 — słabszy gracz próbuje częściej);
+3. combo, karambol, dubel albo kick z szansą powyżej tego samego progu;
+4. `choice: null` = nic pewnego: odstawna, a gdy nie ma jak, `hit`. Bila obok łuzy rywala i pusty stół za nią to powód, żeby
+   nie ryzykować dubla z szansą 0,4; ostatnia bila rywala przy łuzie to powód, żeby ryzykować.
+`choice` nie widzi pozycji po uderzeniu: gdy dwa wbicia mają podobną szansę, bierz to z lepszą następną bilą.
+Zasięg według poziomu daje już polecenie: amator jedna banda i combo dwóch bil, klub kick od 2 band, pro i lepsi także
+dubel od 2 band.
+
+Używaj ich przy prostych uderzeniach; pozycji białej nie planują (bez rotacji), więc przy grze na pozycję
+i odstawnych planuj sam.
 
 **Sesja tylko do grania:** `pnpm claude:play "<słowa z karty Połącz Claude'a>" [--model sonnet]` otwiera Claude Code
 z agentem `snookr:player` (plugin `plugins/snookr`), któremu wolno tylko `node scripts/claude.mjs`, Monitor i czytanie.
@@ -301,8 +318,9 @@ po wyczerpaniu budżetu graj z geometrii (niżej).
 - **Zawsze patrz na `winner`, `cueBallInHand` i bile wbite przy okazji**, najbardziej przy cienkim cięciu, do
   środkowej łuzy i na bili meczowej. In-off po dobrym wbiciu to oddany stół z ręki.
 - **Bila zasłania drogę? Sprawdź kombinację na niej.** Jeśli zasłaniająca bila leży prawie w linii do łuzy (do kilku
-  stopni), combo bywa łatwiejsze niż odstawna; w 10-ballu i 9-ballu combo na bilę meczową wygrywa frejm.
-- **Sprawdzaj duble (bank).** Bila tuż przy bandzie naprzeciw łuzy często ma prawie prosty dubel. Symuluj go, zanim
+  stopni), combo bywa łatwiejsze niż odstawna; w 9-ballu combo na 9 wygrywa frejm (w 10-ballu 10 wbita przed końcem wraca na stół,
+  chyba że grasz według zasad `early`).
+- **Sprawdzaj duble (bank).** Bila tuż przy bandzie naprzeciw łuzy często ma prawie prosty dubel. Zobacz go w `routes`, zanim
   wybierzesz trudne cięcie; deklaracja musi wskazać łuzę, do której bila naprawdę wpadnie.
 - **Bez wbicia w 10-ballu** (bez `safety`): deklaruj bilę „na” do łuzy, do której nie wpadnie, i graj odstawną albo
   kick. Kick przez całą długość stołu (od krótkiej bandy) bywa bezpieczniejszy niż od długiej przy bili.
