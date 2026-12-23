@@ -272,7 +272,7 @@ class Shape {
     readonly pathBig: PathFn = c => c.rect(-60, -60, this.L + 120, this.W + 120);
 }
 
-/** Closed path through [u, v, d] points (as SnookrPoolPreview.tracePolygon) */
+/** Closed path through [u, v, d] points; d > 0 rounds the corner with tangent points d from it */
 function tracePolygon(ctx: CanvasRenderingContext2D, points: BPoint[]): void {
     const n = points.length;
     const [u0, v0, d0] = points[0];

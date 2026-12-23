@@ -1,17 +1,17 @@
-import { defineComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { POOL_TABLES, drawPoolPreview } from '../classes/SnookrPoolPreview';
+import { defineComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { SnookrGame } from '../classes/SnookrGame';
 import { SnookrGameConfigResolver } from '../classes/SnookrGameConfigResolver';
 import { SnookrGameLoader } from '../classes/SnookrGameLoader';
-import { getPoolVariant, isPoolGame } from '../classes/snookrPoolGames';
+import { getPoolVariant } from '../classes/snookrPoolGames';
 import { isPoolTableSize } from '../classes/snookrPoolTable';
 import { SnookrRenderer } from '../classes/SnookrRenderer';
 import { Vector } from '../classes/Vector';
+import { paintPreviewMarks } from './previewMarks';
 import { hasRedsOption, hasTableOption } from './snookrGames';
 
 /**
- * The table of the game in real proportions: snooker games are drawn by the game renderer from their configuration
- * (table artwork, balls in the starting positions), pool games by SnookrPoolPreview.
+ * The table of the game in real proportions, drawn by the game renderer (table artwork, balls in the starting
+ * positions), with the marks of what makes the game different (previewMarks).
  */
 export const SnookrUiWelcomePreview = defineComponent({
     name: 'SnookrUiWelcomePreview',
@@ -29,16 +29,12 @@ export const SnookrUiWelcomePreview = defineComponent({
         const canvas = ref<HTMLCanvasElement>();
         const background = ref<HTMLImageElement>();
         const cue = ref<HTMLImageElement>();
-        const poolCanvas = ref<HTMLCanvasElement>();
 
         const renderer = new SnookrRenderer();
         const gameLoader = new SnookrGameLoader(new SnookrGameConfigResolver());
         const games = new Map<string, Promise<SnookrGame>>();
-        let shownGame: SnookrGame | null = null;
+        let shown: { game: SnookrGame; id: string; variant: string } | null = null;
         let request = 0;
-
-        /** Pool games not implemented yet: the flat preview */
-        const isPool = (): boolean => props.game in POOL_TABLES && !isPoolGame(props.game);
 
         const loadGame = (): Promise<SnookrGame> => {
             const variant = getPoolVariant(props.game, props.rules);
@@ -49,30 +45,17 @@ export const SnookrUiWelcomePreview = defineComponent({
         };
 
         const paint = (): void => {
-            if (!view.value) {
-                return;
-            }
-            if (isPool()) {
-                if (poolCanvas.value) {
-                    drawPoolPreview(poolCanvas.value, view.value.clientWidth, view.value.clientHeight, props.game);
-                }
-                return;
-            }
-            if (shownGame && renderer.isMounted()) {
+            if (view.value && shown && renderer.isMounted()) {
                 renderer.invalidateCanvasSize();
-                renderer.paintCanvas(shownGame.getBallSet(), shownGame.getCueBall(), null, false, false, Vector.create(), false);
+                renderer.paintCanvas(shown.game.getBallSet(), shown.game.getCueBall(), null, false, false, Vector.create(), false);
+                paintPreviewMarks(renderer, shown.game, shown.id, shown.variant);
             }
         };
 
         const show = async (): Promise<void> => {
             const currentRequest = ++request;
-            if (isPool()) {
-                await nextTick();
-                paint();
-                return;
-            }
-
-            const key = `${props.game}:${props.reds}:${props.table}:${props.rules}`;
+            const { game: id, reds, table, rules } = props;
+            const key = `${id}:${reds}:${table}:${rules}`;
             let gamePromise = games.get(key);
             if (!gamePromise) {
                 gamePromise = loadGame();
@@ -83,7 +66,7 @@ export const SnookrUiWelcomePreview = defineComponent({
                 return;
             }
 
-            shownGame = game;
+            shown = { game, id, variant: getPoolVariant(id, rules)?.id ?? '' };
             renderer.setTable(game.getTable());
             renderer.setResourceLoader(game.getResourceLoader());
             renderer.setBallLook(game.getBallLook());
@@ -102,20 +85,14 @@ export const SnookrUiWelcomePreview = defineComponent({
         onBeforeUnmount(() => window.removeEventListener('resize', onResize));
         watch(() => [props.game, props.reds, props.table, props.rules], () => void show());
 
-        return () => {
-            // style objects only toggle display: the renderer sets the sizes of the elements itself
-            const snookerStyle = { display: isPool() ? 'none' : '' };
-            const poolStyle = { display: isPool() ? '' : 'none' };
-            return (
-                <div class="snookr-ui-welcome__table">
-                    <div ref={view} class="snookr-ui-welcome__table-view">
-                        <img ref={background} style={snookerStyle} alt="" />
-                        <canvas ref={canvas} style={snookerStyle} />
-                        <img ref={cue} style="display: none" alt="" />
-                        <canvas ref={poolCanvas} style={poolStyle} />
-                    </div>
+        return () => (
+            <div class="snookr-ui-welcome__table">
+                <div ref={view} class="snookr-ui-welcome__table-view">
+                    <img ref={background} alt="" />
+                    <canvas ref={canvas} />
+                    <img ref={cue} style="display: none" alt="" />
                 </div>
-            );
-        };
+            </div>
+        );
     },
 });
