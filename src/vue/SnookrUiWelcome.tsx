@@ -13,6 +13,7 @@ import type { AwayClaude } from './SnookrUiClaudeConnect';
 import { AVAILABLE, clockOptions, defaultPlayerName, GAMES, gameList, hasRedsOption, hasTableOption, normalizeClock, normalizeReds, normalizeRules, normalizeTable, RED_COUNTS, rulesOptions, tableOptions } from './snookrGames';
 import type { Discipline } from './snookrGames';
 import { SnookrUiGameList } from './SnookrUiGameList';
+import { loadLastGame, MAX_RACE_TO } from './lastGame';
 import { SnookrUiGoldButton } from './SnookrUiGoldButton';
 import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
 import { SnookrUiTabs } from './SnookrUiTabs';
@@ -22,7 +23,6 @@ export type StartMatchHandler = (discipline: Discipline, gameName: string, playe
 
 const DISCIPLINES: Discipline[] = ['snooker', 'pool'];
 
-const MAX_RACE_TO = 11;
 const POOL_DEFAULT_RACE_TO = 5;
 const PLAYER_NAME_MAX_LENGTH = 18;
 
@@ -58,20 +58,25 @@ export const SnookrUiWelcome = defineComponent({
         onStart: { type: Function as PropType<StartMatchHandler>, required: true },
     },
     setup(props) {
-        const discipline = ref<Discipline>('snooker');
-        const selected = reactive<Record<Discipline, string | null>>({ snooker: GAMES.snooker[0].id, pool: null });
-        const raceTo = reactive<Record<Discipline, number>>({ snooker: props.gameState.raceTo, pool: POOL_DEFAULT_RACE_TO });
-        const reds = ref(props.gameState.reds);
+        // the last match started: its game and options (SNKR-114)
+        const last = loadLastGame();
+        const ofLast = <T,>(value: T | null | undefined): Partial<Record<Discipline, T>> => last && value !== null && value !== undefined ? { [last.discipline]: value } : {};
+        const discipline = ref<Discipline>(last?.discipline ?? 'snooker');
+        const selected = reactive<Record<Discipline, string | null>>({ snooker: GAMES.snooker[0].id, pool: null, ...ofLast(last?.game) });
+        const raceTo = reactive<Record<Discipline, number>>({ snooker: props.gameState.raceTo, pool: POOL_DEFAULT_RACE_TO, ...ofLast(last?.raceTo) });
+        const reds = ref(last?.reds ?? props.gameState.reds);
         // snooker and pool have their own tables; a value that does not fit the game falls back to its default
-        const tables = reactive<Record<Discipline, string>>({ snooker: props.gameState.table, pool: props.gameState.table });
-        const rules = ref(props.gameState.rules);
+        const tables = reactive<Record<Discipline, string>>({ snooker: props.gameState.table, pool: props.gameState.table, ...ofLast(last?.table) });
+        const rules = ref(last?.rules ?? props.gameState.rules);
         const tableOf = (gameId: string): string => normalizeTable(gameId, tables[discipline.value], normalizeRules(gameId, rules.value));
         // null: as the variant plays it by default
-        const clock = ref<boolean | null>(null);
+        const clock = ref<boolean | null>(last?.clock ?? null);
         const clockOf = (gameId: string): boolean => normalizeClock(gameId, normalizeRules(gameId, rules.value), clock.value ?? undefined);
-        const names = reactive<[string, string]>([props.gameState.players[0].name, props.gameState.players[1].name]);
         // Claude plays only in the dev build (its API, src/claude)
-        const seats = reactive<[Seat, Seat]>(CLAUDE_AVAILABLE ? [props.gameState.seats[0], props.gameState.seats[1]] : [HUMAN, HUMAN]);
+        const seats = reactive<[Seat, Seat]>(!CLAUDE_AVAILABLE ? [HUMAN, HUMAN] : last ? last.seats : [props.gameState.seats[0], props.gameState.seats[1]]);
+        const names = reactive<[string, string]>(last
+            ? [last.names[0] ?? defaultPlayerName(0, seats), last.names[1] ?? defaultPlayerName(1, seats)]
+            : [props.gameState.players[0].name, props.gameState.players[1].name]);
         /** The player whose list of the levels of Claude is open */
         const levelMenu = ref<0 | 1 | null>(null);
         const hovered = ref<string | null>(null);
