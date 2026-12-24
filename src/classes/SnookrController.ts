@@ -22,7 +22,7 @@ import { SHOT_POWER_TO_SPEED } from './snookrRealPhysics';
 import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
-import type { CallMarks, PlanOnTable } from './SnookrRenderer';
+import type { CallMarks, PlanOnTable, TryOnTable } from './SnookrRenderer';
 import { ghostBlur, strokeMiss } from './humanAccuracy';
 import { claudeAway, HUMAN, isClaudeSeat, seatAccuracy } from './seats';
 import type { ClaudeConnection, Seat } from './seats';
@@ -203,6 +203,8 @@ export class SnookrController {
     private rollingShot: ShotRecorder<SnookrBall> | null = null;
     /** The plan of a player outside of the page (Claude), see showPlan */
     private plan: PlanOnTable | null = null;
+    /** The lines of the shot this player thinks about now, see showAim */
+    private tryLines: TryOnTable | null = null;
     /** Told about the game for the record (SNKR-61), see GameRecorder */
     private readonly positionListeners: ((snapshot: GameSnapshot) => void)[] = [];
     private readonly shotFiredListeners: ((shot: FiredShot) => void)[] = [];
@@ -555,11 +557,13 @@ export class SnookrController {
      * Shows the cue aimed at the point of the table without the mouse; null: no aim shown.
      *
      * @param pull how far the tip is drawn back from the cue ball (ball radii)
+     * @param lines of the shot when the player only thinks about it (SNKR-152)
      */
-    showAim(target: Point | null, pull = 0): void {
+    showAim(target: Point | null, pull = 0, lines?: TryOnTable): void {
         if (!this.snookr) {
             return;
         }
+        this.tryLines = lines ?? null;
         this.tableController.aimAt(target && this.tableRenderer.getScreenPosition(target), this.tableRenderer, this.snookr.getCueBall(), pull);
         this.repaint();
     }
@@ -692,6 +696,9 @@ export class SnookrController {
             if (this.plan && !this.gameState.currentGameState.playing) {
                 this.tableRenderer.paintPlan(this.plan);
             }
+            if (this.tryLines && !this.gameState.currentGameState.playing) {
+                this.tableRenderer.paintTry(this.tryLines, performance.now());
+            }
         }
     }
 
@@ -699,6 +706,7 @@ export class SnookrController {
      * Nothing declared for the shot yet; what the rules let the player declare.
      */
     private resetDeclarations(state: FrameState): void {
+        this.tryLines = null;
         this.gameState.call = null;
         this.gameState.calling = false;
         this.gameState.pushOutAllowed = this.getRuleset().canPushOut?.(state) ?? false;

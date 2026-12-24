@@ -3,7 +3,7 @@ import { cushionImpact, cushionResult } from '../src/classes/snookrCushionImpact
 import { speedFromUnits, speedToUnits } from '../src/classes/snookrRealPhysics';
 import { bridgeTrouble as bridgeOfGame } from '../src/claude/cueBridge';
 import { CLAUDE_LEVELS, seededRandom } from '../src/claude/levels';
-import { bridgeTrouble, choose, cushion, findRoutes, LEVELS } from './claudeRoutes.mjs';
+import { bridgeTrouble, choose, cushion, findRoutes, LEVELS, planStep } from './claudeRoutes.mjs';
 import { findPots } from './claudeShots.mjs';
 
 const R = 1.08857;
@@ -96,6 +96,18 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         // the 1 in the jaws of the corner, the 2 on the way
         const kick = findRoutes(state([[0, 10, 60], [1, 6.8, 6.8], [2, 8.5, 35]]), 0);
         expect(kick.routes.some(route => route.kind === 'kick' && route.cushions >= 1)).toBe(true);
+    });
+
+    it('gives the rails of the ball and of the cue ball, and the step of the plan to draw them (SNKR-151)', () => {
+        const bank = findRoutes(state([[0, 28, 70], [1, 10, 45]]), 0).routes.find(route => route.kind === 'bank');
+        expect(bank.rails.length).toBeGreaterThan(0);
+        expect(planStep(bank)).toEqual({ ball: 1, pocket: bank.pocket, kind: 'bank', rails: bank.rails });
+        const kick = findRoutes(state([[0, 10, 60], [1, 6.8, 6.8], [2, 8.5, 35]]), 0).routes.find(route => route.kind === 'kick');
+        expect(kick.cueRails).toHaveLength(kick.cushions);
+        expect(planStep(kick)).toMatchObject({ kind: 'kick', cueRails: kick.cueRails });
+        expect(planStep({ ball: 4, pocket: 3, viaBall: 1, kind: 'combo-cushion' })).toEqual({ ball: 4, pocket: 3, kind: 'combo', via: [1] });
+        // a straight pot of findPots has no kind
+        expect(planStep({ ball: 4, pocket: 3, aim: {} })).toEqual({ ball: 4, pocket: 3, kind: 'pot' });
     });
 
     it('gives the way out of a snooker off a cushion, only without a straight pot', () => {

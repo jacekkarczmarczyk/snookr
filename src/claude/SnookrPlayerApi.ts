@@ -8,7 +8,7 @@ import type { SnookrGame } from '../classes/SnookrGame';
 import { railLines } from '../classes/snookrPoolTable';
 import type { Vector } from '../classes/Vector';
 import type { Ball, FrameState, Shot, ShotCall, ShotOutcome } from '../rules';
-import type { PlanOnTable } from '../classes/SnookrRenderer';
+import type { PlanOnTable, TryOnTable } from '../classes/SnookrRenderer';
 import { isClaudeSeat, seatParam } from '../classes/seats';
 import { ClaudeMessages } from './ClaudeMessages';
 import { claudeView, PLAN_STYLES } from './claudeView';
@@ -23,9 +23,11 @@ import { claudePlayer, headLevel, LEVEL_TRAITS } from './traits';
 import type { ClaudeTraits } from './traits';
 import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../classes/gameRecord';
 import { isFoulMessage } from '../classes/matchStats';
-import { pocketAim, pocketMouths } from './pocketAim';
+import { pocketMouths } from './pocketAim';
 import { firstPosition, readReplayFile, RecordReplay, REPLAY_COMMENTARIES } from './recordReplay';
 import type { ReplayHost, ReplayOptions, ReplayRecord, ReplayState } from './recordReplay';
+import { boundsOf, stepLines, tryLines } from './shotLines';
+import type { LineScene } from './shotLines';
 import { simulateShot } from './simulateShot';
 import type { SimulatedShot, SimulationResult } from './simulateShot';
 import type {
@@ -51,8 +53,11 @@ export interface PlayerApiHost {
     /** Puts the cue ball in hand there; false when the place is not allowed */
     placeCueBall(position: Point): boolean;
     setCall(call: ShotCall<SnookrBall> | null): void;
-    /** Shows the cue aimed at the point (null: as the mouse leaves it), the tip drawn back by pull ball radii */
-    showAim(target: Point | null, pull?: number): void;
+    /**
+     * Shows the cue aimed at the point (null: as the mouse leaves it), the tip drawn back by pull ball radii; with the
+     * lines of the shot the player only thinks about
+     */
+    showAim(target: Point | null, pull?: number, lines?: TryOnTable): void;
     /** Draws the plan of the player at the table (null: none) */
     showPlan(plan: PlanOnTable | null): void;
     shotFired(data: { speed: Vector }): void;
@@ -100,10 +105,13 @@ const SIMULATION_TIME = 3000;
 const REPLAY_OPEN_TIME = 15000;
 
 const SAY_KINDS: readonly ApiSayKind[] = ['debug', 'plan', 'comment', 'commentary'];
-const PLAN_KINDS: readonly NonNullable<ApiPlanStep['kind']>[] = ['pot', 'safety', 'combo', 'break'];
+const PLAN_KINDS: readonly NonNullable<ApiPlanStep['kind']>[] = ['pot', 'safety', 'combo', 'break', 'bank', 'kick', 'carom'];
 const MAX_TEXT = 2000;
 const MAX_PLAN = 20;
 const MAX_PATH = 1000;
+/** The rails of a step of the plan (table.rails), the same numbers on a snooker table */
+const RAILS: readonly number[] = [1, 2, 3, 4, 5, 6];
+const MAX_RAILS = 4;
 /** The longest ttl of a message: 10 minutes */
 const MAX_TTL = 600000;
 
@@ -150,7 +158,7 @@ export class SnookrPlayerApi {
             cueBall: () => this.checkTurn(undefined) ? null : xy(host.findGame()!.getCueBall().getPosition()),
             show: ({ aimAt, spin }, pull) => {
                 this.setSpin(spin);
-                host.showAim(Point.create(aimAt.x, aimAt.y), pull);
+                host.showAim(Point.create(aimAt.x, aimAt.y), pull, this.linesOf(aimAt));
             },
             // not the dice of the errors: the same seed keeps giving the same shots
             random: Math.random,
@@ -208,28 +216,48 @@ export class SnookrPlayerApi {
             this.planTimer = setTimeout(() => this.messages.expire(Date.now()), Math.max(0, message.expiresAt - Date.now()));
         }
         const balls = game.getBallSet().map(ball => ball);
-        const pockets = this.serializeTable(game).pockets;
-        // the line of a pot goes through the mouth of the pocket, clear of the jaws (SNKR-88)
-        const pocketAt = (ballIndex: number, pocket: number | undefined): Point | null => {
-            const mouth = pocket === undefined ? undefined : pockets[pocket]?.mouth;
-            const ball = balls[ballIndex];
-            if (!mouth || !ball) {
-                return null;
-            }
-            const aim = pocketAim(xy(ball.getPosition()), mouth, ball.getBallRadius());
-            return Point.create(aim.x, aim.y);
-        };
+        const scene = this.lineScene(game);
+        const cuePath = message.cuePath ?? [];
+        const { plan } = message;
         this.host.showPlan({
             style: PLAN_STYLES[look],
-            steps: message.plan.map((step, index) => ({
-                number: index + 1,
-                ball: balls[step.ball],
-                pocket: step.pocket ?? null,
-                pocketAt: pocketAt(step.ball, step.pocket),
-                cueBallAt: step.cueBallAt ? Point.create(step.cueBallAt.x, step.cueBallAt.y) : null,
-            })),
-            cuePath: (message.cuePath ?? []).map(point => Point.create(point.x, point.y)),
+            steps: plan.map((step, index) => {
+                // the cue ball plays the step from where the one before leaves it; the way given is the way of the first one
+                const from = index ? plan[index - 1].cueBallAt ?? null : cuePath.length > 1 ? null : scene.balls[scene.cue];
+                const lines = stepLines(step, from, scene);
+                return {
+                    number: index + 1,
+                    ball: balls[step.ball],
+                    pocket: step.pocket ?? null,
+                    ways: lines.balls.map(points),
+                    cueWay: points(lines.cue),
+                    cueBallAt: step.cueBallAt ? Point.create(step.cueBallAt.x, step.cueBallAt.y) : null,
+                };
+            }),
+            cuePath: points(cuePath),
         });
+    }
+
+    /** The table and the balls for the lines drawn on it (SNKR-151, SNKR-152) */
+    private lineScene(game: SnookrGame): LineScene {
+        const table = this.serializeTable(game);
+        const balls = game.getBallSet().map(ball => ball);
+        return {
+            bounds: boundsOf(table),
+            pockets: table.pockets,
+            balls: balls.map(ball => ball.isPotted() ? null : { ...xy(ball.getPosition()), radius: ball.getBallRadius() }),
+            cue: balls.indexOf(game.getCueBall()),
+        };
+    }
+
+    /** The lines of a shot Claude thinks about (SNKR-152), when the plans are shown */
+    private linesOf(aimAt: XY): TryOnTable | undefined {
+        const game = this.host.findGame();
+        if (!game || !claudeView.showPlans || claudeView.look === 'none') {
+            return undefined;
+        }
+        const lines = tryLines(aimAt, this.lineScene(game));
+        return { cue: points(lines.cue), ball: points(lines.ball) };
     }
 
     // ---- the state ----
@@ -345,6 +373,8 @@ export class SnookrPlayerApi {
         if (!this.host.placeCueBall(Point.create(position.x, position.y))) {
             return fail('the cue ball cannot be put there (outside of the zone or on another ball)');
         }
+        // the lines of the plan start at the cue ball
+        this.updatePlan();
         this.lookAtBallsOn();
         return { ok: true };
     }
@@ -965,12 +995,17 @@ export class SnookrPlayerApi {
             if (via !== undefined && (!Array.isArray(via) || !via.every(objectBall))) {
                 return { error: `plan ${index}: via are the ${numbered ? 'numbers' : 'ids'} of object balls on the table` };
             }
+            if (![step.rails, step.cueRails].every(rails => rails === undefined || (Array.isArray(rails) && rails.length <= MAX_RAILS && rails.every(rail => RAILS.includes(rail))))) {
+                return { error: `plan ${index}: rails and cueRails are at most ${MAX_RAILS} rails of the table (${RAILS.join(', ')}), in order` };
+            }
             plan.push({
                 ball: ball as number,
                 ...(step.pocket === undefined ? {} : { pocket: step.pocket }),
                 ...(step.cueBallAt === undefined ? {} : { cueBallAt: { x: step.cueBallAt.x, y: step.cueBallAt.y } }),
                 ...(step.kind === undefined ? {} : { kind: step.kind }),
                 ...(via === undefined ? {} : { via: [...via] }),
+                ...(step.rails === undefined ? {} : { rails: [...step.rails] }),
+                ...(step.cueRails === undefined ? {} : { cueRails: [...step.cueRails] }),
             });
         }
         if (say.cuePath !== undefined && (!Array.isArray(say.cuePath) || say.cuePath.length > MAX_PATH || !say.cuePath.every(isXY))) {
@@ -1268,6 +1303,10 @@ function fail(error: string): { ok: false; error: string } {
 
 function xy(point: Point): XY {
     return { x: point.getX(), y: point.getY() };
+}
+
+function points(way: readonly XY[]): Point[] {
+    return way.map(({ x, y }) => Point.create(x, y));
 }
 
 function isXY(value: unknown): value is XY {

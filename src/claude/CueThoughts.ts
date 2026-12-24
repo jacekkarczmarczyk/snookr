@@ -71,9 +71,10 @@ export class CueThoughts {
                 break;
             }
             at = thought;
-            // new shots do not wait for the end of the rest
-            for (let waited = 0; waited < (this.next.length ? TIMES.rest : TIMES.idle) && this.run === run; waited += TIMES.rest) {
-                await sleep(TIMES.rest);
+            // new shots do not wait for the end of the rest; the lines of the shot move all the time (SNKR-152)
+            for (let waited = 0; waited < (this.next.length ? TIMES.rest : TIMES.idle) && this.run === run && this.host.cueBall(); waited += TIMES.frame) {
+                this.host.show(at, 0);
+                await sleep(TIMES.frame);
             }
         }
         if (this.run === run) {

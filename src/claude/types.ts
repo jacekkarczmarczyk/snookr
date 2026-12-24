@@ -177,9 +177,13 @@ export interface ApiPlanStep {
     pocket?: number;
     /** Where the cue ball should stop after the shot */
     cueBallAt?: XY;
-    kind?: 'pot' | 'safety' | 'combo' | 'break';
-    /** The balls the shot goes through (ids), e.g. of a combination */
+    kind?: 'pot' | 'safety' | 'combo' | 'break' | 'bank' | 'kick' | 'carom';
+    /** The balls the shot goes through (ids), e.g. of a combination: the first ball hit first */
     via?: number[];
+    /** The rails the ball goes off on its way to the pocket, in order (table.rails); a bank without them: the likeliest one */
+    rails?: number[];
+    /** The rails the cue ball goes off before it hits a ball; a kick without them: the likeliest one */
+    cueRails?: number[];
 }
 
 /**

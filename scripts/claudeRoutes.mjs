@@ -224,7 +224,7 @@ function meets(scene, from, dir, radius, gone, self) {
 export function follow(scene, from, angle, power, most, spin = { forward: 0, side: 0 }, eye = []) {
     let bounces = 0;
     const potted = [];
-    const result = { first: null, cushionsBefore: 0, potted, scratch: false, rail: false };
+    const result = { first: null, cushionsBefore: 0, railsBefore: [], potted, scratch: false, rail: false };
     const gone = new Set();
     let contacts = 0;
     const roll = (ball, start, motion, history) => {
@@ -304,6 +304,7 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
             if (!result.first && isCue) {
                 result.first = target;
                 result.cushionsBefore = cushions;
+                result.railsBefore = rails;
             }
             const impulse = (1 + BALL_RESTITUTION) / 2 * along;
             const slipT = next.vy * nx - next.vx * ny + next.w;
@@ -351,6 +352,19 @@ function calledRails(pot) {
         rails.pop();
     }
     return rails;
+}
+
+/** The route as a step of the plan, with the ways off the cushions and through other balls to draw (SNKR-151) */
+export function planStep({ ball, pocket, kind = 'pot', viaBall, rails, cueRails }) {
+    const plain = kind.replace(/-(cushion|bank)$/, '');
+    return {
+        ball,
+        pocket,
+        kind: plain === 'kiss' ? 'pot' : plain,
+        ...(viaBall === undefined ? {} : { via: [viaBall] }),
+        ...(rails?.length ? { rails } : {}),
+        ...(cueRails?.length ? { cueRails } : {}),
+    };
 }
 
 /**
@@ -528,8 +542,9 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
             number: target.number,
             ...(pot ? { pocket: pot.pocket.id, pocketName: `${pot.pocket.along}-${pot.pocket.across}` } : {}),
             ...(shot.first === target ? {} : { via: shot.first.number ?? shot.first.id, viaBall: shot.first.id }),
-            ...(shot.cushionsBefore ? { cushions: shot.cushionsBefore } : {}),
-            ...(pot && state.game.name === 'bank' ? { rails: calledRails(pot) } : {}),
+            ...(shot.cushionsBefore ? { cushions: shot.cushionsBefore, cueRails: shot.railsBefore } : {}),
+            // the rails of the ball: called in bank pool, drawn with the plan everywhere (SNKR-151)
+            ...(pot && calledRails(pot).length ? { rails: calledRails(pot) } : {}),
             aim: { x: round(from.x + Math.cos(middle * DEG) * 30, 3), y: round(from.y + Math.sin(middle * DEG) * 30, 3) },
             power: run.power,
             window: round(window),

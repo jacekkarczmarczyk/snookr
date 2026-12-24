@@ -3,7 +3,7 @@ import { nextTick, reactive } from 'vue';
 import { Point } from '../classes/Point';
 import type { GameRecorder, GameSnapshot } from '../classes/gameRecord';
 import type { GameState } from '../classes/SnookrController';
-import type { PlanOnTable } from '../classes/SnookrRenderer';
+import type { PlanOnTable, TryOnTable } from '../classes/SnookrRenderer';
 import { SnookrBall } from '../classes/SnookrBall';
 import { SnookrBallSet } from '../classes/SnookrBallSet';
 import { claudeAway, HUMAN } from '../classes/seats';
@@ -55,6 +55,8 @@ function setup() {
     const aims: (number | null)[] = [];
     /** Where the cue was shown aimed, in order */
     const targets: (Point | null)[] = [];
+    /** The lines shown with the cue: those of the shots thought about */
+    const tries: (TryOnTable | undefined)[] = [];
     const shotListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
     const host: PlayerApiHost = {
         findGame: () => game,
@@ -62,7 +64,8 @@ function setup() {
         getFrameState: () => frameState,
         placeCueBall: position => game.setCueBallPosition(position),
         setCall: call => gameState.call = call,
-        showAim: (target, pull = 0) => {
+        showAim: (target, pull = 0, lines) => {
+            tries.push(lines);
             aims.push(target ? pull : null);
             targets.push(target);
         },
@@ -88,7 +91,7 @@ function setup() {
     const api = new SnookrPlayerApi(host);
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
-    return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, aims, targets, restored };
+    return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, aims, targets, tries, restored };
 }
 
 /** Pool balls in an order other than their numbers, as after a rack: the 8 (id 0), the cue ball, the 2, the 9 */
@@ -305,7 +308,7 @@ describe('the API of the player: the commands', () => {
     it('shows with the cue what Claude thinks about: the balls on first, then its tries, until the shot (SNKR-140)', async () => {
         vi.useFakeTimers();
         try {
-            const { api, gameState, targets, fired } = setup();
+            const { api, gameState, targets, tries, fired } = setup();
             api.setLevels([null, 'efren'], 1);
             gameState.currentPlayer = 1;
             gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
@@ -321,6 +324,8 @@ describe('the API of the player: the commands', () => {
             expect(api.consider([{ aimAt: { x: 35, y: 60 } }], 1)).toEqual({ ok: true });
             await vi.advanceTimersByTimeAsync(4000);
             expect(seen(35, 60)).toBe(true);
+            // with the lines of the shot (SNKR-152)
+            expect(tries.every(lines => lines && lines.cue.length > 1)).toBe(true);
             expect(api.consider([{ aimAt: { x: 35, y: 60 } }], 0)).toMatchObject({ ok: false });
             expect(api.consider([], 1)).toMatchObject({ ok: false });
 
@@ -331,6 +336,7 @@ describe('the API of the player: the commands', () => {
             const shown = targets.length;
             await vi.advanceTimersByTimeAsync(5000);
             expect(targets).toHaveLength(shown);
+            expect(tries.at(-1)).toBeUndefined();
         } finally {
             vi.useRealTimers();
         }
@@ -662,6 +668,23 @@ describe('the API of the player: the plan on the table', () => {
         gameState.currentPlayer = 1;
         await nextTick();
         expect(plans.at(-1)).toBeNull();
+    });
+
+    it('draws the ways off the cushions and through other balls, the cue ball from where the step before leaves it (SNKR-151)', async () => {
+        const { api, plans } = setup();
+        const rails = { rails: [3] };
+        expect(api.say({ kind: 'plan', text: 'bank', plan: [{ ball: 1, pocket: 2, kind: 'bank', ...rails, cueBallAt: { x: 30, y: 60 } }, { ball: 4, pocket: 0, via: [2], kind: 'combo' }] })).toMatchObject({ ok: true });
+        await nextTick();
+        const [bank, combo] = plans.at(-1)!.steps;
+        expect(bank.ways).toHaveLength(1);
+        // to the cushion of the rail 3 (x 95, the ball touches it with its edge), then into the pocket
+        expect(bank.ways[0]).toHaveLength(3);
+        expect(bank.ways[0][1].getX()).toBeCloseTo(94);
+        expect(bank.cueWay[0].getY()).toBe(165);
+        expect(combo.ways).toHaveLength(2);
+        expect(combo.cueWay[0].getX()).toBe(30);
+
+        expect(api.say({ kind: 'plan', text: 'a', plan: [{ ball: 1, pocket: 2, rails: [7] }] })).toMatchObject({ ok: false, error: expect.stringContaining('rails') });
     });
 
     it('takes the plan off the table with the shot, till the same player tells the next one (SNKR-144)', async () => {

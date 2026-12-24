@@ -26,8 +26,23 @@ export interface CallMarks {
 /** The plan of a player drawn on the table (SnookrRenderer.paintPlan) */
 export interface PlanOnTable {
     style: PlanStyle;
-    steps: { number: number; ball: SnookrBall; pocket: number | null; pocketAt: Point | null; cueBallAt: Point | null }[];
+    steps: {
+        number: number;
+        ball: SnookrBall;
+        pocket: number | null;
+        /** The ways of the object balls, the one to the pocket last, off the cushions and through the balls between (SNKR-151) */
+        ways: Point[][];
+        /** The way of the cue ball to the first ball ([]: not known) */
+        cueWay: Point[];
+        cueBallAt: Point | null;
+    }[];
     cuePath: Point[];
+}
+
+/** The lines of a shot a player only thinks about (SnookrRenderer.paintTry, SNKR-152) */
+export interface TryOnTable {
+    cue: Point[];
+    ball: Point[];
 }
 
 const toXY = (point: Point | Vector): XY => ({ x: point.getX(), y: point.getY() });
@@ -153,12 +168,18 @@ export class SnookrRenderer {
                 number: step.number,
                 ball: { ...toXY(step.ball.getPosition()), radius: step.ball.getBallRadius() },
                 pocket: step.pocket,
-                pocketAt: step.pocketAt && toXY(step.pocketAt),
+                ways: step.ways.map(way => way.map(toXY)),
+                cueWay: step.cueWay.map(toXY),
                 cueBallAt: step.cueBallAt && toXY(step.cueBallAt),
             })),
             cuePath: cuePath.map(toXY),
         };
         this.renderer.paintPlan(marks);
+    }
+
+    /** @param time ms: the lines move with it */
+    paintTry({ cue, ball }: TryOnTable, time: number): void {
+        this.renderer.paintTry([cue.map(toXY), ball.map(toXY)], time);
     }
 
     getScreenPosition(tablePosition: Point): Point {
