@@ -7,7 +7,15 @@ export default defineConfig({
     base: '/',
     // the bridge for a player outside of the page (Claude), only in the dev server; the page: src/claude/bridge.ts
     // (a shot answers when the cue strikes, after the tries of the cue and the feathering, SNKR-76)
-    plugins: [vueJsx(), claudeBridge({ name: 'snookr', page: 'the game', slowCommands: { shoot: 30000, replay: 20000 } })],
+    plugins: [
+        vueJsx(),
+        claudeBridge({ name: 'snookr', page: 'the game', slowCommands: { shoot: 30000, replay: 20000 } }),
+        {
+            // a change of a mock would reload every open page, the game too: the mock is reloaded by hand (F5)
+            name: 'snookr-local-files',
+            hotUpdate: ({ file }) => file.includes('/.claude/local/') ? [] : undefined,
+        },
+    ],
     test: {
         // worktrees and local tools of Claude Code: other branches, not this one
         exclude: [...configDefaults.exclude, '.claude/**'],
