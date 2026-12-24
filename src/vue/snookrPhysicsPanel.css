@@ -4,8 +4,7 @@
 .snookr-ui-physics-panel__opener {
     position: fixed;
     z-index: 1100;
-    /* under the opener of the panel of Claude, beside the table */
-    top: 44px;
+    top: 8px;
     right: 8px;
     color-scheme: dark;
     border: 1px solid #33363a;

@@ -100,7 +100,7 @@ export interface UiTexts {
         duration(time: string): string;
     };
 
-    /** The panel of Claude playing (src/claude) */
+    /** Claude playing (src/claude) */
     claude: {
         levels: Record<'amateur' | 'club' | 'pro' | 'master' | 'efren', string>;
         /** What the level means, under its name in the list of the welcome screen */
@@ -123,19 +123,10 @@ export interface UiTexts {
         claudePlays: string;
         /** The default name of Claude; numbered when Claude plays against Claude */
         name(number: number | null): string;
-        /** What is shown of Claude: nothing, the panel as the game, as TV (the switch in the panel) */
-        look: string;
-        looks: Record<'none' | 'game' | 'tv', string>;
-        lookHints: Record<'none' | 'game' | 'tv', string>;
-        plan: string;
-        comment: string;
         /** Who speaks the commentary of the match (SNKR-83) */
         commentator: string;
-        debugLog(count: number): string;
-        showPlans: string;
-        breakScore(points: number): string;
-        /** The pocket as seen on the screen (ApiPocket.along, ApiPocket.across) */
-        pocket(along: 'left' | 'middle' | 'right', across: 'top' | 'bottom'): string;
+        /** The button of the look of the plan on the table: the look now, and what a click makes of it */
+        planLook: Record<'game' | 'tv', string>;
         /** The card of Claude not connected (SNKR-102): the title with the names of the players of Claude */
         notConnected(names: readonly string[]): string;
         /** Where to paste the words of the card */

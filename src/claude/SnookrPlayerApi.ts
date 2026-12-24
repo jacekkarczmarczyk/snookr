@@ -142,7 +142,7 @@ export class SnookrPlayerApi {
     private shooting = false;
     /** The last shot of the API as played, for its shotCompleted (null: the shot of the mouse) */
     private executed: ApiExecutedShot | null = null;
-    /** What Claude says (see say); the panel of the page shows it */
+    /** What Claude says (see say): the plan is drawn on the table, the commentary read aloud */
     private readonly messages = new ClaudeMessages();
     private planTimer: ReturnType<typeof setTimeout> | undefined;
     /** The last message before the last shot: a plan up to it is played, off the table for good (SNKR-144) */
@@ -190,7 +190,7 @@ export class SnookrPlayerApi {
             () => this.observe(),
         );
         watch(
-            () => [this.messages.state.plans, gameState.currentPlayer, claudeView.look, claudeView.showPlans] as const,
+            () => [this.messages.state.plans, gameState.currentPlayer, claudeView.look] as const,
             () => this.updatePlan(),
             { deep: true },
         );
@@ -203,15 +203,14 @@ export class SnookrPlayerApi {
     }
 
     /**
-     * Draws the plan of the player at the table (when the plans are shown), and removes it when its time is over or
+     * Draws the plan of the player at the table, and removes it when its time is over or
      * with the shot: the next one comes with the plan of the next shot.
      */
     private updatePlan(): void {
         clearTimeout(this.planTimer);
         const game = this.host.findGame();
-        const look = claudeView.look;
-        const message = claudeView.showPlans && look !== 'none' ? this.messages.state.plans[this.host.getGameState().currentPlayer] : null;
-        if (!game || !message?.plan || message.id <= this.playedMessage || look === 'none') {
+        const message = this.messages.state.plans[this.host.getGameState().currentPlayer];
+        if (!game || !message?.plan || message.id <= this.playedMessage) {
             this.host.showPlan(null);
             return;
         }
@@ -223,7 +222,7 @@ export class SnookrPlayerApi {
         const cuePath = message.cuePath ?? [];
         const { plan } = message;
         this.host.showPlan({
-            style: PLAN_STYLES[look],
+            style: PLAN_STYLES[claudeView.look],
             steps: plan.map((step, index) => {
                 // the cue ball plays the step from where the one before leaves it; the way given is the way of the first one
                 const from = index ? plan[index - 1].cueBallAt ?? null : cuePath.length > 1 ? null : scene.balls[scene.cue];
@@ -253,10 +252,10 @@ export class SnookrPlayerApi {
         };
     }
 
-    /** The lines of a shot Claude thinks about (SNKR-152), when the plans are shown */
+    /** The lines of a shot Claude thinks about (SNKR-152) */
     private linesOf(aimAt: XY, forward: number | undefined): TryOnTable | undefined {
         const game = this.host.findGame();
-        if (!game || !claudeView.showPlans || claudeView.look === 'none') {
+        if (!game) {
             return undefined;
         }
         const lines = tryLines(aimAt, this.lineScene(game), forward);
@@ -938,11 +937,9 @@ export class SnookrPlayerApi {
         return record ? { ok: true, record } : fail(`no record ${String(id)}: see records`);
     }
 
-    /**
-     * What the panel of the page shows (reactive, read only): the messages and the levels of the players.
-     */
-    panelState(): { messages: Readonly<ClaudeMessagesState>; levels: readonly (ClaudeLevelId | null)[] } {
-        return { messages: this.messages.state, levels: this.levels };
+    /** The last words of the commentator of the match (reactive), for its voice in the page */
+    commentary(): Readonly<ApiMessage> | null {
+        return this.messages.state.commentary;
     }
 
     /** The messages now (the log, the plan and the comment of each player) */

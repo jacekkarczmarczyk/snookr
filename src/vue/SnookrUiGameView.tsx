@@ -9,7 +9,7 @@ import { SnookrUiBoard } from './SnookrUiBoard';
 import { SnookrUiChoiceDialog } from './SnookrUiChoiceDialog';
 import { SnookrUiClaudeConnect } from './SnookrUiClaudeConnect';
 import { SnookrUiClaudeHeld } from './SnookrUiClaudeHeld';
-import { SnookrUiClaudePanel } from './SnookrUiClaudePanel';
+import { SnookrUiCommentator } from './SnookrUiCommentator';
 import { SnookrUiFrameOver } from './SnookrUiFrameOver';
 import { SnookrUiMatchOver } from './SnookrUiMatchOver';
 import { SnookrUiPhysicsPanel } from './SnookrUiPhysicsPanel';
@@ -84,7 +84,7 @@ export const SnookrUiGameView = defineComponent({
             <SnookrUiTable gameId={props.gameId} />,
             <SnookrUiBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} onExtendShotClock={props.onExtendShotClock} onHoldClaude={props.onHoldClaude} />,
             <SnookrUiClaudeHeld gameState={props.gameState} onRelease={() => props.onHoldClaude(false)} />,
-            import.meta.env.DEV && <SnookrUiClaudePanel gameState={props.gameState} />,
+            import.meta.env.DEV && <SnookrUiCommentator gameState={props.gameState} />,
             import.meta.env.DEV && <SnookrUiClaudeConnect gameState={props.gameState} />,
             import.meta.env.DEV && <SnookrUiPhysicsPanel gameState={props.gameState} />,
             props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} waitingFor={claudeDecider()} onSelect={props.onChoose} />,

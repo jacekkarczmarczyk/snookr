@@ -719,7 +719,7 @@ describe('the API of the player: Claude held back (SNKR-153)', () => {
 });
 
 describe('the API of the player: the plan on the table', () => {
-    it('draws the plan of the player at the table in the look of the panel, and no more when the other one comes', async () => {
+    it('draws the plan of the player at the table in the look chosen, and no more when the other one comes', async () => {
         const { api, game, gameState, plans } = setup();
         api.say({ kind: 'plan', text: 'red, then blue', plan: [{ ball: 1, pocket: 0, cueBallAt: { x: 50, y: 60 } }, { ball: 4 }], cuePath: [{ x: 50, y: 165 }, { x: 50, y: 60 }] });
         await nextTick();
@@ -733,17 +733,9 @@ describe('the API of the player: the plan on the table', () => {
         await nextTick();
         expect(plans.at(-1)?.style).toBe('subtle');
 
-        claudeView.showPlans = false;
-        await nextTick();
-        expect(plans.at(-1)).toBeNull();
-        claudeView.showPlans = true;
-        // nothing of Claude shown: no plan on the table either
-        claudeView.look = 'none';
-        await nextTick();
-        expect(plans.at(-1)).toBeNull();
         claudeView.look = 'tv';
         await nextTick();
-        expect(plans.at(-1)).not.toBeNull();
+        expect(plans.at(-1)?.style).toBe('telestrator');
 
         gameState.currentPlayer = 1;
         await nextTick();

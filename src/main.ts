@@ -30,7 +30,7 @@ if (import.meta.env.DEV) {
 
 const app = createApp(SnookrUiApp).use(router);
 if (window.snookr) {
-    // the panel of Claude (SnookrUiClaudePanel), the replay of the records (SnookrUiReplay)
+    // the voice of the commentator (SnookrUiCommentator), the replay of the records (SnookrUiReplay)
     app.provide(CLAUDE_API, window.snookr);
 }
 app.mount('#app1');

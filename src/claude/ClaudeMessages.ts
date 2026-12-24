@@ -15,8 +15,8 @@ export interface ClaudeMessagesState {
 }
 
 /**
- * What Claude says while playing: the debug lines, the plans of the game and the comments. Reactive, for the panel
- * of the page; the texts are plain text (never HTML).
+ * What Claude says while playing: the debug lines, the plans of the game and the comments. Reactive, for the plan on
+ * the table and the voice of the commentator; the texts are plain text (never HTML).
  */
 export class ClaudeMessages {
     readonly state: ClaudeMessagesState = reactive({ log: [], plans: [null, null], comments: [null, null], commentary: null });

@@ -392,12 +392,12 @@ i `say debug` pisz krótko, **dlaczego** wybierasz to uderzenie — to zostaje w
 
 ## 9. Komentarz
 
-`say comment "…"` — komentarz sportowy na panelu, gdy użytkownik o niego poprosi (krótko, po ważnym uderzeniu).
-`say debug "…"` — liczby i uzasadnienia do logu. Wygląd panelu (bez / gra / TV) wybiera użytkownik w panelu.
+`say comment "…"` — uwaga zawodnika tylko do zapisu gry, na ekranie jej nie widać; komentarz dla widza to `say commentary`.
+`say debug "…"` — liczby i uzasadnienia do zapisu. Plan (`say plan`) jest zawsze rysowany na stole; wygląd linii (gra / TV) wybiera użytkownik przyciskiem w grze.
 
 ### Komentator meczu (`say commentary`)
 
-Komentator nie jest graczem (bez `--player`); jego słowa są na panelu i czytane na głos w języku strony
+Komentator nie jest graczem (bez `--player`); jego słowa są tylko czytane na głos (włącza je i wycisza użytkownik w menu dźwięku) w języku strony
 (teraz zwykle angielski). Komentuje każdy mecz — Claude kontra Claude, człowiek kontra Claude, człowiek kontra
 człowiek (uderzenia myszą też dają `shotCompleted`, oznaczone `[mouse]`).
 
@@ -420,8 +420,8 @@ odpowiadasz przez `say commentary`; nie dokładaj własnego czekania. Wyjątek: 
 **Mów ciekawie.** Widz sam widzi, która bila wpadła i która jest następna — samo „The three's in, the four next”
 to za mało. Każda wypowiedź coś dodaje: ocenę, ryzyko, zamiar, emocję albo luźną myśl.
 
-- **Jak często:** po każdym uderzeniu (także twoim, gdy grasz i komentujesz w jednej sesji) i na każde `quiet`. Zawsze przez `say commentary`: `say comment` tylko widać na
-  panelu, nikt go nie czyta na głos.
+- **Jak często:** po każdym uderzeniu (także twoim, gdy grasz i komentujesz w jednej sesji) i na każde `quiet`. Zawsze przez `say commentary`: `say comment` nikt nie
+  czyta na głos.
 - **Mniej więcej co trzecia wypowiedź to luźna wstawka**, za każdym razem inna:
   - co sam byś zagrał: „I'd have played safe there, but what do I know.”, „Ja bym tu zagrał odstawną.”;
   - jak komu dziś idzie, nastrój przy stole: „He looks a different player since that fluke.”, „Od tego pudła gra
