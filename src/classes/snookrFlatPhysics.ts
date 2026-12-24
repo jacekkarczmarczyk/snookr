@@ -490,10 +490,20 @@ export class FlatPhysics {
                 const aDoubled = 2 * (dvx * dvx + dvy * dvy);
                 const b = 2 * (dx * dvx + dy * dvy);
                 const c = dx * dx + dy * dy - rSum * rSum;
-                const delta = b * b - 2 * aDoubled * c;
-                const sqrtDelta = delta <= 0 ? -1 : Math.sqrt(delta);
-                const candidate = aDoubled ? ((-b - sqrtDelta) / aDoubled) : -1;
-                if (sqrtDelta > 0 && aDoubled && candidate > 0 && candidate < frameLength && candidate < this.eventTime) {
+                if (b >= 0) {
+                    continue;
+                }
+                // balls already touching or overlapping a little (a rack laid by hand) hit each other at once when
+                // moving into each other, or one would go through the other
+                let candidate = 0;
+                if (c > 0) {
+                    const delta = b * b - 2 * aDoubled * c;
+                    if (delta <= 0) {
+                        continue;
+                    }
+                    candidate = (-b - Math.sqrt(delta)) / aDoubled;
+                }
+                if (candidate < frameLength && candidate < this.eventTime) {
                     this.eventTime = candidate;
                     this.eventKind = FLAT_BALLS;
                     this.eventBall = i;

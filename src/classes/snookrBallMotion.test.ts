@@ -99,6 +99,23 @@ describe('the cue ball after a full hit', () => {
     });
 });
 
+describe('balls touching or overlapping a little', () => {
+    it.each([0, -0.001, -0.01])('the gap %d: the ball hits the other one, does not go through it', (gap) => {
+        const flat = play({ speed: 2 }, { cut: 0, gap });
+        flat.step(1);
+        expect(flat.vx[1]).toBeGreaterThan(0.9 * speedToUnits(2));
+        run(flat);
+        expect(flat.x[1] - flat.x[0]).toBeGreaterThan(2);
+    });
+
+    it('moving away from each other they are free', () => {
+        const flat = play({ speed: 2 }, { cut: 180, gap: 0.01 });
+        run(flat);
+        expect(flat.vx[1]).toBe(0);
+        expect(flat.events).toEqual([]);
+    });
+});
+
 describe('the cue ball after a cut', () => {
     // the 30° rule: a rolling cue ball hitting a ball between a quarter and three quarters full goes about 30° off
     it.each([20, 30, 40])('rolling, cut %d°: about 30° off its line', (cut) => {
