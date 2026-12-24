@@ -375,6 +375,22 @@ describe('the API of the player: the commands', () => {
         }
     });
 
+    it('looks at no ball on while all of them are hidden: no cue on the table (SNKR-159)', async () => {
+        vi.useFakeTimers();
+        try {
+            const { api, game, gameState, targets } = setup();
+            // the other red gone, the one left is behind the blue
+            game.getBallSet().map(ball => ball)[2].setPotted();
+            api.setLevels([null, 'efren'], 1);
+            gameState.currentPlayer = 1;
+            gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(targets).toEqual([null]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('does not try a shot straight into a ball that may not be hit first (SNKR-159)', async () => {
         vi.useFakeTimers();
         try {
