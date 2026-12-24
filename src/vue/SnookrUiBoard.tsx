@@ -53,6 +53,7 @@ export const SnookrUiBoard = defineComponent({
         onMenu: { type: Function as PropType<() => void>, required: true },
         onConcede: { type: Function as PropType<() => void>, required: true },
         onExtendShotClock: { type: Function as PropType<() => void>, required: true },
+        onPause: { type: Function as PropType<(paused: boolean) => void>, required: true },
     },
     setup(props) {
         /**
@@ -172,10 +173,12 @@ export const SnookrUiBoard = defineComponent({
         }
 
         return () => {
-            const { players, currentPlayer, raceTo, spinPower, currentGameState, winner, frameClock, seats } = props.gameState;
+            const { players, currentPlayer, raceTo, spinPower, currentGameState, winner, frameClock, seats, paused, replay } = props.gameState;
+            // a record played again has its own pause
+            const canPause = winner === null && !replay;
             const frameSeconds = frameClock === null ? 0 : Math.ceil(frameClock);
             // Claude concedes through its API
-            const canConcede = currentGameState.shooting && winner === null && !isClaudeSeat(seats[currentPlayer]);
+            const canConcede = currentGameState.shooting && winner === null && !paused && !isClaudeSeat(seats[currentPlayer]);
             const { ui } = texts();
 
             return (
@@ -205,6 +208,15 @@ export const SnookrUiBoard = defineComponent({
                     </div>
                     <SnookrUiSpinnerBall spinPower={spinPower} blur={seatSpinDotBlur(seats[currentPlayer])} played={currentGameState.playing} />
                     <SnookrUiSoundMenu gameState={props.gameState} />
+                    <SnookrUiRoundButton
+                        title={paused ? ui.pause.resume : ui.pause.pause}
+                        dimmed={!canPause}
+                        onClick={() => canPause && props.onPause(!paused)}
+                    >
+                        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                            <path d={paused ? 'M8 5.5v13l10.5-6.5z' : 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z'} fill="currentColor" />
+                        </svg>
+                    </SnookrUiRoundButton>
                     <SnookrUiRoundButton
                         title={ui.concedeFrame}
                         dimmed={!canConcede}

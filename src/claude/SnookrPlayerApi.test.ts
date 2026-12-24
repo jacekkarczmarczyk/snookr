@@ -46,6 +46,7 @@ function setup() {
         muted: true,
         claudeConnection: null,
         replay: null,
+        paused: false,
     }) as GameState;
     const frameState: FrameState = game.getRuleset().startFrame(0, game.getBallSet().map(ball => ball));
     const fired: Vector[] = [];
@@ -635,6 +636,55 @@ describe('the API of the player: people and Claude', () => {
         gameState.choice = { title: 'Frame', description: '', options: ['continue'], decider: null };
         expect(api.choose(0)).toEqual({ ok: true });
         expect(chosen).toEqual([1, 0]);
+    });
+});
+
+describe('the API of the player: the game paused (SNKR-153)', () => {
+    it('takes no shot nor answer, and tells the turn again when the game goes on', async () => {
+        const { api, gameState, events, fired, chosen } = setup();
+        gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+        await nextTick();
+        const turns = () => events.filter(event => event.type === 'turn').length;
+        expect(turns()).toBe(1);
+
+        gameState.paused = true;
+        await nextTick();
+        expect(api.getState().turn.phase).toBe('paused');
+        expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 })).toMatchObject({ ok: false, error: expect.stringContaining('the game is paused') });
+        expect(fired).toHaveLength(0);
+        // Claude may still think
+        expect(api.simulate([{ aimAt: { x: 50, y: 41 }, power: 20 }])).toMatchObject({ ok: true });
+
+        gameState.paused = false;
+        await nextTick();
+        expect(turns()).toBe(2);
+        expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 })).toMatchObject({ ok: true });
+
+        gameState.choice = { title: 'Foul', description: '', options: ['a', 'b'] };
+        gameState.paused = true;
+        await nextTick();
+        expect(api.choose(0)).toMatchObject({ ok: false });
+        gameState.paused = false;
+        await nextTick();
+        expect(events.at(-1)).toMatchObject({ type: 'question' });
+        expect(api.choose(1)).toMatchObject({ ok: true });
+        expect(chosen).toEqual([1]);
+    });
+
+    it('stops a shot already shown but not played yet', async () => {
+        vi.useFakeTimers();
+        try {
+            const { api, gameState, fired } = setup();
+            gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+            const shooting = api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 500 });
+            await vi.advanceTimersByTimeAsync(1000);
+            gameState.paused = true;
+            await vi.advanceTimersByTimeAsync(10000);
+            expect(await shooting).toMatchObject({ ok: false, error: expect.stringContaining('the game is paused') });
+            expect(fired).toHaveLength(0);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
 

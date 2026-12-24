@@ -92,6 +92,9 @@ const EVENT_BUFFER = 500;
 
 const EPSILON = 1e-9;
 
+/** The answer to a command while the players paused the game (SNKR-153); scripts/claude.mjs knows it and waits */
+const PAUSED = 'the game is paused: the turn is told again when it goes on';
+
 /** The most shots of one simulate call */
 const MAX_SIMULATIONS = 200;
 
@@ -183,7 +186,7 @@ export class SnookrPlayerApi {
             { immediate: true },
         );
         watch(
-            () => [gameState.currentGameState.shooting, gameState.currentGameState.settingCueBall, gameState.currentGameState.playing, gameState.currentPlayer, gameState.choice, gameState.winner] as const,
+            () => [gameState.currentGameState.shooting, gameState.currentGameState.settingCueBall, gameState.currentGameState.playing, gameState.currentPlayer, gameState.choice, gameState.winner, gameState.paused] as const,
             () => this.observe(),
         );
         watch(
@@ -640,6 +643,9 @@ export class SnookrPlayerApi {
         if (!question) {
             return fail('no question is open');
         }
+        if (this.phase() === 'paused') {
+            return fail(PAUSED);
+        }
         if (!Number.isInteger(index) || index < 0 || index >= question.options.length) {
             return fail(`choose an option 0 – ${question.options.length - 1}`);
         }
@@ -1045,6 +1051,12 @@ export class SnookrPlayerApi {
      */
     private observe(): void {
         const gameState = this.host.getGameState();
+        if (gameState.paused) {
+            // the turn and the question are told again when the game goes on (SNKR-153)
+            this.lastTurnKey = '';
+            this.lastQuestion = null;
+            return;
+        }
         this.messages.playerAt(gameState.currentPlayer);
         const question = gameState.choice;
         if (question && toRaw(question) !== this.lastQuestion) {
@@ -1091,6 +1103,9 @@ export class SnookrPlayerApi {
         if (gameState.winner !== null) {
             return 'over';
         }
+        if (gameState.paused) {
+            return 'paused';
+        }
         if (gameState.choice) {
             return 'question';
         }
@@ -1116,6 +1131,9 @@ export class SnookrPlayerApi {
         const phase = this.phase();
         if (phase === 'idle') {
             return fail('no match is played');
+        }
+        if (phase === 'paused') {
+            return fail(PAUSED);
         }
         if (phase !== 'aiming' && phase !== 'inHand') {
             return fail(`the player cannot play now (${phase})`);

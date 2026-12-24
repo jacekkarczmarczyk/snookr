@@ -142,3 +142,76 @@ describe('the next shot before the frame after the last one (SNKR-150)', () => {
         expect(frames).toHaveLength(0);
     });
 });
+
+describe('the game paused (SNKR-153)', () => {
+    const balls = (controller: SnookrController) => controller.getGame().getBallSet().map(ball => [ball.getPosition().getX(), ball.getPosition().getY()]);
+
+    it('the balls stand and roll on from there: the shot ends as without the pause', async () => {
+        const plain = await setup();
+        plain.place(1);
+        plain.shoot();
+        plain.roll();
+
+        const { controller, results, id, place, shoot, roll } = await setup();
+        place(1);
+        shoot();
+        for (let frame = 0; frame < 20; frame++) {
+            nextFrame();
+        }
+        controller.setPaused(true);
+        const stood = balls(controller);
+        for (let frame = 0; frame < 500; frame++) {
+            nextFrame();
+        }
+        expect(balls(controller)).toEqual(stood);
+        expect(results).toHaveLength(0);
+
+        controller.setPaused(false);
+        roll();
+        expect(balls(controller)).not.toEqual(stood);
+        // the rack is shuffled, the ids differ: the balls on the table by their numbers
+        const ends = ({ controller: game, id: idOf }: { controller: SnookrController; id: (number: number) => number }) => [0, 1, 9].map(number => balls(game)[idOf(number)]);
+        expect(ends({ controller, id })).toEqual(ends(plain));
+        expect(results[0].message).toBe(plain.results[0].message);
+    });
+
+    it('the clocks wait', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+        try {
+            const controller = new SnookrController();
+            await controller.startMatch('9ball', ['A', 'B'], 5, 15, '9', '', true, [CLAUDE, CLAUDE]);
+            const left = (): number => controller.getGameState().shotClock!.remaining;
+            const wait = (seconds: number): void => {
+                for (let tick = 0; tick < 10 * seconds; tick++) {
+                    now += 100;
+                    vi.advanceTimersByTime(100);
+                }
+            };
+            const start = left();
+            wait(2);
+            expect(left()).toBeCloseTo(start - 2);
+            controller.setPaused(true);
+            wait(30);
+            expect(left()).toBeCloseTo(start - 2);
+            controller.setPaused(false);
+            wait(1);
+            expect(left()).toBeCloseTo(start - 3);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('is over with a new match and on the welcome screen, where there is nothing to pause', async () => {
+        const { controller, start } = await setup();
+        controller.setPaused(true);
+        expect(controller.getGameState().paused).toBe(true);
+        expect(controller.isHumanAtTable()).toBe(false);
+        await start();
+        expect(controller.getGameState().paused).toBe(false);
+        controller.setPaused(true);
+        controller.showWelcome();
+        expect(controller.getGameState().paused).toBe(false);
+        controller.setPaused(true);
+        expect(controller.getGameState().paused).toBe(false);
+    });
+});
