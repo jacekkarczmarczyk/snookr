@@ -225,14 +225,22 @@ function tangentContact(from: XY, ball: LineBall, goal: XY, radius: number): XY 
         .sort((a, b) => cut(from, a, ball) - cut(from, b, ball))[0] ?? null;
 }
 
-/** The lines of a shot the player only thinks about: the cue ball to the first ball, this ball on */
+/** The lines of a shot the player only thinks about: the cue ball to the first ball, this ball on, the cue ball after it */
 export interface TryLines {
     cue: XY[];
     ball: XY[];
+    /** Where the cue ball goes off the ball ([]: nowhere, a stop shot) */
+    after: XY[];
 }
 
-/** So many cushions a line follows: of the cue ball before it hits a ball, of the ball hit */
-const TRY_CUSHIONS = { cue: 3, ball: 1 };
+/**
+ * So many cushions a line follows: of the cue ball before it hits a ball, of the ball hit, of the cue ball after it (only
+ * where it goes off: further on it would cross the other lines)
+ */
+const TRY_CUSHIONS = { cue: 3, ball: 1, after: 0 };
+
+/** The cue ball slower than this part of its speed after the contact stays about there: no line */
+const STOPPED = 0.08;
 
 /** The straight way of a ball: till another ball, a pocket or the last cushion */
 function follow(start: LineBall, towardsPoint: XY, cushions: number, scene: LineScene, gone: readonly (LineBall | null)[]): { way: XY[]; hit: LineBall | null } {
@@ -281,16 +289,39 @@ function toLine(at: XY, d: XY, { from, to }: PocketMouth): number {
     return way > 0 && part > 0 && part < 1 ? way : Infinity;
 }
 
-/** The lines of the cue ball sent at the point */
-export function tryLines(aimAt: XY, scene: LineScene): TryLines {
+/**
+ * Where the cue ball goes once the bend after the contact is over: it keeps its way across the line of the centres (the
+ * tangent), and its roll carries it on. 2/7 of the roll and 5/7 of the speed: the rule of the 30 degrees.
+ *
+ * @param d the way before the contact, n the line of the centres (both of the length 1)
+ * @param forward the spin: 0 or more rolls at the contact, −0.5 slides (the tangent, a stop shot), −1 draws back
+ */
+function wayAfter(d: XY, n: XY, forward: number): XY {
+    const roll = 2 / 7 * Math.min(1, 1 + 2 * forward);
+    const full = dot(d, n);
+    return { x: 5 / 7 * (d.x - full * n.x) + roll * d.x, y: 5 / 7 * (d.y - full * n.y) + roll * d.y };
+}
+
+/**
+ * The lines of the cue ball sent at the point.
+ *
+ * @param forward the forward spin, −1 … 1
+ */
+export function tryLines(aimAt: XY, scene: LineScene, forward = 0): TryLines {
     const cue = scene.balls[scene.cue];
     if (!cue || distance(cue, aimAt) < 1e-6) {
-        return { cue: [], ball: [] };
+        return { cue: [], ball: [], after: [] };
     }
     const { way, hit } = follow(cue, aimAt, TRY_CUSHIONS.cue, scene, [cue]);
     if (!hit) {
-        return { cue: way, ball: [] };
+        return { cue: way, ball: [], after: [] };
     }
     const contact = way[way.length - 1];
-    return { cue: way, ball: follow(hit, { x: 2 * hit.x - contact.x, y: 2 * hit.y - contact.y }, TRY_CUSHIONS.ball, scene, [cue, hit]).way };
+    const none = { x: 0, y: 0 };
+    const on = wayAfter(towards(none, minus(contact, way[way.length - 2]), 1), towards(none, minus(hit, contact), 1), forward);
+    return {
+        cue: way,
+        ball: follow(hit, { x: 2 * hit.x - contact.x, y: 2 * hit.y - contact.y }, TRY_CUSHIONS.ball, scene, [cue, hit]).way,
+        after: Math.hypot(on.x, on.y) < STOPPED ? [] : follow({ ...contact, radius: cue.radius }, { x: contact.x + on.x, y: contact.y + on.y }, TRY_CUSHIONS.after, scene, [cue, hit]).way,
+    };
 }

@@ -134,6 +134,29 @@ describe('the lines of a shot only thought about (SNKR-152)', () => {
         const { ball } = tryLines({ x: 25, y: 10 }, scene([25, 70], [25, 40], [25, 20]));
         expect(ball.map(({ y }) => y)).toEqual([40, 22]);
     });
+
+    it('the cue ball after the ball: rolling about 30° off its way at a half ball hit, the tangent or back with a draw', () => {
+        // the ball a radius aside: the centres 30° off the way of the cue ball
+        const table = scene([25, 80], [26, 50]);
+        const turned = (forward?: number) => {
+            const { cue, after } = tryLines({ x: 25, y: 10 }, table, forward);
+            expect(after[0]).toEqual(cue.at(-1));
+            return 90 - degrees(after[1], after[0]);
+        };
+        // towards the side of the table away from the ball
+        expect(turned()).toBeCloseTo(33.7, 1);
+        expect(turned(0.8)).toBeCloseTo(33.7, 1);
+        expect(turned(-0.5)).toBeCloseTo(60, 1);
+        expect(turned(-1)).toBeGreaterThan(90);
+    });
+
+    it('the cue ball after a full hit: on behind the ball, stops, comes back', () => {
+        const table = scene([25, 70], [25, 40]);
+        const after = (forward: number) => tryLines({ x: 25, y: 10 }, table, forward).after.map(({ y }) => y);
+        expect(after(0)[1]).toBeCloseTo(1);
+        expect(after(-0.5)).toEqual([]);
+        expect(after(-1)[1]).toBeCloseTo(99);
+    });
 });
 
 describe('the cushions of a table without the pool layout', () => {

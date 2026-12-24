@@ -161,7 +161,7 @@ export class SnookrPlayerApi {
             cueBall: () => this.checkTurn(undefined) ? null : xy(host.findGame()!.getCueBall().getPosition()),
             show: ({ aimAt, spin }, pull) => {
                 this.setSpin(spin);
-                host.showAim(Point.create(aimAt.x, aimAt.y), pull, this.linesOf(aimAt));
+                host.showAim(Point.create(aimAt.x, aimAt.y), pull, this.linesOf(aimAt, spin?.forward));
             },
             // not the dice of the errors: the same seed keeps giving the same shots
             random: Math.random,
@@ -254,13 +254,13 @@ export class SnookrPlayerApi {
     }
 
     /** The lines of a shot Claude thinks about (SNKR-152), when the plans are shown */
-    private linesOf(aimAt: XY): TryOnTable | undefined {
+    private linesOf(aimAt: XY, forward: number | undefined): TryOnTable | undefined {
         const game = this.host.findGame();
         if (!game || !claudeView.showPlans || claudeView.look === 'none') {
             return undefined;
         }
-        const lines = tryLines(aimAt, this.lineScene(game));
-        return { cue: points(lines.cue), ball: points(lines.ball) };
+        const lines = tryLines(aimAt, this.lineScene(game), forward);
+        return { cue: points(lines.cue), ball: points(lines.ball), after: points(lines.after) };
     }
 
     // ---- the state ----

@@ -43,6 +43,8 @@ export interface PlanOnTable {
 export interface TryOnTable {
     cue: Point[];
     ball: Point[];
+    /** The cue ball after it hit the ball */
+    after: Point[];
 }
 
 const toXY = (point: Point | Vector): XY => ({ x: point.getX(), y: point.getY() });
@@ -178,8 +180,8 @@ export class SnookrRenderer {
     }
 
     /** @param time ms: the lines move with it */
-    paintTry({ cue, ball }: TryOnTable, time: number): void {
-        this.renderer.paintTry([cue.map(toXY), ball.map(toXY)], time);
+    paintTry({ cue, ball, after }: TryOnTable, time: number): void {
+        this.renderer.paintTry({ cueBall: [cue.map(toXY), after.map(toXY)], ball: ball.map(toXY) }, time);
     }
 
     getScreenPosition(tablePosition: Point): Point {

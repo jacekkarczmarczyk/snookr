@@ -119,9 +119,14 @@ export interface PlanMarks {
 const PLAN_YELLOW = '#ffd23f';
 /** The next steps of the plan are fainter than the one to play now (SNKR-151) */
 const PLAN_NEXT_ALPHA = 0.5;
-/** The dashes of the lines of a shot only thought about (px) and how fast they run (px/s) (SNKR-152) */
+/**
+ * The lines of a shot only thought about (SNKR-152): the dashes (px), how fast they run (px/s), the colour and the widths,
+ * the ball hit thicker than the cue ball
+ */
 const TRY_DASH = [7, 8];
-const TRY_SPEED = 30;
+const TRY_SPEED = 20;
+const TRY_COLOR = 'rgba(176, 222, 255, 0.5)';
+const TRY_WIDTH = { cueBall: 1.3, ball: 3 };
 
 const BALL_COLORS: Record<SnookerBallColor, string> = {
     white: '#f2eee3',
@@ -887,11 +892,12 @@ export class TableRenderer {
     }
 
     /**
-     * The lines of a shot a player only thinks about: thin, blue, the dashes run along them - not to be taken for the plan.
+     * The lines of a shot a player only thinks about: faint, blue, the dashes run along them - not to be taken for the plan.
      *
+     * @param ways the ways of the cue ball (to the ball and after it) and of the ball hit
      * @param time ms
      */
-    paintTry(ways: XY[][], time: number): void {
+    paintTry({ cueBall, ball }: { cueBall: XY[][]; ball: XY[] }, time: number): void {
         if (!this.isMounted()) {
             return;
         }
@@ -899,10 +905,11 @@ export class TableRenderer {
         context.save();
         context.setLineDash(TRY_DASH);
         context.lineDashOffset = -(time / 1000 * TRY_SPEED) % (TRY_DASH[0] + TRY_DASH[1]);
-        context.lineWidth = 1.6;
         context.lineJoin = 'round';
-        context.strokeStyle = 'rgba(176, 222, 255, 0.7)';
-        ways.filter(way => way.length > 1).forEach(way => {
+        context.strokeStyle = TRY_COLOR;
+        const lines = [...cueBall.map(way => ({ way, width: TRY_WIDTH.cueBall })), { way: ball, width: TRY_WIDTH.ball }];
+        lines.filter(({ way }) => way.length > 1).forEach(({ way, width }) => {
+            context.lineWidth = width;
             planLine(context, way.map(point => this.getScreenPosition(point)));
             context.stroke();
         });
