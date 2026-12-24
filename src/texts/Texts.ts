@@ -116,6 +116,17 @@ export interface UiTexts {
             own: string;
             names: Record<'accuracy' | 'touch' | 'eye' | 'head' | 'courage', string>;
             hints: Record<'accuracy' | 'touch' | 'eye' | 'head' | 'courage', string>;
+            /** What the trait gives on the table, under the slider while it is held: lines, the numbers in them in gold */
+            meanings: {
+                /** Potted of 100: a straight pot from nearby, a long cut */
+                accuracy(easy: number, long: number): string[];
+                /** How far from its place the cue ball stops (cm), the straight pot played very hard */
+                touch(off: number, hard: number): string[];
+                eye(bank: number): string[];
+                /** The balls planned; the shots the player sees go by the level with the nearest head (LEVELS of scripts/claudeRoutes.mjs) */
+                head(depth: number, sees: 'amateur' | 'club' | 'pro' | 'master' | 'efren'): string[];
+                courage(value: number): string[];
+            };
             done: string;
         };
         /** The switch of the welcome screen: who plays now, and what a click makes of it */

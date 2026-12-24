@@ -133,6 +133,31 @@ export const pl: Texts = {
                     head: 'ile bil planuje i jakie zagrania widzi',
                     courage: 'mało: częściej odstawna, dużo: atakuje także trudne bile',
                 },
+                meanings: {
+                    accuracy: (easy, long) => [`Prosta bila z bliska: wbija ${easy} na 100`, `Długie cięcie przez pół stołu: ${long} na 100`],
+                    touch: (off, hard) => [
+                        off < 0.5 ? 'Biała staje dokładnie tam, gdzie miała' : off === Infinity ? 'Biała zwykle wpada do łuzy' : `Biała staje zwykle ${Math.round(off)} cm od miejsca, w którym miała`,
+                        `Prosta bila z bliska grana bardzo mocno: ${hard} na 100`,
+                    ],
+                    eye: bank => [`Dubel pod kątem do narożnej łuzy: ${bank} na 100`],
+                    head: (depth, sees) => [
+                        `Planuje ${depth} ${depth === 1 ? 'bilę' : depth < 5 ? 'bile' : 'bil'} naprzód`,
+                        `Widzi: ${{
+                            amateur: 'kicki i duble od jednej bandy, proste kombinacje',
+                            club: 'kicki do dwóch band, duble od jednej, proste kombinacje',
+                            pro: 'kicki i duble do dwóch band, kombinacje trzech bil',
+                            master: 'kicki i duble do dwóch band, proste kombinacje',
+                            efren: 'kicki do trzech band, duble do dwóch, kombinacje trzech bil',
+                        }[sees]}`,
+                    ],
+                    courage: value => [
+                        value < 20 ? 'Gra odstawną, gdy bila nie jest prawie pewna'
+                            : value < 40 ? 'Woli odstawną od trudniejszej bili'
+                                : value < 60 ? 'Atakuje, gdy szansa jest rozsądna, inaczej odstawna'
+                                    : value < 80 ? 'Próbuje też trudnych bil, odstawna rzadko'
+                                        : 'Atakuje prawie zawsze, odstawna tylko bez wyjścia',
+                    ],
+                },
                 done: 'Gotowe',
             },
             humanPlays: 'Gra człowiek (kliknij: Claude)',

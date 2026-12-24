@@ -133,6 +133,31 @@ export const en: Texts = {
                     head: 'how many balls it plans and which shots it sees',
                     courage: 'low: a safety more often, high: goes for hard pots too',
                 },
+                meanings: {
+                    accuracy: (easy, long) => [`A straight pot from nearby: makes ${easy} of 100`, `A long cut over half the table: ${long} of 100`],
+                    touch: (off, hard) => [
+                        off < 0.5 ? 'The cue ball stops exactly where it should' : off === Infinity ? 'The cue ball mostly goes in' : `The cue ball usually stops ${Math.round(off)} cm from where it should`,
+                        `A straight pot from nearby played very hard: ${hard} of 100`,
+                    ],
+                    eye: bank => [`A bank at an angle to a corner pocket: ${bank} of 100`],
+                    head: (depth, sees) => [
+                        `Plans ${depth} ${depth === 1 ? 'ball' : 'balls'} ahead`,
+                        `Sees: ${{
+                            amateur: 'kicks and banks off one cushion, simple combinations',
+                            club: 'kicks off up to two cushions, banks off one, simple combinations',
+                            pro: 'kicks and banks off up to two cushions, combinations of three balls',
+                            master: 'kicks and banks off up to two cushions, simple combinations',
+                            efren: 'kicks off up to three cushions, banks off two, combinations of three balls',
+                        }[sees]}`,
+                    ],
+                    courage: value => [
+                        value < 20 ? 'Plays safe unless the pot is almost certain'
+                            : value < 40 ? 'Prefers a safety to a harder pot'
+                                : value < 60 ? 'Attacks with a reasonable chance, else a safety'
+                                    : value < 80 ? 'Tries hard pots too, seldom a safety'
+                                        : 'Attacks almost always, a safety only with no way out',
+                    ],
+                },
                 done: 'Done',
             },
             humanPlays: 'A human plays (click: Claude)',

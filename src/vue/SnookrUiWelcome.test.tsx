@@ -13,6 +13,13 @@ import { SnookrUiWelcome } from './SnookrUiWelcome';
 
 const CLUB: Seat = { kind: 'claude', level: 'club' };
 
+// the dialog of the traits loads a table for its trials (traitTrials.test.ts): not here
+vi.mock('../classes/SnookrGameLoader', () => ({
+    SnookrGameLoader: class {
+        loadPool = () => new Promise(() => undefined);
+    },
+}));
+
 function setup() {
     const gameState = reactive({
         raceTo: 4,
@@ -93,6 +100,23 @@ describe('the own traits of a player of Claude (SNKR-142)', () => {
         await play();
         const own: Seat = { kind: 'claude', level: 'club', traits: { ...LEVEL_TRAITS.club, accuracy: 90 } };
         expect(onStart).toHaveBeenCalledWith('pool', '9ball', ['A', 'Claude'], 5, 15, '9', 'box', false, [HUMAN, own], 'alternate');
+    });
+
+    it('a slider held tells what its trait gives, let go anywhere it tells no more', async () => {
+        const { wrapper } = await openTraits();
+        const meaning = () => wrapper.find('.snookr-ui-traits__meaning');
+        const head = wrapper.findAll('.snookr-ui-traits input')[3];
+        const { head: words } = texts().ui.claude.traits.meanings;
+        expect(meaning().exists()).toBe(false);
+
+        await head.trigger('pointerdown');
+        await vi.waitFor(() => expect(meaning().text()).toBe(words(3, 'club').join('')));
+        await head.setValue('100');
+        await vi.waitFor(() => expect(meaning().text()).toBe(words(5, 'efren').join('')));
+
+        window.dispatchEvent(new Event('pointerup'));
+        await nextTick();
+        expect(meaning().exists()).toBe(false);
     });
 
     it('the traits of a level are the level', async () => {
