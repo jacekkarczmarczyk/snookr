@@ -139,7 +139,6 @@ export const pl: Texts = {
             claudePlays: 'Gra Claude (kliknij: człowiek)',
             name: number => number === null ? 'Claude' : `Claude ${number}`,
             commentator: 'Komentator',
-            planLook: { game: 'Linie planu: jak w grze (kliknij: jak w TV)', tv: 'Linie planu: jak w TV (kliknij: jak w grze)' },
             notConnected: names => `${names.join(' i ')}: Claude nie jest połączony`,
             connectHint: 'Claude gra przez sesję Claude Code otwartą w katalogu gry. Wklej jej:',
             withCommentary: 'Z komentarzem',

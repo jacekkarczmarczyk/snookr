@@ -3,7 +3,6 @@ import type { PropType, VNode } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { claudeAway, isClaudeSeat, seatSpinDotBlur } from '../classes/seats';
 import { getPoolVariant } from '../classes/snookrPoolGames';
-import { claudeView, setLook } from '../claude/claudeView';
 import type { BoardNote } from '../rules';
 import { texts } from '../texts/i18n';
 import { ballName, describeNote } from '../texts/rulesTexts';
@@ -216,19 +215,6 @@ export const SnookrUiBoard = defineComponent({
                         >
                             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                                 <path d={claudeHeld ? 'M8 5.5v13l10.5-6.5z' : 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z'} fill="currentColor" />
-                            </svg>
-                        </SnookrUiRoundButton>
-                    )}
-                    {seats.some(isClaudeSeat) && (
-                        <SnookrUiRoundButton title={ui.claude.planLook[claudeView.look]} onClick={() => setLook(claudeView.look === 'tv' ? 'game' : 'tv')}>
-                            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                                {claudeView.look === 'tv'
-                                    ? <path d="M4 8h16v11H4zM8 3.5l4 4.5 4-4.5" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none" />
-                                    // a ball and its way, as the game draws the plan
-                                    : [
-                                        <circle cx="7.5" cy="16.5" r="3.5" fill="currentColor" />,
-                                        <path d="M11.5 12.5L20 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />,
-                                    ]}
                             </svg>
                         </SnookrUiRoundButton>
                     )}

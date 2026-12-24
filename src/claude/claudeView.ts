@@ -1,41 +1,9 @@
 import { reactive } from 'vue';
 import type { InjectionKey } from 'vue';
-import type { PlanStyle } from '../drawing';
 import type { SnookrPlayerApi } from './SnookrPlayerApi';
 
 /** The API of the player (only in the dev build), for the interface */
 export const CLAUDE_API: InjectionKey<SnookrPlayerApi> = Symbol('claudeApi');
-
-/**
- * How the plans of Claude look on the table: game - subtle marks; tv - the pen of a commentator of a TV broadcast
- * (SNKR-67, SNKR-69). The plans are always shown.
- */
-export const CLAUDE_LOOKS = ['game', 'tv'] as const;
-export type ClaudeLook = typeof CLAUDE_LOOKS[number];
-
-export const PLAN_STYLES: Record<ClaudeLook, PlanStyle> = { game: 'subtle', tv: 'telestrator' };
-
-export const LOOK_STORAGE_KEY = 'snookr.claudeLook';
-
-const DEFAULT_LOOK: ClaudeLook = 'tv';
-
-function isLook(value: unknown): value is ClaudeLook {
-    return CLAUDE_LOOKS.includes(value as ClaudeLook);
-}
-
-/**
- * The look remembered in localStorage, the default when not set or not valid.
- *
- * @param storage the storage to read (localStorage when omitted)
- */
-export function loadLook(storage?: Pick<Storage, 'getItem'>): ClaudeLook {
-    try {
-        const saved = (storage ?? localStorage).getItem(LOOK_STORAGE_KEY);
-        return isLook(saved) ? saved : DEFAULT_LOOK;
-    } catch {
-        return DEFAULT_LOOK;
-    }
-}
 
 export const VOICE_STORAGE_KEY = 'snookr.commentatorVoice';
 
@@ -48,7 +16,6 @@ function loadVoice(): string | null {
 }
 
 export const claudeView = reactive({
-    look: loadLook(),
     /** The name of the voice of the commentator chosen (SNKR-83); null: the default of the language */
     voice: loadVoice(),
 });
@@ -64,15 +31,5 @@ export function setVoice(voice: string | null): void {
         }
     } catch {
         // storage not available - the voice is kept only for this page load
-    }
-}
-
-/** Chooses the look and remembers it */
-export function setLook(look: ClaudeLook): void {
-    claudeView.look = look;
-    try {
-        localStorage.setItem(LOOK_STORAGE_KEY, look);
-    } catch {
-        // storage not available - the look is kept only for this page load
     }
 }

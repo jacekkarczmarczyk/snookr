@@ -100,9 +100,9 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
    `node scripts/claude.mjs say plan "1 do lewej górnej, potem 2 do środkowej" --plan '[{"ball":3,"pocket":0,"cueBallAt":{"x":40,"y":60}},{"ball":5,"pocket":4}]' --player P`
    (`ball` i `pocket` to `id`; wymagane jest tylko `ball` — bila na stole, nie biała; `pocket`, `cueBallAt`, `kind`:
    `pot` | `safety` | `combo` | `bank` | `kick` | `carom` | `break` i `via` (bile kombinacji i karambolu, w kolejności
-   trafiania) są opcjonalne; przy rozbiciu i odstawnej bez `pocket`). Gra rysuje całą drogę (SNKR-151), więc podawaj, jak
-   grasz: dubel `"kind":"bank"` i `"rails":[2]` (bandy bili, numery z `table.rails`), kick `"kind":"kick"` i
-   `"cueRails":[5,2]` (bandy białej), combo `"kind":"combo","via":[…]`. Bez numerów band gra zgaduje jedną. `--play` podaje to
+   trafiania) są opcjonalne; przy rozbiciu i odstawnej bez `pocket`). Gra rysuje drogę bil kolorowych, także od band, kółka na
+   bilach po drodze (`via`) i X w `cueBallAt` pierwszego kroku, bez drogi białej (SNKR-151); podawaj, jak grasz: dubel `"kind":"bank"` i `"rails":[2]` (bandy bili, numery z `table.rails`), kick `"kind":"kick"` i
+   `"cueRails":[5,2]` (bandy białej, tylko do zapisu), combo `"kind":"combo","via":[…]`. Bez numerów band dubla gra zgaduje jedną. `--play` podaje to
    sam. Pierwszy krok planu jest wyróżniony: zawsze zaczynaj plan od bili granej teraz. **W bilardzie podawaj bilę numerem:** `{"number":4,"pocket":3}` zamiast `ball` (wtedy `via` też
    numerami). `id` bil bilardowych nie są ich numerami i zmieniają się z każdym rackiem; pomyłka rysuje na stole
    inną bilę (SNKR-110). Plan rysuje się na stole i znika przy zmianie gracza. Tekst to zwykły tekst, bez HTML-a.
@@ -393,7 +393,7 @@ i `say debug` pisz krótko, **dlaczego** wybierasz to uderzenie — to zostaje w
 ## 9. Komentarz
 
 `say comment "…"` — uwaga zawodnika tylko do zapisu gry, na ekranie jej nie widać; komentarz dla widza to `say commentary`.
-`say debug "…"` — liczby i uzasadnienia do zapisu. Plan (`say plan`) jest zawsze rysowany na stole; wygląd linii (gra / TV) wybiera użytkownik przyciskiem w grze.
+`say debug "…"` — liczby i uzasadnienia do zapisu. Plan (`say plan`) jest zawsze rysowany na stole.
 
 ### Komentator meczu (`say commentary`)
 

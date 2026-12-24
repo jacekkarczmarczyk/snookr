@@ -15,7 +15,7 @@
 //   node scripts/claude.mjs simulate '[{"aimAt":{"x":50,"y":41},"power":40}, ...]'   what the shots would give
 //   node scripts/claude.mjs say debug|plan|comment|commentary "text"   (commentary: the commentator, read aloud)
 // [--plan '[{"ball":3,"pocket":1,"cueBallAt":{"x":50,"y":60}}]']   (pool: {"number":9,...} instead of "ball")
-//                           [--path '[{"x":..,"y":..}, ...]'] [--ttl ms]   what Claude says (plain text);
+//                           [--ttl ms]                             what Claude says (plain text);
 //                                  with commentary also "voice": what was said and waiting when the words came
 //   node scripts/claude.mjs voice [--drop 1]                       what the commentator says now (left: s) and what
 //                                                                  waits; --drop 1 takes away the words waiting

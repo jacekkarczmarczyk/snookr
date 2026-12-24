@@ -184,7 +184,7 @@ export interface ApiPlanStep {
     via?: number[];
     /** The rails the ball goes off on its way to the pocket, in order (table.rails); a bank without them: the likeliest one */
     rails?: number[];
-    /** The rails the cue ball goes off before it hits a ball; a kick without them: the likeliest one */
+    /** The rails the cue ball goes off before it hits a ball; not drawn */
     cueRails?: number[];
 }
 
@@ -200,7 +200,7 @@ export interface ApiSay {
     text: string;
     /** Only with the kind plan */
     plan?: ApiPlanStep[];
-    /** The path of the cue ball to draw (e.g. simulate's cuePath), only with the kind plan */
+    /** The path of the cue ball (e.g. simulate's cuePath), only with the kind plan; kept in the record, not drawn */
     cuePath?: XY[];
     /** How long the plan or the comment is shown (ms); left out: until the next one or the other player */
     ttl?: number;

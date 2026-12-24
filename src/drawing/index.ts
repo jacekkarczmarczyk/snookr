@@ -12,4 +12,4 @@ export { CLASSIC_APPEARANCE, CLOTH_COLORS, CLOTH_RGB, LOOK_CLOTH, normalizeCloth
 export type { ClothColor, TableAppearance, TableLook } from './tableAppearance';
 export { renderTableLook } from './tableLooks';
 export { TableRenderer } from './TableRenderer';
-export type { BallAppearance, CallMarks, Cue, DrawnBall, Ghost, MovingBall, PlanMarks, PlanStyle, SnookerBallColor } from './TableRenderer';
+export type { BallAppearance, CallMarks, Cue, DrawnBall, Ghost, MovingBall, PlanMarks, SnookerBallColor } from './TableRenderer';

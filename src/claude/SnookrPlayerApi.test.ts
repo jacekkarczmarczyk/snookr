@@ -7,7 +7,6 @@ import type { PlanOnTable, TryOnTable } from '../classes/SnookrRenderer';
 import { SnookrBall } from '../classes/SnookrBall';
 import { SnookrBallSet } from '../classes/SnookrBallSet';
 import { claudeAway, HUMAN } from '../classes/seats';
-import { claudeView } from './claudeView';
 import { SpinPower } from '../classes/SpinPower';
 import type { Vector } from '../classes/Vector';
 import { ShotRecorder } from '../rules';
@@ -719,31 +718,22 @@ describe('the API of the player: Claude held back (SNKR-153)', () => {
 });
 
 describe('the API of the player: the plan on the table', () => {
-    it('draws the plan of the player at the table in the look chosen, and no more when the other one comes', async () => {
+    it('draws the plan of the player at the table, and no more when the other one comes', async () => {
         const { api, game, gameState, plans } = setup();
         api.say({ kind: 'plan', text: 'red, then blue', plan: [{ ball: 1, pocket: 0, cueBallAt: { x: 50, y: 60 } }, { ball: 4 }], cuePath: [{ x: 50, y: 165 }, { x: 50, y: 60 }] });
         await nextTick();
 
         const balls = game.getBallSet().map(ball => ball);
-        expect(plans.at(-1)).toMatchObject({ style: 'telestrator', steps: [{ number: 1, ball: balls[1], pocket: 0 }, { number: 2, ball: balls[4], pocket: null, cueBallAt: null }] });
+        expect(plans.at(-1)).toMatchObject({ steps: [{ number: 1, ball: balls[1] }, { number: 2, ball: balls[4], ways: [], through: [], cueBallAt: null }] });
         expect(plans.at(-1)!.steps[0].cueBallAt!.getY()).toBe(60);
-        expect(plans.at(-1)!.cuePath).toHaveLength(2);
-
-        claudeView.look = 'game';
-        await nextTick();
-        expect(plans.at(-1)?.style).toBe('subtle');
-
-        claudeView.look = 'tv';
-        await nextTick();
-        expect(plans.at(-1)?.style).toBe('telestrator');
 
         gameState.currentPlayer = 1;
         await nextTick();
         expect(plans.at(-1)).toBeNull();
     });
 
-    it('draws the ways off the cushions and through other balls, the cue ball from where the step before leaves it (SNKR-151)', async () => {
-        const { api, plans } = setup();
+    it('draws the ways off the cushions and through other balls, and the balls the shot goes through (SNKR-151)', async () => {
+        const { api, game, plans } = setup();
         const rails = { rails: [3] };
         expect(api.say({ kind: 'plan', text: 'bank', plan: [{ ball: 1, pocket: 2, kind: 'bank', ...rails, cueBallAt: { x: 30, y: 60 } }, { ball: 4, pocket: 0, via: [2], kind: 'combo' }] })).toMatchObject({ ok: true });
         await nextTick();
@@ -752,16 +742,15 @@ describe('the API of the player: the plan on the table', () => {
         // to the cushion of the rail 3 (x 95, the ball touches it with its edge), then into the pocket
         expect(bank.ways[0]).toHaveLength(3);
         expect(bank.ways[0][1].getX()).toBeCloseTo(94);
-        expect(bank.cueWay[0].getY()).toBe(165);
+        expect(bank.through).toEqual([]);
         expect(combo.ways).toHaveLength(2);
-        expect(combo.cueWay[0].getX()).toBe(30);
+        expect(combo.through[0]).toBe(game.getBallSet().map(ball => ball)[2]);
 
         expect(api.say({ kind: 'plan', text: 'a', plan: [{ ball: 1, pocket: 2, rails: [7] }] })).toMatchObject({ ok: false, error: expect.stringContaining('rails') });
     });
 
     it('takes the plan off the table with the shot, till the same player tells the next one (SNKR-144)', async () => {
         const { api, gameState, plans } = setup();
-        claudeView.look = 'tv';
         api.say({ kind: 'plan', text: 'first', plan: [{ ball: 1 }] });
         await nextTick();
         expect(plans.at(-1)?.steps).toHaveLength(1);
@@ -770,10 +759,9 @@ describe('the API of the player: the plan on the table', () => {
         await nextTick();
         expect(plans.at(-1)).toBeNull();
 
-        // the balls at rest, other words, another look: the old plan does not come back
+        // the balls at rest, other words: the old plan does not come back
         gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
         api.say({ kind: 'debug', text: 'thinking' });
-        claudeView.look = 'game';
         await nextTick();
         expect(plans.at(-1)).toBeNull();
 

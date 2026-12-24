@@ -125,8 +125,6 @@ export interface UiTexts {
         name(number: number | null): string;
         /** Who speaks the commentary of the match (SNKR-83) */
         commentator: string;
-        /** The button of the look of the plan on the table: the look now, and what a click makes of it */
-        planLook: Record<'game' | 'tv', string>;
         /** The card of Claude not connected (SNKR-102): the title with the names of the players of Claude */
         notConnected(names: readonly string[]): string;
         /** Where to paste the words of the card */

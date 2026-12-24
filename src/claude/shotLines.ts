@@ -34,13 +34,6 @@ export interface LineScene {
     cue: number;
 }
 
-export interface StepLines {
-    /** The way of the cue ball to the first ball ([]: not known where it plays from) */
-    cue: XY[];
-    /** The ways of the object balls, the one to the pocket last */
-    balls: XY[][];
-}
-
 const minus = (a: XY, b: XY): XY => ({ x: a.x - b.x, y: a.y - b.y });
 const dot = (a: XY, b: XY): number => a.x * b.x + a.y * b.y;
 const distance = (a: XY, b: XY): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -142,18 +135,20 @@ function bestOff<T extends { way: XY[]; blocked: boolean; cut: number }>(ways: r
 }
 
 /**
- * The lines of a step of the plan.
+ * The ways of the object balls in a step of the plan, the one to the pocket last. The way of the cue ball is not drawn:
+ * the cue shows it, and the plan says only where the cue ball should stop.
  *
- * @param from where the cue ball plays it from (null: not known)
+ * @param from where the cue ball plays it from (null: not known), to choose the cushion of a bank
  */
-export function stepLines(step: ApiPlanStep, from: XY | null, scene: LineScene): StepLines {
+export function stepLines(step: ApiPlanStep, from: XY | null, scene: LineScene): XY[][] {
     const { bounds, balls } = scene;
     const ball = balls[step.ball];
-    const cueRadius = balls[scene.cue]?.radius ?? ball?.radius ?? 1;
     if (!ball) {
-        return { cue: [], balls: [] };
+        return [];
     }
-    const via = (step.via ?? []).flatMap(id => balls[id] ?? []);
+    const cueRadius = balls[scene.cue]?.radius ?? ball.radius;
+    // off the first ball of a carom it is the cue ball that goes on
+    const via = step.kind === 'carom' ? [] : (step.via ?? []).flatMap(id => balls[id] ?? []);
     const pocket = step.pocket === undefined ? undefined : scene.pockets[step.pocket];
     const own = [ball, ...via, balls[scene.cue]];
 
@@ -174,55 +169,16 @@ export function stepLines(step: ApiPlanStep, from: XY | null, scene: LineScene):
     }
 
     const ways: XY[][] = last ? [last] : [];
-    // where the centre of the ball that comes has to be when it touches, back from the pocket to the cue ball
-    let contact: XY | null;
+    // where the centre of the ball that comes has to be when it touches, back from the pocket to the first ball
     let hit = ball;
-    if (step.kind === 'carom' && via.length) {
-        // the cue ball goes on off the first ball: along the tangent, as a sliding one does
-        const goal = last ? ghost(ball, last[1], cueRadius) : ball;
-        hit = via[0];
-        contact = from && tangentContact(from, hit, goal, cueRadius);
-        ways.unshift([contact ?? { x: hit.x, y: hit.y }, goal]);
-    } else {
-        let next: XY | null = last && last[1];
-        for (const before of [...via].reverse()) {
-            const goal: XY = next ? ghost(hit, next, before.radius) : towards(hit, before, hit.radius + before.radius);
-            ways.unshift([{ x: before.x, y: before.y }, goal]);
-            hit = before;
-            next = goal;
-        }
-        contact = next && ghost(hit, next, cueRadius);
+    let next: XY | null = last && last[1];
+    for (const before of [...via].reverse()) {
+        const goal: XY = next ? ghost(hit, next, before.radius) : towards(hit, before, hit.radius + before.radius);
+        ways.unshift([{ x: before.x, y: before.y }, goal]);
+        hit = before;
+        next = goal;
     }
-    if (!from) {
-        return { cue: [], balls: ways };
-    }
-    const start = { x: from.x, y: from.y };
-    const end = contact ?? towards(hit, from, hit.radius + cueRadius);
-    const sides = sidesOf(step.cueRails);
-    const kick = sides.length
-        ? offSides(start, end, sides, bounds, cueRadius)
-        : step.kind === 'kick'
-            ? bestOff(SIDES.map(side => {
-                const way = offSides(start, end, [side], bounds, cueRadius);
-                return way && { way, blocked: blocked(way, cueRadius, scene, own), cut: cut(way[1], end, hit) };
-            }))?.way
-            : null;
-    return { cue: kick ?? [start, end], balls: ways };
-}
-
-/** Where the cue ball touches the ball when it goes on from there to the goal along the tangent */
-function tangentContact(from: XY, ball: LineBall, goal: XY, radius: number): XY | null {
-    const reach = ball.radius + radius;
-    const far = distance(ball, goal);
-    if (far <= reach) {
-        return null;
-    }
-    const open = Math.acos(reach / far);
-    const straight = Math.atan2(goal.y - ball.y, goal.x - ball.x);
-    return [straight + open, straight - open]
-        .map(angle => ({ x: ball.x + reach * Math.cos(angle), y: ball.y + reach * Math.sin(angle) }))
-        .filter(contact => dot(minus(contact, from), minus(ball, contact)) > 0)
-        .sort((a, b) => cut(from, a, ball) - cut(from, b, ball))[0] ?? null;
+    return ways;
 }
 
 /** The lines of a shot the player only thinks about: the cue ball to the first ball, this ball on, the cue ball after it */

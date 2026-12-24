@@ -11,7 +11,6 @@ import type { Ball, FrameState, Shot, ShotCall, ShotOutcome } from '../rules';
 import type { PlanOnTable, TryOnTable } from '../classes/SnookrRenderer';
 import { claudeWaits, isClaudeSeat, seatParam } from '../classes/seats';
 import { ClaudeMessages } from './ClaudeMessages';
-import { claudeView, PLAN_STYLES } from './claudeView';
 import type { ClaudeMessagesState } from './ClaudeMessages';
 import { CueThoughts } from './CueThoughts';
 import type { CueThought } from './CueThoughts';
@@ -190,7 +189,7 @@ export class SnookrPlayerApi {
             () => this.observe(),
         );
         watch(
-            () => [this.messages.state.plans, gameState.currentPlayer, claudeView.look] as const,
+            () => [this.messages.state.plans, gameState.currentPlayer] as const,
             () => this.updatePlan(),
             { deep: true },
         );
@@ -219,24 +218,19 @@ export class SnookrPlayerApi {
         }
         const balls = game.getBallSet().map(ball => ball);
         const scene = this.lineScene(game);
-        const cuePath = message.cuePath ?? [];
         const { plan } = message;
         this.host.showPlan({
-            style: PLAN_STYLES[claudeView.look],
             steps: plan.map((step, index) => {
-                // the cue ball plays the step from where the one before leaves it; the way given is the way of the first one
-                const from = index ? plan[index - 1].cueBallAt ?? null : cuePath.length > 1 ? null : scene.balls[scene.cue];
-                const lines = stepLines(step, from, scene);
+                // the cue ball plays the step from where the one before leaves it
+                const from = index ? plan[index - 1].cueBallAt ?? null : scene.balls[scene.cue];
                 return {
                     number: index + 1,
                     ball: balls[step.ball],
-                    pocket: step.pocket ?? null,
-                    ways: lines.balls.map(points),
-                    cueWay: points(lines.cue),
+                    ways: stepLines(step, from, scene).map(points),
+                    through: (step.via ?? []).map(id => balls[id]),
                     cueBallAt: step.cueBallAt ? Point.create(step.cueBallAt.x, step.cueBallAt.y) : null,
                 };
             }),
-            cuePath: points(cuePath),
         });
     }
 

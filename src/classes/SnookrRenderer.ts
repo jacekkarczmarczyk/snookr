@@ -1,5 +1,5 @@
 import { TableRenderer } from '../drawing';
-import type { BallAppearance, BallLook, CallMarks as DrawnCallMarks, MovingBall, PlanMarks, PlanStyle, TableAppearance, TableGeometry, XY } from '../drawing';
+import type { BallAppearance, BallLook, CallMarks as DrawnCallMarks, MovingBall, PlanMarks, TableAppearance, TableGeometry, XY } from '../drawing';
 import { Point } from './Point';
 import type { ResourceLoader } from './ResourceLoader';
 import type { SnookrBall } from './SnookrBall';
@@ -25,18 +25,15 @@ export interface CallMarks {
 
 /** The plan of a player drawn on the table (SnookrRenderer.paintPlan) */
 export interface PlanOnTable {
-    style: PlanStyle;
     steps: {
         number: number;
         ball: SnookrBall;
-        pocket: number | null;
         /** The ways of the object balls, the one to the pocket last, off the cushions and through the balls between (SNKR-151) */
         ways: Point[][];
-        /** The way of the cue ball to the first ball ([]: not known) */
-        cueWay: Point[];
+        /** The balls the shot goes through before it (a combination, a carom) */
+        through: SnookrBall[];
         cueBallAt: Point | null;
     }[];
-    cuePath: Point[];
 }
 
 /** The lines of a shot a player only thinks about (SnookrRenderer.paintTry, SNKR-152) */
@@ -163,18 +160,16 @@ export class SnookrRenderer {
     /**
      * The plan of a player; the steps of the balls potted already are left out.
      */
-    paintPlan({ style, steps, cuePath }: PlanOnTable): void {
+    paintPlan({ steps }: PlanOnTable): void {
+        const place = (ball: SnookrBall): XY & { radius: number } => ({ ...toXY(ball.getPosition()), radius: ball.getBallRadius() });
         const marks: PlanMarks = {
-            style,
-            steps: steps.filter(step => !step.ball.isPotted()).map(step => ({
-                number: step.number,
-                ball: { ...toXY(step.ball.getPosition()), radius: step.ball.getBallRadius() },
-                pocket: step.pocket,
-                ways: step.ways.map(way => way.map(toXY)),
-                cueWay: step.cueWay.map(toXY),
-                cueBallAt: step.cueBallAt && toXY(step.cueBallAt),
+            steps: steps.filter(step => !step.ball.isPotted()).map(({ number, ball, ways, through, cueBallAt }) => ({
+                number,
+                ball: place(ball),
+                ways: ways.map(way => way.map(toXY)),
+                through: through.filter(each => !each.isPotted()).map(place),
+                cueBallAt: cueBallAt && toXY(cueBallAt),
             })),
-            cuePath: cuePath.map(toXY),
         };
         this.renderer.paintPlan(marks);
     }

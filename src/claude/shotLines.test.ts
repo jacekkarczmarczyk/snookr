@@ -25,22 +25,18 @@ const distance = (a: XY, b: XY) => Math.hypot(a.x - b.x, a.y - b.y);
 const degrees = (a: XY, b: XY) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
 
 describe('the lines of a step of the plan (SNKR-151)', () => {
-    it('a pot: the cue ball to where it hits the ball, the ball into the mouth of the pocket', () => {
+    it('a pot: the ball into the mouth of the pocket', () => {
         const table = scene([25, 70], [15, 30]);
-        const { cue, balls } = stepLines({ ball: 1, pocket: 3 }, at(table, 0), table);
-
-        expect(cue).toHaveLength(2);
-        expect(distance(cue[1], at(table, 1))).toBeCloseTo(2);
-        expect(balls).toHaveLength(1);
-        expect(balls[0]).toHaveLength(2);
-        // the cue ball stands behind the ball on the line to the pocket
-        expect(degrees(cue[1], at(table, 1))).toBeCloseTo(degrees(balls[0][0], balls[0][1]));
-        expect(balls[0][1].x + balls[0][1].y).toBeCloseTo(4);
+        const ways = stepLines({ ball: 1, pocket: 3 }, at(table, 0), table);
+        expect(ways).toHaveLength(1);
+        expect(ways[0]).toHaveLength(2);
+        expect(ways[0][0]).toEqual({ x: 15, y: 30 });
+        expect(ways[0][1].x + ways[0][1].y).toBeCloseTo(4);
     });
 
     it('a bank: off the cushion of the rail as in a mirror, not straight from the ball to the pocket', () => {
         const table = scene([25, 70], [10, 40]);
-        const [way] = stepLines({ ball: 1, pocket: 0, rails: [1] }, at(table, 0), table).balls;
+        const [way] = stepLines({ ball: 1, pocket: 0, rails: [1] }, at(table, 0), table);
 
         expect(way).toHaveLength(3);
         // the centre of the ball a radius off the cushion
@@ -51,63 +47,51 @@ describe('the lines of a step of the plan (SNKR-151)', () => {
 
     it('a bank without the rails told goes off the cushion with the fullest free hit', () => {
         const table = scene([25, 70], [10, 40]);
-        const lines = stepLines({ ball: 1, pocket: 0, kind: 'bank' }, at(table, 0), table);
-        expect(lines.balls[0]).toHaveLength(3);
-        expect(lines.balls[0][1].x).toBeCloseTo(1);
+        const [way] = stepLines({ ball: 1, pocket: 0, kind: 'bank' }, at(table, 0), table);
+        expect(way).toHaveLength(3);
+        expect(way[1].x).toBeCloseTo(1);
     });
 
     it('a bank off two cushions', () => {
         const table = scene([25, 70], [20, 30]);
-        const [way] = stepLines({ ball: 1, pocket: 5, rails: [2, 3] }, at(table, 0), table).balls;
+        const [way] = stepLines({ ball: 1, pocket: 5, rails: [2, 3] }, at(table, 0), table);
         expect(way).toHaveLength(4);
         expect(way[1].y).toBeCloseTo(1);
         expect(way[2].x).toBeCloseTo(49);
     });
 
-    it('a kick: the cue ball off the cushion before the ball', () => {
-        const table = scene([25, 70], [5, 6]);
-        for (const step of [{ cueRails: [1] }, { kind: 'kick' as const }]) {
-            const { cue } = stepLines({ ball: 1, pocket: 3, ...step }, at(table, 0), table);
-            expect(cue).toHaveLength(3);
-            expect(distance(cue[2], at(table, 1))).toBeCloseTo(2);
+    it('a combination: the first ball to the next one, the last one to the pocket', () => {
+        const table = scene([30, 60], [6, 7], [15, 25], [18, 45]);
+        const two = stepLines({ ball: 1, pocket: 3, kind: 'combo', via: [2] }, at(table, 0), table);
+        expect(two).toHaveLength(2);
+        expect(two[0][0]).toEqual({ x: 15, y: 25 });
+        expect(distance(two[0][1], at(table, 1))).toBeCloseTo(2);
+        expect(two[1][0]).toEqual({ x: 6, y: 7 });
+
+        const three = stepLines({ ball: 1, pocket: 3, kind: 'combo', via: [3, 2] }, at(table, 0), table);
+        expect(three.map(([start]) => start)).toEqual([{ x: 18, y: 45 }, { x: 15, y: 25 }, { x: 6, y: 7 }]);
+        expect(distance(three[0][1], at(table, 2))).toBeCloseTo(2);
+    });
+
+    it('a carom, a kick: only the ball into the pocket, never the way of the cue ball', () => {
+        const table = scene([40, 60], [5, 6], [30, 30]);
+        for (const step of [{ kind: 'carom' as const, via: [2] }, { kind: 'kick' as const, cueRails: [1] }]) {
+            const ways = stepLines({ ball: 1, pocket: 3, ...step }, at(table, 0), table);
+            expect(ways).toHaveLength(1);
+            expect(ways[0][0]).toEqual({ x: 5, y: 6 });
         }
     });
 
-    it('a combination: the cue ball to the first ball, this one to the next, the last one to the pocket', () => {
-        const table = scene([30, 60], [6, 7], [15, 25]);
-        const { cue, balls } = stepLines({ ball: 1, pocket: 3, kind: 'combo', via: [2] }, at(table, 0), table);
-
-        expect(distance(cue.at(-1)!, at(table, 2))).toBeCloseTo(2);
-        expect(balls).toHaveLength(2);
-        expect(balls[0][0]).toEqual({ x: 15, y: 25 });
-        expect(distance(balls[0][1], at(table, 1))).toBeCloseTo(2);
-        expect(balls[1][0]).toEqual({ x: 6, y: 7 });
-    });
-
-    it('a carom: the cue ball goes on off the first ball into the other', () => {
-        const table = scene([40, 60], [5, 6], [30, 30]);
-        const { cue, balls } = stepLines({ ball: 1, pocket: 3, kind: 'carom', via: [2] }, at(table, 0), table);
-
-        const contact = cue.at(-1)!;
-        expect(distance(contact, at(table, 2))).toBeCloseTo(2);
-        expect(balls[0][0]).toEqual(contact);
-        expect(distance(balls[0][1], at(table, 1))).toBeCloseTo(2);
-        // along the tangent: square to the line of the centres
-        expect(Math.abs(degrees(contact, balls[0][1]) - degrees(contact, at(table, 2)))).toBeCloseTo(90);
-    });
-
-    it('a safety: only the cue ball to the ball; none without the place it plays from', () => {
+    it('a safety: no way; a pot also without the place it is played from', () => {
         const table = scene([25, 70], [15, 30]);
-        const lines = stepLines({ ball: 1, kind: 'safety' }, at(table, 0), table);
-        expect(lines.balls).toEqual([]);
-        expect(lines.cue).toHaveLength(2);
-        expect(stepLines({ ball: 1, pocket: 3 }, null, table)).toMatchObject({ cue: [], balls: [[{ x: 15, y: 30 }, {}]] });
+        expect(stepLines({ ball: 1, kind: 'safety' }, at(table, 0), table)).toEqual([]);
+        expect(stepLines({ ball: 1, pocket: 3 }, null, table)).toHaveLength(1);
     });
 
     it('falls back to the straight line when the rails told lead nowhere', () => {
         const table = scene([25, 70], [15, 30]);
         // no way off this cushion into the pocket on it
-        expect(stepLines({ ball: 1, pocket: 3, rails: [2, 2] }, at(table, 0), table).balls[0]).toHaveLength(2);
+        expect(stepLines({ ball: 1, pocket: 3, rails: [2, 2] }, at(table, 0), table)[0]).toHaveLength(2);
     });
 });
 
