@@ -199,6 +199,8 @@ export class SnookrController {
     /** Told about every shot when the balls stop (the API for the players outside of the page) */
     private readonly shotCompletedListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
     private readonly frameCompletedListeners: ((winner: number) => void)[] = [];
+    /** The last shot fired: only its frames go on (nextTimeFrame) */
+    private rollingShot: ShotRecorder<SnookrBall> | null = null;
     /** The plan of a player outside of the page (Claude), see showPlan */
     private plan: PlanOnTable | null = null;
     /** Told about the game for the record (SNKR-61), see GameRecorder */
@@ -917,6 +919,10 @@ export class SnookrController {
      * table is painted.
      */
     nextTimeFrame(shotData: ShotRecorder<SnookrBall>): void {
+        // the frame of a shot before, come late (a hidden tab): it must not play and judge the one rolling now (SNKR-150)
+        if (this.rollingShot !== shotData) {
+            return;
+        }
         if (!this.gameState.currentGameState.playing) {
             this.repaint();
             return;
@@ -928,7 +934,9 @@ export class SnookrController {
         }
 
         this.repaint();
-        window.requestAnimationFrame(() => this.nextTimeFrame(shotData));
+        if (this.gameState.currentGameState.playing) {
+            window.requestAnimationFrame(() => this.nextTimeFrame(shotData));
+        }
     }
 
     private physicsStep(shotData: ShotRecorder<SnookrBall>): void {
@@ -1078,6 +1086,7 @@ export class SnookrController {
         this.gameState.currentGameState.settingCueBall = false;
         this.updateNotes();
         this.physicsClock.start(performance.now());
+        this.rollingShot = shotData;
         this.nextTimeFrame(shotData);
     }
 
