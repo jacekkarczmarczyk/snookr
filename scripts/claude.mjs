@@ -38,8 +38,9 @@
 //                                                                  the turn that waits; from now on without --since
 //   node scripts/claude.mjs wait-turn --player P [--timeout S]     waits until the player is to play or to answer
 //   node scripts/claude.mjs commentate [--since N]                 for the commentator (Monitor): a line a shot (balls
-//                                                                  in diamonds), the plans said, the ends of frames;
-//                                                                  from now on without --since
+//                                                                  in diamonds), the plans said, the ends of frames,
+//                                                                  "quiet" when nobody speaks (SNKR-157); from now on
+//                                                                  without --since
 //   node scripts/claude.mjs pots --player P [--top 5] [--play 1]   pool: the clean pots (aim, power, the place of the
 //                                                                  cue ball in hand), the routes and the choice of
 //                                                                  them; --play 1: the choice played
@@ -53,7 +54,7 @@
 //
 // Every command takes --player P (the player who gives it: 0 or 1) and --port N (or SNOOKR_PORT, 5173).
 
-import { concerns, isSettled, isTurnOf, waitingEvent, watchFilter, withNumbers } from './claudeWatch.mjs';
+import { concerns, isSettled, isTurnOf, silenceWatch, waitingEvent, watchFilter, withNumbers } from './claudeWatch.mjs';
 
 const HEADERS = { 'x-snookr-claude': '1', 'content-type': 'application/json' };
 
@@ -116,9 +117,31 @@ async function json(path, init) {
     return body;
 }
 
-function cmd(name, args) {
-    return json('/cmd', { method: 'POST', body: JSON.stringify({ cmd: name, args, player }) });
+/**
+ * A command of the player. While the players have paused the game (SNKR-153) it waits and is given again when the game goes
+ * on, not longer than PAUSE_TIME: then the watch tells the turn again.
+ */
+async function cmd(name, args) {
+    const init = { method: 'POST', body: JSON.stringify({ cmd: name, args, player }) };
+    const deadline = Date.now() + PAUSE_TIME;
+    for (;;) {
+        const body = await (await request('/cmd', init)).json();
+        if (!body.ok && String(body.error).startsWith('the game is paused') && Date.now() < deadline) {
+            do {
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            } while ((await stateNow())?.turn?.phase === 'paused' && Date.now() < deadline);
+            continue;
+        }
+        console.log(JSON.stringify(body));
+        if (!body.ok) {
+            process.exit(1);
+        }
+        return body;
+    }
 }
+
+/** How long a command waits for the end of the pause (ms): shorter than a command of a shell may take */
+const PAUSE_TIME = 90000;
 
 /** Who waits for the events, for the page (SNKR-102: it shows whether Claude plays for the player) */
 const client = player === undefined ? '' : `&client=${player}`;
@@ -131,6 +154,9 @@ async function lastSeq() {
 async function stateNow() {
     return (await (await request(`/state${player === undefined ? '' : `?player=${player}`}`)).json())?.state;
 }
+
+/** What to do with a likely pot of the last ball (SNKR-154) */
+const LAST_BALL = 'STILL YOUR TURN and the last ball, a likely pot: play it at once with pots --play 1, no simulations, no planning';
 
 /** How long a shot may take till the balls stop and the next turn comes (ms) */
 const SHOT_TIME = 45000;
@@ -173,8 +199,8 @@ async function shoot(shot) {
     if (yourTurn && next.phase === 'question') {
         next.question = state.question;
     } else if (yourTurn && state.table?.pool) {
-        const { pots, routes, choice, hit } = await offers(state);
-        Object.assign(next, { pots: pots.slice(0, 3), routes: routes.slice(0, 3), choice: named(choice), ...(pots.length ? {} : { hit }) });
+        const { pots, routes, choice, hit, last } = await offers(state);
+        Object.assign(next, { ...(last ? { last } : {}), pots: pots.slice(0, 3), routes: routes.slice(0, 3), choice: named(choice), ...(pots.length ? {} : { hit }) });
     }
     console.log(JSON.stringify({
         ok: true,
@@ -187,8 +213,8 @@ async function shoot(shot) {
         yourTurn,
         ...next,
         todo: yourTurn
-            ? (next.phase === 'question' ? 'answer the question now (choose)' : 'STILL YOUR TURN: play the next shot now, in this answer')
-            : over ? 'the match is over' : result ? 'not your turn: the watch wakes you' : 'the balls still roll: ask for the state',
+            ? (next.phase === 'question' ? 'answer the question now (choose)' : next.last ? LAST_BALL : 'STILL YOUR TURN: play the next shot now, in this answer')
+            : over ? 'the match is over' : next.phase === 'paused' ? 'the game is paused: the watch wakes you when it goes on' : result ? 'not your turn: the watch wakes you' : 'the balls still roll: ask for the state',
     }));
 }
 
@@ -197,7 +223,7 @@ async function shoot(shot) {
  * choice of them, and a legal hit without a pot: straight, else the surest way off cushions.
  */
 async function offers(state) {
-    const [{ findHit, findPots }, { choose, findRoutes }] = await Promise.all([import('./claudeShots.mjs'), import('./claudeRoutes.mjs')]);
+    const [{ findHit, findPots }, { choose, findRoutes, isLastPot }] = await Promise.all([import('./claudeShots.mjs'), import('./claudeRoutes.mjs')]);
     const { pots: straight = [] } = findPots(state, player);
     const { routes: all = [], escapes = [], worth } = findRoutes(state, player);
     const { hit = null } = findHit(state, player);
@@ -216,7 +242,7 @@ async function offers(state) {
             await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'consider', args: { shots }, player }) });
         }
     }
-    return { ...chosen, hit: hit?.cushions === 0 ? hit : escape ?? hit };
+    return { ...chosen, last: isLastPot(state, player, chosen.choice), hit: hit?.cushions === 0 ? hit : escape ?? hit };
 }
 
 /** The choice in short: it is on one of the lists */
@@ -302,10 +328,23 @@ function view(state) {
     return seen.length === on.length ? `view: on in sight${far}` : seen.length ? `view: on in sight ${seen.map(name).join(',')}, hidden ${on.filter(hidden).map(name).join(',')}${far}` : `view: SNOOKERED on ${on.map(name).join(',')}${far}`;
 }
 
+/** The table in a line of the commentator: the cue ball, what the next player sees, the balls left, the frames */
+function situation(state) {
+    const cue = state.balls.find(ball => ball.type === 'white');
+    const left = state.balls.filter(ball => !ball.potted && ball.type !== 'white').map(ball => `${ball.number}${diamonds(state.table, ball)}`);
+    return [
+        `cue ${cue.potted ? 'potted' : diamonds(state.table, cue)}`,
+        view(state),
+        `left ${left.join(' ')}`,
+        `frames ${state.players.map(each => each.frames).join('-')}`,
+    ];
+}
+
 /**
  * For the commentator (SNKR-83): one line a shot (what went in, the first ball hit, a foul, the next player, the cue
  * ball and the balls left in diamonds, the frames, the plan said), a line when the player at the table says the plan
- * (thinking), the end of a frame and of the match. Of every player, Claude or not.
+ * (thinking), the end of a frame and of the match. Of every player, Claude or not. When nobody speaks for a while and a
+ * player thinks, a line "quiet" (SNKR-157): without it nothing wakes the commentator till the next shot.
  */
 async function commentate() {
     const since = options.since === undefined ? await lastSeq() : Number(options.since);
@@ -315,6 +354,24 @@ async function commentate() {
         process.exit(1);
     }
     const plans = [null, null];
+    const silence = silenceWatch(Date.now());
+    const tell = (line) => {
+        silence.told(Date.now());
+        console.log(line);
+    };
+    let asking = false;
+    const quiet = setInterval(async () => {
+        if (asking || !silence.isDue(Date.now())) {
+            return;
+        }
+        asking = true;
+        const state = await stateNow();
+        asking = false;
+        // not while the balls roll (the line of the shot comes), in a pause or without a match
+        if (state?.balls && ['aiming', 'inHand', 'question'].includes(state.turn.phase) && silence.isDue(Date.now())) {
+            tell(['quiet: say something', `${state.players[state.turn.player].name} ${state.turn.phase}`, ...situation(state)].filter(Boolean).join(' | '));
+        }
+    }, 1000);
     const decoder = new TextDecoder();
     let buffer = '';
     for await (const chunk of response.body) {
@@ -325,18 +382,18 @@ async function commentate() {
             const event = JSON.parse(line);
             if (event.type === 'said' && event.message.kind === 'plan' && event.message.player !== null) {
                 plans[event.message.player] = event.message.text;
-                console.log(`thinking #${event.seq} player ${event.message.player}: ${event.message.text}`);
+                tell(`thinking #${event.seq} player ${event.message.player}: ${event.message.text}`);
+            } else if (event.type === 'said' && event.message.kind === 'commentary') {
+                silence.said(event.message.text, Date.now());
             } else if (event.type === 'shotCompleted') {
                 const { state } = await (await request('/state')).json();
                 if (!state?.balls) {
-                    console.log(`#${event.seq} shot of the player ${event.player} (no state)`);
+                    tell(`#${event.seq} shot of the player ${event.player} (no state)`);
                     continue;
                 }
                 const number = id => state.balls[id]?.number ?? 'cue';
-                const cue = state.balls.find(ball => ball.type === 'white');
-                const left = state.balls.filter(ball => !ball.potted && ball.type !== 'white').map(ball => `${ball.number}${diamonds(state.table, ball)}`);
                 const shooter = state.players[event.player];
-                console.log([
+                tell([
                     `#${event.seq} ${shooter.name}${shooter.level ? ` (${shooter.level})` : ''}${event.executed ? '' : ' [mouse]'}`,
                     `potted [${event.potted.map(number).join(',')}]`,
                     `first ${event.firstTouched === null ? 'none' : number(event.firstTouched)}`,
@@ -344,18 +401,16 @@ async function commentate() {
                     event.foul ? `FOUL ${event.message?.foul?.kind ?? event.message?.kind ?? ''}` : '',
                     event.winner === null ? '' : `FRAME WON by ${state.players[event.winner].name}`,
                     `next ${state.players[state.turn.player].name} ${state.turn.phase}`,
-                    `cue ${cue.potted ? 'potted' : diamonds(state.table, cue)}`,
-                    view(state),
-                    `left ${left.join(' ')}`,
-                    `frames ${state.players.map(each => each.frames).join('-')}`,
+                    ...situation(state),
                     `plan: ${plans[event.player] ?? '-'}`,
                 ].filter(Boolean).join(' | '));
                 plans[event.player] = null;
             } else if (event.type === 'frameOver' || event.type === 'matchOver') {
-                console.log(`${event.type} ${JSON.stringify(event)}`);
+                tell(`${event.type} ${JSON.stringify(event)}`);
             }
         }
     }
+    clearInterval(quiet);
 }
 
 async function waitTurn() {
@@ -422,7 +477,7 @@ async function quickShot(kind) {
     }
     if (kind === 'pots') {
         const pots = found.pots.slice(0, Number(options.top ?? 5));
-        console.log(JSON.stringify({ ok: true, phase: state.turn.phase, pots, routes: found.routes.slice(0, 3), choice: named(found.choice) }));
+        console.log(JSON.stringify({ ok: true, phase: state.turn.phase, pots, routes: found.routes.slice(0, 3), choice: named(found.choice), ...(found.last && !play ? { last: true, todo: LAST_BALL } : {}) }));
         // nothing likely: the first pot all the same, as asked
         const pot = found.choice ?? pots[0];
         if (play && pot) {

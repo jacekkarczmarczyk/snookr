@@ -50,7 +50,16 @@ function sceneOf(state) {
     const { pool, pockets } = state.table;
     const balls = state.balls.filter(ball => !ball.potted);
     const cue = balls.find(ball => ball.type === 'white');
-    return { pool, pockets: pockets.filter(pocket => pocket.mouth), balls, cue, maxShotPower: state.maxShotPower, legal: new Set(balls.filter(ball => ball.legalFirst).map(ball => ball.id)) };
+    // the direction out of the table through each mouth
+    const middle = { x: (pool.x0 + pool.x1) / 2, y: (pool.y0 + pool.y1) / 2 };
+    const mouths = pockets.filter(pocket => pocket.mouth).map((pocket) => {
+        const { from, to } = pocket.mouth;
+        const size = Math.hypot(to.x - from.x, to.y - from.y);
+        const out = { x: (to.y - from.y) / size, y: (from.x - to.x) / size };
+        const side = Math.sign((from.x - middle.x) * out.x + (from.y - middle.y) * out.y);
+        return { ...pocket, out: { x: side * out.x, y: side * out.y } };
+    });
+    return { pool, pockets: mouths, balls, cue, maxShotPower: state.maxShotPower, legal: new Set(balls.filter(ball => ball.legalFirst).map(ball => ball.id)) };
 }
 
 /** The impact on a cushion as src/classes/snookrCushionImpact.ts has it (a test compares them): m/s, n into the cushion */
@@ -155,6 +164,24 @@ function piece(m) {
     };
 }
 
+/**
+ * The motion after the cushion
+ *
+ * @param nx the direction into the cushion, with ny
+ * @param eye how much the angle was misjudged (degrees at 45°): the ball leaves turned by that
+ */
+function bounce(m, nx, ny, eye = 0) {
+    const off = cushion({ vt: m.vy * nx - m.vx * ny, vn: m.vx * nx + m.vy * ny, ut: m.uy * nx - m.ux * ny, un: m.ux * nx + m.uy * ny, w: m.w });
+    // the more askew, the harder to judge
+    const turn = eye * DEG * Math.atan2(Math.abs(off.vt), Math.abs(off.vn)) / (45 * DEG);
+    const away = off.vt * Math.sin(turn) + off.vn * Math.cos(turn);
+    if (turn && away < -0.02 * Math.hypot(off.vt, off.vn)) {
+        [off.vt, off.vn] = [off.vt * Math.cos(turn) - off.vn * Math.sin(turn), away];
+        [off.ut, off.un] = [off.ut * Math.cos(turn) - off.un * Math.sin(turn), off.ut * Math.sin(turn) + off.un * Math.cos(turn)];
+    }
+    return { vx: off.vn * nx - off.vt * ny, vy: off.vn * ny + off.vt * nx, ux: off.un * nx - off.ut * ny, uy: off.un * ny + off.ut * nx, w: off.w };
+}
+
 /** The number of the rail at the point (table.rails of the state) */
 function railAt({ x0, x1, y0, y1 }, point, axis) {
     const foot = point.y < (y0 + y1) / 2;
@@ -195,21 +222,43 @@ function meets(scene, from, dir, radius, gone, self) {
         return best;
     }
     const at = { x: from.x + dir.x * toRail, y: from.y + dir.y * toRail };
+    // across the cushion and along it
+    const [n, t] = toX < toY ? ['x', 'y'] : ['y', 'x'];
     for (const pocket of scene.pockets) {
         const { from: a, to: b, radius: tip } = pocket.mouth;
-        const ex = b.x - a.x;
-        const ey = b.y - a.y;
-        const cross = dir.x * ey - dir.y * ex;
-        const way = ((a.x - from.x) * ey - (a.y - from.y) * ex) / cross;
+        const { out } = pocket;
+        const past = (from.x - a.x) * out.x + (from.y - a.y) * out.y;
+        const across = ((from.x - a.x) * (b.x - a.x) + (from.y - a.y) * (b.y - a.y)) / ((b.x - a.x) ** 2 + (b.y - a.y) ** 2);
+        if (past >= 0 && across > 0 && across < 1) {
+            // in the mouth already: in, or back out to the table
+            if (dir.x * out.x + dir.y * out.y > 0) {
+                return { kind: 'pocket', way: 0, pocket };
+            }
+            continue;
+        }
+        // the tips of the mouth on this cushion; the ball reaches the line of the cushion between them (or before them)
+        const tips = [[a, b], [b, a]].filter(([p]) => (dir[n] > 0 ? p[n] > scene.pool[`${n}1`] : p[n] < scene.pool[`${n}0`]));
+        if (!tips.length || tips.some(([p, other]) => (at[t] - p[t]) * (other[t] - p[t]) <= 0)) {
+            continue;
+        }
+        const cross = dir.x * (b.y - a.y) - dir.y * (b.x - a.x);
+        const way = ((a.x - from.x) * (b.y - a.y) - (a.y - from.y) * (b.x - a.x)) / cross;
         const part = ((a.x - from.x) * dir.y - (a.y - from.y) * dir.x) / cross;
-        if (way > 0 && part > 0 && part < 1) {
-            const room = Math.min(...[a, b].map(p => Math.abs((p.x - from.x) * dir.y - (p.y - from.y) * dir.x))) - radius - tip;
-            return best && best.way < way ? best : { kind: room >= 0 ? 'pocket' : 'jaw', way, pocket };
+        let met = way > 0 && part > 0 && part < 1 ? { kind: 'pocket', way, pocket } : { kind: 'jaw', way: toRail };
+        // off the rounded tip a ball may still fall, most of all one that hangs in the mouth (SNKR-154)
+        for (const p of [a, b]) {
+            const along = (p.x - from.x) * dir.x + (p.y - from.y) * dir.y;
+            const aside = (p.x - from.x) * dir.y - (p.y - from.y) * dir.x;
+            const reach = radius + tip;
+            if (along > 0 && Math.abs(aside) < reach) {
+                const touch = Math.max(0, along - Math.sqrt(reach * reach - aside * aside));
+                // also just behind the line of the mouth
+                if (!met.tip || touch < met.way) {
+                    met = { kind: 'jaw', way: touch, tip: p };
+                }
+            }
         }
-        // the cushion next to the mouth: the rounded tip
-        if (Math.hypot(at.x - a.x, at.y - a.y) < radius + tip + 0.3 || Math.hypot(at.x - b.x, at.y - b.y) < radius + tip + 0.3) {
-            return best && best.way < toRail ? best : { kind: 'jaw', way: toRail, pocket };
-        }
+        return best && best.way < met.way ? best : met;
     }
     return { kind: 'cushion', way: toRail, axis: toX < toY ? 'x' : 'y' };
 }
@@ -231,6 +280,7 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
         let at = start;
         let m = motion;
         let cushions = 0;
+        let jaws = 0;
         const rails = [];
         const isCue = ball === scene.cue;
         for (let step = 0; step < 60; step++) {
@@ -255,7 +305,18 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
             const next = way.after(met.way / way.length);
             const point = { x: at.x + d.x * met.way, y: at.y + d.y * met.way };
             if (met.kind === 'jaw') {
-                return;
+                if (!met.tip || ++jaws > 4) {
+                    return;
+                }
+                if (result.first) {
+                    result.rail = true;
+                }
+                const size = Math.hypot(met.tip.x - point.x, met.tip.y - point.y);
+                const nx = (met.tip.x - point.x) / size;
+                const ny = (met.tip.y - point.y) / size;
+                m = bounce(next, nx, ny);
+                at = { x: point.x - nx * 0.001, y: point.y - ny * 0.001 };
+                continue;
             }
             if (met.kind === 'pocket') {
                 if (isCue) {
@@ -276,15 +337,7 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
                 }
                 const nx = met.axis === 'x' ? Math.sign(d.x) : 0;
                 const ny = met.axis === 'y' ? Math.sign(d.y) : 0;
-                const off = cushion({ vt: next.vy * nx - next.vx * ny, vn: next.vx * nx + next.vy * ny, ut: next.uy * nx - next.ux * ny, un: next.ux * nx + next.uy * ny, w: next.w });
-                // the more askew, the harder to judge
-                const turn = (eye[bounces++] ?? 0) * DEG * Math.atan2(Math.abs(off.vt), Math.abs(off.vn)) / (45 * DEG);
-                const away = off.vt * Math.sin(turn) + off.vn * Math.cos(turn);
-                if (turn && away < -0.02 * Math.hypot(off.vt, off.vn)) {
-                    [off.vt, off.vn] = [off.vt * Math.cos(turn) - off.vn * Math.sin(turn), away];
-                    [off.ut, off.un] = [off.ut * Math.cos(turn) - off.un * Math.sin(turn), off.ut * Math.sin(turn) + off.un * Math.cos(turn)];
-                }
-                m = { vx: off.vn * nx - off.vt * ny, vy: off.vn * ny + off.vt * nx, ux: off.un * nx - off.ut * ny, uy: off.un * ny + off.ut * nx, w: off.w };
+                m = bounce(next, nx, ny, eye[bounces++]);
                 at = { x: point.x - nx * 0.001, y: point.y - ny * 0.001 };
                 continue;
             }
@@ -543,8 +596,8 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
             ...(pot ? { pocket: pot.pocket.id, pocketName: `${pot.pocket.along}-${pot.pocket.across}` } : {}),
             ...(shot.first === target ? {} : { via: shot.first.number ?? shot.first.id, viaBall: shot.first.id }),
             ...(shot.cushionsBefore ? { cushions: shot.cushionsBefore, cueRails: shot.railsBefore } : {}),
-            // the rails of the ball: called in bank pool, drawn with the plan everywhere (SNKR-151)
-            ...(pot && calledRails(pot).length ? { rails: calledRails(pot) } : {}),
+            // the rails of the ball: those to call in bank pool, elsewhere all of them, to draw the plan (SNKR-151)
+            ...(pot?.rails.length ? { rails: state.game.name === 'bank' ? calledRails(pot) : pot.rails } : {}),
             aim: { x: round(from.x + Math.cos(middle * DEG) * 30, 3), y: round(from.y + Math.sin(middle * DEG) * 30, 3) },
             power: run.power,
             window: round(window),
@@ -555,6 +608,26 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
     routes.sort((a, b) => b.chance + (b.wins ? 0.25 : 0) - a.chance - (a.wins ? 0.25 : 0));
     const pots = routes.filter(route => route.kind !== 'escape' && route.chance >= 0.1);
     return { routes: pots, worth: most.worth, escapes: direct ? [] : routes.filter(route => route.kind === 'escape').slice(0, 3) };
+}
+
+/**
+ * Whether the pot wins the frame and there is nothing to think about any more (SNKR-154): a likely straight pot of the last
+ * ball, or of the 8 when it is on. With the cue ball in hand it has no chance yet, only the difficulty.
+ */
+export function isLastPot(state, player, choice) {
+    const { name } = state.game;
+    if (!choice || (choice.kind ?? 'pot') !== 'pot' || ['straight', 'bank', 'onepocket'].includes(name)) {
+        return false;
+    }
+    if (choice.chance === undefined ? !choice.place || choice.difficulty > 0.5 : choice.chance < 0.5) {
+        return false;
+    }
+    const left = state.balls.filter(ball => !ball.potted && ball.type !== 'white');
+    if (left.length === 1) {
+        return true;
+    }
+    const group = (state.notes[player] ?? []).find(note => note.kind === 'group')?.group;
+    return ['8ball', 'heyball'].includes(name) && choice.number === 8 && !!group && !left.some(ball => ball.number !== 8 && (ball.number < 8) === (group === 'low'));
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSettled, waitingEvent, watchFilter, withNumbers } from './claudeWatch.mjs';
+import { isSettled, silenceWatch, waitingEvent, watchFilter, withNumbers } from './claudeWatch.mjs';
 
 const said = (player, kind = 'plan') => ({ seq: 1, type: 'said', message: { player, kind, text: 'x' } });
 const shot = player => ({ seq: 2, type: 'shotCompleted', player, potted: [3], foul: false });
@@ -60,5 +60,33 @@ describe('the turn that goes on (SNKR-137)', () => {
         expect(withNumbers({ ...turn(1), lastShot: { player: 0, potted: [3], firstTouched: null } }, balls).lastShot).toMatchObject({ pottedNumbers: [9], firstNumber: null });
         // snooker: no numbers
         expect(withNumbers(shot(1), [{ number: null }])).toEqual(shot(1));
+    });
+});
+
+describe('the silence that wakes the commentator (SNKR-157)', () => {
+    // 28 characters: two seconds of the voice
+    const words = 'x'.repeat(28);
+
+    it('comes about the end of the words, now and then after a longer pause', () => {
+        const short = silenceWatch(0, () => 0.5);
+        short.said(words, 10000);
+        expect([11000, 11800].map(short.isDue)).toEqual([false, true]);
+
+        const long = silenceWatch(0, () => 0.1);
+        long.said(words, 10000);
+        expect([17000, 17600].map(long.isDue)).toEqual([false, true]);
+    });
+
+    it('waits for the end of the words that queue up', () => {
+        const silence = silenceWatch(0, () => 0.5);
+        silence.said(words, 10000);
+        silence.said(words, 10500);
+        expect([13000, 13800].map(silence.isDue)).toEqual([false, true]);
+    });
+
+    it('gives the time to answer a line', () => {
+        const silence = silenceWatch(0, () => 0.5);
+        silence.told(10000);
+        expect([17000, 18000].map(silence.isDue)).toEqual([false, true]);
     });
 });

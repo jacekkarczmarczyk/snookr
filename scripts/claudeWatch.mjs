@@ -52,6 +52,36 @@ export function waitingEvent(state, player) {
         : { type: 'turn', player, phase: state.turn.phase, level: state.players[player]?.level ?? null, now: true };
 }
 
+/** About how many characters the voices say in a second, as in src/claude/commentatorVoice.ts */
+const CHARACTERS_A_SECOND = 14;
+/** How long the commentator may take to answer a line before the silence counts (ms) */
+const ANSWER_TIME = 8000;
+
+/**
+ * When the commentator should be woken because nobody speaks (SNKR-157: it speaks most of the time). The end of its words
+ * is reckoned from their length; the pause after them is mostly short (the words need a moment: they are asked for a
+ * little before the end), now and then longer.
+ *
+ * @param random 0 … 1
+ */
+export function silenceWatch(now, random = Math.random) {
+    let end = now;
+    let due = now + ANSWER_TIME;
+    const pause = () => (random() < 0.25 ? 5000 + 5000 * random() : -2000 + 3500 * random());
+    return {
+        /** The commentator said it */
+        said(text, at) {
+            end = Math.max(end, at) + text.length / CHARACTERS_A_SECOND * 1000;
+            due = end + pause();
+        },
+        /** A line was given: the commentator answers it */
+        told(at) {
+            due = Math.max(end, at + ANSWER_TIME) + pause();
+        },
+        isDue: at => at >= due,
+    };
+}
+
 /** The shot is over and the game waits for somebody (or the match ended): the events after a shot say so */
 export function isSettled(events) {
     const shot = events.findIndex(event => event.type === 'shotCompleted');

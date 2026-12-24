@@ -59,6 +59,10 @@ cię dotyczą, po jednym w linii:
   Ostatnie uderzenie rywala dostajesz w polu `lastShot` zdarzenia `turn` albo `question` (SNKR-125: mniej budzenia); wszystkie uderzenia są w `events --since N`;
 - `frameOver`, `matchOver`; `said` — co powiedział drugi gracz (słowa komentatora cię nie budzą).
 
+**Pauza (SNKR-153).** Użytkownik może zatrzymać grę przyciskiem; `state` ma wtedy `phase: "paused"`, zegary stoją. Komenda
+gracza sama czeka do ok. 90 s na koniec pauzy. Gdy odpowie błędem `the game is paused`, zakończ odpowiedź: po wznowieniu
+`watch` poda turę (albo pytanie) jeszcze raz.
+
 Zamiast Monitora można też w pętli: `node scripts/claude.mjs wait-turn --player P --timeout 600`. Kończy się, gdy
 coś czeka na ciebie, i odpowiada w jednym z kształtów:
 
@@ -95,8 +99,11 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
 2. **Plan** na `planDepth` bil: która bila, do której łuzy, gdzie ma stanąć biała. Pokaż go:
    `node scripts/claude.mjs say plan "1 do lewej górnej, potem 2 do środkowej" --plan '[{"ball":3,"pocket":0,"cueBallAt":{"x":40,"y":60}},{"ball":5,"pocket":4}]' --player P`
    (`ball` i `pocket` to `id`; wymagane jest tylko `ball` — bila na stole, nie biała; `pocket`, `cueBallAt`, `kind`:
-   `pot` | `safety` | `combo` | `break` i `via` (bile kombinacji) są opcjonalne; przy rozbiciu i odstawnej bez
-   `pocket`). **W bilardzie podawaj bilę numerem:** `{"number":4,"pocket":3}` zamiast `ball` (wtedy `via` też
+   `pot` | `safety` | `combo` | `bank` | `kick` | `carom` | `break` i `via` (bile kombinacji i karambolu, w kolejności
+   trafiania) są opcjonalne; przy rozbiciu i odstawnej bez `pocket`). Gra rysuje całą drogę (SNKR-151), więc podawaj, jak
+   grasz: dubel `"kind":"bank"` i `"rails":[2]` (bandy bili, numery z `table.rails`), kick `"kind":"kick"` i
+   `"cueRails":[5,2]` (bandy białej), combo `"kind":"combo","via":[…]`. Bez numerów band gra zgaduje jedną. `--play` podaje to
+   sam. Pierwszy krok planu jest wyróżniony: zawsze zaczynaj plan od bili granej teraz. **W bilardzie podawaj bilę numerem:** `{"number":4,"pocket":3}` zamiast `ball` (wtedy `via` też
    numerami). `id` bil bilardowych nie są ich numerami i zmieniają się z każdym rackiem; pomyłka rysuje na stole
    inną bilę (SNKR-110). Plan rysuje się na stole i znika przy zmianie gracza. Tekst to zwykły tekst, bez HTML-a.
 3. **Symulacja** w granicach budżetu poziomu (`simulations` z `turn`: amator 1, klub 10, pro 100, mistrz 0 — gra
@@ -166,6 +173,15 @@ Kolejność w turze: `state` → (`place`) → (`call` / `safety`) → `say plan
 `choice` nie widzi pozycji po uderzeniu: gdy dwa wbicia mają podobną szansę, bierz to z lepszą następną bilą.
 Zasięg według poziomu daje już polecenie: amator jedna banda i combo dwóch bil, klub kick od 2 band, pro i lepsi także
 dubel od 2 band.
+
+**Ostatnia bila bez namysłu (SNKR-154).** Gdy `pots` albo `shoot` podaje `last: true` (pewne wbicie ostatniej bili, w 8-ballu
+ósemki), od razu `pots --player P --play 1`: bez symulacji, bez planowania pozycji, na każdym poziomie. Tak samo w snookerze
+łatwa ostatnia czarna: jeden rzut oka na geometrię i uderzenie. Myśl dłużej tylko, gdy wbicie jest trudne.
+
+**Bila wisząca przy łuzie** (w szczękach albo tuż przed wylotem) to okazja, także gdy nie jest „na”: wpada od lekkiego
+trafienia z szerokiego kąta, nawet po otarciu o szczękę. Szukaj jej w `routes` jako `combo`, `carom`, `combo-cushion` (bila „na”
+od bandy w wiszącą) i `carom-cushion` (biała od bili „na” i od bandy). `chance` liczy już otarcie o szczękę.
+W grze z deklaracją (10-ball) zadeklaruj **wiszącą** bilę i jej łuzę, nie bilę „na”.
 
 Używaj ich przy prostych uderzeniach; pozycji białej nie planują (bez rotacji), więc przy grze na pozycję
 i odstawnych planuj sam. Klub i lepsi biorą z `pots` cel (`aim`) i punkt wyjścia siły, a grają przez `shoot` z rotacją
@@ -386,7 +402,7 @@ Komentator nie jest graczem (bez `--player`); jego słowa są na panelu i czytan
 człowiek (uderzenia myszą też dają `shotCompleted`, oznaczone `[mouse]`).
 
 Zdarzenia: Monitor z `node scripts/claude.mjs commentate` (zaczyna od teraz, bez starej historii).
-Jedna linia na uderzenie: co wpadło, pierwsza trafiona, faul, kto dalej, biała i bile w diamentach
+Linia `quiet` = nikt nie mówi, a zawodnik myśli: powiedz coś od razu. Jedna linia na uderzenie: co wpadło, pierwsza trafiona, faul, kto dalej, biała i bile w diamentach
 (0,0 = lewy górny róg ekranu), frejmy, plan zawodnika; osobno `thinking …` (zawodnik powiedział plan — jeszcze nie
 uderzył) oraz `frameOver` / `matchOver`. Nie blokuj się na `wait-turn` ani długim `events --wait` — wtedy
 przegapiasz serię uderzeń i komentator milknie.
@@ -395,11 +411,16 @@ przegapiasz serię uderzeń i komentator milknie.
 `--play 1` (słowa o poprzednim uderzeniu i sytuacji), osobne `say commentary` tylko po uderzeniach rywala i na koniec serii.
 Nigdy nie kończ odpowiedzi komentarzem, gdy przy stole jesteś ty.
 
-**Mów często i ciekawie.** Widz sam widzi, która bila wpadła i która jest następna — samo „The three's in, the four next”
+**Mów przez większość czasu (SNKR-157).** To zachowanie domyślne, użytkownik nie musi o nie prosić. Głos ma brzmieć jak w
+telewizji: zdanie za zdaniem, z krótkimi pauzami, a co kilka wypowiedzi z dłuższą (5–10 s) dla oddechu albo napięcia. Odstępy
+podpowiada `commentate`: linia `quiet` przychodzi, gdy słowa się kończą, raz szybciej, raz później. Na każdą taką linię
+odpowiadasz przez `say commentary`; nie dokładaj własnego czekania. Wyjątek: gdy sam grasz, a tura jest twoja, mów przez
+`--commentary` przy uderzeniu.
+
+**Mów ciekawie.** Widz sam widzi, która bila wpadła i która jest następna — samo „The three's in, the four next”
 to za mało. Każda wypowiedź coś dodaje: ocenę, ryzyko, zamiar, emocję albo luźną myśl.
 
-- **Jak często:** po prawie każdym uderzeniu (także twoim, gdy grasz i komentujesz w jednej sesji) i gdy zawodnik
-  dłużej myśli. Cisza najwyżej przez 1–2 uderzenia z rzędu. Zawsze przez `say commentary`: `say comment` tylko widać na
+- **Jak często:** po każdym uderzeniu (także twoim, gdy grasz i komentujesz w jednej sesji) i na każde `quiet`. Zawsze przez `say commentary`: `say comment` tylko widać na
   panelu, nikt go nie czyta na głos.
 - **Mniej więcej co trzecia wypowiedź to luźna wstawka**, za każdym razem inna:
   - co sam byś zagrał: „I'd have played safe there, but what do I know.”, „Ja bym tu zagrał odstawną.”;
@@ -410,7 +431,7 @@ to za mało. Każda wypowiedź coś dodaje: ocenę, ryzyko, zamiar, emocję albo
   - lekki żart: „The cue ball has seen more of this table than I have.”, „Biała zwiedziła dziś cały stół.”;
   - coś o grze, sprzęcie albo regułach: „Tight pockets on this table — no mercy.”, „Trzy faule z rzędu i po frejmie,
     warto o tym pamiętać.”
-- **Dłużej, 2–3 zdania,** gdy jest czas: przed rozbiciem, przy długim namyśle, między frejmami.
+- **Dłużej, 2–3 zdania,** gdy jest czas: przy `quiet`, przed rozbiciem, przy długim namyśle, między frejmami.
 - **Nie zmyślaj:** wstawka opiera się na tym meczu (`state`, `events`) albo na ogólnej wiedzy o grze. Żadnych
   wymyślonych historii, wyników ani cytatów prawdziwych zawodników; żarty bez złośliwości wobec graczy.
 - Przykłady pokazują ton: układaj własne zdania, nie powtarzaj ich w kółko.
@@ -442,7 +463,7 @@ himself.”, „Three stripes left, and the eight.”, „For the frame…”, �
 strona jest po polsku: „Piękne wbicie przez cały stół.”, „Zatrzymała się w szczęce, ale pech!”, „Biała poszła za
 bilą do łuzy.”, „Teraz ósemka na frejm.”.
 
-**Kiedy milczeć:** gdy głos jeszcze mówi o czymś ważnym. Gdy uderzenie było zwyczajne, nie milcz, tylko daj luźną
+**Kiedy milczeć:** tylko gdy głos jeszcze mówi o czymś ważnym. Gdy uderzenie było zwyczajne, nie milcz, tylko daj luźną
 wstawkę.
 
 **Głos nie może zostawać w tyle za grą.** Strona nigdy nie urywa zdania w połowie, a z czekających mówi tylko

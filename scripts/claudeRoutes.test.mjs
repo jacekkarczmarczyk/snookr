@@ -3,7 +3,7 @@ import { cushionImpact, cushionResult } from '../src/classes/snookrCushionImpact
 import { speedFromUnits, speedToUnits } from '../src/classes/snookrRealPhysics';
 import { bridgeTrouble as bridgeOfGame } from '../src/claude/cueBridge';
 import { CLAUDE_LEVELS, seededRandom } from '../src/claude/levels';
-import { bridgeTrouble, choose, cushion, findRoutes, LEVELS, planStep } from './claudeRoutes.mjs';
+import { bridgeTrouble, choose, cushion, findRoutes, isLastPot, LEVELS, planStep } from './claudeRoutes.mjs';
 import { findPots } from './claudeShots.mjs';
 
 const R = 1.08857;
@@ -164,6 +164,23 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         expect(choose([pot], [bank(0.9), straight(0.6)]).choice).toMatchObject({ pocket: 3, chance: 0.6 });
         expect(choose([pot], [bank(0.6), straight(0.2)]).choice).toMatchObject({ kind: 'bank' });
         expect(choose([pot], [bank(0.3), straight(0.2)]).choice).toBeNull();
+    });
+
+    it('knows the last ball, where there is nothing to think about (SNKR-154)', () => {
+        const last = state([[0, 20, 20], [9, 10, 10]]);
+        const pot = { number: 9, chance: 0.9 };
+        expect(isLastPot(last, 0, pot)).toBe(true);
+        expect(isLastPot(last, 0, { number: 9, place: { x: 20, y: 20 }, difficulty: 0.2 })).toBe(true);
+        expect(isLastPot(last, 0, { ...pot, chance: 0.4 })).toBe(false);
+        expect(isLastPot(last, 0, { ...pot, kind: 'bank' })).toBe(false);
+        expect(isLastPot(last, 0, null)).toBe(false);
+        expect(isLastPot(state([[0, 20, 20], [8, 30, 30], [9, 10, 10]]), 0, pot)).toBe(false);
+        // the next rack goes on
+        expect(isLastPot(state([[0, 20, 20], [9, 10, 10]], { game: { name: 'straight' } }), 0, pot)).toBe(false);
+        // WPA 4.4: the 8 after the own group, whatever the opponent has left
+        const eight = (balls, group) => isLastPot(state(balls, { game: { name: '8ball' }, notes: [[{ kind: 'group', group }], []] }), 0, { number: 8, chance: 0.9 });
+        expect(eight([[0, 20, 20], [8, 10, 10], [12, 30, 30]], 'low')).toBe(true);
+        expect(eight([[0, 20, 20], [8, 10, 10], [12, 30, 30]], 'high')).toBe(false);
     });
 
     it('says it works on a pool table only', () => {
