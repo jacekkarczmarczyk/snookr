@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { Point } from '../classes/Point';
 import type { GameRecorder, GameSnapshot } from '../classes/gameRecord';
 import type { GameState } from '../classes/SnookrController';
-import type { HeldCueBall, PlanOnTable, TryOnTable } from '../classes/SnookrRenderer';
+import type { HeldCueBall, PlanOnTable, ThoughtOnTable } from '../classes/SnookrRenderer';
+import { displaySettings } from '../classes/displaySettings';
 import { SnookrBall } from '../classes/SnookrBall';
 import { SnookrBallSet } from '../classes/SnookrBallSet';
 import { claudeAway, HUMAN } from '../classes/seats';
@@ -55,8 +56,8 @@ function setup() {
     const aims: (number | null)[] = [];
     /** Where the cue was shown aimed, in order */
     const targets: (Point | null)[] = [];
-    /** The lines shown with the cue: those of the shots thought about */
-    const tries: (TryOnTable | undefined)[] = [];
+    /** The balls shown with the cue as they would go: those of the shots thought about */
+    const tries: (ThoughtOnTable | undefined)[] = [];
     /** The ghost ball shown with the cue */
     const ghosts: (Point | null)[] = [];
     /** Where the cue ball in hand was shown; null: where it is */
@@ -68,8 +69,8 @@ function setup() {
         getFrameState: () => frameState,
         placeCueBall: position => game.setCueBallPosition(position),
         setCall: call => gameState.call = call,
-        showAim: (target, pull = 0, ghost = null, lines = undefined) => {
-            tries.push(lines);
+        showAim: (target, pull = 0, ghost = null, thought = undefined) => {
+            tries.push(thought);
             ghosts.push(ghost);
             aims.push(target ? pull : null);
             targets.push(target);
@@ -237,6 +238,8 @@ describe('the API of the player: the state', () => {
 });
 
 describe('the API of the player: the commands', () => {
+    afterEach(() => void (displaySettings.thinking = 'ghosts'));
+
     it('shoots towards the point with the power and the spin', async () => {
         const { api, fired, gameState } = setup();
         const result = await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, spin: { forward: -0.5, side: 0.25 }, showFor: 0 });
@@ -330,8 +333,11 @@ describe('the API of the player: the commands', () => {
             expect(api.consider([{ aimAt: { x: 35, y: 60 } }], 1)).toEqual({ ok: true });
             await vi.advanceTimersByTimeAsync(4000);
             expect(seen(35, 60)).toBe(true);
-            // with the lines of the shot (SNKR-152)
-            expect(tries.every(lines => lines && lines.cue.length > 1)).toBe(true);
+            // with the ways of the balls, not while the cue swings over (SNKR-164)
+            const shots = tries.filter((thought): thought is ThoughtOnTable => thought !== undefined);
+            expect(shots.length).toBeGreaterThan(tries.length / 2);
+            expect(shots.every(({ cue }) => cue.length > 1)).toBe(true);
+            expect(shots.every(({ over }) => over.length > 4)).toBe(true);
             expect(api.consider([{ aimAt: { x: 35, y: 60 } }], 0)).toMatchObject({ ok: false });
             expect(api.consider([], 1)).toMatchObject({ ok: false });
 
@@ -348,7 +354,52 @@ describe('the API of the player: the commands', () => {
         }
     });
 
+    it('shows the thinking as the players set it: at once, off: only the ghost ball (SNKR-164)', async () => {
+        vi.useFakeTimers();
+        try {
+            const { api, gameState, tries, ghosts } = setup();
+            api.setLevels([null, 'efren'], 1);
+            gameState.currentPlayer = 1;
+            gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+            await vi.advanceTimersByTimeAsync(300);
+            // the balls roll instead of the ghost ball that stands
+            expect(tries.at(-1)).toMatchObject({ look: 'ghosts' });
+            expect(ghosts.at(-1)).toBeNull();
+            displaySettings.thinking = 'lines';
+            await vi.advanceTimersByTimeAsync(50);
+            expect(tries.at(-1)).toMatchObject({ look: 'lines' });
+            expect(ghosts.at(-1)).not.toBeNull();
+            displaySettings.thinking = 'off';
+            await vi.advanceTimersByTimeAsync(50);
+            expect(tries.at(-1)).toBeUndefined();
+            expect(ghosts.at(-1)).not.toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('the balls of a thought go as hard as the shot is to be played (SNKR-164)', async () => {
+        vi.useFakeTimers();
+        try {
+            const { api, gameState, tries } = setup();
+            api.setLevels([null, 'efren'], 1);
+            gameState.currentPlayer = 1;
+            gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+            const goneWith = async (power: number) => {
+                expect(api.consider([{ aimAt: { x: 60, y: 40 }, power }], 1)).toEqual({ ok: true });
+                await vi.advanceTimersByTimeAsync(9000);
+                return Math.max(...tries.map(thought => thought?.pace.at(-1)?.way ?? 0));
+            };
+            const soft = await goneWith(30);
+            expect(await goneWith(60)).toBeGreaterThan(soft);
+            expect(api.consider([{ aimAt: { x: 60, y: 40 }, power: 120 }], 1)).toMatchObject({ ok: false });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('the ghost ball touches the ball or the cushion hit first, none while the cue swings over (SNKR-159)', async () => {
+        displaySettings.thinking = 'direction';
         vi.useFakeTimers();
         try {
             const { api, gameState, ghosts, targets } = setup();

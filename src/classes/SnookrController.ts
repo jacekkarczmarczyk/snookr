@@ -9,6 +9,7 @@ import { Point } from './Point';
 import { isGoodSafety, isOffCushion, isTrickPot, NearMiss } from './crowdMoments';
 import { CrowdReaction } from './crowdReaction';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
+import { displaySettings } from './displaySettings';
 import { crowdLevel, murmurLevel } from './soundSettings';
 import type { TableAppearance } from '../drawing';
 import { cueLaunch } from './snookrCueLaunch';
@@ -22,7 +23,7 @@ import { SHOT_POWER_TO_SPEED } from './snookrRealPhysics';
 import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
-import type { CallMarks, HeldCueBall, PlanOnTable, TryOnTable } from './SnookrRenderer';
+import type { CallMarks, HeldCueBall, PlanOnTable, ThoughtOnTable } from './SnookrRenderer';
 import { ghostBlur, strokeMiss } from './humanAccuracy';
 import { claudeAway, claudeWaits, HUMAN, isClaudeSeat, seatAccuracy } from './seats';
 import type { ClaudeConnection, Seat } from './seats';
@@ -205,8 +206,10 @@ export class SnookrController {
     private rollingShot: ShotRecorder<SnookrBall> | null = null;
     /** The plan of a player outside of the page (Claude), see showPlan */
     private plan: PlanOnTable | null = null;
-    /** The lines of the shot this player thinks about now, see showAim */
-    private tryLines: TryOnTable | null = null;
+    /** The shot this player thinks about now, see showAim */
+    private thought: ThoughtOnTable | null = null;
+    /** The balls of the thought go: a repaint every frame */
+    private showingThought = false;
     /** Where the cue ball in hand is seen now, see showCueBall */
     private heldCueBall: HeldCueBall | null = null;
     /** Told about the game for the record (SNKR-61), see GameRecorder */
@@ -267,6 +270,7 @@ export class SnookrController {
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
         // the cue moves aside with the side spin (SNKR-138), whoever sets it
         watch(() => this.gameState.spinPower.getSideSpinPower(), () => this.repaint());
+        watch(() => displaySettings.plan, () => this.repaint());
         watch(() => crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
         watch(() => murmurLevel(this.gameState.game !== null), volume => this.audioPlayer.setMurmurVolume(volume), { immediate: true });
 
@@ -573,15 +577,36 @@ export class SnookrController {
      *
      * @param pull how far the tip is drawn back from the cue ball (ball radii)
      * @param ghost where the ghost ball is drawn, null: nowhere (SNKR-159)
-     * @param lines of the shot when the player only thinks about it (SNKR-152)
+     * @param thought where the balls would go, when the player only thinks about the shot (SNKR-164)
      */
-    showAim(target: Point | null, pull = 0, ghost: Point | null = null, lines?: TryOnTable): void {
+    showAim(target: Point | null, pull = 0, ghost: Point | null = null, thought?: ThoughtOnTable): void {
         if (!this.snookr) {
             return;
         }
-        this.tryLines = lines ?? null;
+        this.thought = thought ?? null;
         this.tableController.aimAt(target && this.tableRenderer.getScreenPosition(target), this.tableRenderer, this.snookr.getCueBall(), pull, ghost && this.tableRenderer.getScreenPosition(ghost));
-        this.repaint();
+        if (thought) {
+            this.runThought();
+        } else {
+            this.repaint();
+        }
+    }
+
+    /** Repaints every frame while a thought is shown: its balls go smoothly, the cue is moved less often */
+    private runThought(): void {
+        if (this.showingThought) {
+            return;
+        }
+        this.showingThought = true;
+        const frame = (): void => {
+            if (this.thought && !this.gameState.currentGameState.playing) {
+                this.repaint();
+                window.requestAnimationFrame(frame);
+            } else {
+                this.showingThought = false;
+            }
+        };
+        window.requestAnimationFrame(frame);
     }
 
     /**
@@ -723,11 +748,11 @@ export class SnookrController {
             if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
                 this.tableRenderer.paintCall(this.getCallMarks());
             }
-            if (this.plan && !this.gameState.currentGameState.playing) {
+            if (this.plan && displaySettings.plan && !this.gameState.currentGameState.playing) {
                 this.tableRenderer.paintPlan(this.plan);
             }
-            if (this.tryLines && !this.gameState.currentGameState.playing) {
-                this.tableRenderer.paintTry(this.tryLines, performance.now());
+            if (this.thought && !this.gameState.currentGameState.playing) {
+                this.tableRenderer.paintThought(this.thought, performance.now());
             }
         }
     }
@@ -736,7 +761,7 @@ export class SnookrController {
      * Nothing declared for the shot yet; what the rules let the player declare.
      */
     private resetDeclarations(state: FrameState): void {
-        this.tryLines = null;
+        this.thought = null;
         this.heldCueBall = null;
         this.gameState.call = null;
         this.gameState.calling = false;

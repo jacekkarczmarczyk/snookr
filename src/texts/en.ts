@@ -77,6 +77,13 @@ export const en: Texts = {
         callHintPocket: 'Click the ball, then the pocket',
         callHintBall: 'Click the ball',
         sound: { title: 'Sound', all: 'Game sound', murmur: 'Murmur of the hall', crowd: 'Crowd (applause, groans)', commentator: 'Commentator', voice: 'Voice', close: 'Close' },
+        settings: {
+            title: 'Settings',
+            thinking: 'Claude’s thinking',
+            thinkingLooks: { ghosts: 'Rolling ghosts', lines: 'Lines', streaks: 'Streaks', direction: 'Line and direction', off: 'Only the ghost ball' },
+            plan: 'Claude’s plan on the table',
+            close: 'Close',
+        },
         holdClaude: { hold: 'Hold Claude: it waits with its next move', release: 'Let Claude play', title: 'Claude waits', note: 'It will not play till you let it' },
         concedeFrame: 'Concede frame',
         menu: 'Menu',

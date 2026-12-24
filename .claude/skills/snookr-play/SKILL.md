@@ -397,7 +397,7 @@ i `say debug` pisz krótko, **dlaczego** wybierasz to uderzenie — to zostaje w
 ## 9. Komentarz
 
 `say comment "…"` — uwaga zawodnika tylko do zapisu gry, na ekranie jej nie widać; komentarz dla widza to `say commentary`.
-`say debug "…"` — liczby i uzasadnienia do zapisu. Plan (`say plan`) jest zawsze rysowany na stole.
+`say debug "…"` — liczby i uzasadnienia do zapisu. Plan (`say plan`) jest rysowany na stole, chyba że gracze wyłączyli to w ustawieniach gry (SNKR-164); podawaj go zawsze.
 
 ### Komentator meczu (`say commentary`)
 

@@ -1,5 +1,5 @@
 import { TableRenderer } from '../drawing';
-import type { BallAppearance, BallLook, CallMarks as DrawnCallMarks, MovingBall, PlanMarks, TableAppearance, TableGeometry, XY } from '../drawing';
+import type { BallAppearance, BallLook, CallMarks as DrawnCallMarks, MovingBall, PlanMarks, TableAppearance, TableGeometry, ThoughtMarks, XY } from '../drawing';
 import { Point } from './Point';
 import type { ResourceLoader } from './ResourceLoader';
 import type { SnookrBall } from './SnookrBall';
@@ -36,12 +36,11 @@ export interface PlanOnTable {
     }[];
 }
 
-/** The lines of a shot a player only thinks about (SnookrRenderer.paintTry, SNKR-152) */
-export interface TryOnTable {
-    cue: Point[];
-    ball: Point[];
-    /** The cue ball after it hit the ball */
-    after: Point[];
+/** A shot a player only thinks about (SnookrRenderer.paintThought, SNKR-164) */
+export interface ThoughtOnTable extends Omit<ThoughtMarks, 'balls'> {
+    balls: (Omit<ThoughtMarks['balls'][number], 'color'> & { ball: SnookrBall })[];
+    /** When the cue came to stand at the shot (performance.now()) */
+    since: number;
 }
 
 /** The cue ball in hand of a player without the mouse, carried over the table (SNKR-162) */
@@ -190,9 +189,9 @@ export class SnookrRenderer {
         this.renderer.paintPlan(marks);
     }
 
-    /** @param time ms: the lines move with it */
-    paintTry({ cue, ball, after }: TryOnTable, time: number): void {
-        this.renderer.paintTry({ cueBall: [cue.map(toXY), after.map(toXY)], ball: ball.map(toXY) }, time);
+    /** @param time performance.now(): the balls of the thought go with it */
+    paintThought({ balls, since, ...marks }: ThoughtOnTable, time: number): void {
+        this.renderer.paintThought({ ...marks, balls: balls.map(({ ball, ...way }) => ({ ...way, look: this.getLook(ball) })) }, time - since);
     }
 
     getScreenPosition(tablePosition: Point): Point {

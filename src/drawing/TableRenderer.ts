@@ -8,6 +8,8 @@ import { renderTableArtwork, TABLE_ARTWORK_MARGIN } from './tableArtwork';
 import { CLASSIC_APPEARANCE, CLOTH_RGB } from './tableAppearance';
 import type { TableAppearance } from './tableAppearance';
 import { renderTableLook } from './tableLooks';
+import { paintThought } from './thoughtPainter';
+import type { ThoughtMarks } from './thoughtPainter';
 
 const BALL_STROKE_WIDTH = 0.3;
 const BALL_STROKE_OFFSET = 0;
@@ -118,14 +120,6 @@ const CARRIED_BIGGER = 0.07;
 const PLAN_YELLOW = '#ffd23f';
 /** The next steps of the plan are fainter than the one to play now (SNKR-151) */
 const PLAN_NEXT_ALPHA = 0.5;
-/**
- * The lines of a shot only thought about (SNKR-152): the dashes (px), how fast they run (px/s), the colour and the widths,
- * the ball hit thicker than the cue ball
- */
-const TRY_DASH = [7, 8];
-const TRY_SPEED = 20;
-const TRY_COLOR = 'rgba(176, 222, 255, 0.5)';
-const TRY_WIDTH = { cueBall: 1.3, ball: 3 };
 
 const BALL_COLORS: Record<SnookerBallColor, string> = {
     white: '#f2eee3',
@@ -991,28 +985,19 @@ export class TableRenderer {
     }
 
     /**
-     * The lines of a shot a player only thinks about: faint, blue, the dashes run along them - not to be taken for the plan.
+     * A shot a player only thinks about (SNKR-164), not to be taken for the plan.
      *
-     * @param ways the ways of the cue ball (to the ball and after it) and of the ball hit
-     * @param time ms
+     * @param shown ms since the cue stands at it
      */
-    paintTry({ cueBall, ball }: { cueBall: XY[][]; ball: XY[] }, time: number): void {
+    paintThought({ balls, ...marks }: Omit<ThoughtMarks, 'balls'> & { balls: (Omit<ThoughtMarks['balls'][number], 'color'> & { look: BallAppearance })[] }, shown: number): void {
         if (!this.isMounted()) {
             return;
         }
-        const context = this.getContext();
-        context.save();
-        context.setLineDash(TRY_DASH);
-        context.lineDashOffset = -(time / 1000 * TRY_SPEED) % (TRY_DASH[0] + TRY_DASH[1]);
-        context.lineJoin = 'round';
-        context.strokeStyle = TRY_COLOR;
-        const lines = [...cueBall.map(way => ({ way, width: TRY_WIDTH.cueBall })), { way: ball, width: TRY_WIDTH.ball }];
-        lines.filter(({ way }) => way.length > 1).forEach(({ way, width }) => {
-            context.lineWidth = width;
-            planLine(context, way.map(point => this.getScreenPosition(point)));
-            context.stroke();
+        const colorOf = (look: BallAppearance): string => typeof look === 'string' ? BALL_COLORS[look] : look.stripe ?? look.base;
+        paintThought(this.getContext(), { ...marks, balls: balls.map(({ look, ...ball }) => ({ ...ball, color: colorOf(look) })) }, shown, {
+            point: at => this.getScreenPosition(at),
+            size: tableSize => this.getScreenSize(tableSize),
         });
-        context.restore();
     }
 
     /** The way on the screen, its start the gap away from the centre of the ball */
@@ -1047,12 +1032,6 @@ export class TableRenderer {
     getTableSize(screenSize: number): number {
         return screenSize / this.getScale();
     }
-}
-
-/** The path through the points (screen) */
-function planLine(context: CanvasRenderingContext2D, points: XY[]): void {
-    context.beginPath();
-    points.forEach((point, index) => index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y));
 }
 
 /** The point the distance from `from` towards `to` (screen) */

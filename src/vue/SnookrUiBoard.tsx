@@ -9,6 +9,7 @@ import { ballName, describeNote } from '../texts/rulesTexts';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiPlayerPanel } from './SnookrUiPlayerPanel';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
+import { SnookrUiSettingsMenu } from './SnookrUiSettingsMenu';
 import { SnookrUiSoundMenu } from './SnookrUiSoundMenu';
 import { SnookrUiSpinnerBall } from './SnookrUiSpinnerBall';
 
@@ -207,6 +208,7 @@ export const SnookrUiBoard = defineComponent({
                     </div>
                     <SnookrUiSpinnerBall spinPower={spinPower} blur={seatSpinDotBlur(seats[currentPlayer])} played={currentGameState.playing} />
                     <SnookrUiSoundMenu gameState={props.gameState} />
+                    <SnookrUiSettingsMenu />
                     {seats.some(isClaudeSeat) && (
                         <SnookrUiRoundButton
                             title={claudeHeld ? ui.holdClaude.release : ui.holdClaude.hold}

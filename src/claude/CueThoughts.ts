@@ -5,6 +5,8 @@ import type { ApiSpin, XY } from './types';
 /** A shot the player thinks about: where the cue ball would go, with what spin */
 export interface CueThought {
     aimAt: XY;
+    /** % of the strongest shot; left out: not known yet */
+    power?: number;
     spin?: ApiSpin;
     /** The cue ball in hand: from this place (SNKR-162); left out: from where it is */
     cueBallAt?: XY;
@@ -13,8 +15,14 @@ export interface CueThought {
 export interface CueThoughtsHost {
     /** Where the cue ball is; null: the player may not play any more (the thinking ends) */
     cueBall(): XY | null;
-    /** Shows the cue aimed at the point, the tip drawn back by pull ball radii; swinging: on its way to the next shot */
-    show(thought: CueThought, pull: number, swinging?: boolean): void;
+    /**
+     * Shows the cue aimed at the point, the tip drawn back by pull ball radii
+     *
+     * @param since when the cue came to stand at the shot (performance.now()); null: it is on its way to it
+     */
+    show(thought: CueThought, pull: number, since: number | null): void;
+    /** How long the shot has to be seen (ms) with the balls that go in it (SNKR-164) */
+    lasts(thought: CueThought): number;
     /** No cue on the table: the cue ball is carried */
     hide(): void;
     /** The cue ball in hand is seen there, though it is not put there; null: where it is */
@@ -46,6 +54,8 @@ export class CueThoughts {
     private run: object | null = null;
     /** Where the cue ball in hand is seen; null: where it is */
     private place: XY | null = null;
+    /** When the cue came to stand at the shot shown now */
+    private since = 0;
 
     constructor(private readonly host: CueThoughtsHost) {
     }
@@ -134,9 +144,10 @@ export class CueThoughts {
                 break;
             }
             at = thought;
-            // new shots do not wait for the end of the rest; the lines of the shot move all the time (SNKR-152)
-            for (let waited = 0; waited < (this.next.length ? TIMES.rest : TIMES.idle) && this.run === run && this.host.cueBall(); waited += TIMES.frame) {
-                this.host.show(at, 0);
+            // new shots do not wait for the end of the rest, only till the balls of this one have gone
+            const seen = (): boolean => performance.now() - this.since >= this.host.lasts(thought);
+            for (let waited = 0; (waited < (this.next.length ? TIMES.rest : TIMES.idle) || !seen()) && this.run === run && this.host.cueBall(); waited += TIMES.frame) {
+                this.host.show(at, 0, this.since);
                 await sleep(TIMES.frame);
             }
         }
@@ -195,11 +206,12 @@ export class CueThoughts {
         const { cueBallAt } = thought;
         const frames = (ms: number, paint: (part: number, cueBall: XY) => void): Promise<boolean> => this.frames(run, ms, paint);
         const swung = !from || from === thought || await frames(TIMES.swing, (part, cueBall) => {
-            this.host.show({ aimAt: between(cueBallAt ?? cueBall, from.aimAt, thought.aimAt, (1 - Math.cos(Math.PI * part)) / 2), spin: thought.spin, ...(cueBallAt ? { cueBallAt } : {}) }, 0, true);
+            this.host.show({ aimAt: between(cueBallAt ?? cueBall, from.aimAt, thought.aimAt, (1 - Math.cos(Math.PI * part)) / 2), spin: thought.spin, ...(cueBallAt ? { cueBallAt } : {}) }, 0, null);
         });
+        this.since = performance.now();
         return swung
-            && await frames(TIMES.look, () => this.host.show(thought, 0))
-            && await frames(2 * TIMES.stroke * TIMES.strokes, part => this.host.show(thought, TIMES.length * (1 - Math.cos(2 * Math.PI * TIMES.strokes * part)) / 2));
+            && await frames(TIMES.look, () => this.host.show(thought, 0, this.since))
+            && await frames(2 * TIMES.stroke * TIMES.strokes, part => this.host.show(thought, TIMES.length * (1 - Math.cos(2 * Math.PI * TIMES.strokes * part)) / 2, this.since));
     }
 }
 

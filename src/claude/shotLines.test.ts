@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundsOf, firstContact, stepLines, tryLines } from './shotLines';
+import { boundsOf, firstContact, stepLines } from './shotLines';
 import type { LineBall, LineScene } from './shotLines';
 import type { ApiTable, XY } from './types';
 
@@ -92,54 +92,6 @@ describe('the lines of a step of the plan (SNKR-151)', () => {
         const table = scene([25, 70], [15, 30]);
         // no way off this cushion into the pocket on it
         expect(stepLines({ ball: 1, pocket: 3, rails: [2, 2] }, at(table, 0), table)[0]).toHaveLength(2);
-    });
-});
-
-describe('the lines of a shot only thought about (SNKR-152)', () => {
-    it('the cue ball to the first ball, this one on till a cushion, off it and further', () => {
-        const table = scene([25, 70], [25, 40]);
-        const { cue, ball } = tryLines({ x: 25, y: 10 }, table);
-        expect(cue).toEqual([{ x: 25, y: 70 }, { x: 25, y: 42 }]);
-        expect(ball.map(({ y }) => y)).toEqual([40, 1, 99]);
-    });
-
-    it('off the cushions before the ball, and into a pocket', () => {
-        const table = scene([20, 60], [4, 5]);
-        const kick = tryLines({ x: 1, y: 40 }, table);
-        expect(kick.cue.length).toBeGreaterThan(2);
-        expect(kick.cue[1].x).toBeCloseTo(1);
-
-        const pot = tryLines({ x: 5.4, y: 6.4 }, table);
-        expect(pot.ball).toHaveLength(2);
-        expect(pot.ball[1].x + pot.ball[1].y).toBeCloseTo(4);
-    });
-
-    it('stops at the ball in the way of the ball', () => {
-        const { ball } = tryLines({ x: 25, y: 10 }, scene([25, 70], [25, 40], [25, 20]));
-        expect(ball.map(({ y }) => y)).toEqual([40, 22]);
-    });
-
-    it('the cue ball after the ball: rolling about 30° off its way at a half ball hit, the tangent or back with a draw', () => {
-        // the ball a radius aside: the centres 30° off the way of the cue ball
-        const table = scene([25, 80], [26, 50]);
-        const turned = (forward?: number) => {
-            const { cue, after } = tryLines({ x: 25, y: 10 }, table, forward);
-            expect(after[0]).toEqual(cue.at(-1));
-            return 90 - degrees(after[1], after[0]);
-        };
-        // towards the side of the table away from the ball
-        expect(turned()).toBeCloseTo(33.7, 1);
-        expect(turned(0.8)).toBeCloseTo(33.7, 1);
-        expect(turned(-0.5)).toBeCloseTo(60, 1);
-        expect(turned(-1)).toBeGreaterThan(90);
-    });
-
-    it('the cue ball after a full hit: on behind the ball, stops, comes back', () => {
-        const table = scene([25, 70], [25, 40]);
-        const after = (forward: number) => tryLines({ x: 25, y: 10 }, table, forward).after.map(({ y }) => y);
-        expect(after(0)[1]).toBeCloseTo(1);
-        expect(after(-0.5)).toEqual([]);
-        expect(after(-1)[1]).toBeCloseTo(99);
     });
 });
 

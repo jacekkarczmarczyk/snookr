@@ -77,6 +77,13 @@ export const pl: Texts = {
         callHintPocket: 'Kliknij bilę, potem łuzę',
         callHintBall: 'Kliknij bilę',
         sound: { title: 'Dźwięk', all: 'Dźwięk gry', murmur: 'Szum sali', crowd: 'Publiczność (oklaski, jęki)', commentator: 'Komentator', voice: 'Głos', close: 'Zamknij' },
+        settings: {
+            title: 'Ustawienia',
+            thinking: 'Myślenie Claude’a',
+            thinkingLooks: { ghosts: 'Jadące duchy', lines: 'Linie', streaks: 'Smugi', direction: 'Linia i kierunek bili', off: 'Tylko duch białej' },
+            plan: 'Plan Claude’a na stole',
+            close: 'Zamknij',
+        },
         holdClaude: { hold: 'Wstrzymaj Claude’a: poczeka z następnym ruchem', release: 'Niech Claude gra', title: 'Claude czeka', note: 'Nie zagra, dopóki mu nie pozwolisz' },
         concedeFrame: 'Poddaj frejma',
         menu: 'Menu',

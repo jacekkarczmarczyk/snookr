@@ -56,6 +56,11 @@ export interface TableGeometry {
     pool?: PoolMarkings | null;
 }
 
+/** A place on the way of a ball at the time */
+export interface Moment extends XY {
+    t: number;
+}
+
 export interface Arc {
     center: XY;
     radius: number;
@@ -67,6 +72,43 @@ export function distance(a: XY, b: XY): number {
     const dx = a.x - b.x;
     const dy = a.y - b.y;
     return Math.sqrt(dx * dx + dy * dy);
+}
+
+/** The length of the way through the points */
+export function wayLength(way: readonly XY[]): number {
+    return way.slice(1).reduce((sum, to, index) => sum + distance(way[index], to), 0);
+}
+
+function between(a: XY, b: XY, part: number): XY {
+    return { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part };
+}
+
+/** The part of the way between the two lengths from its start */
+export function cutWay(way: readonly XY[], from: number, to: number): XY[] {
+    const part: XY[] = [];
+    let done = 0;
+    for (let index = 1; index < way.length; index++) {
+        const leg = distance(way[index - 1], way[index]);
+        const [start, end] = [Math.max(from, done), Math.min(to, done + leg)];
+        if (leg > 0 && start < end) {
+            if (!part.length) {
+                part.push(between(way[index - 1], way[index], (start - done) / leg));
+            }
+            part.push(between(way[index - 1], way[index], (end - done) / leg));
+        }
+        done += leg;
+    }
+    return part;
+}
+
+/** Where the ball is at the time; before its way at the start of it, after it at its end */
+export function momentAt(way: readonly Moment[], t: number): XY {
+    const next = way.findIndex(moment => moment.t >= t);
+    if (next <= 0) {
+        return way[next === 0 ? 0 : way.length - 1];
+    }
+    const [a, b] = [way[next - 1], way[next]];
+    return between(a, b, (t - a.t) / (b.t - a.t));
 }
 
 export function length({ x, y }: XY): number {

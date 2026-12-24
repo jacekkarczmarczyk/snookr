@@ -6,12 +6,13 @@ import type { XY } from './types';
 /** The cue ball in the middle, a shot in the direction (degrees) */
 const at = (degrees: number): CueThought => ({ aimAt: { x: 50 + 20 * Math.cos(degrees * Math.PI / 180), y: 50 + 20 * Math.sin(degrees * Math.PI / 180) } });
 
-function setup() {
-    const shown: { thought: CueThought; pull: number; swinging?: boolean }[] = [];
+function setup(lasts = 0) {
+    const shown: { thought: CueThought; pull: number; since: number | null }[] = [];
     const turn = { cueBall: { x: 50, y: 50 } as XY | null };
     const thoughts = new CueThoughts({
         cueBall: () => turn.cueBall,
-        show: (thought, pull, swinging) => shown.push({ thought, pull, swinging }),
+        show: (thought, pull, since) => shown.push({ thought, pull, since }),
+        lasts: () => lasts,
         hide: () => undefined,
         carry: () => undefined,
         random: () => 0,
@@ -50,8 +51,8 @@ describe('the cue while Claude thinks (SNKR-140)', () => {
         expect(shown.every(({ thought }) => thought.aimAt.x < 50)).toBe(true);
         expect(new Set(shown.map(({ thought }) => thought.aimAt.y.toFixed(2))).size).toBeGreaterThan(5);
         // told while it swings, not at the shots (SNKR-159)
-        expect(shown.filter(({ swinging }) => swinging).length).toBeGreaterThan(5);
-        expect(shown.filter(({ pull }) => pull > 0).every(({ swinging }) => !swinging)).toBe(true);
+        expect(shown.filter(({ since }) => since === null).length).toBeGreaterThan(5);
+        expect(shown.filter(({ pull }) => pull > 0).every(({ since }) => since !== null)).toBe(true);
         thoughts.stop();
     });
 
@@ -74,6 +75,22 @@ describe('the cue while Claude thinks (SNKR-140)', () => {
         thoughts.add([at(0), at(40)]);
         await vi.advanceTimersByTimeAsync(20000);
         expect(tried().length).toBeGreaterThan(3);
+        thoughts.stop();
+    });
+
+    it('goes on only when the balls of the shot have gone, and shows them again when it comes back (SNKR-164)', async () => {
+        const { thoughts, shown } = setup(4000);
+        const [first, second] = [at(0), at(40)];
+        thoughts.add([first]);
+        await vi.advanceTimersByTimeAsync(600);
+        thoughts.add([second]);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(shown.every(({ thought }) => thought === first)).toBe(true);
+        await vi.advanceTimersByTimeAsync(12000);
+        expect(shown.some(({ thought }) => thought === second)).toBe(true);
+        // each time from the start
+        const starts = new Set(shown.filter(({ thought, since }) => thought === first && since !== null).map(({ since }) => since));
+        expect(starts.size).toBeGreaterThan(1);
         thoughts.stop();
     });
 

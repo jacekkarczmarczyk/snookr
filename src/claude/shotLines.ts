@@ -181,60 +181,6 @@ export function stepLines(step: ApiPlanStep, from: XY | null, scene: LineScene):
     return ways;
 }
 
-/** The lines of a shot the player only thinks about: the cue ball to the first ball, this ball on, the cue ball after it */
-export interface TryLines {
-    cue: XY[];
-    ball: XY[];
-    /** Where the cue ball goes off the ball ([]: nowhere, a stop shot) */
-    after: XY[];
-}
-
-/**
- * So many cushions a line follows: of the cue ball before it hits a ball, of the ball hit, of the cue ball after it (only
- * where it goes off: further on it would cross the other lines)
- */
-const TRY_CUSHIONS = { cue: 3, ball: 1, after: 0 };
-
-/** The cue ball slower than this part of its speed after the contact stays about there: no line */
-const STOPPED = 0.08;
-
-/** The straight way of a ball: till another ball, a pocket or the last cushion */
-function follow(start: LineBall, towardsPoint: XY, cushions: number, scene: LineScene, gone: readonly (LineBall | null)[]): { way: XY[]; hit: LineBall | null; potted: boolean } {
-    const { radius } = start;
-    const way: XY[] = [{ x: start.x, y: start.y }];
-    let at: XY = way[0];
-    let d = towards({ x: 0, y: 0 }, minus(towardsPoint, start), 1);
-    for (let bounces = 0; ; bounces++) {
-        const toX = d.x ? (line(scene.bounds, d.x > 0 ? 'x1' : 'x0', radius) - at.x) / d.x : Infinity;
-        const toY = d.y ? (line(scene.bounds, d.y > 0 ? 'y1' : 'y0', radius) - at.y) / d.y : Infinity;
-        const toCushion = Math.max(0, Math.min(toX, toY));
-        const toMouth = scene.pockets.map(({ mouth }) => mouth ? toLine(at, d, mouth) : Infinity).find(Number.isFinite) ?? null;
-        const end = toMouth ?? toCushion;
-        let hit: LineBall | null = null;
-        let far = end;
-        for (const ball of scene.balls) {
-            if (!ball || gone.includes(ball)) {
-                continue;
-            }
-            const to = minus(ball, at);
-            const along = dot(to, d);
-            const aside = Math.abs(to.x * d.y - to.y * d.x);
-            const reach = ball.radius + radius;
-            const touches = along - Math.sqrt(Math.max(0, reach ** 2 - aside ** 2));
-            if (along > 0 && aside < reach && touches < far) {
-                far = Math.max(0, touches);
-                hit = ball;
-            }
-        }
-        at = { x: at.x + d.x * far, y: at.y + d.y * far };
-        way.push(at);
-        if (hit || toMouth !== null || bounces >= cushions) {
-            return { way, hit, potted: !hit && toMouth !== null };
-        }
-        d = toX < toY ? { x: -d.x, y: d.y } : { x: d.x, y: -d.y };
-    }
-}
-
 /** How far the ray goes to the mouth between the tips of the jaws; Infinity: past it */
 function toLine(at: XY, d: XY, { from, to }: PocketMouth): number {
     const e = minus(to, from);
@@ -246,19 +192,6 @@ function toLine(at: XY, d: XY, { from, to }: PocketMouth): number {
 }
 
 /**
- * Where the cue ball goes once the bend after the contact is over: it keeps its way across the line of the centres (the
- * tangent), and its roll carries it on. 2/7 of the roll and 5/7 of the speed: the rule of the 30 degrees.
- *
- * @param d the way before the contact, n the line of the centres (both of the length 1)
- * @param forward the spin: 0 or more rolls at the contact, −0.5 slides (the tangent, a stop shot), −1 draws back
- */
-function wayAfter(d: XY, n: XY, forward: number): XY {
-    const roll = 2 / 7 * Math.min(1, 1 + 2 * forward);
-    const full = dot(d, n);
-    return { x: 5 / 7 * (d.x - full * n.x) + roll * d.x, y: 5 / 7 * (d.y - full * n.y) + roll * d.y };
-}
-
-/**
  * What the cue ball sent at the point touches first (SNKR-159): where its centre is then, and the id of the ball (null: a
  * cushion). null: nothing, it goes straight into a pocket.
  */
@@ -267,30 +200,25 @@ export function firstContact(aimAt: XY, scene: LineScene): { at: XY; ball: numbe
     if (!cue || distance(cue, aimAt) < 1e-6) {
         return null;
     }
-    const { way, hit, potted } = follow(cue, aimAt, 0, scene, [cue]);
-    return potted ? null : { at: way[1], ball: hit && scene.balls.indexOf(hit) };
-}
-
-/**
- * The lines of the cue ball sent at the point.
- *
- * @param forward the forward spin, −1 … 1
- */
-export function tryLines(aimAt: XY, scene: LineScene, forward = 0): TryLines {
-    const cue = scene.balls[scene.cue];
-    if (!cue || distance(cue, aimAt) < 1e-6) {
-        return { cue: [], ball: [], after: [] };
-    }
-    const { way, hit } = follow(cue, aimAt, TRY_CUSHIONS.cue, scene, [cue]);
-    if (!hit) {
-        return { cue: way, ball: [], after: [] };
-    }
-    const contact = way[way.length - 1];
-    const none = { x: 0, y: 0 };
-    const on = wayAfter(towards(none, minus(contact, way[way.length - 2]), 1), towards(none, minus(hit, contact), 1), forward);
-    return {
-        cue: way,
-        ball: follow(hit, { x: 2 * hit.x - contact.x, y: 2 * hit.y - contact.y }, TRY_CUSHIONS.ball, scene, [cue, hit]).way,
-        after: Math.hypot(on.x, on.y) < STOPPED ? [] : follow({ ...contact, radius: cue.radius }, { x: contact.x + on.x, y: contact.y + on.y }, TRY_CUSHIONS.after, scene, [cue, hit]).way,
-    };
+    const d = towards({ x: 0, y: 0 }, minus(aimAt, cue), 1);
+    const toX = d.x ? (line(scene.bounds, d.x > 0 ? 'x1' : 'x0', cue.radius) - cue.x) / d.x : Infinity;
+    const toY = d.y ? (line(scene.bounds, d.y > 0 ? 'y1' : 'y0', cue.radius) - cue.y) / d.y : Infinity;
+    const toMouth = scene.pockets.map(({ mouth }) => mouth ? toLine(cue, d, mouth) : Infinity).find(Number.isFinite);
+    let far = toMouth ?? Math.max(0, Math.min(toX, toY));
+    let hit: number | null = null;
+    scene.balls.forEach((ball, id) => {
+        if (!ball || ball === cue) {
+            return;
+        }
+        const to = minus(ball, cue);
+        const along = dot(to, d);
+        const aside = Math.abs(to.x * d.y - to.y * d.x);
+        const reach = ball.radius + cue.radius;
+        const touches = along - Math.sqrt(Math.max(0, reach ** 2 - aside ** 2));
+        if (along > 0 && aside < reach && touches < far) {
+            far = Math.max(0, touches);
+            hit = id;
+        }
+    });
+    return hit === null && toMouth !== undefined ? null : { at: { x: cue.x + d.x * far, y: cue.y + d.y * far }, ball: hit };
 }

@@ -233,7 +233,7 @@ async function offers(state) {
         chosen.choice = straight[0] ?? null;
         if (state.turn.player === player) {
             // the cue ball is carried to the best places while the player thinks (SNKR-162)
-            const shots = bestPlaces(straight).map(({ aim, place }) => ({ aimAt: aim, cueBallAt: place }));
+            const shots = bestPlaces(straight).map(({ aim, power, place }) => ({ aimAt: aim, power, cueBallAt: place }));
             if (shots.length) {
                 await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'consider', args: { shots }, player }) });
             }
@@ -244,7 +244,7 @@ async function offers(state) {
     }
     if (state.turn.phase === 'aiming' && (state.turn.player === player)) {
         // the cue on the table goes over them while the player thinks (SNKR-140); a page without it plays all the same
-        const shots = [...chosen.pots.slice(0, 2), ...chosen.routes.slice(0, 2), hit].filter(Boolean).map(({ aim }) => ({ aimAt: aim }));
+        const shots = [...chosen.pots.slice(0, 2), ...chosen.routes.slice(0, 2), hit].filter(Boolean).map(({ aim, power }) => ({ aimAt: aim, power }));
         if (shots.length) {
             await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'consider', args: { shots }, player }) });
         }
