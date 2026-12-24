@@ -9,8 +9,8 @@ export interface CueThought {
 export interface CueThoughtsHost {
     /** Where the cue ball is; null: the player may not play any more (the thinking ends) */
     cueBall(): XY | null;
-    /** Shows the cue aimed at the point, the tip drawn back by pull ball radii */
-    show(thought: CueThought, pull: number): void;
+    /** Shows the cue aimed at the point, the tip drawn back by pull ball radii; swinging: on its way to the next shot */
+    show(thought: CueThought, pull: number, swinging?: boolean): void;
     random(): number;
 }
 
@@ -102,7 +102,7 @@ export class CueThoughts {
             return true;
         };
         const swung = !from || from === thought || await frames(TIMES.swing, (part, cueBall) => {
-            this.host.show({ aimAt: between(cueBall, from.aimAt, thought.aimAt, (1 - Math.cos(Math.PI * part)) / 2), spin: thought.spin }, 0);
+            this.host.show({ aimAt: between(cueBall, from.aimAt, thought.aimAt, (1 - Math.cos(Math.PI * part)) / 2), spin: thought.spin }, 0, true);
         });
         return swung
             && await frames(TIMES.look, () => this.host.show(thought, 0))

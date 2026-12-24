@@ -28,6 +28,13 @@ export interface SimulatedShot {
     path?: boolean;
 }
 
+/** A shot not simulated (SNKR-159): the cue ball goes straight into a ball the rules do not let it hit first */
+export interface BlockedShot {
+    blocked: true;
+    /** The ball in the way */
+    firstTouched: number;
+}
+
 export interface SimulationResult {
     /** The balls after the shot, before the rules put any back (ids as in the game) */
     balls: { id: number; x: number; y: number; potted: boolean }[];

@@ -57,6 +57,8 @@ function setup() {
     const targets: (Point | null)[] = [];
     /** The lines shown with the cue: those of the shots thought about */
     const tries: (TryOnTable | undefined)[] = [];
+    /** The ghost ball shown with the cue */
+    const ghosts: (Point | null)[] = [];
     const shotListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
     const host: PlayerApiHost = {
         findGame: () => game,
@@ -64,8 +66,9 @@ function setup() {
         getFrameState: () => frameState,
         placeCueBall: position => game.setCueBallPosition(position),
         setCall: call => gameState.call = call,
-        showAim: (target, pull = 0, lines) => {
+        showAim: (target, pull = 0, ghost = null, lines = undefined) => {
             tries.push(lines);
+            ghosts.push(ghost);
             aims.push(target ? pull : null);
             targets.push(target);
         },
@@ -91,7 +94,7 @@ function setup() {
     const api = new SnookrPlayerApi(host);
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
-    return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, aims, targets, tries, restored };
+    return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, aims, targets, tries, ghosts, restored };
 }
 
 /** Pool balls in an order other than their numbers, as after a rack: the 8 (id 0), the cue ball, the 2, the 9 */
@@ -342,6 +345,53 @@ describe('the API of the player: the commands', () => {
         }
     });
 
+    it('the ghost ball touches the ball or the cushion hit first, none while the cue swings over (SNKR-159)', async () => {
+        vi.useFakeTimers();
+        try {
+            const { api, gameState, ghosts, targets } = setup();
+            api.setLevels([null, 'efren'], 1);
+            gameState.currentPlayer = 1;
+            gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+            await vi.advanceTimersByTimeAsync(300);
+            // the only red seen, not the one behind the blue: aimed at its centre, the ghost 2 radii before it
+            expect(targets.every(each => each?.getX() === 60 && each.getY() === 40)).toBe(true);
+            expect(ghosts.at(-1)!.getDistance(Point.create(60, 40))).toBeCloseTo(2);
+
+            // a point on the empty cloth: the ghost at the side cushion behind it
+            api.consider([{ aimAt: { x: 70, y: 145 } }], 1);
+            await vi.advanceTimersByTimeAsync(4000);
+            const atCushion = ghosts.filter((ghost, index) => ghost && targets[index]?.getX() === 70);
+            expect(atCushion.length).toBeGreaterThan(0);
+            atCushion.forEach(ghost => {
+                expect(ghost!.getX()).toBeCloseTo(94);
+                expect(ghost!.getY()).toBeCloseTo(121);
+            });
+            // on the way from one to the other
+            const swinging = ghosts.filter((_, index) => ![60, 70].includes(targets[index]!.getX()));
+            expect(swinging.length).toBeGreaterThan(5);
+            expect(swinging.every(ghost => ghost === null)).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('does not try a shot straight into a ball that may not be hit first (SNKR-159)', async () => {
+        vi.useFakeTimers();
+        try {
+            const { api, gameState, targets } = setup();
+            api.setLevels([null, 'efren'], 1);
+            gameState.currentPlayer = 1;
+            gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+            // the blue stands before the red
+            expect(api.consider([{ aimAt: { x: 50, y: 40 } }], 1)).toEqual({ ok: true });
+            expect(api.simulate([{ aimAt: { x: 50, y: 40 }, power: 30 }], 1)).toMatchObject({ ok: true, results: [{ blocked: true, firstTouched: 4 }], simulationsLeft: 1000 });
+            await vi.advanceTimersByTimeAsync(4000);
+            expect(targets.some(each => each?.getX() === 50 && each.getY() === 40)).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('does not move the cue of a human, nor think in the turn of the other player (SNKR-140)', async () => {
         vi.useFakeTimers();
         try {
@@ -487,7 +537,7 @@ describe('the API of the player: the simulation', () => {
         const { api, game } = setup();
         const before = game.getBallSet().map(ball => [ball.getPosition().getX(), ball.getPosition().getY(), ball.isPotted()]);
         const result = api.simulate([
-            // the blue stands between the white and the first red
+            // the blue stands between the white and the first red: not simulated (SNKR-159)
             { aimAt: { x: 50, y: 41 }, power: 40 },
             { aimAt: { x: 60, y: 41 }, power: 40 },
             { aimAt: { x: 40, y: 161 }, power: 20, cueBallAt: { x: 55, y: 163 } },
@@ -495,12 +545,13 @@ describe('the API of the player: the simulation', () => {
 
         expect(result).toMatchObject({ ok: true, truncated: false });
         expect(result.ok && result.results.map(each => each.firstTouched)).toEqual([4, 2, 3]);
+        expect(result.ok && result.results.map(each => 'blocked' in each)).toEqual([true, false, true]);
         expect(game.getBallSet().map(ball => [ball.getPosition().getX(), ball.getPosition().getY(), ball.isPotted()])).toEqual(before);
     });
 
     it('gives each level its simulations a shot, again after the shot of the player (SNKR-65)', async () => {
         const { api } = setup();
-        const shot = { aimAt: { x: 50, y: 41 }, power: 40 };
+        const shot = { aimAt: { x: 60, y: 41 }, power: 40 };
         api.setLevels(['club', 'amateur'], 1);
         // the club player: 10 a shot, in as many calls as he likes
         expect(api.simulate(Array.from({ length: 6 }, () => shot), 0)).toMatchObject({ ok: true, truncated: false, simulationsLeft: 4 });

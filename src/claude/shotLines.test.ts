@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundsOf, stepLines, tryLines } from './shotLines';
+import { boundsOf, firstContact, stepLines, tryLines } from './shotLines';
 import type { LineBall, LineScene } from './shotLines';
 import type { ApiTable, XY } from './types';
 
@@ -140,6 +140,18 @@ describe('the lines of a shot only thought about (SNKR-152)', () => {
         expect(after(0)[1]).toBeCloseTo(1);
         expect(after(-0.5)).toEqual([]);
         expect(after(-1)[1]).toBeCloseTo(99);
+    });
+});
+
+describe('the first contact of the cue ball (SNKR-159)', () => {
+    it('touches the ball or the cushion; none on the way into a pocket', () => {
+        const table = scene([25, 70], [25, 40], [25, 20]);
+        // the nearer of two balls, wherever on the line the point is
+        expect(firstContact({ x: 25, y: 60 }, table)).toEqual({ at: { x: 25, y: 42 }, ball: 1 });
+        expect(firstContact({ x: 25, y: 20 }, table)).toEqual({ at: { x: 25, y: 42 }, ball: 1 });
+        expect(firstContact({ x: 30, y: 70 }, table)).toEqual({ at: { x: 49, y: 70 }, ball: null });
+        expect(firstContact({ x: 50, y: 50 }, scene([30, 50]))).toBeNull();
+        expect(firstContact({ x: 25, y: 70 }, table)).toBeNull();
     });
 });
 

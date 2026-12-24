@@ -74,6 +74,8 @@ export interface Ghost {
     radius: number;
     /** How blurred the edge is (ball radii, SNKR-85: a less exact player); 0 or none: sharp */
     blur?: number;
+    /** Hardly there, with a thin outline (SNKR-159: the shots Claude tries), never blurred */
+    faint?: boolean;
 }
 
 /**
@@ -776,9 +778,21 @@ export class TableRenderer {
         context.stroke();
     }
 
-    private paintGhost({ position, radius, blur = 0 }: Ghost): void {
+    private paintGhost({ position, radius, blur = 0, faint = false }: Ghost): void {
         const context = this.getContext();
         const screenGhostRadius = this.getScreenSize(radius);
+
+        if (faint) {
+            context.beginPath();
+            // the outline inside the edge: the ghost touches the ball, not covers it
+            context.arc(position.x, position.y, screenGhostRadius - 0.5, 0, 2 * Math.PI, false);
+            context.fillStyle = 'rgba(255, 255, 255, 0.25)';
+            context.fill();
+            context.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+            context.lineWidth = 1.2;
+            context.stroke();
+            return;
+        }
 
         if (blur > 0) {
             // the edge spread over the blur: as sure of the point as the hand is

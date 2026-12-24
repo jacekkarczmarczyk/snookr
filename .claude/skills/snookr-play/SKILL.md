@@ -114,6 +114,8 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
    `node scripts/claude.mjs simulate '[{"aimAt":{"x":50,"y":41},"power":40,"spin":{"forward":-0.5,"side":0},"cueBallAt":{"x":50,"y":160},"call":{"ball":3,"pocket":0}}]' --player P`
    Wynik: `balls` po uderzeniu, `potted`, `winner`, `nextPlayer`, `cueBallInHand`, `message`, opcjonalnie `cuePath`
    (`"path":true`). Dobre uderzenie: wbite, `nextPlayer` = ty, bez `cueBallInHand`, i biała pod następną bilę.
+   `blocked: true` = biała idzie wprost w bilę `firstTouched`, której nie wolno trafić pierwszej: takiego uderzenia gra nie
+   symuluje i nie liczy go do budżetu (SNKR-159). Nie próbuj przez zasłaniającą bilę, szukaj innej bili albo drogi od bandy.
 4. **Biała z ręki** (`phase: inHand`): `node scripts/claude.mjs place 50,163 --player P` — w strefie `inHandZone`,
    nie na innej bili. Gdzie ją postawić (SNKR-89, każdy poziom; amator z grubsza, bez liczenia):
    - najpierw wybierz bilę i łuzę, potem **następną** bilę; białą stawiasz tak, żeby wbicie było łatwe (cięcie

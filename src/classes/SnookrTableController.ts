@@ -27,6 +27,8 @@ export class SnookrTableController {
     private cueBallPositionChangedCallback: (data: { position: Point }) => void = () => null;
     private positionValidator: (position: Point) => boolean = () => true;
     private ghostScreenPosition: Point | null = null;
+    /** The ghost ball of the cue aimed without the mouse (see aimAt), null: none; undefined: the mouse aims, it is under it */
+    private aimedGhost: Point | null | undefined;
     private dragData: DragData | null = null;
     private cueScreenDistance: number | null = null;
     private mouseOnCueBall = false;
@@ -55,7 +57,8 @@ export class SnookrTableController {
         const ghostScreenPosition = this.getScreenGhostPosition(shooting);
 
         tableRenderer.invalidateCanvasSize();
-        tableRenderer.paintCanvas(ballSet, cueBall, ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall(), ghostBlur);
+        const aimed = this.aimedGhost !== undefined;
+        tableRenderer.paintCanvas(ballSet, cueBall, aimed ? this.aimedGhost! : ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall(), ghostBlur, aimed);
         if (this.cueScreenDistance) {
             tableRenderer.paintCue(cueBall, shooting, this.isDraggingCueBall(settingCueBall), settingCueBall, this.isPointerOnCueBall(), ghostScreenPosition, this.cueScreenDistance, sideSpin);
         }
@@ -78,10 +81,12 @@ export class SnookrTableController {
      * shown.
      *
      * @param pull how far the tip is drawn back from the cue ball (ball radii), as in feathering
+     * @param ghost where the ghost ball is drawn, faint (screen coordinates, SNKR-159); null: nowhere
      */
-    aimAt(screenPosition: Point | null, tableRenderer: SnookrRenderer, cueBall: SnookrBall, pull = 0): void {
+    aimAt(screenPosition: Point | null, tableRenderer: SnookrRenderer, cueBall: SnookrBall, pull = 0, ghost: Point | null = null): void {
         this.dragData = null;
         this.ghostScreenPosition = screenPosition;
+        this.aimedGhost = ghost;
         this.mouseOnCueBall = false;
         this.cueScreenDistance = tableRenderer.getScreenSize(cueBall.getBallRadius() * (1 + pull));
     }
@@ -132,6 +137,7 @@ export class SnookrTableController {
 
     handleMouseMove(event: MouseEvent, tableRenderer: SnookrRenderer, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState): void {
         this.ghostScreenPosition = Point.create(event.clientX, event.clientY);
+        this.aimedGhost = undefined;
         const cueBallTablePosition = cueBall.getPosition();
         const mouseTablePosition = tableRenderer.getTablePosition(this.ghostScreenPosition);
         this.mouseOnCueBall = this.isDraggingCueBall(settingCueBall) || cueBallTablePosition.getDistance(mouseTablePosition) < cueBall.getBallRadius();

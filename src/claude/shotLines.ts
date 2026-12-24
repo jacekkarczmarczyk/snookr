@@ -199,7 +199,7 @@ const TRY_CUSHIONS = { cue: 3, ball: 1, after: 0 };
 const STOPPED = 0.08;
 
 /** The straight way of a ball: till another ball, a pocket or the last cushion */
-function follow(start: LineBall, towardsPoint: XY, cushions: number, scene: LineScene, gone: readonly (LineBall | null)[]): { way: XY[]; hit: LineBall | null } {
+function follow(start: LineBall, towardsPoint: XY, cushions: number, scene: LineScene, gone: readonly (LineBall | null)[]): { way: XY[]; hit: LineBall | null; potted: boolean } {
     const { radius } = start;
     const way: XY[] = [{ x: start.x, y: start.y }];
     let at: XY = way[0];
@@ -229,7 +229,7 @@ function follow(start: LineBall, towardsPoint: XY, cushions: number, scene: Line
         at = { x: at.x + d.x * far, y: at.y + d.y * far };
         way.push(at);
         if (hit || toMouth !== null || bounces >= cushions) {
-            return { way, hit };
+            return { way, hit, potted: !hit && toMouth !== null };
         }
         d = toX < toY ? { x: -d.x, y: d.y } : { x: d.x, y: -d.y };
     }
@@ -256,6 +256,19 @@ function wayAfter(d: XY, n: XY, forward: number): XY {
     const roll = 2 / 7 * Math.min(1, 1 + 2 * forward);
     const full = dot(d, n);
     return { x: 5 / 7 * (d.x - full * n.x) + roll * d.x, y: 5 / 7 * (d.y - full * n.y) + roll * d.y };
+}
+
+/**
+ * What the cue ball sent at the point touches first (SNKR-159): where its centre is then, and the id of the ball (null: a
+ * cushion). null: nothing, it goes straight into a pocket.
+ */
+export function firstContact(aimAt: XY, scene: LineScene): { at: XY; ball: number | null } | null {
+    const cue = scene.balls[scene.cue];
+    if (!cue || distance(cue, aimAt) < 1e-6) {
+        return null;
+    }
+    const { way, hit, potted } = follow(cue, aimAt, 0, scene, [cue]);
+    return potted ? null : { at: way[1], ball: hit && scene.balls.indexOf(hit) };
 }
 
 /**

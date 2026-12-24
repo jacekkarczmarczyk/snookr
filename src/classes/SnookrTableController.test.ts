@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Point } from './Point';
 import type { SnookrBall } from './SnookrBall';
+import type { SnookrBallSet } from './SnookrBallSet';
 import type { SnookrRenderer } from './SnookrRenderer';
 import { SnookrTableController } from './SnookrTableController';
 import type { MouseShot } from './SnookrTableController';
@@ -25,8 +26,34 @@ function setUp() {
     } as unknown as MouseEvent);
     const move = (time: number, x: number, y: number) => controller.handleMouseMove(event(time, x, y), renderer, cueBall, SHOOTING);
     const down = (time: number, x: number, y: number) => controller.handleMouseDown(event(time, x, y), renderer, cueBall, SHOOTING);
-    return { controller, shots, move, down };
+    return { controller, shots, move, down, renderer, cueBall };
 }
+
+describe('the ghost ball', () => {
+    it('is faint and where the player without the mouse gives it, else under the mouse (SNKR-159)', () => {
+        const { controller, move, renderer, cueBall } = setUp();
+        const painted: { ghost: Point | null; faint: boolean }[] = [];
+        const aims: (Point | null)[] = [];
+        Object.assign(renderer, {
+            invalidateCanvasSize: () => undefined,
+            paintCanvas: (...args: Parameters<SnookrRenderer['paintCanvas']>) => painted.push({ ghost: args[2], faint: args[8]! }),
+            paintCue: (...args: Parameters<SnookrRenderer['paintCue']>) => aims.push(args[5]),
+        });
+        const repaint = () => controller.repaint(renderer, {} as SnookrBallSet, cueBall, SHOOTING);
+        const [aim, ghost] = [Point.create(800, 300), Point.create(700, 300)];
+
+        controller.aimAt(aim, renderer, cueBall, 0, ghost);
+        repaint();
+        controller.aimAt(aim, renderer, cueBall);
+        repaint();
+        move(0, 600, 500);
+        repaint();
+
+        expect(painted).toEqual([{ ghost, faint: true }, { ghost: null, faint: true }, { ghost: Point.create(600, 500), faint: false }]);
+        // the cue points at the aim all the same
+        expect(aims).toEqual([aim, aim, Point.create(600, 500)]);
+    });
+});
 
 describe('the cue drawn with the mouse', () => {
     it('is still drawn when the mouse leaves the table, and strikes when pushed forward', () => {

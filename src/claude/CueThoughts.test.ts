@@ -7,11 +7,11 @@ import type { XY } from './types';
 const at = (degrees: number): CueThought => ({ aimAt: { x: 50 + 20 * Math.cos(degrees * Math.PI / 180), y: 50 + 20 * Math.sin(degrees * Math.PI / 180) } });
 
 function setup() {
-    const shown: { thought: CueThought; pull: number }[] = [];
+    const shown: { thought: CueThought; pull: number; swinging?: boolean }[] = [];
     const turn = { cueBall: { x: 50, y: 50 } as XY | null };
     const thoughts = new CueThoughts({
         cueBall: () => turn.cueBall,
-        show: (thought, pull) => shown.push({ thought, pull }),
+        show: (thought, pull, swinging) => shown.push({ thought, pull, swinging }),
         random: () => 0,
     });
     /** The shots the cue feathered at, in order */
@@ -47,6 +47,9 @@ describe('the cue while Claude thinks (SNKR-140)', () => {
         // through 180°: the cue never points to the other side
         expect(shown.every(({ thought }) => thought.aimAt.x < 50)).toBe(true);
         expect(new Set(shown.map(({ thought }) => thought.aimAt.y.toFixed(2))).size).toBeGreaterThan(5);
+        // told while it swings, not at the shots (SNKR-159)
+        expect(shown.filter(({ swinging }) => swinging).length).toBeGreaterThan(5);
+        expect(shown.filter(({ pull }) => pull > 0).every(({ swinging }) => !swinging)).toBe(true);
         thoughts.stop();
     });
 

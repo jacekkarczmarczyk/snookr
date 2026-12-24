@@ -570,14 +570,15 @@ export class SnookrController {
      * Shows the cue aimed at the point of the table without the mouse; null: no aim shown.
      *
      * @param pull how far the tip is drawn back from the cue ball (ball radii)
+     * @param ghost where the ghost ball is drawn, null: nowhere (SNKR-159)
      * @param lines of the shot when the player only thinks about it (SNKR-152)
      */
-    showAim(target: Point | null, pull = 0, lines?: TryOnTable): void {
+    showAim(target: Point | null, pull = 0, ghost: Point | null = null, lines?: TryOnTable): void {
         if (!this.snookr) {
             return;
         }
         this.tryLines = lines ?? null;
-        this.tableController.aimAt(target && this.tableRenderer.getScreenPosition(target), this.tableRenderer, this.snookr.getCueBall(), pull);
+        this.tableController.aimAt(target && this.tableRenderer.getScreenPosition(target), this.tableRenderer, this.snookr.getCueBall(), pull, ghost && this.tableRenderer.getScreenPosition(ghost));
         this.repaint();
     }
 
