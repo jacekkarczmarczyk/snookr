@@ -1009,9 +1009,9 @@ export class TableRenderer {
                 context.moveTo(points[0].x, points[0].y);
                 let middle = points[0];
                 for (let index = 1; index < points.length; index++) {
-                    // a little bow, as drawn by hand
+                    // a little bow, as drawn by hand; less off the cushions, where the angle tells the shot
                     const [from, to] = [points[index - 1], points[index]];
-                    const across = normalize({ x: -(to.y - from.y), y: to.x - from.x }, 0.06 * distance(from, to));
+                    const across = normalize({ x: -(to.y - from.y), y: to.x - from.x }, (points.length > 2 ? 0.015 : 0.06) * distance(from, to));
                     middle = { x: (from.x + to.x) / 2 + across.x, y: (from.y + to.y) / 2 + across.y };
                     context.quadraticCurveTo(middle.x, middle.y, to.x, to.y);
                 }

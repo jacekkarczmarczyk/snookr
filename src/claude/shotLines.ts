@@ -175,7 +175,7 @@ export function stepLines(step: ApiPlanStep, from: XY | null, scene: LineScene):
 
     const ways: XY[][] = last ? [last] : [];
     // where the centre of the ball that comes has to be when it touches, back from the pocket to the cue ball
-    let contact: XY | null = null;
+    let contact: XY | null;
     let hit = ball;
     if (step.kind === 'carom' && via.length) {
         // the cue ball goes on off the first ball: along the tangent, as a sliding one does
