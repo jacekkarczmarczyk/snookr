@@ -231,6 +231,13 @@ async function offers(state) {
     const chosen = choose(straight, all, worth);
     if (state.turn.phase === 'inHand') {
         chosen.choice = straight[0] ?? null;
+        if (state.turn.player === player) {
+            // the cue ball is carried to the best places while the player thinks (SNKR-162)
+            const shots = bestPlaces(straight).map(({ aim, place }) => ({ aimAt: aim, cueBallAt: place }));
+            if (shots.length) {
+                await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'consider', args: { shots }, player }) });
+            }
+        }
     } else if (['bank', 'onepocket'].includes(state.game.name)) {
         // a straight pot that does not count there has no chance
         chosen.pots = chosen.pots.filter(pot => pot.chance !== undefined);
@@ -245,14 +252,33 @@ async function offers(state) {
     return { ...chosen, last: isLastPot(state, player, chosen.choice), hit: hit?.cushions === 0 ? hit : escape ?? hit };
 }
 
+/** The best pots with the cue ball in hand, each from another place */
+function bestPlaces(pots) {
+    const best = [];
+    for (const pot of pots) {
+        if (best.length < SHOWN_PLACES && best.every(({ place }) => Math.hypot(place.x - pot.place.x, place.y - pot.place.y) > 4)) {
+            best.push(pot);
+        }
+    }
+    return best;
+}
+
+/** So many places of the cue ball in hand are shown before a shot, and how long one of them takes (ms) */
+const SHOWN_PLACES = 3;
+const PLACE_TIME = 2600;
+
 /** The choice in short: it is on one of the lists */
 function named(choice) {
     return choice && { kind: choice.kind ?? 'pot', number: choice.number, pocket: choice.pocket, ...(choice.via === undefined ? {} : { via: choice.via }), chance: choice.chance, ...(choice.wins ? { wins: true } : {}) };
 }
 
 /** Plays a pot or a route: the cue ball placed, the call, the plan said, the shot */
-async function playPot(state, pot) {
+async function playPot(state, pot, places = 0) {
     if (pot.place) {
+        // the places shown are seen first; one alone is where the ball goes anyway
+        if (places > 1) {
+            await new Promise(resolve => setTimeout(resolve, places * PLACE_TIME));
+        }
         await cmd('placeCueBall', pot.place);
     }
     if (state.turn.callOptions?.pocket) {
@@ -481,7 +507,7 @@ async function quickShot(kind) {
         // nothing likely: the first pot all the same, as asked
         const pot = found.choice ?? pots[0];
         if (play && pot) {
-            await playPot(state, pot);
+            await playPot(state, pot, pot.place ? bestPlaces(found.pots).length : 0);
         }
         return;
     }

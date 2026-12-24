@@ -3,7 +3,7 @@ import { nextTick, reactive } from 'vue';
 import { Point } from '../classes/Point';
 import type { GameRecorder, GameSnapshot } from '../classes/gameRecord';
 import type { GameState } from '../classes/SnookrController';
-import type { PlanOnTable, TryOnTable } from '../classes/SnookrRenderer';
+import type { HeldCueBall, PlanOnTable, TryOnTable } from '../classes/SnookrRenderer';
 import { SnookrBall } from '../classes/SnookrBall';
 import { SnookrBallSet } from '../classes/SnookrBallSet';
 import { claudeAway, HUMAN } from '../classes/seats';
@@ -59,6 +59,8 @@ function setup() {
     const tries: (TryOnTable | undefined)[] = [];
     /** The ghost ball shown with the cue */
     const ghosts: (Point | null)[] = [];
+    /** Where the cue ball in hand was shown; null: where it is */
+    const held: (HeldCueBall | null)[] = [];
     const shotListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
     const host: PlayerApiHost = {
         findGame: () => game,
@@ -72,6 +74,7 @@ function setup() {
             aims.push(target ? pull : null);
             targets.push(target);
         },
+        showCueBall: ball => held.push(ball),
         showPlan: plan => plans.push(plan),
         shotFired: ({ speed }) => fired.push(speed),
         choose: index => chosen.push(index),
@@ -94,7 +97,7 @@ function setup() {
     const api = new SnookrPlayerApi(host);
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
-    return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, aims, targets, tries, ghosts, restored };
+    return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, aims, targets, tries, ghosts, held, restored };
 }
 
 /** Pool balls in an order other than their numbers, as after a rack: the 8 (id 0), the cue ball, the 2, the 9 */
@@ -412,6 +415,77 @@ describe('the API of the player: the commands', () => {
             expect(api.simulate([{ aimAt: { x: 50, y: 40 }, power: 30 }], 1)).toMatchObject({ ok: true, results: [{ blocked: true, firstTouched: 4 }], simulationsLeft: 1000 });
             await vi.advanceTimersByTimeAsync(4000);
             expect(targets.some(each => each?.getX() === 50 && each.getY() === 40)).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('carries the cue ball in hand to the places it thinks about, and puts it only where told (SNKR-162)', async () => {
+        vi.useFakeTimers();
+        try {
+            const { api, game, gameState, held, targets, fired } = setup();
+            api.setLevels([null, 'efren'], 1);
+            gameState.currentPlayer = 1;
+            await vi.advanceTimersByTimeAsync(300);
+            const start = game.getCueBall().getPosition();
+            const [one, other] = [{ x: 45, y: 163 }, { x: 55, y: 164 }];
+            // the last place is not in the D
+            expect(api.consider([{ aimAt: { x: 60, y: 42 }, cueBallAt: one }, { aimAt: { x: 60, y: 41 }, cueBallAt: other }, { aimAt: { x: 60, y: 42 }, cueBallAt: { x: 50, y: 100 } }], 1)).toEqual({ ok: true });
+            await vi.advanceTimersByTimeAsync(8000);
+            const seen = (place: { x: number; y: number }) => held.some(ball => ball?.height === 0 && ball.at.getDistance(Point.create(place.x, place.y)) < 1e-9);
+            expect([one, other].map(seen)).toEqual([true, true]);
+            expect(held.every(ball => ball && ball.under.getY() > 160)).toBe(true);
+            expect(Math.max(...held.map(ball => ball!.height))).toBeCloseTo(1);
+            // no cue while the ball is in the air; the ball of the game has not moved
+            expect(targets).toContain(null);
+            expect(game.getCueBall().getPosition()).toEqual(start);
+
+            // put to one of them: carried there, the shot thought about from there shown, then played from there
+            expect(api.placeCueBall(one, 1)).toEqual({ ok: true });
+            expect(game.getCueBall().getPosition()).toEqual(Point.create(one.x, one.y));
+            await vi.advanceTimersByTimeAsync(1500);
+            expect(held.at(-1)).toBeNull();
+            expect(targets.at(-1)).toEqual(Point.create(60, 42));
+            const shooting = api.shoot({ aimAt: { x: 60, y: 42 }, power: 30, showFor: 100 }, 1);
+            await vi.advanceTimersByTimeAsync(10000);
+            expect(await shooting).toMatchObject({ ok: true });
+            expect(fired).toHaveLength(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('waits with the shot till the cue ball just put elsewhere is carried there (SNKR-162)', async () => {
+        vi.useFakeTimers();
+        try {
+            const { api, gameState, held, targets } = setup();
+            api.setLevels([null, 'efren'], 1);
+            gameState.currentPlayer = 1;
+            await vi.advanceTimersByTimeAsync(300);
+            expect(api.placeCueBall({ x: 45, y: 163 }, 1)).toEqual({ ok: true });
+            const shooting = api.shoot({ aimAt: { x: 60, y: 42 }, power: 30, showFor: 100 }, 1);
+            await vi.advanceTimersByTimeAsync(200);
+            expect(held.at(-1)!.height).toBeGreaterThan(0);
+            expect(targets.at(-1)).toBeNull();
+            await vi.advanceTimersByTimeAsync(10000);
+            expect(await shooting).toMatchObject({ ok: true });
+            expect(held.at(-1)).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('does not carry the cue ball that is not in hand: a shot simulated from another place is not shown (SNKR-162)', async () => {
+        vi.useFakeTimers();
+        try {
+            const { api, gameState, held } = setup();
+            api.setLevels([null, 'efren'], 1);
+            gameState.currentPlayer = 1;
+            gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+            await vi.advanceTimersByTimeAsync(300);
+            expect(api.simulate([{ aimAt: { x: 60, y: 42 }, power: 20, cueBallAt: { x: 45, y: 163 } }], 1)).toMatchObject({ ok: true });
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(held).toEqual([]);
         } finally {
             vi.useRealTimers();
         }

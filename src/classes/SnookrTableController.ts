@@ -3,7 +3,7 @@ import { addCueSample, getStrokeDeviation, getStrokePower } from './snookrCueStr
 import type { CueSample } from './snookrCueStroke';
 import type { SnookrBall } from './SnookrBall';
 import type { SnookrBallSet } from './SnookrBallSet';
-import type { SnookrRenderer } from './SnookrRenderer';
+import type { HeldCueBall, SnookrRenderer } from './SnookrRenderer';
 import { Vector } from './Vector';
 
 export interface CurrentGameState {
@@ -51,16 +51,17 @@ export class SnookrTableController {
     /**
      * @param ghostBlur how blurred the ghost ball is (ball radii, SNKR-85), 0: sharp
      * @param sideSpin −1 … 1: the cue moves aside with it (SNKR-138)
+     * @param held where the cue ball in hand is seen while a player without the mouse carries it (SNKR-162)
      */
-    repaint(tableRenderer: SnookrRenderer, ballSet: SnookrBallSet, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState, ghostBlur = 0, sideSpin = 0): void {
+    repaint(tableRenderer: SnookrRenderer, ballSet: SnookrBallSet, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState, ghostBlur = 0, sideSpin = 0, held: HeldCueBall | null = null): void {
         const screenCueBallOffset = this.getScreenCueBallOffset(settingCueBall);
         const ghostScreenPosition = this.getScreenGhostPosition(shooting);
 
         tableRenderer.invalidateCanvasSize();
         const aimed = this.aimedGhost !== undefined;
-        tableRenderer.paintCanvas(ballSet, cueBall, aimed ? this.aimedGhost! : ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall(), ghostBlur, aimed);
+        tableRenderer.paintCanvas(ballSet, cueBall, aimed ? this.aimedGhost! : ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall(), ghostBlur, aimed, held);
         if (this.cueScreenDistance) {
-            tableRenderer.paintCue(cueBall, shooting, this.isDraggingCueBall(settingCueBall), settingCueBall, this.isPointerOnCueBall(), ghostScreenPosition, this.cueScreenDistance, sideSpin);
+            tableRenderer.paintCue(cueBall, shooting, this.isDraggingCueBall(settingCueBall), settingCueBall, this.isPointerOnCueBall(), ghostScreenPosition, this.cueScreenDistance, sideSpin, held);
         }
     }
 

@@ -22,7 +22,7 @@ import { SHOT_POWER_TO_SPEED } from './snookrRealPhysics';
 import { getPoolVariant } from './snookrPoolGames';
 import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
-import type { CallMarks, PlanOnTable, TryOnTable } from './SnookrRenderer';
+import type { CallMarks, HeldCueBall, PlanOnTable, TryOnTable } from './SnookrRenderer';
 import { ghostBlur, strokeMiss } from './humanAccuracy';
 import { claudeAway, claudeWaits, HUMAN, isClaudeSeat, seatAccuracy } from './seats';
 import type { ClaudeConnection, Seat } from './seats';
@@ -207,6 +207,8 @@ export class SnookrController {
     private plan: PlanOnTable | null = null;
     /** The lines of the shot this player thinks about now, see showAim */
     private tryLines: TryOnTable | null = null;
+    /** Where the cue ball in hand is seen now, see showCueBall */
+    private heldCueBall: HeldCueBall | null = null;
     /** Told about the game for the record (SNKR-61), see GameRecorder */
     private readonly positionListeners: ((snapshot: GameSnapshot) => void)[] = [];
     private readonly shotFiredListeners: ((shot: FiredShot) => void)[] = [];
@@ -583,6 +585,15 @@ export class SnookrController {
     }
 
     /**
+     * Shows the cue ball in hand carried by the player without the mouse (SNKR-162); it stays where it is. null: it is seen
+     * where it is.
+     */
+    showCueBall(held: HeldCueBall | null): void {
+        this.heldCueBall = held;
+        this.repaint();
+    }
+
+    /**
      * The plan of the player at the table drawn on it (not while the balls roll); null: none.
      */
     showPlan(plan: PlanOnTable | null): void {
@@ -703,7 +714,11 @@ export class SnookrController {
         if (this.snookr) {
             // the ghost ball of a less exact hand is blurred (SNKR-85)
             const blur = ghostBlur(seatAccuracy(this.gameState.seats[this.gameState.currentPlayer]));
-            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), this.gameState.currentGameState, blur, this.gameState.spinPower.getSideSpinPower());
+            const { settingCueBall, playing } = this.gameState.currentGameState;
+            const held = settingCueBall && !playing ? this.heldCueBall : null;
+            // the arrows on the cue ball in hand are for the mouse of a human
+            const byMouse = settingCueBall && !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
+            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), { ...this.gameState.currentGameState, settingCueBall: byMouse }, blur, this.gameState.spinPower.getSideSpinPower(), held);
             const { call, calling } = this.gameState;
             if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
                 this.tableRenderer.paintCall(this.getCallMarks());
@@ -722,6 +737,7 @@ export class SnookrController {
      */
     private resetDeclarations(state: FrameState): void {
         this.tryLines = null;
+        this.heldCueBall = null;
         this.gameState.call = null;
         this.gameState.calling = false;
         this.gameState.pushOutAllowed = this.getRuleset().canPushOut?.(state) ?? false;

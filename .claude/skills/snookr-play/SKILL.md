@@ -117,7 +117,9 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
    `blocked: true` = biała idzie wprost w bilę `firstTouched`, której nie wolno trafić pierwszej: takiego uderzenia gra nie
    symuluje i nie liczy go do budżetu (SNKR-159). Nie próbuj przez zasłaniającą bilę, szukaj innej bili albo drogi od bandy.
 4. **Biała z ręki** (`phase: inHand`): `node scripts/claude.mjs place 50,163 --player P` — w strefie `inHandZone`,
-   nie na innej bili. Gdzie ją postawić (SNKR-89, każdy poziom; amator z grubsza, bez liczenia):
+   nie na innej bili. Zanim wybierzesz miejsce, `simulate` z `cueBallAt` pokazuje na stole, jak przenosisz białą w te
+   miejsca (SNKR-162; najwyżej 4 z jednej listy, biała zostaje tam, gdzie była, aż dasz `place`); `pots` robi to samo dla
+   trzech najlepszych. Gdzie ją postawić (SNKR-89, każdy poziom; amator z grubsza, bez liczenia):
    - najpierw wybierz bilę i łuzę, potem **następną** bilę; białą stawiasz tak, żeby wbicie było łatwe (cięcie
      ok. 10–30°, 15–40 R od bili) i **po stronie** bili, z której po wbiciu biała naturalnie pójdzie pod następną
      (odejście po stycznej, górny spin dalej, dolny wraca); prosto na wprost (0°) tylko, gdy po wbiciu biała ma

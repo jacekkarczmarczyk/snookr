@@ -37,6 +37,8 @@ export interface DrawnBall extends XY {
     offset?: XY;
     /** Arrows of a ball the pointer can move; 'active' while the pointer is on it */
     moveArrows?: 'idle' | 'active' | null;
+    /** Held over the table (SNKR-162): the place on the cloth under it, the height 0 … 1 */
+    carried?: { under: XY; height: number };
 }
 
 /**
@@ -109,6 +111,9 @@ export interface PlanMarks {
         cueBallAt: XY | null;
     }[];
 }
+
+/** How much bigger a ball carried at the top looks: it is nearer to the camera */
+const CARRIED_BIGGER = 0.07;
 
 const PLAN_YELLOW = '#ffd23f';
 /** The next steps of the plan are fainter than the one to play now (SNKR-151) */
@@ -478,18 +483,29 @@ export class TableRenderer {
             if (ball.potted) {
                 return;
             }
+            if (ball.carried?.height) {
+                this.paintCarriedShadow(ball.carried, this.getScreenSize(ball.radius));
+                return;
+            }
             const position = this.getScreenPosition(ball);
             const offset = ball.offset ?? ZERO;
             this.paintBallShadow(position.x + offset.x, position.y + offset.y, this.getScreenSize(ball.radius));
         });
 
         balls.forEach((ball) => {
-            if (ball.potted) {
+            if (ball.potted || ball.carried?.height) {
                 return;
             }
             this.paintBall(ball);
             if (ball.moveArrows) {
                 this.paintMoveArrows(ball, ball.moveArrows === 'active');
+            }
+        });
+
+        // over the others
+        balls.forEach((ball) => {
+            if (!ball.potted && ball.carried?.height) {
+                this.paintBall({ ...ball, radius: ball.radius * (1 + CARRIED_BIGGER * ball.carried.height) });
             }
         });
 
@@ -567,6 +583,17 @@ export class TableRenderer {
         const context = this.getContext();
         TableRenderer.fillSoftCircle(context, cx + 0.2 * r, cy + 0.3 * r, 1.4 * r, [[0, 'rgba(0, 0, 0, 0.35)'], [0.7, 'rgba(0, 0, 0, 0.15)'], [1, 'rgba(0, 0, 0, 0)']]);
         TableRenderer.fillSoftCircle(context, cx + 0.05 * r, cy + 0.1 * r, 1.05 * r, [[0, 'rgba(0, 0, 0, 0.7)'], [0.85, 'rgba(0, 0, 0, 0.45)'], [1, 'rgba(0, 0, 0, 0)']]);
+    }
+
+    /** The shadow of a ball held over the cloth: the higher, the further aside, the wider and the softer */
+    private paintCarriedShadow({ under, height }: NonNullable<DrawnBall['carried']>, r: number): void {
+        const { x, y } = this.getScreenPosition(under);
+        const dark = 0.6 - 0.25 * height;
+        TableRenderer.fillSoftCircle(this.getContext(), x + (0.2 + 0.5 * height) * r, y + (0.3 + 0.9 * height) * r, (1.4 + 0.5 * height) * r, [
+            [0, `rgba(0, 0, 0, ${dark})`],
+            [0.6 - 0.2 * height, `rgba(0, 0, 0, ${0.7 * dark})`],
+            [1, 'rgba(0, 0, 0, 0)'],
+        ]);
     }
 
     /**

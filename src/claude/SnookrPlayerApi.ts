@@ -8,7 +8,7 @@ import type { SnookrGame } from '../classes/SnookrGame';
 import { railLines } from '../classes/snookrPoolTable';
 import type { Vector } from '../classes/Vector';
 import type { Ball, FrameState, Shot, ShotCall, ShotOutcome } from '../rules';
-import type { PlanOnTable, TryOnTable } from '../classes/SnookrRenderer';
+import type { HeldCueBall, PlanOnTable, TryOnTable } from '../classes/SnookrRenderer';
 import { claudeWaits, isClaudeSeat, seatParam } from '../classes/seats';
 import { ClaudeMessages } from './ClaudeMessages';
 import type { ClaudeMessagesState } from './ClaudeMessages';
@@ -58,6 +58,8 @@ export interface PlayerApiHost {
      * thinks about
      */
     showAim(target: Point | null, pull?: number, ghost?: Point | null, lines?: TryOnTable): void;
+    /** Shows the cue ball in hand there, carried over the table (SNKR-162); it stays where it is. null: where it is */
+    showCueBall(held: HeldCueBall | null): void;
     /** Draws the plan of the player at the table (null: none) */
     showPlan(plan: PlanOnTable | null): void;
     shotFired(data: { speed: Vector }): void;
@@ -159,11 +161,13 @@ export class SnookrPlayerApi {
     constructor(private readonly host: PlayerApiHost, private readonly recorder: GameRecorder | null = null) {
         this.thoughts = new CueThoughts({
             cueBall: () => this.checkTurn(undefined) ? null : xy(host.findGame()!.getCueBall().getPosition()),
-            show: ({ aimAt, spin }, pull, swinging) => {
+            show: ({ aimAt, spin, cueBallAt }, pull, swinging) => {
                 this.setSpin(spin);
                 // the ghost would jump over the balls and the cushions the cue swings past
-                host.showAim(Point.create(aimAt.x, aimAt.y), pull, swinging ? null : this.ghostOf(aimAt), this.linesOf(aimAt, spin?.forward));
+                host.showAim(Point.create(aimAt.x, aimAt.y), pull, swinging ? null : this.ghostOf(aimAt, cueBallAt), this.linesOf(aimAt, spin?.forward, cueBallAt));
             },
+            hide: () => host.showAim(null),
+            carry: ball => host.showCueBall(ball && { at: Point.create(ball.at.x, ball.at.y), under: Point.create(ball.under.x, ball.under.y), height: ball.height }),
             // not the dice of the errors: the same seed keeps giving the same shots
             random: Math.random,
         });
@@ -236,25 +240,29 @@ export class SnookrPlayerApi {
         });
     }
 
-    /** The table and the balls for the lines drawn on it (SNKR-151, SNKR-152) */
-    private lineScene(game: SnookrGame): LineScene {
+    /**
+     * The table and the balls for the lines drawn on it (SNKR-151, SNKR-152)
+     *
+     * @param cueBallAt the cue ball in hand taken as if it were there (SNKR-162)
+     */
+    private lineScene(game: SnookrGame, cueBallAt?: XY): LineScene {
         const table = this.serializeTable(game);
         const balls = game.getBallSet().map(ball => ball);
         return {
             bounds: boundsOf(table),
             pockets: table.pockets,
-            balls: balls.map(ball => ball.isPotted() ? null : { ...xy(ball.getPosition()), radius: ball.getBallRadius() }),
+            balls: balls.map(ball => ball.isPotted() ? null : { ...(cueBallAt && ball === game.getCueBall() ? cueBallAt : xy(ball.getPosition())), radius: ball.getBallRadius() }),
             cue: balls.indexOf(game.getCueBall()),
         };
     }
 
     /** The lines of a shot Claude thinks about (SNKR-152) */
-    private linesOf(aimAt: XY, forward: number | undefined): TryOnTable | undefined {
+    private linesOf(aimAt: XY, forward: number | undefined, cueBallAt?: XY): TryOnTable | undefined {
         const game = this.host.findGame();
         if (!game) {
             return undefined;
         }
-        const lines = tryLines(aimAt, this.lineScene(game), forward);
+        const lines = tryLines(aimAt, this.lineScene(game, cueBallAt), forward);
         return { cue: points(lines.cue), ball: points(lines.ball), after: points(lines.after) };
     }
 
@@ -262,15 +270,16 @@ export class SnookrPlayerApi {
      * The ghost ball of a shot: where the cue ball first touches a ball or a cushion (SNKR-159); none so near that it
      * would lie on the cue ball
      */
-    private ghostOf(aimAt: XY): Point | null {
+    private ghostOf(aimAt: XY, cueBallAt?: XY): Point | null {
         const game = this.host.findGame();
-        const contact = game && firstContact(aimAt, this.lineScene(game));
+        const contact = game && firstContact(aimAt, this.lineScene(game, cueBallAt));
         if (!game || !contact) {
             return null;
         }
         const ghost = Point.create(contact.at.x, contact.at.y);
         const cueBall = game.getCueBall();
-        return ghost.getDistance(cueBall.getPosition()) < 2 * cueBall.getBallRadius() ? null : ghost;
+        const from = cueBallAt ? Point.create(cueBallAt.x, cueBallAt.y) : cueBall.getPosition();
+        return ghost.getDistance(from) < 2 * cueBall.getBallRadius() ? null : ghost;
     }
 
     /**
@@ -402,14 +411,26 @@ export class SnookrPlayerApi {
         if (!isXY(position)) {
             return fail('the position needs the numbers x and y');
         }
+        const before = xy(this.host.findGame()!.getCueBall().getPosition());
         if (!this.host.placeCueBall(Point.create(position.x, position.y))) {
             return fail('the cue ball cannot be put there (outside of the zone or on another ball)');
         }
         // the lines of the plan start at the cue ball
         this.updatePlan();
-        // what was tried from the place before
-        this.thoughts.stop();
-        this.lookAtBallsOn();
+        // what was tried from the other places is over; the shot thought about from here is the one to look at (SNKR-162)
+        const chosen = this.thoughts.from(position);
+        if (this.mayThink()) {
+            this.thoughts.placed(before);
+        } else {
+            this.thoughts.stop();
+            this.thoughts.release();
+        }
+        if (chosen) {
+            this.think([{ aimAt: chosen.aimAt, spin: chosen.spin }]);
+        } else {
+            this.lookAtBallsOn();
+        }
+        void this.thoughts.settle();
         return { ok: true };
     }
 
@@ -508,13 +529,14 @@ export class SnookrPlayerApi {
     /**
      * The shots the player at the table thinks about (SNKR-140), e.g. the pots found outside of the page: the cue shows
      * some of them, the newest first; nothing is played. The simulated shots are shown so by themselves. Those straight
-     * into a ball that may not be hit first are not shown (SNKR-159).
+     * into a ball that may not be hit first are not shown (SNKR-159). With the cue ball in hand a shot may say the place it
+     * is played from (cueBallAt): the cue ball is carried there to show it, and not put there (SNKR-162).
      */
-    consider(shots: Pick<ApiShot, 'aimAt' | 'spin'>[], player?: number): ApiResult {
+    consider(shots: Pick<SimulatedShot, 'aimAt' | 'spin' | 'cueBallAt'>[], player?: number): ApiResult {
         if (!Array.isArray(shots) || !shots.length || shots.length > MAX_SIMULATIONS) {
             return fail(`give 1 – ${MAX_SIMULATIONS} shots`);
         }
-        const check = this.checkTurn(player) ?? shots.map(shot => this.checkShot({ ...shot, power: 1 })).find(Boolean);
+        const check = this.checkTurn(player) ?? shots.map(shot => this.checkShot({ ...shot, power: 1 }, shot?.cueBallAt)).find(Boolean);
         if (check) {
             return check;
         }
@@ -528,9 +550,14 @@ export class SnookrPlayerApi {
     }
 
     private think(shots: CueThought[]): void {
-        if (this.mayThink()) {
-            const blockers = this.illegalFirst(shots);
-            this.thoughts.add(shots.filter((_, index) => blockers[index] === null).map(({ aimAt, spin }) => ({ aimAt: { ...aimAt }, spin })));
+        const game = this.host.findGame();
+        if (game && this.mayThink()) {
+            // from another place only with the cue ball in hand, and where it may be put
+            const inHand = this.host.getGameState().currentGameState.settingCueBall;
+            const possible = shots.filter(({ cueBallAt }) => !cueBallAt || inHand && game.validateCueBallPosition(Point.create(cueBallAt.x, cueBallAt.y)));
+            const blockers = this.illegalFirst(possible);
+            this.thoughts.add(possible.filter((_, index) => blockers[index] === null)
+                .map(({ aimAt, spin, cueBallAt }) => ({ aimAt: { ...aimAt }, spin, ...(cueBallAt ? { cueBallAt: { ...cueBallAt } } : {}) })));
         }
     }
 
@@ -577,6 +604,7 @@ export class SnookrPlayerApi {
     private async playShot(shot: ApiShot, player: number | undefined): Promise<ApiResult<{ executed: ApiExecutedShot }>> {
         const showFor = shot.showFor ?? DEFAULT_SHOW_FOR;
         if (showFor > 0) {
+            await this.thoughts.settle();
             await this.rehearse(shot, player);
             if (!this.checkTurn(player)) {
                 this.showShot(shot);
@@ -591,6 +619,7 @@ export class SnookrPlayerApi {
                 return late;
             }
         }
+        this.thoughts.release();
         const game = this.host.findGame()!;
         const cueBall = game.getCueBall().getPosition();
         const shooter = this.host.getGameState().currentPlayer;
@@ -784,7 +813,7 @@ export class SnookrPlayerApi {
             simulated++;
         }
         if (player === undefined || player === gameState.currentPlayer) {
-            this.think(shots.slice(0, results.length).filter(shot => !shot.cueBallAt));
+            this.think(shots.slice(0, results.length));
         }
         if (budget === Infinity) {
             return { ok: true, results, truncated: results.length < shots.length };

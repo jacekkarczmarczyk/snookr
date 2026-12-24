@@ -44,6 +44,16 @@ export interface TryOnTable {
     after: Point[];
 }
 
+/** The cue ball in hand of a player without the mouse, carried over the table (SNKR-162) */
+export interface HeldCueBall {
+    /** Where it is seen */
+    at: Point;
+    /** The place on the cloth under it */
+    under: Point;
+    /** 0 on the cloth … 1 at the top */
+    height: number;
+}
+
 const toXY = (point: Point | Vector): XY => ({ x: point.getX(), y: point.getY() });
 
 /**
@@ -124,14 +134,18 @@ export class SnookrRenderer {
         this.renderer.advanceFrame(this.getMovingBalls(ballSet));
     }
 
-    /** @param ghostFaint the ghost ball of a player without the mouse (SNKR-159) */
-    paintCanvas(ballSet: SnookrBallSet, cueBall: SnookrBall, ghostScreenPosition: Point | null, shooting: boolean, settingCueBall: boolean, screenCueBallOffset: Vector, mouseOnCueBall: boolean, ghostBlur = 0, ghostFaint = false): void {
+    /**
+     * @param ghostFaint the ghost ball of a player without the mouse (SNKR-159)
+     * @param held the cue ball is seen there, not where it is
+     */
+    paintCanvas(ballSet: SnookrBallSet, cueBall: SnookrBall, ghostScreenPosition: Point | null, shooting: boolean, settingCueBall: boolean, screenCueBallOffset: Vector, mouseOnCueBall: boolean, ghostBlur = 0, ghostFaint = false, held: HeldCueBall | null = null): void {
         if (!this.isMounted()) {
             return;
         }
 
-        const balls = ballSet.map(ball => ball.getBallType() === 'white'
-            ? { ...this.toBall(ball), offset: toXY(screenCueBallOffset), moveArrows: settingCueBall ? (mouseOnCueBall ? 'active' as const : 'idle' as const) : null }
+        const balls = ballSet.map(ball => held && ball === cueBall
+            ? { ...this.toBall(ball), ...toXY(held.at), carried: { under: toXY(held.under), height: held.height } }
+            : ball.getBallType() === 'white' ? { ...this.toBall(ball), offset: toXY(screenCueBallOffset), moveArrows: settingCueBall ? (mouseOnCueBall ? 'active' as const : 'idle' as const) : null }
             : this.toBall(ball));
         const ghost = ghostScreenPosition && !mouseOnCueBall && shooting ? { position: toXY(ghostScreenPosition), radius: cueBall.getBallRadius(), blur: ghostBlur, faint: ghostFaint } : null;
         this.renderer.paintCanvas(balls, ghost);
@@ -141,10 +155,11 @@ export class SnookrRenderer {
 
     /**
      * @param sideSpin −1 (left) … 1 (right): the cue stands where its tip hits the cue ball (SNKR-138), the aim stays
+     * @param held the cue stands at the cue ball seen there
      */
-    paintCue(cueBall: SnookrBall, shooting: boolean, isDraggingCueBall: boolean, settingCueBall: boolean, mouseOnCueBall: boolean, ghostScreenPosition: Point | null, cueScreenDistance: number, sideSpin = 0): void {
+    paintCue(cueBall: SnookrBall, shooting: boolean, isDraggingCueBall: boolean, settingCueBall: boolean, mouseOnCueBall: boolean, ghostScreenPosition: Point | null, cueScreenDistance: number, sideSpin = 0, held: HeldCueBall | null = null): void {
         const shown = shooting && !isDraggingCueBall && !(settingCueBall && mouseOnCueBall) && ghostScreenPosition;
-        this.renderer.paintCue(shown ? { ball: { ...toXY(cueBall.getPosition()), radius: cueBall.getBallRadius() }, aim: toXY(ghostScreenPosition), distance: cueScreenDistance, side: sideSpin * getPhysicsTuning().maxTipOffset } : null);
+        this.renderer.paintCue(shown ? { ball: { ...toXY(held?.at ?? cueBall.getPosition()), radius: cueBall.getBallRadius() }, aim: toXY(ghostScreenPosition), distance: cueScreenDistance, side: sideSpin * getPhysicsTuning().maxTipOffset } : null);
     }
 
     paintCall({ ball, pocket, pocketHints, rails, railHints }: CallMarks): void {

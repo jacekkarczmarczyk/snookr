@@ -12,6 +12,8 @@ function setup() {
     const thoughts = new CueThoughts({
         cueBall: () => turn.cueBall,
         show: (thought, pull, swinging) => shown.push({ thought, pull, swinging }),
+        hide: () => undefined,
+        carry: () => undefined,
         random: () => 0,
     });
     /** The shots the cue feathered at, in order */
