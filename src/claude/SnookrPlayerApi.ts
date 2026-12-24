@@ -258,11 +258,19 @@ export class SnookrPlayerApi {
         return { cue: points(lines.cue), ball: points(lines.ball), after: points(lines.after) };
     }
 
-    /** The ghost ball of a shot: where the cue ball first touches a ball or a cushion (SNKR-159) */
+    /**
+     * The ghost ball of a shot: where the cue ball first touches a ball or a cushion (SNKR-159); none so near that it
+     * would lie on the cue ball
+     */
     private ghostOf(aimAt: XY): Point | null {
         const game = this.host.findGame();
         const contact = game && firstContact(aimAt, this.lineScene(game));
-        return contact ? Point.create(contact.at.x, contact.at.y) : null;
+        if (!game || !contact) {
+            return null;
+        }
+        const ghost = Point.create(contact.at.x, contact.at.y);
+        const cueBall = game.getCueBall();
+        return ghost.getDistance(cueBall.getPosition()) < 2 * cueBall.getBallRadius() ? null : ghost;
     }
 
     /**

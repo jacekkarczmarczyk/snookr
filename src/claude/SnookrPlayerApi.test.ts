@@ -375,6 +375,15 @@ describe('the API of the player: the commands', () => {
         }
     });
 
+    it.each([{ y: 162.5, shown: false }, { y: 160.5, shown: true }])('the ghost ball that would lie on the cue ball is not shown: a ball at $y, the cue ball at 165 (SNKR-159)', ({ y, shown }) => {
+        const { api, game, gameState, ghosts } = setup();
+        game.getBallSet().map(ball => ball)[1].setPosition(Point.create(50, y));
+        gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+        expect(api.aim({ aimAt: { x: 50, y } })).toEqual({ ok: true });
+        expect(ghosts).toHaveLength(1);
+        expect(ghosts[0] !== null).toBe(shown);
+    });
+
     it('looks at no ball on while all of them are hidden: no cue on the table (SNKR-159)', async () => {
         vi.useFakeTimers();
         try {
