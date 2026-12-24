@@ -30,6 +30,6 @@ in your context, read `.claude/skills/snookr-play/SKILL.md` first and play by it
    `call` only when `turn.callOptions` is not null (never at 9-ball).
    `last: true`: a likely pot of the last ball, `pots --player P --play 1` at once, no thinking. A ball hanging in the jaws of a
    pocket is a chance by a combination or a carom, off a cushion too: look at `routes`; at 10-ball call the hanging ball.
-   `the game is paused`: end the answer, the watch tells the turn again.
+   `Claude is held back`: end the answer, the watch tells the turn again.
 5. Be quick: the clock runs. Say little to the user; plans and reasons go to `say plan` / `say debug`.
 6. After `matchOver` stop the Monitors (TaskStop) and say the result in one line.

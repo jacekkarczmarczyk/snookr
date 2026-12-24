@@ -77,7 +77,7 @@ export const en: Texts = {
         callHintPocket: 'Click the ball, then the pocket',
         callHintBall: 'Click the ball',
         sound: { title: 'Sound', all: 'Game sound', murmur: 'Murmur of the hall', crowd: 'Crowd (applause, groans)', commentator: 'Commentator', voice: 'Voice', close: 'Close' },
-        pause: { pause: 'Pause', resume: 'Resume', title: 'Paused', note: 'The balls, the clocks and Claude wait' },
+        holdClaude: { hold: 'Hold Claude: it waits with its next move', release: 'Let Claude play', title: 'Claude waits', note: 'It will not play till you let it' },
         concedeFrame: 'Concede frame',
         menu: 'Menu',
         wins: player => `${player} wins`,

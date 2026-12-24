@@ -118,18 +118,18 @@ async function json(path, init) {
 }
 
 /**
- * A command of the player. While the players have paused the game (SNKR-153) it waits and is given again when the game goes
- * on, not longer than PAUSE_TIME: then the watch tells the turn again.
+ * A command of the player. While the players hold Claude back (SNKR-153) it waits and is given again when Claude may play,
+ * not longer than HOLD_TIME: then the watch tells the turn again.
  */
 async function cmd(name, args) {
     const init = { method: 'POST', body: JSON.stringify({ cmd: name, args, player }) };
-    const deadline = Date.now() + PAUSE_TIME;
+    const deadline = Date.now() + HOLD_TIME;
     for (;;) {
         const body = await (await request('/cmd', init)).json();
-        if (!body.ok && String(body.error).startsWith('the game is paused') && Date.now() < deadline) {
+        if (!body.ok && String(body.error).startsWith('Claude is held back') && Date.now() < deadline) {
             do {
                 await new Promise(resolve => setTimeout(resolve, 1000));
-            } while ((await stateNow())?.turn?.phase === 'paused' && Date.now() < deadline);
+            } while ((await stateNow())?.turn?.phase === 'held' && Date.now() < deadline);
             continue;
         }
         console.log(JSON.stringify(body));
@@ -140,8 +140,8 @@ async function cmd(name, args) {
     }
 }
 
-/** How long a command waits for the end of the pause (ms): shorter than a command of a shell may take */
-const PAUSE_TIME = 90000;
+/** How long a command waits till Claude may play (ms): shorter than a command of a shell may take */
+const HOLD_TIME = 90000;
 
 /** Who waits for the events, for the page (SNKR-102: it shows whether Claude plays for the player) */
 const client = player === undefined ? '' : `&client=${player}`;
@@ -214,7 +214,7 @@ async function shoot(shot) {
         ...next,
         todo: yourTurn
             ? (next.phase === 'question' ? 'answer the question now (choose)' : next.last ? LAST_BALL : 'STILL YOUR TURN: play the next shot now, in this answer')
-            : over ? 'the match is over' : next.phase === 'paused' ? 'the game is paused: the watch wakes you when it goes on' : result ? 'not your turn: the watch wakes you' : 'the balls still roll: ask for the state',
+            : over ? 'the match is over' : next.phase === 'held' ? 'you are held back: the watch wakes you when you may play' : result ? 'not your turn: the watch wakes you' : 'the balls still roll: ask for the state',
     }));
 }
 
@@ -367,7 +367,7 @@ async function commentate() {
         asking = true;
         const state = await stateNow();
         asking = false;
-        // not while the balls roll (the line of the shot comes), in a pause or without a match
+        // not while the balls roll (the line of the shot comes), while Claude is held back or without a match
         if (state?.balls && ['aiming', 'inHand', 'question'].includes(state.turn.phase) && silence.isDue(Date.now())) {
             tell(['quiet: say something', `${state.players[state.turn.player].name} ${state.turn.phase}`, ...situation(state)].filter(Boolean).join(' | '));
         }

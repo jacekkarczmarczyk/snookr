@@ -79,8 +79,8 @@ export type ApiPhase =
     | 'question'
     /** Nothing can be played for a moment (e.g. a dialog is about to open) */
     | 'waiting'
-    /** The players paused the game: the turn (or the question) is told again when it goes on */
-    | 'paused'
+    /** The players hold Claude back: its turn (or the question) is told again when it may play */
+    | 'held'
     /** The match is over */
     | 'over';
 

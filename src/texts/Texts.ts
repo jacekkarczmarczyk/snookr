@@ -62,8 +62,8 @@ export interface UiTexts {
     callHintBall: string;
     /** The menu of the sound: the game on or off, the murmur, the crowd and the commentator each with its volume */
     sound: { title: string; all: string; murmur: string; crowd: string; commentator: string; voice: string; close: string };
-    /** The pause of the game (SNKR-153): the button, the card over the table */
-    pause: { pause: string; resume: string; title: string; note: string };
+    /** Claude held back from its next move (SNKR-153): the button, the card over the table */
+    holdClaude: { hold: string; release: string; title: string; note: string };
     concedeFrame: string;
     menu: string;
     wins(player: string): string;

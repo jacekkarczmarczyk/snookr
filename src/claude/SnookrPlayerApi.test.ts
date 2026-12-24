@@ -46,7 +46,7 @@ function setup() {
         muted: true,
         claudeConnection: null,
         replay: null,
-        paused: false,
+        claudeHeld: false,
     }) as GameState;
     const frameState: FrameState = game.getRuleset().startFrame(0, game.getBallSet().map(ball => ball));
     const fired: Vector[] = [];
@@ -639,48 +639,78 @@ describe('the API of the player: people and Claude', () => {
     });
 });
 
-describe('the API of the player: the game paused (SNKR-153)', () => {
-    it('takes no shot nor answer, and tells the turn again when the game goes on', async () => {
-        const { api, gameState, events, fired, chosen } = setup();
-        gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+describe('the API of the player: Claude held back (SNKR-153)', () => {
+    const setupClaude = async () => {
+        const all = setup();
+        all.gameState.seats = [{ kind: 'claude', level: 'pro' }, HUMAN];
+        all.gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
         await nextTick();
+        return all;
+    };
+    const shot = { aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 };
+    const held = { ok: false, error: expect.stringContaining('Claude is held back') as string };
+
+    it('takes no shot nor answer of Claude, and tells the turn again when it may play', async () => {
+        const { api, gameState, events, fired, chosen } = await setupClaude();
         const turns = () => events.filter(event => event.type === 'turn').length;
         expect(turns()).toBe(1);
 
-        gameState.paused = true;
+        gameState.claudeHeld = true;
         await nextTick();
-        expect(api.getState().turn.phase).toBe('paused');
-        expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 })).toMatchObject({ ok: false, error: expect.stringContaining('the game is paused') });
+        expect(api.getState().turn.phase).toBe('held');
+        expect(await api.shoot(shot)).toMatchObject(held);
         expect(fired).toHaveLength(0);
-        // Claude may still think
-        expect(api.simulate([{ aimAt: { x: 50, y: 41 }, power: 20 }])).toMatchObject({ ok: true });
+        // it may still think
+        expect(api.simulate([{ aimAt: { x: 50, y: 41 }, power: 20 }], 0)).toMatchObject({ ok: true });
 
-        gameState.paused = false;
+        gameState.claudeHeld = false;
         await nextTick();
         expect(turns()).toBe(2);
-        expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 })).toMatchObject({ ok: true });
+        expect(await api.shoot(shot)).toMatchObject({ ok: true });
 
-        gameState.choice = { title: 'Foul', description: '', options: ['a', 'b'] };
-        gameState.paused = true;
+        gameState.choice = { title: 'Foul', description: '', options: ['a', 'b'], decider: 0 };
+        gameState.claudeHeld = true;
         await nextTick();
-        expect(api.choose(0)).toMatchObject({ ok: false });
-        gameState.paused = false;
+        expect(api.choose(0)).toMatchObject(held);
+        gameState.claudeHeld = false;
         await nextTick();
         expect(events.at(-1)).toMatchObject({ type: 'question' });
         expect(api.choose(1)).toMatchObject({ ok: true });
         expect(chosen).toEqual([1]);
     });
 
+    it('the balls roll and the human plays and answers as always; Claude waits once its turn comes', async () => {
+        const { api, gameState, events } = await setupClaude();
+        gameState.claudeHeld = true;
+        gameState.currentGameState = { playing: true, shooting: false, settingCueBall: false };
+        expect(api.getState().turn.phase).toBe('rolling');
+        gameState.currentPlayer = 1;
+        gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+        expect(api.getState().turn.phase).toBe('aiming');
+        gameState.choice = { title: 'Foul', description: '', options: ['a', 'b'], decider: 1 };
+        expect(api.getState().turn.phase).toBe('question');
+        gameState.choice = null;
+        await nextTick();
+
+        const told = events.length;
+        gameState.currentPlayer = 0;
+        await nextTick();
+        expect(api.getState().turn.phase).toBe('held');
+        expect(events).toHaveLength(told);
+        gameState.claudeHeld = false;
+        await nextTick();
+        expect(events.at(-1)).toMatchObject({ type: 'turn', player: 0 });
+    });
+
     it('stops a shot already shown but not played yet', async () => {
         vi.useFakeTimers();
         try {
-            const { api, gameState, fired } = setup();
-            gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
-            const shooting = api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 500 });
+            const { api, gameState, fired } = await setupClaude();
+            const shooting = api.shoot({ ...shot, showFor: 500 });
             await vi.advanceTimersByTimeAsync(1000);
-            gameState.paused = true;
+            gameState.claudeHeld = true;
             await vi.advanceTimersByTimeAsync(10000);
-            expect(await shooting).toMatchObject({ ok: false, error: expect.stringContaining('the game is paused') });
+            expect(await shooting).toMatchObject(held);
             expect(fired).toHaveLength(0);
         } finally {
             vi.useRealTimers();

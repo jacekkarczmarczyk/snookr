@@ -24,7 +24,7 @@ import { isPoolTableSize, railAt, railLines } from './snookrPoolTable';
 import { SnookrRenderer } from './SnookrRenderer';
 import type { CallMarks, PlanOnTable, TryOnTable } from './SnookrRenderer';
 import { ghostBlur, strokeMiss } from './humanAccuracy';
-import { claudeAway, HUMAN, isClaudeSeat, seatAccuracy } from './seats';
+import { claudeAway, claudeWaits, HUMAN, isClaudeSeat, seatAccuracy } from './seats';
 import type { ClaudeConnection, Seat } from './seats';
 import type { ReplayState } from '../claude/recordReplay';
 import { snapshotOrder } from './gameRecord';
@@ -115,8 +115,8 @@ export interface GameState {
      * the clocks stand); null: no replay
      */
     replay: ReplayState | null;
-    /** The players paused the game (SNKR-153): the balls, the clocks and the shots of everybody wait */
-    paused: boolean;
+    /** The players hold Claude back from its next move (SNKR-153), see claudeWaits */
+    claudeHeld: boolean;
 }
 
 
@@ -167,8 +167,6 @@ export const DEFAULT_RACE_TO = 4;
 const CLAUDE_MESSAGE_TIME = 3000;
 /** Claude against Claude: how long the end of a frame stays before the next frame (ms) */
 const CLAUDE_FRAME_OVER_TIME = 8000;
-/** How often what waits for the end of the pause looks whether it is over (ms) */
-const PAUSE_CHECK_TIME = 250;
 
 export class SnookrController {
     private static gameId = 0;
@@ -262,7 +260,7 @@ export class SnookrController {
             muted: this.audioPlayer.isMuted(),
             claudeConnection: null,
             replay: null,
-            paused: false,
+            claudeHeld: false,
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
         // the cue moves aside with the side spin (SNKR-138), whoever sets it
@@ -388,7 +386,6 @@ export class SnookrController {
         if (this.gameState.shotClock) {
             this.gameState.shotClock.extended = [snapshot.extended[0], snapshot.extended[1]];
         }
-        this.gameState.paused = false;
         this.plan = null;
         this.startNextShot(snapshot.state, snapshot.inHand);
         this.repaint();
@@ -421,24 +418,25 @@ export class SnookrController {
         this.gameState.frameOver = null;
         this.gameState.matchStats = null;
         this.gameState.game = null;
-        this.gameState.paused = false;
+        this.gameState.claudeHeld = false;
     }
 
     /**
-     * Pauses the game, or goes on with it (SNKR-153): the balls stand where they are and roll on from there, the clocks
-     * and the shots wait. Not without a match, once it is over or while a record is played again (it has its own pause).
+     * Holds Claude back from its next move, or lets it play (SNKR-153); a shot it shows already is not played. Not
+     * without Claude in the match, once it is over or while a record is played again.
      */
-    setPaused(paused: boolean): void {
-        this.gameState.paused = paused && this.gameState.game !== null && this.gameState.winner === null && !this.gameState.replay;
+    holdClaude(held: boolean): void {
+        const { game, winner, replay, seats } = this.gameState;
+        this.gameState.claudeHeld = held && game !== null && winner === null && !replay && seats.some(isClaudeSeat);
     }
 
     /**
      * A human plays for the player at the table: the mouse and the keys of the spin play only then (in the turn of
      * Claude it plays through its API). Ctrl+Z works in every turn: it takes back the last shot of either player. Nobody
-     * plays while a record is played again or the game is paused.
+     * plays while a record is played again.
      */
     isHumanAtTable(): boolean {
-        return !this.gameState.replay && !this.gameState.paused && !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
+        return !this.gameState.replay && !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
     }
 
     initListeners(): void {
@@ -641,7 +639,7 @@ export class SnookrController {
     }
 
     resetMatch(): void {
-        this.gameState.paused = false;
+        this.gameState.claudeHeld = false;
         this.gameState.winner = null;
         this.gameState.frameOver = null;
         this.gameState.matchStats = null;
@@ -851,12 +849,12 @@ export class SnookrController {
     /**
      * The clocks stop while a question is open; the shot clock runs only while the player may shoot, the frame clock
      * also while the balls roll. When the frame time is up the stroke being played is completed (Snooker Shootout
-     * R11) and the frame ends once the balls are at rest. They wait while Claude to play is not connected (SNKR-102)
-     * and while a record is played again or the game is paused.
+     * R11) and the frame ends once the balls are at rest. They wait while Claude to play is not connected (SNKR-102) or
+     * held back (SNKR-153) and while a record is played again.
      */
     private tickClocks(elapsed: number): void {
-        const { shotClock, frameClock, currentGameState, choice, replay, paused } = this.gameState;
-        if (choice || replay || paused || !this.snookr || claudeAway(this.gameState, this.gameState.currentPlayer)) {
+        const { shotClock, frameClock, currentGameState, choice, replay } = this.gameState;
+        if (choice || replay || !this.snookr || claudeAway(this.gameState, this.gameState.currentPlayer) || claudeWaits(this.gameState)) {
             return;
         }
         if (frameClock !== null && this.frameClockRunning) {
@@ -949,13 +947,6 @@ export class SnookrController {
         }
         if (!this.gameState.currentGameState.playing) {
             this.repaint();
-            return;
-        }
-
-        if (this.gameState.paused) {
-            // the time of the pause is not made up later
-            this.physicsClock.start(performance.now());
-            window.requestAnimationFrame(() => this.nextTimeFrame(shotData));
             return;
         }
 
@@ -1386,13 +1377,8 @@ export class SnookrController {
         this.gameState.frameOver = frameOver;
         // Claude against Claude: nobody at the page has to go on
         if (this.gameState.seats.every(isClaudeSeat)) {
-            this.later(CLAUDE_FRAME_OVER_TIME, () => toRaw(this.gameState.frameOver) === frameOver && this.continueMatch());
+            window.setTimeout(() => toRaw(this.gameState.frameOver) === frameOver && this.continueMatch(), CLAUDE_FRAME_OVER_TIME);
         }
-    }
-
-    /** What the game does by itself after the time (ms); not while it is paused */
-    private later(time: number, action: () => void): void {
-        window.setTimeout(() => this.gameState.paused ? this.later(PAUSE_CHECK_TIME, action) : action(), time);
     }
 
     /** The players go on from the end of the frame (SNKR-90): the next frame */
@@ -1415,7 +1401,7 @@ export class SnookrController {
             this.gameState.choice = choice;
             // Claude against Claude: a message with one option closes by itself (nobody at the page has to)
             if (choice.options.length === 1 && this.gameState.seats.every(isClaudeSeat)) {
-                this.later(CLAUDE_MESSAGE_TIME, () => this.choiceResolver === resolve && this.choose(0));
+                window.setTimeout(() => this.choiceResolver === resolve && this.choose(0), CLAUDE_MESSAGE_TIME);
             }
         });
     }

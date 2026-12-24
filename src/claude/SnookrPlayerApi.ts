@@ -9,7 +9,7 @@ import { railLines } from '../classes/snookrPoolTable';
 import type { Vector } from '../classes/Vector';
 import type { Ball, FrameState, Shot, ShotCall, ShotOutcome } from '../rules';
 import type { PlanOnTable, TryOnTable } from '../classes/SnookrRenderer';
-import { isClaudeSeat, seatParam } from '../classes/seats';
+import { claudeWaits, isClaudeSeat, seatParam } from '../classes/seats';
 import { ClaudeMessages } from './ClaudeMessages';
 import { claudeView, PLAN_STYLES } from './claudeView';
 import type { ClaudeMessagesState } from './ClaudeMessages';
@@ -92,8 +92,8 @@ const EVENT_BUFFER = 500;
 
 const EPSILON = 1e-9;
 
-/** The answer to a command while the players paused the game (SNKR-153); scripts/claude.mjs knows it and waits */
-const PAUSED = 'the game is paused: the turn is told again when it goes on';
+/** The answer to a command while the players hold Claude back (SNKR-153); scripts/claude.mjs knows it and waits */
+const HELD = 'Claude is held back: the turn is told again when it may play';
 
 /** The most shots of one simulate call */
 const MAX_SIMULATIONS = 200;
@@ -186,7 +186,7 @@ export class SnookrPlayerApi {
             { immediate: true },
         );
         watch(
-            () => [gameState.currentGameState.shooting, gameState.currentGameState.settingCueBall, gameState.currentGameState.playing, gameState.currentPlayer, gameState.choice, gameState.winner, gameState.paused] as const,
+            () => [gameState.currentGameState.shooting, gameState.currentGameState.settingCueBall, gameState.currentGameState.playing, gameState.currentPlayer, gameState.choice, gameState.winner, gameState.claudeHeld] as const,
             () => this.observe(),
         );
         watch(
@@ -643,8 +643,8 @@ export class SnookrPlayerApi {
         if (!question) {
             return fail('no question is open');
         }
-        if (this.phase() === 'paused') {
-            return fail(PAUSED);
+        if (this.phase() === 'held') {
+            return fail(HELD);
         }
         if (!Number.isInteger(index) || index < 0 || index >= question.options.length) {
             return fail(`choose an option 0 – ${question.options.length - 1}`);
@@ -1051,13 +1051,13 @@ export class SnookrPlayerApi {
      */
     private observe(): void {
         const gameState = this.host.getGameState();
-        if (gameState.paused) {
-            // the turn and the question are told again when the game goes on (SNKR-153)
+        this.messages.playerAt(gameState.currentPlayer);
+        if (this.phase() === 'held') {
+            // the turn and the question are told again when Claude may play (SNKR-153)
             this.lastTurnKey = '';
             this.lastQuestion = null;
             return;
         }
-        this.messages.playerAt(gameState.currentPlayer);
         const question = gameState.choice;
         if (question && toRaw(question) !== this.lastQuestion) {
             this.lastQuestion = toRaw(question);
@@ -1103,8 +1103,8 @@ export class SnookrPlayerApi {
         if (gameState.winner !== null) {
             return 'over';
         }
-        if (gameState.paused) {
-            return 'paused';
+        if (claudeWaits(gameState)) {
+            return 'held';
         }
         if (gameState.choice) {
             return 'question';
@@ -1132,8 +1132,8 @@ export class SnookrPlayerApi {
         if (phase === 'idle') {
             return fail('no match is played');
         }
-        if (phase === 'paused') {
-            return fail(PAUSED);
+        if (phase === 'held') {
+            return fail(HELD);
         }
         if (phase !== 'aiming' && phase !== 'inHand') {
             return fail(`the player cannot play now (${phase})`);

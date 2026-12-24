@@ -76,6 +76,21 @@ export function claudeAway(state: { seats: readonly Seat[]; claudeConnection: Cl
     return isClaudeSeat(state.seats[player]) && state.claudeConnection !== null && !state.claudeConnection.players[player];
 }
 
+/**
+ * The players hold Claude back (SNKR-153) and the next move is its own: it neither shoots nor answers till they let it
+ * play. The balls of a shot played already roll on, a human plays as always.
+ */
+export function claudeWaits(state: {
+    seats: readonly Seat[];
+    claudeHeld: boolean;
+    currentPlayer: number;
+    currentGameState: { playing: boolean };
+    choice: { decider?: number | null } | null;
+}): boolean {
+    const mover = state.choice ? state.choice.decider ?? null : state.currentPlayer;
+    return state.claudeHeld && !state.currentGameState.playing && (mover === null ? state.seats.every(isClaudeSeat) : isClaudeSeat(state.seats[mover]));
+}
+
 export function sameSeats(a: readonly Seat[], b: readonly Seat[]): boolean {
     return a.length === b.length && a.every((seat, index) => seatParam(seat) === seatParam(b[index]));
 }

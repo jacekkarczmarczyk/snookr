@@ -59,9 +59,9 @@ cię dotyczą, po jednym w linii:
   Ostatnie uderzenie rywala dostajesz w polu `lastShot` zdarzenia `turn` albo `question` (SNKR-125: mniej budzenia); wszystkie uderzenia są w `events --since N`;
 - `frameOver`, `matchOver`; `said` — co powiedział drugi gracz (słowa komentatora cię nie budzą).
 
-**Pauza (SNKR-153).** Użytkownik może zatrzymać grę przyciskiem; `state` ma wtedy `phase: "paused"`, zegary stoją. Komenda
-gracza sama czeka do ok. 90 s na koniec pauzy. Gdy odpowie błędem `the game is paused`, zakończ odpowiedź: po wznowieniu
-`watch` poda turę (albo pytanie) jeszcze raz.
+**Wstrzymanie (SNKR-153).** Użytkownik może przyciskiem wstrzymać twój następny ruch; w twojej turze `state` ma wtedy
+`phase: "held"`, a twój zegar stoi. Uderzenie albo odpowiedź sama czeka do ok. 90 s, aż będzie ci wolno grać. Gdy odpowie
+błędem `Claude is held back`, zakończ odpowiedź: potem `watch` poda turę (albo pytanie) jeszcze raz.
 
 Zamiast Monitora można też w pętli: `node scripts/claude.mjs wait-turn --player P --timeout 600`. Kończy się, gdy
 coś czeka na ciebie, i odpowiada w jednym z kształtów:
