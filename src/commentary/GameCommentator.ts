@@ -14,6 +14,8 @@ export interface CommentatorSetup {
     instructions: string;
     /** Whether it is turned on when the match begins, see turn */
     on: boolean;
+    /** Whether it saves tokens now: quiet when nothing happens (SNKR-125) */
+    isSaving(): boolean;
     onTrouble(trouble: string): void;
 }
 
@@ -50,7 +52,7 @@ export class GameCommentator {
     /** The call of the shot being played, and where the balls were before it */
     private called: ApiCall | null = null;
     private places: Record<string, string> = {};
-    private readonly silence = silenceWatch(Date.now());
+    private readonly silence = silenceWatch(Date.now(), undefined, () => this.setup.isSaving());
     private readonly timer: ReturnType<typeof setInterval>;
     /** The events one after another: each reads the state of the game */
     private queue: Promise<void> = Promise.resolve();
@@ -59,7 +61,7 @@ export class GameCommentator {
         this.on = setup.on;
         this.timer = setInterval(() => {
             if (this.on && !this.busy && !this.leaving && this.silence.isDue(Date.now())) {
-                this.enqueue(() => this.tellTable('quiet: say something'));
+                this.enqueue(() => this.tellTable('quiet: say something', true));
             }
         }, SILENCE_STEP);
         if (this.on) {
@@ -153,21 +155,21 @@ export class GameCommentator {
         }
     }
 
-    private async tellTable(word: string): Promise<void> {
+    private async tellTable(word: string, quiet = false): Promise<void> {
         const [state, table] = [await this.state(), await this.describe()];
         // not while the balls roll (the line of the shot comes), while Claude is held back or without a match
         if (state?.balls.length && ['aiming', 'inHand', 'question'].includes(state.turn.phase)) {
             this.places = table.places;
-            this.say(tableLine(word, state, table));
+            this.say(tableLine(word, state, table), quiet);
         }
     }
 
     /** Gives the line to the commentator; those that come while it answers go together after the answer */
-    private say(line: string): void {
+    private say(line: string, quiet = false): void {
         if (!this.on) {
             return;
         }
-        this.silence.told(Date.now());
+        this.silence.told(Date.now(), quiet);
         this.lines.push(line);
         void this.send();
     }

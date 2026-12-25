@@ -35,6 +35,7 @@ function table(): ApiState {
 /** A game that keeps what it is told to do, and a Claude that does nothing by itself */
 function setUp(commentary = false, on = ref(true)) {
     const state = table();
+    const saving = ref(true);
     const commands: { cmd: string; args: unknown; player?: number }[] = [];
     const sessions: { options: SessionOptions; told: string[]; stopped: boolean }[] = [];
     const troubles: [string, string | null][] = [];
@@ -64,7 +65,7 @@ function setUp(commentary = false, on = ref(true)) {
             return Promise.resolve({ send: message => void session.told.push(message), stop: () => void (session.stopped = true) });
         },
     };
-    const match = new ClaudeMatch(host, () => Promise.resolve(OFFERS), () => ({ player1Model: 'opus', player2Model: 'haiku', commentatorModel: 'sonnet', commentary, commentatorInstructions: 'speak' }), () => on.value);
+    const match = new ClaudeMatch(host, () => Promise.resolve(OFFERS), () => ({ player1Model: 'opus', player2Model: 'haiku', commentatorModel: 'sonnet', commentary, saveTokens: saving.value, commentatorInstructions: 'speak' }), () => on.value);
     match.connect({
         handlers: Object.fromEntries(['getState', 'describe', 'replayControl', 'say', 'consider', 'call', 'callSafety', 'placeCueBall', 'shoot', 'choose'].map(cmd => [cmd, handler(cmd)])),
         subscribe: each => listener = each,
@@ -76,7 +77,7 @@ function setUp(commentary = false, on = ref(true)) {
         await vi.advanceTimersByTimeAsync(5);
     };
     return {
-        state, commands, sessions, troubles, match, emit, answers,
+        state, commands, sessions, troubles, match, emit, answers, saving,
         clients: () => clients,
         refuse: (words: string | null) => refuse = words,
         turn: () => emit({ type: 'turn', player: 1, phase: 'aiming', level: 'club', planDepth: 3, simulations: 10 }),
@@ -285,6 +286,33 @@ describe('Claude run by the game', () => {
         expect(commentators[0].stopped).toBe(false);
         expect(commentators[0].told.at(-1)).toContain('say goodbye');
         expect(game.sessions.filter(({ options }) => options.model === 'sonnet')).toHaveLength(1);
+    });
+
+    it('wakes the commentator three times at an idle table, then not till the next shot (SNKR-125)', async () => {
+        const game = setUp(true);
+        await game.turn();
+        const commentator = game.sessions.find(({ options }) => options.model === 'sonnet')!;
+        // it answers every line it gets
+        let answered = 0;
+        const idle = async (seconds: number) => {
+            for (let i = 0; i < seconds; i++) {
+                if (commentator.told.length > answered) {
+                    answered = commentator.told.length;
+                    commentator.options.onAnswer({ text: 'Myśli.', error: null });
+                }
+                await vi.advanceTimersByTimeAsync(1000);
+            }
+        };
+        const quiet = () => commentator.told.filter(line => line.includes('quiet: say something')).length;
+        await idle(600);
+        expect(quiet()).toBe(3);
+        await game.shot();
+        await idle(600);
+        expect(quiet()).toBe(6);
+        // the option turned off counts at once
+        game.saving.value = false;
+        await idle(600);
+        expect(quiet()).toBeGreaterThan(15);
     });
 
     it('says the words of the commentator aloud, a dash is silence; the lines of the meantime come together', async () => {

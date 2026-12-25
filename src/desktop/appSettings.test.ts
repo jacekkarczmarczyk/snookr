@@ -4,7 +4,7 @@ import { appSettings, keepSettings, validSettings } from './appSettings';
 import type { AppSettings } from './appSettings';
 
 const DEFAULTS: AppSettings = {
-    program: null, player1Model: 'sonnet', player2Model: 'sonnet', commentatorModel: 'sonnet', commentary: false, replayFolder: null, saveReplays: false,
+    program: null, player1Model: 'sonnet', player2Model: 'sonnet', commentatorModel: 'sonnet', commentary: false, saveTokens: true, replayFolder: null, saveReplays: false,
     updateCheck: true, updateChecked: 0, updateWaits: false, updateHidden: null,
 };
 

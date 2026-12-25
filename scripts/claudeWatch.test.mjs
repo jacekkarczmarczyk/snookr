@@ -89,4 +89,20 @@ describe('the silence that wakes the commentator (SNKR-157)', () => {
         silence.told(10000);
         expect([17000, 18000].map(silence.isDue)).toEqual([false, true]);
     });
+
+    it('goes quiet after three lines in a row when nothing happens, till the next shot (SNKR-125)', () => {
+        const silence = silenceWatch(0, () => 0.5);
+        const due = [20000, 40000, 60000, 80000].map((at) => {
+            const isDue = silence.isDue(at);
+            if (isDue) {
+                silence.told(at, true);
+                silence.said(words, at + 1000);
+            }
+            return isDue;
+        });
+        expect(due).toEqual([true, true, true, false]);
+        expect(silence.isDue(3_600_000)).toBe(false);
+        silence.told(3_600_000);
+        expect(silence.isDue(3_620_000)).toBe(true);
+    });
 });

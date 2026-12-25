@@ -58,17 +58,21 @@ export function waitingEvent(state, player) {
 const CHARACTERS_A_SECOND = 14;
 /** How long the commentator may take to answer a line before the silence counts (ms) */
 const ANSWER_TIME = 8000;
+/** Saving tokens, the commentator is woken so many times in a row only because nobody speaks: then it waits for something to happen */
+const QUIET_LINES = 3;
 
 /**
  * When the commentator should be woken because nobody speaks (SNKR-157: it speaks most of the time). The end of its words
  * is reckoned from their length; the pause after them is mostly short (the words need a moment: they are asked for a
- * little before the end), now and then longer.
+ * little before the end), now and then longer. Every line costs: saving, only a few of them when nothing happens (SNKR-125).
  *
  * @param random 0 … 1
+ * @param isSaving whether tokens are saved now
  */
-export function silenceWatch(now, random = Math.random) {
+export function silenceWatch(now, random = Math.random, isSaving = () => true) {
     let end = now;
     let due = now + ANSWER_TIME;
+    let quietLines = 0;
     const pause = () => (random() < 0.25 ? 5000 + 5000 * random() : -2000 + 3500 * random());
     return {
         /** The commentator said it */
@@ -76,11 +80,12 @@ export function silenceWatch(now, random = Math.random) {
             end = Math.max(end, at) + text.length / CHARACTERS_A_SECOND * 1000;
             due = end + pause();
         },
-        /** A line was given: the commentator answers it */
-        told(at) {
+        /** A line was given: the commentator answers it (quiet: given only because nobody spoke) */
+        told(at, quiet = false) {
+            quietLines = quiet ? quietLines + 1 : 0;
             due = Math.max(end, at + ANSWER_TIME) + pause();
         },
-        isDue: at => at >= due,
+        isDue: at => at >= due && (quietLines < QUIET_LINES || !isSaving()),
     };
 }
 

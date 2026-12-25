@@ -62,6 +62,13 @@ it('says where Claude Code is and lets the models of the account be chosen (SNKR
     expect(appSettings).toMatchObject({ player1Model: 'haiku', player2Model: 'sonnet', commentatorModel: 'claude-opus-4-8' });
 });
 
+it('lets the commentator save tokens or speak all the time (SNKR-125)', () => {
+    const box = [...document.querySelectorAll('label')].find(each => each.textContent === 'Save tokens')!.querySelector('input')!;
+    expect(box.checked).toBe(true);
+    box.click();
+    expect(appSettings.saveTokens).toBe(false);
+});
+
 it('says what is wrong with the file shown, and finds Claude by itself again', async () => {
     button('Choose the file…')!.click();
     await settle();

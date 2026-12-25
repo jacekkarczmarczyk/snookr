@@ -139,6 +139,13 @@ export const AppSettingsDialog = defineComponent({
                             {renderModels(words.playerModel(1), 'player1Model')}
                             {renderModels(words.playerModel(2), 'player2Model')}
                             {renderModels(claude.commentator, 'commentatorModel')}
+                            <div class="snookr-ui-sound-menu__row">
+                                <label>
+                                    <input type="checkbox" checked={appSettings.saveTokens} onChange={(event: Event) => appSettings.saveTokens = (event.target as HTMLInputElement).checked} />
+                                    {words.saveTokens}
+                                </label>
+                            </div>
+                            <p class="snookr-ui-app-settings__note">{words.saveTokensNote}</p>
                             <p class="snookr-ui-app-settings__note">{words.modelsNote}</p>
                             <div class="snookr-ui-app-settings__part">
                                 <div>{words.replays}</div>

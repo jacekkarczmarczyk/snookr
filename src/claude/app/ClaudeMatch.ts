@@ -13,6 +13,8 @@ export interface MatchSettings {
     player2Model: string;
     commentatorModel: string;
     commentary: boolean;
+    /** The commentator is quiet when nothing happens; it counts at once, also during the match */
+    saveTokens: boolean;
     /** What the commentator is told */
     commentatorInstructions: string;
 }
@@ -34,7 +36,7 @@ export class ClaudeMatch implements PageConnection {
     private queue: Promise<void> = Promise.resolve();
 
     /**
-     * @param settings as they are when a match starts
+     * @param settings as they are now; the models count from the start of a match
      * @param isCommentatorOn reactive: it may be turned off and on during the match
      */
     constructor(private readonly host: ClaudeHost, private readonly findOffers: FindOffers, private readonly settings: () => MatchSettings, private readonly isCommentatorOn: () => boolean) {}
@@ -123,6 +125,7 @@ export class ClaudeMatch implements PageConnection {
                 model: commentatorModel,
                 instructions: commentatorInstructions,
                 on: this.isCommentatorOn(),
+                isSaving: () => this.settings().saveTokens,
                 onTrouble: trouble => {
                     this.commentator = null;
                     this.trouble('commentator', trouble);

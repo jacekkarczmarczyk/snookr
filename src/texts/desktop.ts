@@ -2,7 +2,7 @@
 export interface DesktopTexts {
     /** The settings of the desktop app (SNKR-183) */
     appSettings: {
-        title: string; checking: string; chooseProgram: string; findProgram: string; check: string; playerModel(player: number): string; olderModels: string; modelsNote: string;
+        title: string; checking: string; chooseProgram: string; findProgram: string; check: string; playerModel(player: number): string; olderModels: string; saveTokens: string; saveTokensNote: string; modelsNote: string;
         replays: string; chooseFolder: string; usualFolder: string; showFolder: string; saveReplays: string;
         problems: { notInstalled: string; noFile(path: string): string; notClaude(path: string): string };
     };
@@ -22,6 +22,8 @@ export const pl: DesktopTexts = {
         check: 'Sprawdź ponownie',
         playerModel: player => `Claude, gracz ${player}`,
         olderModels: 'Starsze',
+        saveTokens: 'Oszczędzaj tokeny',
+        saveTokensNote: 'Komentator milknie, gdy przy stole nic się nie dzieje.',
         modelsNote: 'Modele liczą się od następnego meczu. Mecz zużywa limit Twojego konta Claude: im większy model, tym szybciej.',
         replays: 'Powtórki',
         chooseFolder: 'Wybierz folder…',
@@ -59,6 +61,8 @@ export const en: DesktopTexts = {
         check: 'Check again',
         playerModel: player => `Claude, player ${player}`,
         olderModels: 'Older',
+        saveTokens: 'Save tokens',
+        saveTokensNote: 'The commentator goes quiet when nothing happens at the table.',
         modelsNote: 'The models count from the next match. A match uses the limit of your Claude account: the bigger the model, the faster.',
         replays: 'Replays',
         chooseFolder: 'Choose the folder…',

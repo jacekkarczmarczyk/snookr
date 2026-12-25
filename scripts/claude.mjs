@@ -308,16 +308,16 @@ async function commentate() {
     let called = null;
     let places = {};
     const silence = silenceWatch(Date.now());
-    const tell = (line) => {
-        silence.told(Date.now());
+    const tell = (line, isQuiet = false) => {
+        silence.told(Date.now(), isQuiet);
         console.log(line);
     };
-    const tellNow = async (word) => {
+    const tellNow = async (word, isQuiet = false) => {
         const [state, table] = [await stateNow(), await describe()];
         // not while the balls roll (the line of the shot comes), while Claude is held back or without a match
         if (state?.balls?.length && ['aiming', 'inHand', 'question'].includes(state.turn.phase)) {
             places = table.places;
-            tell(tableLine(word, state, table));
+            tell(tableLine(word, state, table), isQuiet);
         }
     };
     await tellNow('now');
@@ -325,7 +325,7 @@ async function commentate() {
     const quiet = setInterval(async () => {
         if (!asking && silence.isDue(Date.now())) {
             asking = true;
-            await tellNow('quiet: say something');
+            await tellNow('quiet: say something', true);
             asking = false;
         }
     }, 1000);
