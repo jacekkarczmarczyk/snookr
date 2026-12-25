@@ -1,7 +1,8 @@
 import { defineComponent, nextTick, ref } from 'vue';
 import { COMMENTARY_VIEWS, displaySettings, THINKING } from '../classes/displaySettings';
 import type { CommentaryView, Thinking } from '../classes/displaySettings';
-import { texts } from '../texts/i18n';
+import { getLocale, LOCALE_NAMES, LOCALES, setLocale, texts } from '../texts/i18n';
+import type { Locale } from '../texts/i18n';
 import { physicsPanel } from './physicsPanel';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
@@ -10,8 +11,8 @@ import { SnookrUiThoughtPreview } from './SnookrUiThoughtPreview';
 /**
  * The button of the settings of the game with their dialog over the table (SNKR-164): how Claude shows the shots it
  * thinks about, whether its plan is drawn, and the same looks for the shot a human aims (SNKR-170),
- * and what is seen while a commentator draws (SNKR-158); from here the panel of the physics opens (SNKR-190).
- * They count at once. Escape, the backdrop or the button close it.
+ * and what is seen while a commentator draws (SNKR-158); the language too; from here the panel
+ * of the physics opens (SNKR-190). They count at once. Escape, the backdrop or the button close it.
  */
 export const SnookrUiSettingsMenu = defineComponent({
     name: 'SnookrUiSettingsMenu',
@@ -44,7 +45,7 @@ export const SnookrUiSettingsMenu = defineComponent({
         );
 
         return () => {
-            const { settings, physics } = texts().ui;
+            const { language, settings, physics } = texts().ui;
             return (
                 <div class="snookr-ui-sound-menu">
                     <SnookrUiRoundButton title={settings.title} onClick={() => void show()}>
@@ -66,6 +67,12 @@ export const SnookrUiSettingsMenu = defineComponent({
                             <SnookrUiBar class="snookr-ui-choice__panel">
                                 <div class="snookr-ui-choice__title snookr-ui-gold">{settings.title}</div>
                                 <div class="snookr-ui-sound-menu__body">
+                                    <label class="snookr-ui-sound-menu__voice">
+                                        <span>{language}</span>
+                                        <select value={getLocale()} onChange={(event: Event) => setLocale((event.target as HTMLSelectElement).value as Locale)}>
+                                            {LOCALES.map(each => <option key={each} value={each} lang={each}>{LOCALE_NAMES[each]}</option>)}
+                                        </select>
+                                    </label>
                                     {looks(settings.thinking, displaySettings.thinking, thinking => displaySettings.thinking = thinking)}
                                     <div class="snookr-ui-sound-menu__row">
                                         <label>

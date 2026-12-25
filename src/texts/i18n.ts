@@ -10,6 +10,8 @@ import type { Texts } from './Texts';
 
 export const LOCALES = ['pl', 'en'] as const;
 export type Locale = typeof LOCALES[number];
+/** Each language in its own words */
+export const LOCALE_NAMES: Record<Locale, string> = { pl: 'Polski', en: 'English' };
 
 const TEXTS: Record<Locale, Texts> = { pl, en };
 const STORAGE_KEY = 'snookr.locale';
