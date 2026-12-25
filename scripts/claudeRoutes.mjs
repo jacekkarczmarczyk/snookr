@@ -43,6 +43,19 @@ export const LEVELS = {
     efren: { kick: 3, bank: 2, contacts: 3, worth: 0.4, aim: 0, aimPerPower: 0, eye: 0, power: 0, spin: 0, bridge: 0, blunder: 0 },
 };
 
+/**
+ * The ball sent straight after one that hangs in a pocket (SNKR-219): how near the mouth the ball hangs, how far from it the
+ * other one may be and where that one stays by the pocket (diameters), how much off the way in (degrees), the powers with the
+ * spins of the cue ball tried (the amateur: none), and how far to the sides the directions go. Harder shots without the back
+ * spin are left out: the cue ball is there before the ball stops, which is not counted here (96 % said, 5 % made).
+ */
+const HANGS = 1.3;
+const BEHIND = 10;
+const STAYS = 3;
+const OFF_WAY = 40;
+const PLAYS = [[8, 0], [11, 0], [15, 0], [20, 0], [8, 0.7], [11, 0.7], [15, 0.7], [15, -0.7], [20, -0.7], [27, -0.7]];
+const ASIDE = 3;
+
 /** The rails next to the pockets by their ids (POCKET_RAILS of src/table/poolTable.ts) */
 const POCKET_RAILS = [[3, 4], [1, 6], [2, 3], [1, 2], [4, 5], [5, 6]];
 /** The foot pockets of one-pocket by the note of the player (footPockets of src/table/poolTable.ts) */
@@ -195,10 +208,10 @@ function railAt({ x0, x1, y0, y1 }, point, axis) {
 }
 
 /** What a ball rolling from the point in the direction meets first: a ball, a pocket, a jaw or a cushion */
-function meets(scene, from, dir, radius, gone, self) {
+function meets(scene, from, dir, radius, gone, self, stopped) {
     let best = null;
-    for (const ball of scene.balls) {
-        if (ball === self || gone.has(ball.id)) {
+    for (const ball of stopped.length ? [...scene.balls, ...stopped] : scene.balls) {
+        if (ball === self || gone.has(ball.id) && !ball.is) {
             continue;
         }
         const dx = ball.x - from.x;
@@ -269,7 +282,8 @@ function meets(scene, from, dir, radius, gone, self) {
 /**
  * Follows the cue ball in the direction with the power: the first ball it touches, the balls potted and how, whether the
  * cue ball falls, where it stops (rest; null: not known, or it touched another ball too). Up to three contacts of balls;
- * the times of the balls are not compared.
+ * the times of the balls are not compared: a ball that stopped after it hit another one (stopped, is: the ball) is met there
+ * by those that come later, so the cue ball may push the object ball once more (SNKR-219).
  *
  * @param spin as the player gives it: the tip at most half the radius off the centre (src/physics/cueLaunch.ts)
  * @param eye how much each cushion on the way was misjudged (degrees at 45°): the ball leaves it turned by that from the plan
@@ -277,7 +291,8 @@ function meets(scene, from, dir, radius, gone, self) {
 export function follow(scene, from, angle, power, most, spin = { forward: 0, side: 0 }, eye = []) {
     let bounces = 0;
     const potted = [];
-    const result = { first: null, cushionsBefore: 0, railsBefore: [], potted, scratch: false, rail: false, rest: null };
+    const stopped = [];
+    const result = { first: null, cushionsBefore: 0, railsBefore: [], potted, scratch: false, rail: false, rest: null, stopped };
     const gone = new Set();
     let contacts = 0;
     const roll = (ball, start, motion, history) => {
@@ -287,12 +302,17 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
         let jaws = 0;
         const rails = [];
         const isCue = ball === scene.cue;
+        const stop = (point) => {
+            if (history.length >= 2) {
+                stopped.push({ ...ball, ...point, is: ball });
+            } else if (isCue) {
+                result.rest = point;
+            }
+        };
         for (let step = 0; step < 60; step++) {
             const way = piece(m);
             if (!way) {
-                if (isCue && history.length < 2) {
-                    result.rest = at;
-                }
+                stop({ x: at.x, y: at.y });
                 return;
             }
             if (!way.dir) {
@@ -300,12 +320,10 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
                 continue;
             }
             const d = way.dir;
-            const met = meets(scene, at, d, ball.radius, gone, ball);
+            const met = meets(scene, at, d, ball.radius, gone, ball, stopped);
             if (met.way > way.length) {
                 if (way.ends) {
-                    if (isCue && history.length < 2) {
-                        result.rest = { x: at.x + d.x * way.length, y: at.y + d.y * way.length };
-                    }
+                    stop({ x: at.x + d.x * way.length, y: at.y + d.y * way.length });
                     return;
                 }
                 at = { x: at.x + d.x * way.length, y: at.y + d.y * way.length };
@@ -352,13 +370,14 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
                 continue;
             }
             // two balls: the speeds along the line of the centres change, the friction throws the object ball off it
-            const target = met.ball;
+            const place = met.ball;
+            const target = place.is ?? place;
             if (++contacts > 3) {
                 return;
             }
-            const size = Math.hypot(target.x - point.x, target.y - point.y);
-            const nx = (target.x - point.x) / size;
-            const ny = (target.y - point.y) / size;
+            const size = Math.hypot(place.x - point.x, place.y - point.y);
+            const nx = (place.x - point.x) / size;
+            const ny = (place.y - point.y) / size;
             const along = next.vx * nx + next.vy * ny;
             const speed = speedOf(next);
             if (along < 0.05 * speed) {
@@ -380,9 +399,12 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
             const changeY = -impulse * ny - frictionT * nx;
             const spin = -2.5 * frictionT;
             const move = [...history, { by: ball, to: target, cushions }];
+            if (place.is) {
+                stopped.splice(stopped.indexOf(place), 1);
+            }
             gone.add(target.id);
             gone.add(ball.id);
-            roll(target, target, { vx: -changeX, vy: -changeY, ux: up * nx, uy: up * ny, w: spin }, move);
+            roll(target, place, { vx: -changeX, vy: -changeY, ux: up * nx, uy: up * ny, w: spin }, move);
             roll(ball, point, { vx: next.vx + changeX, vy: next.vy + changeY, ux: next.ux + up * nx, uy: next.uy + up * ny, w: next.w + spin }, move);
             return;
         }
@@ -419,6 +441,10 @@ function calledRails(pot) {
 
 /** The route as a step of the plan, with the ways off the cushions and through other balls to draw (SNKR-151) */
 export function planStep({ ball, pocket, kind = 'pot', viaBall, rails, cueRails }) {
+    if (kind === 'hanger') {
+        // the own ball is not meant to go in
+        return { ball, kind: 'safety' };
+    }
     const plain = kind.replace(/-(cushion|bank)$/, '');
     return {
         ball,
@@ -452,11 +478,39 @@ function wantedOf(state, player, scene) {
     const group = notes.find(note => note.kind === 'group')?.group;
     const own = ball => (group ? ball.number !== 8 && (ball.number < 8) === (group === 'low') : ball.number !== 8);
     const onEight = !!group && !scene.balls.some(ball => ball !== scene.cue && own(ball));
+    // a ball of the opponent potted: a foul (Old EPA 5), a foul without an own one (Blackball 8.13(a)), else the visit ends
+    const theirs = ball => !!group && ball.number !== 8 && !own(ball);
     return {
         wanted: ({ ball }) => (onEight ? ball.number === 8 : own(ball)),
-        bad: ({ ball }) => ball.number === 8 && !onEight,
+        bad: ({ ball }) => ball.number === 8 && !onEight || state.game.rules === 'english' && theirs(ball),
+        // those that may go in alone, for an own ball left by the pocket
+        gives: ball => theirs(ball) && !onEight && !['english', 'blackball'].includes(state.game.rules),
         starts: ball => legal(ball) && (onEight ? ball.number === 8 : own(ball)),
     };
+}
+
+/** The balls on with one that hangs in a pocket in front of them, near the way in, and the direction of the cue ball for it */
+function pairsOf(scene, starts) {
+    const pairs = [];
+    for (const pocket of scene.pockets) {
+        const { from, to } = pocket.mouth;
+        const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+        const hanging = scene.balls.find(ball => ball !== scene.cue && Math.hypot(ball.x - middle.x, ball.y - middle.y) < HANGS * 2 * ball.radius);
+        for (const ball of hanging ? scene.balls : []) {
+            const size = Math.hypot(hanging.x - ball.x, hanging.y - ball.y);
+            const u = { x: (hanging.x - ball.x) / size, y: (hanging.y - ball.y) / size };
+            if (ball === hanging || ball === scene.cue || !starts(ball) || size > BEHIND * 2 * ball.radius || u.x * pocket.out.x + u.y * pocket.out.y < Math.cos(OFF_WAY * DEG)) {
+                continue;
+            }
+            const x = ball.x - u.x * 2 * ball.radius - scene.cue.x;
+            const y = ball.y - u.y * 2 * ball.radius - scene.cue.y;
+            // not from behind it
+            if (x * u.x + y * u.y > 0) {
+                pairs.push({ hanging, pocket, ball, angle: Math.atan2(y, x) / DEG });
+            }
+        }
+    }
+    return pairs;
 }
 
 /** Numbers 0 … 1, always the same ones: the same table gives the same chances */
@@ -523,7 +577,8 @@ const RAIL_FIRST_KISS = 0.85;
  * The ways to pot a ball from where the cue ball is, the best first: kind (pot, combo, carom, kiss: the ball goes in
  * off another one, bank, kick and their mixes with a cushion), the ball and the pocket, via (the ball hit first), aim,
  * power, window (degrees of the direction that work) and chance (for the hand of the level). When there is no straight
- * pot: also the escapes (a legal hit off cushions).
+ * pot: also the escapes (a legal hit off cushions). In 8-ball also the hangers (SNKR-219): the ball of the opponent that hangs
+ * in a pocket goes in (gone: its number), the own one stays there; the visit ends.
  *
  * @param level of the player (null: as a pro)
  */
@@ -541,7 +596,7 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
     // what the player sees and its errors are in the state (SNKR-142), unless another level is asked for
     const { level: own, claude } = state.players?.[player] ?? {};
     const most = claude && own === level ? { ...LEVELS[claude.sees], ...claude.errors } : LEVELS[level] ?? LEVELS.pro;
-    const { wanted, bad, starts } = wantedOf(state, player, scene);
+    const { wanted, bad, starts, gives } = wantedOf(state, player, scene);
     const from = { x: scene.cue.x, y: scene.cue.y };
     // the routes of a shot, by their names
     const read = (angle, power, spin, eye) => {
@@ -553,6 +608,77 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
         return pots.length
             ? pots.map(pot => ({ kind: kindOf(shot, pot), pot, shot, key: `${kindOf(shot, pot)}-${pot.ball.id}-${pot.pocket.id}-${shot.first.id}-${shot.cushionsBefore}` }))
             : [{ kind: 'escape', pot: null, shot, key: `escape-${shot.first.id}-${shot.cushionsBefore}` }].filter(() => shot.cushionsBefore && shot.rail);
+    };
+    /** The route as the player is told of it, without the shot */
+    const describe = (kind, pot, shot) => {
+        const target = pot?.ball ?? shot.first;
+        return {
+            kind,
+            ball: target.id,
+            number: target.number,
+            ...(pot ? { pocket: pot.pocket.id, pocketName: `${pot.pocket.along}-${pot.pocket.across}` } : {}),
+            ...(shot.first === target ? {} : { via: shot.first.number ?? shot.first.id, viaBall: shot.first.id }),
+            ...(shot.cushionsBefore ? { cushions: shot.cushionsBefore, cueRails: shot.railsBefore } : {}),
+            // the rails of the ball: those to call in bank pool, elsewhere all of them, to draw the plan (SNKR-151)
+            ...(pot?.rails.length ? { rails: state.game.name === 'bank' ? calledRails(pot) : pot.rails } : {}),
+        };
+    };
+    /**
+     * A ball on behind one that hangs in a pocket (SNKR-219), the best power and spin for each: through, both go in, the ball
+     * by itself or pushed by the cue ball; hangers, only the ball of the opponent goes in and the own one stays by the pocket
+     */
+    const findHangers = () => {
+        const [through, hangers] = [[], []];
+        const plays = PLAYS.filter(([, forward]) => !forward || (claude && own === level ? claude.sees : level) !== 'amateur');
+        for (const { hanging, pocket, ball, angle } of pairsOf(scene, starts)) {
+            const { from: a, to: b } = pocket.mouth;
+            const falls = (...shot) => read(...shot).find(({ pot }) => pot?.ball === ball && pot.pocket === pocket && pot.history.length > 1);
+            const stays = (turn, power, spin, eye) => {
+                const shot = follow(scene, from, turn, power, most, spin, eye);
+                const left = shot.stopped.find(each => each.is === ball);
+                return shot.first === ball && !shot.scratch && !shot.potted.some(bad) && shot.potted.some(pot => pot.ball === hanging)
+                    && !!left && Math.hypot(left.x - (a.x + b.x) / 2, left.y - (a.y + b.y) / 2) < STAYS * 2 * ball.radius;
+            };
+            const search = (does, done) => {
+                let surest = null;
+                for (const [power, forward] of plays) {
+                    let widest = null;
+                    let run = null;
+                    for (let index = -ASIDE / STEP; index <= ASIDE / STEP; index++) {
+                        const turn = angle + index * STEP;
+                        run = does(turn, power, { forward, side: 0 }) ? { start: run?.start ?? turn, end: turn, power, forward } : null;
+                        widest = run && (!widest || run.end - run.start >= widest.end - widest.start) ? run : widest;
+                    }
+                    const found = widest && { ...measure(widest, does, done), power, forward };
+                    surest = found && found.chance > (surest?.chance ?? 0) ? found : surest;
+                }
+                return surest;
+            };
+            const both = search(falls, falls);
+            const sure = both && falls(both.middle, both.power, { forward: both.forward, side: 0 });
+            if (sure) {
+                through.push({
+                    ...describe(sure.kind, sure.pot, sure.shot),
+                    ...shotOf(both.middle, both.power, both.window, both.forward),
+                    chance: round(both.chance),
+                    ...(wins(state, ball, scene) ? { wins: true } : {}),
+                });
+            }
+            const left = gives?.(hanging) && search(stays, stays);
+            if (left && left.chance >= most.worth) {
+                hangers.push({
+                    kind: 'hanger',
+                    ball: ball.id,
+                    number: ball.number,
+                    pocket: pocket.id,
+                    pocketName: `${pocket.along}-${pocket.across}`,
+                    gone: hanging.number,
+                    ...shotOf(left.middle, left.power, left.window, left.forward),
+                    chance: round(left.chance),
+                });
+            }
+        }
+        return { through, hangers };
     };
     // the runs of directions with the same route
     const best = new Map();
@@ -581,50 +707,62 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
             }
         }
     }
-    const routes = [];
-    for (const [key, run] of best) {
-        // the edges of the window, finer
+    /** The middle of the directions of a run, how wide it is (finer), and how many shots of the hand of the level do it */
+    const measure = ({ start, end, power, forward = 0 }, does, done) => {
+        const spin = { forward, side: 0 };
         let low = null;
         let high = null;
-        for (let angle = run.start - STEP; angle <= run.end + STEP; angle += FINE) {
-            if (read(angle, run.power).some(route => route.key === key)) {
+        for (let angle = start - STEP; angle <= end + STEP; angle += FINE) {
+            if (does(angle, power, spin)) {
                 low ??= angle;
                 high = angle;
             }
         }
-        const window = high - low + FINE;
         const middle = (low + high) / 2;
-        const { kind, pot, shot } = read(middle, run.power).find(route => route.key === key) ?? run.route;
-        const target = pot?.ball ?? shot.first;
-        // the hand of the level: how many of its shots do what this one should (the ball falls, whatever the way there)
         const random = randomOf(1);
         const awkward = bridgeTrouble(from, { x: Math.cos(middle * DEG), y: Math.sin(middle * DEG) }, scene.cue.radius, scene.pool, scene.balls.filter(ball => ball !== scene.cue));
         let made = 0;
         for (let shots = 0; shots < HANDS; shots++) {
-            const hand = handOf(most, run.power, random, awkward);
-            made += read(middle + hand.turn, hand.power, hand.spin, hand.eye).some(route => (pot ? route.pot?.ball === target && route.pot.pocket === pot.pocket : route.shot.first === target)) ? 1 : 0;
+            const hand = handOf(most, power, random, awkward, forward);
+            made += done(middle + hand.turn, hand.power, hand.spin, hand.eye) ? 1 : 0;
         }
-        const railFirst = !!pot && pot.history.slice(1).some(step => step.by === target && step.cushions > 0);
-        const chance = made / HANDS * (railFirst ? RAIL_FIRST_KISS : 1);
+        return { middle, window: high - low + FINE, chance: made / HANDS };
+    };
+    /** What there is to play in it */
+    const shotOf = (middle, power, window, forward = 0) => ({
+        aim: { x: round(from.x + Math.cos(middle * DEG) * 30, 3), y: round(from.y + Math.sin(middle * DEG) * 30, 3) },
+        power,
+        ...(forward ? { spin: { forward, side: 0 } } : {}),
+        window: round(window),
+    });
+    const routes = [];
+    for (const [key, run] of best) {
+        // the hand of the level: how many of its shots do what this one should (the ball falls, whatever the way there)
+        const goal = run.route.pot?.ball ?? run.route.shot.first;
+        const { middle, window, chance: made } = measure(run, (angle, power, spin) => read(angle, power, spin).some(route => route.key === key), (...shot) => read(...shot)
+            .some(route => (run.route.pot ? route.pot?.ball === goal && route.pot.pocket === run.route.pot.pocket : route.shot.first === goal)));
+        const { kind, pot, shot } = read(middle, run.power).find(route => route.key === key) ?? run.route;
+        const railFirst = !!pot && pot.history.slice(1).some(step => step.by === goal && step.cushions > 0);
         routes.push({
-            kind,
-            ball: target.id,
-            number: target.number,
-            ...(pot ? { pocket: pot.pocket.id, pocketName: `${pot.pocket.along}-${pot.pocket.across}` } : {}),
-            ...(shot.first === target ? {} : { via: shot.first.number ?? shot.first.id, viaBall: shot.first.id }),
-            ...(shot.cushionsBefore ? { cushions: shot.cushionsBefore, cueRails: shot.railsBefore } : {}),
-            // the rails of the ball: those to call in bank pool, elsewhere all of them, to draw the plan (SNKR-151)
-            ...(pot?.rails.length ? { rails: state.game.name === 'bank' ? calledRails(pot) : pot.rails } : {}),
-            aim: { x: round(from.x + Math.cos(middle * DEG) * 30, 3), y: round(from.y + Math.sin(middle * DEG) * 30, 3) },
-            power: run.power,
-            window: round(window),
-            chance: round(chance),
-            ...(pot && wins(state, target, scene) ? { wins: true } : {}),
+            ...describe(kind, pot, shot),
+            ...shotOf(middle, run.power, window),
+            chance: round(made * (railFirst ? RAIL_FIRST_KISS : 1)),
+            ...(pot && wins(state, goal, scene) ? { wins: true } : {}),
         });
+    }
+    const { through, hangers } = findHangers();
+    for (const route of through) {
+        // the same ball into the same pocket off the same one: the surer way
+        const other = routes.findIndex(each => each.kind === route.kind && each.ball === route.ball && each.pocket === route.pocket && !each.cushions);
+        if (other < 0) {
+            routes.push(route);
+        } else if (route.chance > routes[other].chance) {
+            routes[other] = route;
+        }
     }
     routes.sort((a, b) => b.chance + (b.wins ? 0.25 : 0) - a.chance - (a.wins ? 0.25 : 0));
     const pots = routes.filter(route => route.kind !== 'escape' && route.chance >= 0.1);
-    return { routes: pots, worth: most.worth, escapes: direct ? [] : routes.filter(route => route.kind === 'escape').slice(0, 3) };
+    return { routes: pots, hangers, worth: most.worth, escapes: direct ? [] : routes.filter(route => route.kind === 'escape').slice(0, 3) };
 }
 
 /**

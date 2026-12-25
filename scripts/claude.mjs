@@ -198,8 +198,8 @@ async function shoot(shot) {
     if (yourTurn && next.phase === 'question') {
         next.question = state.question;
     } else if (yourTurn && state.table?.pool) {
-        const { pots, routes, choice, hit, last } = await offers(state);
-        Object.assign(next, { ...(last ? { last } : {}), pots: pots.slice(0, 3), routes: routes.slice(0, 3), choice: named(choice), ...(pots.length ? {} : { hit }) });
+        const { pots, routes, hangers, choice, hit, last } = await offers(state);
+        Object.assign(next, { ...(last ? { last } : {}), pots: pots.slice(0, 3), routes: routes.slice(0, 3), ...(hangers.length ? { hangers } : {}), choice: named(choice), ...(pots.length ? {} : { hit }) });
     }
     console.log(JSON.stringify({
         ok: true,
@@ -415,7 +415,7 @@ async function quickShot(kind) {
     const play = options.play !== undefined && options.play !== '0';
     if (kind === 'routes') {
         const routes = found.routes.slice(0, Number(options.top ?? 8));
-        console.log(JSON.stringify({ ok: true, phase: state.turn.phase, routes, choice: named(found.choice) }));
+        console.log(JSON.stringify({ ok: true, phase: state.turn.phase, routes, ...(found.hangers.length ? { hangers: found.hangers } : {}), choice: named(found.choice) }));
         if (play) {
             const route = routes[Number(options.play) - 1];
             if (!route) {
@@ -427,7 +427,7 @@ async function quickShot(kind) {
     }
     if (kind === 'pots') {
         const pots = found.pots.slice(0, Number(options.top ?? 5));
-        console.log(JSON.stringify({ ok: true, phase: state.turn.phase, pots, routes: found.routes.slice(0, 3), choice: named(found.choice), ...(found.last && !play ? { last: true, todo: LAST_BALL } : {}) }));
+        console.log(JSON.stringify({ ok: true, phase: state.turn.phase, pots, routes: found.routes.slice(0, 3), ...(found.hangers.length ? { hangers: found.hangers } : {}), choice: named(found.choice), ...(found.last && !play ? { last: true, todo: LAST_BALL } : {}) }));
         // nothing likely: the first pot all the same, as asked
         const pot = found.choice ?? pots[0];
         if (play && pot) {

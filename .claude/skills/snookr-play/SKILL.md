@@ -163,10 +163,15 @@ Kolejność w turze: `state` → (`place`) → (`call` / `safety`) → `say plan
   `combo` (przez inną bilę), `carom` (biała od bili „na” w następną), `kiss` (bila wpada po otarciu o inną), `bank`
   (dubel), `kick` (biała od bandy), `kick-bank` i odmiany `-cushion`; `via` = bila trafiana jako pierwsza, `window` =
   ile stopni celu wbija, `chance` = szansa z błędem ręki twojego poziomu, `wins` = wygrywa frejm. Liczą się z fizyki gry,
-  bez zużywania symulacji, ale bez rotacji i bez pozycji białej. Nie działa przy białej z ręki: najpierw `place`;
+  bez zużywania symulacji, ale bez pozycji białej. Rotację (`spin`) ma tylko `kiss` bili leżącej przed bilą, która wisi w łuzie:
+  obie wpadają, z bliska biała dopycha twoją (SNKR-219); graj ją z tą siłą i rotacją. Nie działa przy białej z ręki: najpierw `place`;
+- `hangers` w odpowiedzi `pots`, `routes` i `shoot` (8-ball WPA i WEPF, heyball; SNKR-219): wisząca bila rywala (`gone`) wpada, a twoja
+  (`number`) zostaje pod łuzą. To nie wbicie: tura się kończy, ale masz potem łatwą bilę, a rywal zasłoniętą łuzę. Weź je zamiast
+  odstawnej albo ryzykownego wbicia; nie bierz, gdy masz pewne wbicie z dalszą grą albo gdy rywalowi zostają same łatwe bile.
+  Zadeklaruj swoją bilę do tej łuzy (gdyby wpadła, grasz dalej) i zagraj przez `shoot` z podanym `aim`, `power` i `spin`;
 - `node scripts/claude.mjs hit --player P` — legalne trafienie bez wbicia: wprost albo od band;
 - `--play 1` od razu gra: `pots` uderzenie z `choice`, `routes --play N` N-te z listy, `hit` trafienie (biała z ręki,
-  deklaracja, plan, uderzenie bez rotacji; przy białej z ręki z rotacją z propozycji).
+  deklaracja, plan, uderzenie z rotacją z propozycji, a gdy jej nie podaje, bez rotacji).
 
 **Kolejność wyboru, zanim zagrasz odstawną albo `hit`.** `pots` i odpowiedź `shoot` podają `choice` według tej kolejności:
 1. uderzenie, które wygrywa frejm (`wins`), z szansą co najmniej 0,5 — także combo i karambol na 9 w 9-ballu;
@@ -184,7 +189,8 @@ dubel od 2 band.
 
 **Bila wisząca przy łuzie** (w szczękach albo tuż przed wylotem) to okazja, także gdy nie jest „na”: wpada od lekkiego
 trafienia z szerokiego kąta, nawet po otarciu o szczękę. Szukaj jej w `routes` jako `combo`, `carom`, `combo-cushion` (bila „na”
-od bandy w wiszącą) i `carom-cushion` (biała od bili „na” i od bandy). `chance` liczy już otarcie o szczękę.
+od bandy w wiszącą) i `carom-cushion` (biała od bili „na” i od bandy). Gdy przed nią na wprost leży twoja bila, mogą wpaść
+obie (`kiss` z rotacją). `chance` liczy już otarcie o szczękę.
 W grze z deklaracją (10-ball) zadeklaruj **wiszącą** bilę i jej łuzę, nie bilę „na”.
 
 Używaj ich przy prostych uderzeniach; pozycji białej nie planują (bez rotacji), więc przy grze na pozycję

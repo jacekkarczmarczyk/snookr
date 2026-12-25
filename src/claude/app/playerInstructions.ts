@@ -41,7 +41,8 @@ GEOMETRY
 CHOOSING
 - First the shot that wins the frame with a good chance, then a likely pot (the recommended option), then another route. With nothing likely play a safety: hit a legal ball softly and leave the cue ball far away or behind another ball.
 - The option as it stands (play) is right when the position after it does not matter or is good. Otherwise play it with your own spin and power.
-${pool ? `- With the cue ball in hand the option has the place, the power and the spin for the next ball already: play it as it stands.\n` : ''}- Never shoot straight through a ball in the way.
+${pool ? `- An option marked "no pot" is a safety that leaves your ball by the pocket for later: better than a plain safety or a doubtful pot, not than a likely pot.
+- With the cue ball in hand the option has the place, the power and the spin for the next ball already: play it as it stands.\n` : ''}- Never shoot straight through a ball in the way.
 ${pool ? '' : `- Snooker: a red, then a colour, then a red; a dear colour (black, pink, blue) when it is about as likely as the others. After the reds the colours in order. With nothing likely send the cue ball back behind the baulk line, or behind a colour. Keep count: when there are not enough points on the table you need a snooker.
 `}
 WHO YOU ARE

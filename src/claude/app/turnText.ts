@@ -8,9 +8,10 @@ import type { ApiBall, ApiEventWithSeq, ApiState, XY } from '../../api/types';
 
 export type ShotCompleted = Extract<ApiEventWithSeq, { type: 'shotCompleted' }>;
 
-/** So many straight pots and so many other routes are offered */
+/** So many straight pots, other routes and balls to leave by a pocket are offered */
 const MAX_POTS = 6;
 const MAX_ROUTES = 4;
+const MAX_HANGERS = 2;
 
 const at = ({ x, y }: XY): string => `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`;
 
@@ -20,7 +21,7 @@ export function nameOf(ball: ApiBall | undefined): string {
 
 /** The ways to play the option takes, in the order of their numbers (from 1) */
 export function optionsOf(offers: Offers | null): OfferedPot[] {
-    return offers ? [...offers.pots.slice(0, MAX_POTS), ...offers.routes.slice(0, MAX_ROUTES)] : [];
+    return offers ? [...offers.pots.slice(0, MAX_POTS), ...offers.routes.slice(0, MAX_ROUTES), ...(offers.hangers ?? []).slice(0, MAX_HANGERS)] : [];
 }
 
 /** The table that stays the same for the whole match: told once */
@@ -51,6 +52,9 @@ export function describeShot(shot: ShotCompleted, state: ApiState, player: numbe
 }
 
 function describeOption(pot: OfferedPot, number: number, best: boolean): string {
+    if (pot.kind === 'hanger') {
+        return `${number}. no pot: the ${pot.gone} of the opponent goes into ${pot.pocketName} (pocket ${pot.pocket}) and your ${pot.number} stays in front of it, your turn ends, aim ${pot.aim.x},${pot.aim.y} power ${pot.power}${pot.spin ? ` spin forward ${pot.spin.forward}` : ''}, chance ${pot.chance}`;
+    }
     const way = pot.kind ? `${pot.kind}${pot.via === undefined ? '' : ` off the ${pot.via}`}${pot.rails?.length ? ` rails ${pot.rails.join(',')}` : ''}` : `cut ${Math.round(pot.cut ?? 0)}°`;
     return [
         `${number}. ${pot.name ?? pot.number ?? `ball #${pot.ball}`} to ${pot.pocketName} (pocket ${pot.pocket}), ${way}`,

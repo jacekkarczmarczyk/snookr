@@ -21,14 +21,15 @@ export function bestPlaces(pots) {
 
 /**
  * What there is to play on a pool table: the straight pots, the other routes (none with the cue ball in hand), the
- * choice of them, and a legal hit without a pot: straight, else the surest way off cushions.
+ * choice of them, a legal hit without a pot: straight, else the surest way off cushions, and the hangers (SNKR-219): the
+ * ball of the opponent goes in and the own one stays by the pocket.
  *
  * @returns considered: the shots the cue may show while the player thinks (SNKR-140), with the cue ball in hand from the
  * best places (SNKR-162)
  */
 export function offersOf(state, player) {
     const { pots: straight = [] } = findPots(state, player);
-    const { routes: all = [], escapes = [], worth } = findRoutes(state, player);
+    const { routes: all = [], hangers = [], escapes = [], worth } = findRoutes(state, player);
     const { hit = null } = findHit(state, player);
     const escape = escapes[0] && { ball: escapes[0].ball, number: escapes[0].number, aim: escapes[0].aim, power: escapes[0].power, cushions: escapes[0].cushions };
     const chosen = choose(straight, all, worth);
@@ -43,7 +44,7 @@ export function offersOf(state, player) {
         chosen.pots = chosen.pots.filter(pot => pot.chance !== undefined);
     }
     if (state.turn.phase === 'aiming') {
-        considered = [...chosen.pots.slice(0, 2), ...chosen.routes.slice(0, 2), hit].filter(Boolean).map(({ aim, power }) => ({ aimAt: aim, power }));
+        considered = [...chosen.pots.slice(0, 2), ...chosen.routes.slice(0, 2), hit].filter(Boolean).map(({ aim, power, spin }) => ({ aimAt: aim, power, ...(spin ? { spin } : {}) }));
     }
-    return { ...chosen, last: isLastPot(state, player, chosen.choice), hit: hit?.cushions === 0 ? hit : escape ?? hit, considered };
+    return { ...chosen, hangers, last: isLastPot(state, player, chosen.choice), hit: hit?.cushions === 0 ? hit : escape ?? hit, considered };
 }

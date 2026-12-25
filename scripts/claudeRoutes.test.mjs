@@ -174,6 +174,58 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         expect(routes.every(route => route.pocket === 3)).toBe(true);
     });
 
+    describe('behind a ball of the opponent that hangs in a pocket (SNKR-219)', () => {
+        const notes = [[{ kind: 'group', group: 'low' }], [{ kind: 'group', group: 'high' }]];
+        // the 12 in the jaws, the own 3 straight behind it, the cue ball straight behind the 3; the others away from there
+        const table = (rules, level = 'pro', one = 9.27, cue = 20.05) => ({
+            ...state([[0, cue, cue], [3, one, one], [12, 6.19, 6.19], [5, 40, 90], [8, 28, 80]], { game: { name: '8ball', rules }, notes }),
+            players: [{ level }, { level: null }],
+        });
+        const both = found => found.routes.find(({ kind, number, pocket }) => kind === 'kiss' && number === 3 && pocket === 3);
+
+        it('follows the cue ball that comes up to the object ball and pushes it in', () => {
+            const scene = sceneOf(table('wpa'));
+            const shot = follow(scene, scene.cue, 225, 15, LEVELS.efren, { forward: 0.7, side: 0 });
+            expect(shot.potted.map(({ ball }) => ball.number)).toEqual([12, 3]);
+            expect(shot.potted[1].history.map(({ by, to }) => [by.type, to.number])).toEqual([['white', 3], ['white', 3]]);
+            // with the back spin the cue ball stays, so does the 3
+            const drawn = follow(scene, scene.cue, 225, 15, LEVELS.efren, { forward: -0.7, side: 0 });
+            expect(drawn.potted.map(({ ball }) => ball.number)).toEqual([12]);
+            expect(drawn.stopped.filter(({ type }) => type !== 'white').map(({ number }) => number)).toEqual([3]);
+        });
+
+        it.each(['club', 'pro'])('offers the %s player to pot both, from near with the top spin', level => {
+            const found = findRoutes(table('wpa', level), 0);
+            expect(both(found).chance).toBeGreaterThan(level === 'pro' ? 0.9 : 0.6);
+            expect(both(findRoutes(table('wpa', 'club'), 0)).spin.forward).toBeGreaterThan(0);
+        });
+
+        it('offers to leave the own ball by the pocket, for the opponent to have it in the way', () => {
+            const { hangers } = offersOf(table('wpa'), 0);
+            expect(hangers).toHaveLength(1);
+            expect(hangers[0]).toMatchObject({ kind: 'hanger', number: 3, gone: 12, pocket: 3 });
+            expect(hangers[0].chance).toBeGreaterThan(0.9);
+            expect(planStep(hangers[0])).toEqual({ ball: hangers[0].ball, kind: 'safety' });
+        });
+
+        // Blackball 8.13(a): a foul without an own ball; Old EPA 5: always a foul
+        it('keeps to the rules that make a ball of the opponent a foul', () => {
+            const blackball = findRoutes(table('blackball'), 0);
+            expect(blackball.hangers).toEqual([]);
+            expect(both(blackball)).toBeDefined();
+            const english = findRoutes(table('english'), 0);
+            expect(english.hangers).toEqual([]);
+            expect(both(english)).toBeUndefined();
+        });
+
+        // WPA 5: any ball potted off the lowest one counts, the combination is there already
+        it('leaves no ball behind in the rotation games', () => {
+            const { hangers, routes } = findRoutes(state([[0, 20.05, 20.05], [1, 9.27, 9.27], [5, 6.19, 6.19]]), 0);
+            expect(hangers).toEqual([]);
+            expect(routes.find(({ number }) => number === 5)).toMatchObject({ kind: 'combo', pocket: 3 });
+        });
+    });
+
     it('prefers a likely straight pot to a route, a route to a hopeless pot, and nothing to a poor chance', () => {
         const pot = { ball: 1, pocket: 3 };
         const straight = chance => ({ kind: 'pot', ball: 1, pocket: 3, chance });

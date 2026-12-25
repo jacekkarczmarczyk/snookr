@@ -11,15 +11,18 @@ export interface OfferedPot {
     pocketName: string;
     aim: XY;
     power: number;
-    /** With the cue ball in hand: where to put it, the spin (none: in the middle) and the ball the cue ball stops for */
+    /** With the cue ball in hand: where to put it, and the ball the cue ball stops for */
     place?: XY;
-    spin?: { forward: number; side: number };
     next?: number;
+    /** None: in the middle of the cue ball */
+    spin?: { forward: number; side: number };
     /** A straight pot (degrees) */
     cut?: number;
     difficulty?: number;
-    /** Another way than straight: combo, carom, kiss, bank, kick and their mixes */
+    /** Another way than straight: combo, carom, kiss, bank, kick and their mixes; hanger: the ball stays by the pocket */
     kind?: string;
+    /** Of a hanger: the number of the ball of the opponent that goes in */
+    gone?: number;
     /** The ball hit first: its number, its id */
     via?: number;
     viaBall?: number;
@@ -43,6 +46,8 @@ export interface OfferedHit {
 export interface Offers {
     pots: OfferedPot[];
     routes: OfferedPot[];
+    /** 8-ball: the ball of the opponent that hangs goes in, the own one stays in its place; the visit ends (none: not there) */
+    hangers?: OfferedPot[];
     choice: OfferedPot | null;
     /** The choice wins the frame and there is nothing to think about */
     last: boolean;

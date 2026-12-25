@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import type { Offers } from '../../../scripts/claudeOffers.mjs';
 import type { ApiEvent, ApiEventWithSeq, ApiState } from '../../api/types';
 import { ClaudeMatch } from './ClaudeMatch';
+import { describeTurn, optionsOf } from './turnText';
 import type { ClaudeHost, SessionOptions } from '../../desktop/host';
 
 const POT = { ball: 1, number: 9, pocket: 0, pocketName: 'left-top', aim: { x: 20, y: 20 }, power: 12, cut: 10, chance: 0.9 };
@@ -85,6 +86,14 @@ function setUp(commentary = false, on = ref(commentary)) {
         shot: () => emit({ type: 'shotCompleted', player: 1, executed: null, potted: [1], firstTouched: 1, points: [0, 0], foul: false, message: null, winner: null }),
     };
 }
+
+it('offers to leave a ball by the pocket after the pots, as no pot (SNKR-219)', () => {
+    const hanger = { ...POT, number: 3, kind: 'hanger', gone: 12, spin: { forward: -0.7, side: 0 } };
+    const offers: Offers = { ...OFFERS, hangers: [hanger] };
+    expect(optionsOf(offers)).toEqual([POT, hanger]);
+    expect(describeTurn(table(), 1, offers, null, { planDepth: null, simulations: null }))
+        .toContain('2. no pot: the 12 of the opponent goes into left-top (pocket 0) and your 3 stays in front of it, your turn ends, aim 20,20 power 12 spin forward -0.7, chance 0.9');
+});
 
 describe('Claude run by the game', () => {
     beforeEach(() => {
