@@ -47,8 +47,8 @@ export function situation(state, table) {
 /** The name of a ball as in the tags of the commentator (ballName of src/commentary/commentaryDrawing.ts) */
 const nameOf = ball => (!ball ? 'none' : ball.type === 'white' ? 'the cue ball' : String(ball.number ?? (ball.type === 'red' ? `r${ball.id}` : ball.type)));
 
-/** What came of the shot, in words */
-export function shotWords(event, state, called, moved) {
+/** What came of the shot, in words; course: how the balls went (shotCourse of src/shots/shotCourse.ts) */
+export function shotWords(event, state, called, moved, course = []) {
     const potted = event.potted.map(id => state.balls[id]);
     const pocket = called?.pocket === undefined ? null : state.table.pockets[called.pocket];
     const inOff = potted.some(ball => ball?.type === 'white');
@@ -57,6 +57,7 @@ export function shotWords(event, state, called, moved) {
         called?.safety ? 'called a safety' : called?.pushOut ? 'called a push out' : called?.ball === undefined ? '' : `called ${nameOf(state.balls[called.ball])}${pocket ? `>${pocket.along[0]}${pocket.across[0]}` : ''}`,
         `potted ${potted.map(nameOf).join(', ') || 'nothing'}`,
         event.firstTouched === null ? 'hit no ball' : `first hit ${nameOf(state.balls[event.firstTouched])}`,
+        ...course,
         event.points.some(Boolean) ? `points ${event.points.join('-')}` : '',
         event.foul ? `FOUL ${inOff ? 'the cue ball in' : event.message?.foul?.kind ?? event.message?.kind ?? ''}` : '',
         event.winner === null ? '' : `FRAME WON by ${state.players[event.winner].name}`,
@@ -93,7 +94,7 @@ export function shotLine(event, state, table, called, places) {
     const shooter = state.players[event.player];
     return [
         `#${event.seq} ${shooter.name}${shooter.level ? ` (${shooter.level})` : ''}`,
-        ...shotWords(event, state, called, movedBalls(places, table.places)),
+        ...shotWords(event, state, called, movedBalls(places, table.places), table.course),
         ...(event.winner === null ? situation(state, table) : []),
     ].join(' | ');
 }

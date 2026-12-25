@@ -228,11 +228,20 @@ export function describeOptions(state: ApiState): string[] {
         ...(cue && !pots.length ? ['no straight pot found'] : []),
         ...list('banks', banks.slice(0, 3).map(({ line }) => line)),
         ...list('combinations', combos.slice(0, 3).map(({ line }) => line)),
-        ...(cue && !pots.length ? list('off a cushion it hits', kicksOf(table, wanted, cue)) : []),
+        ...(cue && !pots.length ? list('off a cushion it hits', kicksOf(table, wanted, cue, errors)) : []),
         ...list('blocked', blockedOf(table, wanted)),
         ...list(cue ? 'the next one is easy with the cue ball at' : 'easy with the cue ball at', easyFrom(table, cue ? table.next(wanted) : wanted)),
-        ...list('hidden from the rival (for a safety)', hidingPlaces(table, wanted)),
+        ...hiding(),
     ];
+
+    function hiding(): string[] {
+        const rivals = rivalsOf(table, wanted);
+        // with a sure pot nobody thinks of a safety; in 8-ball the places are few and tell where not to be too
+        if (!rivals || !table.group(player) && pots[0]?.ratio >= GRADES[0][0]) {
+            return [];
+        }
+        return list(`hidden from ${rivals.name} (for a safety)`, hidingPlaces(table, rivals.balls));
+    }
 }
 
 interface Option {
@@ -376,15 +385,50 @@ function combosOf(table: Table, wanted: readonly ApiBall[], cue: ApiBall, errors
     }))));
 }
 
-/** The balls not in sight the cue ball comes to off one cushion, as in a mirror */
-function kicksOf(table: Table, wanted: readonly ApiBall[], cue: ApiBall): string[] {
+type Side = 'x0' | 'x1' | 'y0' | 'y1';
+const ALL_SIDES: readonly Side[] = ['x0', 'x1', 'y0', 'y1'];
+
+/** The way of the cue ball to the ball off the sides in their order, as in a mirror; null: there is none */
+function kickWay(table: Table, from: XY, to: XY, sides: readonly Side[]): XY[] | null {
     const { bounds } = table.scene;
-    return wanted.filter(ball => !table.isFree([cue, ball], [ball])).flatMap(ball => (['x0', 'x1', 'y0', 'y1'] as const).flatMap(side => {
-        const line = bounds[side] + (side[1] === '0' ? table.radius : -table.radius);
-        const part = side[0] === 'x' ? Math.abs(cue.x - line) / (Math.abs(cue.x - line) + Math.abs(ball.x - line)) : Math.abs(cue.y - line) / (Math.abs(cue.y - line) + Math.abs(ball.y - line));
-        const hit = side[0] === 'x' ? { x: line, y: cue.y + (ball.y - cue.y) * part } : { x: cue.x + (ball.x - cue.x) * part, y: line };
-        return table.isFree([cue, hit, ball], [ball]) ? [`${ballName(ball)} off ${side}`] : [];
-    })).slice(0, 4);
+    if (!sides.length) {
+        return [from, to];
+    }
+    const [side, ...rest] = sides;
+    const axis = side[0] as 'x' | 'y';
+    const line = bounds[side] + (side[1] === '0' ? table.radius : -table.radius);
+    // the ball as seen in the mirrors of the sides, the last one first
+    const seen = [...sides].reverse().reduce<XY>((point, each) => {
+        const [its, at] = [each[0] as 'x' | 'y', bounds[each] + (each[1] === '0' ? table.radius : -table.radius)];
+        return { ...point, [its]: 2 * at - point[its] };
+    }, to);
+    const part = (line - from[axis]) / (seen[axis] - from[axis] || Infinity);
+    const hit = { x: from.x + (seen.x - from.x) * part, y: from.y + (seen.y - from.y) * part };
+    const other = axis === 'x' ? 'y' : 'x';
+    const onCushion = part > 0 && part < 1 && hit[other] > bounds[`${other}0`] + table.radius && hit[other] < bounds[`${other}1`] - table.radius;
+    const on = onCushion ? kickWay(table, hit, to, rest) : null;
+    return on && [from, ...on];
+}
+
+/**
+ * The balls not in sight the cue ball comes to off one cushion or, when there is none, off two: how many usual errors of
+ * the player hit the ball (SNKR-176)
+ */
+function kicksOf(table: Table, wanted: readonly ApiBall[], cue: ApiBall, errors: Errors): string[] {
+    return bestFirst(wanted.filter(ball => !table.isFree([cue, ball], [ball])).flatMap(ball => {
+        const off = (routes: readonly Side[][]): Option[] => routes.flatMap(sides => {
+            const way = kickWay(table, cue, ball, sides);
+            if (!way || !table.isFree(way, [ball])) {
+                return [];
+            }
+            const length = way.slice(1).reduce((sum, point, index) => sum + far(way[index], point), 0);
+            const hand = Math.max(0.02, 1.2 * errors.aim + 0.65 * errors.power);
+            const ratio = degrees(Math.atan(2 * ball.radius / length)) / Math.hypot(hand, errors.eye * sides.length);
+            return [{ ratio, line: `${ballName(ball)} off ${sides.join(' then ')} ${gradeOf(ratio)}` }];
+        });
+        const one = off(ALL_SIDES.map(side => [side]));
+        return one.length ? one : off(ALL_SIDES.flatMap(first => ALL_SIDES.filter(second => second !== first).map(second => [first, second])));
+    })).slice(0, 4).map(({ line }) => line);
 }
 
 /** The near pockets a ball cannot go to, and the balls that stand there */
@@ -416,15 +460,31 @@ function easyFrom(table: Table, those: readonly ApiBall[]): string[] {
     })).slice(0, 9);
 }
 
-/** Where the cue ball would see no ball of the rival, the balls as they stand (the groups of 8-ball) */
-function hidingPlaces(table: Table, wanted: readonly ApiBall[]): string[] {
-    const { bounds } = table.scene;
-    const group = table.group(table.state.turn.player);
-    if (!group) {
-        return [];
+/**
+ * The balls the rival would have to hit after a safety (SNKR-176): its group in 8-ball, the lowest ball in rotation (it
+ * moves when it is hit, so as it stands), in snooker the reds, then the lowest colour. null: any ball, nothing hides
+ */
+function rivalsOf(table: Table, wanted: readonly ApiBall[]): { name: string; balls: ApiBall[] } | null {
+    const { state: { game, turn }, balls } = table;
+    const group = table.group(turn.player);
+    if (group) {
+        const theirs = balls.filter(ball => groupOf(ball) !== null && groupOf(ball) !== group);
+        return { name: 'the rival', balls: theirs.length ? theirs : balls.filter(ball => ball.number === 8 && !wanted.includes(ball)) };
     }
-    const theirs = table.balls.filter(ball => groupOf(ball) !== null && groupOf(ball) !== group);
-    const rivals = theirs.length ? theirs : table.balls.filter(ball => ball.number === 8 && !wanted.includes(ball));
+    if (game?.name === '9ball' || game?.name === '10ball') {
+        return wanted.length === 1 ? { name: `the ${ballName(wanted[0])} as it stands`, balls: [...wanted] } : null;
+    }
+    if (table.state.table!.pool) {
+        return null;
+    }
+    const reds = balls.filter(({ type }) => type === 'red');
+    const lowest = COLOURS.map(colour => balls.find(({ type }) => type === colour)).find(Boolean);
+    return reds.length ? { name: reds.length > 1 ? 'the reds' : 'the last red', balls: reds } : lowest ? { name: `the ${lowest.type}`, balls: [lowest] } : null;
+}
+
+/** Where the cue ball would see none of the balls as they stand */
+function hidingPlaces(table: Table, rivals: readonly ApiBall[]): string[] {
+    const { bounds } = table.scene;
     const step = 2 * table.radius;
     const hidden = (place: XY): boolean => place.x > bounds.x0 + table.radius && place.x < bounds.x1 - table.radius && place.y > bounds.y0 + table.radius && place.y < bounds.y1 - table.radius
         && table.balls.every(ball => far(ball, place) > ball.radius + table.radius) && rivals.every(ball => !table.isFree([place, ball], [ball]));

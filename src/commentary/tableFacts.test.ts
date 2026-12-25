@@ -125,6 +125,45 @@ describe('the table told to the commentator (SNKR-158)', () => {
         expect(options.join('\n')).toMatch(/hidden from the rival \(for a safety\): \d+,\d+/);
     });
 
+    it('tells the hiding places in rotation games and in snooker too (SNKR-176)', () => {
+        const hidden = (options: string[]) => options.find(line => line.startsWith('hidden from'));
+        const game = (name: string, balls: [number, number, number][]): ApiState => {
+            const base = state(balls, 'club', null);
+            const lowest = Math.min(...balls.slice(1).map(([number]) => number));
+            return { ...base, game: { name } as ApiState['game'], balls: base.balls.map(ball => ({ ...ball, legalFirst: ball.number === lowest })) };
+        };
+        // the 2 on, the 9 covers it from the right end
+        const nine: [number, number, number][] = [[0, 45, 60], [2, 25, 4], [9, 25, 9]];
+        expect(hidden(describeOptions(game('9ball', nine)))).toMatch(/^hidden from the 2 as it stands \(for a safety\): \d+,\d+ \(/);
+        // any ball may be hit there
+        expect(hidden(describeOptions(game('straight', nine)))).toBeUndefined();
+
+        const snooker = (balls: [string, number, number][], on: string): ApiState => {
+            const base = state([], 'club', null);
+            return {
+                ...base, game: { name: 'regular' } as ApiState['game'],
+                table: { ...base.table!, pool: null, width: 50, length: 100, cushions: [[0, 0, 0, 100], [50, 0, 50, 100], [0, 0, 50, 0], [0, 100, 50, 100]].map(([x1, y1, x2, y2]) => ({ kind: 'line' as const, from: { x: x1, y: y1 }, to: { x: x2, y: y2 } })) },
+                balls: balls.map(([type, x, y], id) => ({ id, number: null, type, x, y, radius: 1, potted: false, legalFirst: type === on })),
+            };
+        };
+        const covered: [string, number, number][] = [['white', 45, 60], ['red', 25, 4], ['brown', 25, 9]];
+        expect(hidden(describeOptions(snooker(covered, 'red')))).toMatch(/^hidden from the last red \(for a safety\): \d+,\d+ \(/);
+        // the colours: the lowest of them
+        expect(hidden(describeOptions(snooker([['white', 45, 60], ['black', 25, 4], ['pink', 25, 9]], 'pink')))).toBeUndefined();
+        expect(hidden(describeOptions(snooker([['white', 45, 60], ['pink', 25, 4], ['black', 25, 9]], 'pink')))).toContain('hidden from the pink');
+    });
+
+    it('tells how hard a kick is, off two cushions when one does not do (SNKR-176)', () => {
+        const kick = (balls: [number, number, number][], level: ClaudeLevelId = 'pro') => describeOptions(state(balls, level)).find(line => line.startsWith('off a cushion it hits'));
+        const blocked: [number, number, number][] = [[0, 30, 30], [3, 15, 15], [11, 22, 22]];
+        expect(kick(blocked)).toMatch(/^off a cushion it hits: 3 off [xy][01] (SURE|makeable|HARD|a gamble)/);
+        const grade = (level: ClaudeLevelId) => ['SURE', 'makeable', 'HARD', 'a gamble'].findIndex(each => kick(blocked, level)!.includes(each));
+        expect(grade('amateur')).toBeGreaterThan(grade('master'));
+        // every way off one cushion closed: a ball in the middle of each
+        const closed: [number, number, number][] = [[0, 25, 30], [3, 25, 70], [11, 25, 50], [12, 1.5, 50], [13, 48.5, 50], [14, 25, 20], [15, 25, 80]];
+        expect(kick(closed)).toMatch(/3 off [xy][01] then [xy][01] /);
+    });
+
     it('tells no options in the turn of a human: they would be a hint', () => {
         expect(describeOptions(state(STRAIGHT, null))).toEqual([]);
     });

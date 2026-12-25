@@ -4,10 +4,12 @@ import { isFoulMessage } from '../match/matchStats';
 import type { Game } from '../table/Game';
 import type { RulesMessage } from '../rules';
 import { ballName } from '../commentary/commentaryDrawing';
+import { shotCourse } from '../shots/shotCourse';
 import { playShot } from '../shots/simulateShot';
+import { serializeTable } from '../shots/thoughtWays';
 import { describeBalls, describeOptions, placesOf } from '../commentary/tableFacts';
 import { claudePlayer } from '../players/traits';
-import type { ApiClaudePlayer, ApiState } from '../api/types';
+import type { ApiBall, ApiClaudePlayer, ApiState } from '../api/types';
 
 /** A shot of a record as its commentator is told it (SNKR-185) */
 export interface ScriptShot {
@@ -30,13 +32,20 @@ function errorsOf(state: ApiState, player: number): ApiClaudePlayer['errors'] {
     return { aim, aimPerPower, eye, power, spin, bridge, blunder };
 }
 
-/** The moments of the shot: the first ball hit moves, a ball drops, all rest (s after the strike) */
-function timesOf(game: Game, shot: NonNullable<RecordEntry['shot']>, cue: number, stepsPerSecond: number): { contact: number | null; pots: Map<number, number>; rest: number } {
+/** A ball rolled again ends where the record has it, up to so much (table units) */
+const SAME_PLACE = 3;
+
+/**
+ * The moments of the shot: the first ball hit moves, a ball drops, all rest (s after the strike); how the balls went, when
+ * the shot rolled again ends as in the record (it does not keep the tuning of the physics it was played with)
+ */
+function rolled(game: Game, { shot: fired, result }: RecordEntry, next: RecordEntry | undefined, balls: readonly ApiBall[], cue: number, stepsPerSecond: number): { contact: number | null; pots: Map<number, number>; rest: number; course: string[] } {
+    const shot = fired!;
     const seconds = (steps: number): number => Math.round(steps / stepsPerSecond * 10) / 10;
     const pots = new Map<number, number>();
     let contact: number | null = null;
     const { x, y } = shot.cueBall;
-    const { steps } = playShot(game, {
+    const { steps, copies, shotData } = playShot(game, {
         cueBallAt: shot.cueBall,
         aimAt: { x: x + shot.speed.x, y: y + shot.speed.y },
         power: Math.hypot(shot.speed.x, shot.speed.y) / game.getPhysics().getSetting('maxShotPower') * 100,
@@ -53,7 +62,22 @@ function timesOf(game: Game, shot: NonNullable<RecordEntry['shot']>, cue: number
         });
         return true;
     });
-    return { contact, pots, rest: seconds(steps) };
+    const later = result?.winner === null ? next?.before.balls : undefined;
+    const asRecorded = !!result && copies.every((copy, id) => {
+        const down = (pots.get(id) ?? -1) >= 0;
+        const place = copy.getPosition();
+        return down === result.potted.includes(id)
+            && (id === cue || copy.isPotted() || !later || Math.hypot(place.getX() - later[id].x, place.getY() - later[id].y) < SAME_PLACE);
+    });
+    const course = !asRecorded ? [] : shotCourse({
+        events: shotData.getLog().getEvents(),
+        idOf: ball => copies.indexOf(ball),
+        balls: balls.map((ball, id) => ({ ...ball, x: copies[id].getPosition().getX(), y: copies[id].getPosition().getY() })),
+        names: balls.map(ballName),
+        table: serializeTable(game),
+        call: shot.call,
+    });
+    return { contact, pots, rest: seconds(steps), course };
 }
 
 /**
@@ -91,9 +115,9 @@ export function scriptShot(game: Game, now: ApiState, entry: RecordEntry, next: 
     const event = { player: fired.player, potted, firstTouched: result?.firstTouched ?? null, points: result?.points ?? [0, 0], foul, message, winner: result?.winner ?? null };
     // the first shot of the next frame says nothing of the end of this visit
     const after: ApiState = { ...state, turn: { ...state.turn, player: next?.shot?.player ?? fired.player } };
-    const words = shotWords(event as never, after, fired.call, '');
+    const { contact, pots, rest, course } = rolled(game, entry, next, state.balls, cue, stepsPerSecond);
+    const words = shotWords(event as never, after, fired.call, '', course);
 
-    const { contact, pots, rest } = timesOf(game, fired, cue, stepsPerSecond);
     const drops = potted.map(id => ({ name: ballName(state.balls[id]), t: Math.max(0, pots.get(id) ?? rest) }));
     const times = [
         contact === null ? '' : `contact ${contact} s`,

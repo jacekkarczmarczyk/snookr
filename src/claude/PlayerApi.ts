@@ -32,7 +32,7 @@ import type { DescribedMatch } from '../commentary/rulesOfGames';
 import { describeBalls, describeOptions, placesOf } from '../commentary/tableFacts';
 import type { BlockedShot, SimulatedShot, SimulationResult } from '../shots/simulateShot';
 import type { ApiClaudePlayer, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiMessage, ApiPhase, ApiPlanStepAsked, ApiQuestion, ApiResult, ApiSay, ApiShot, ApiSpin, ApiState, XY } from '../api/types';
-import { fail, idOfNumber, isXY, points, serializeBalls, serializeCall, shotCompletedEvent, xy } from './apiData';
+import { courseOf, fail, idOfNumber, isXY, points, serializeBalls, serializeCall, shotCompletedEvent, xy } from './apiData';
 import type { ApiFailure } from './apiData';
 import { checkSay, checkShot } from './checkCommands';
 import { feather, rehearse, sleep } from './cueShow';
@@ -96,6 +96,8 @@ export class PlayerApi {
     private shooting = false;
     /** The last shot of the API as played, for its shotCompleted (null: the shot of the mouse) */
     private executed: ApiExecutedShot | null = null;
+    /** How the balls went in the last shot, for the commentator (see describe) */
+    private course: string[] = [];
     /** What Claude says (see say): the plan is drawn on the table, the commentary read aloud */
     private readonly messages = new ClaudeMessages();
     private readonly pen: CommentatorPen;
@@ -137,6 +139,7 @@ export class PlayerApi {
         });
         this.pen = new CommentatorPen(marks => host.showPen(marks));
         host.onShotCompleted((shot, outcome, player) => {
+            this.course = courseOf(host.findGame()!, shot);
             this.emit(shotCompletedEvent(host.findGame()!, shot, outcome, player, this.executed));
             this.executed = null;
         });
@@ -297,13 +300,13 @@ export class PlayerApi {
 
     /**
      * The table in words for the commentator (SNKR-158): the balls and, in the turn of Claude, what it may play; the match:
-     * its rules and how it is set up (SNKR-213)
+     * its rules and how it is set up (SNKR-213); course: how the balls went in the last shot (SNKR-176)
      */
-    describe(): ApiResult<{ balls: string; options: string[]; places: Record<string, string>; match: DescribedMatch }> {
+    describe(): ApiResult<{ balls: string; options: string[]; places: Record<string, string>; course: string[]; match: DescribedMatch }> {
         const state = this.getState();
         const { breaks, clock } = this.host.getGameState();
         return state.table && state.game
-            ? { ok: true, balls: describeBalls(state), options: describeOptions(state), places: placesOf(state), match: describeMatch({ ...state.game, game: state.game.name, raceTo: state.raceTo, breaks, clock }) }
+            ? { ok: true, balls: describeBalls(state), options: describeOptions(state), places: placesOf(state), course: this.course, match: describeMatch({ ...state.game, game: state.game.name, raceTo: state.raceTo, breaks, clock }) }
             : fail('no match is played');
     }
 

@@ -47,12 +47,18 @@ it('tells a shot of the record: the table before with hints also for a human, wh
     expect(shot.before).toContain('next Ann aiming');
     expect(shot.before).toContain('score 12-30, frames 1-2 of 3');
     expect(shot.before).toContain('CAN PLAY pot blue>lt');
-    expect(shot.after).toMatch(/^Ann \| potted blue \| first hit blue \| points 5-0 \| TIMES contact \d/);
+    expect(shot.after).toMatch(/^Ann \| potted blue \| first hit blue \| blue went in clean \| points 5-0 \| TIMES contact \d/);
     expect(shot.short).toBe('Ann: potted blue');
     const [pot] = shot.pots;
     expect(pot.name).toBe('blue');
     expect(pot.t).toBeGreaterThan(0.1);
     expect(pot.t).toBeLessThan(5);
+});
+
+it('does not tell how the balls went when the shot rolled again ends otherwise than in the record (SNKR-176)', () => {
+    const { game, state, entry } = position();
+    const missed = { ...entry, result: { ...entry.result!, potted: [], points: [0, 0] as [number, number] } };
+    expect(scriptShot(game, state, missed, undefined, 144).after).not.toMatch(/went in|missed|stayed out|stopped short|cushion/);
 });
 
 it('tells a foul, the end of the visit and the frame won', () => {

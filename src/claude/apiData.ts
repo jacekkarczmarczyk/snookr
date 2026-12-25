@@ -4,6 +4,9 @@ import type { TableBall } from '../physics/TableBall';
 import type { Game } from '../table/Game';
 import type { Ball, FrameState, Shot, ShotCall, ShotOutcome } from '../rules';
 import { isFoulMessage } from '../match/matchStats';
+import { ballName } from '../commentary/commentaryDrawing';
+import { shotCourse } from '../shots/shotCourse';
+import { serializeTable } from '../shots/thoughtWays';
 import type { ApiBall, ApiCall, ApiEvent, ApiExecutedShot, ApiRulesMessage, XY } from '../api/types';
 
 /*
@@ -85,6 +88,20 @@ export function serializeCall(game: Game, call: ShotCall<TableBall> | null): Api
         safety: call.safety,
         pushOut: call.pushOut,
     };
+}
+
+/** How the balls went in the shot, in words (SNKR-176) */
+export function courseOf(game: Game, shot: Shot): string[] {
+    const ids = ballIds(game);
+    const balls = serializeBalls(game, null);
+    return shotCourse({
+        events: shot.getLog().getEvents(),
+        idOf: ball => ids.get(toRaw(ball) as TableBall)!,
+        balls,
+        names: balls.map(ballName),
+        table: serializeTable(game),
+        call: serializeCall(game, shot.getCall() as ShotCall<TableBall> | null),
+    });
 }
 
 export function shotCompletedEvent(game: Game, shot: Shot, outcome: ShotOutcome<FrameState>, player: number, executed: ApiExecutedShot | null): ApiEvent {
