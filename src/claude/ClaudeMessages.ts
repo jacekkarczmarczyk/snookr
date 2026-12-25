@@ -1,5 +1,5 @@
 import { reactive } from 'vue';
-import type { ApiMessage, ApiSay } from './types';
+import type { ApiDrawing, ApiMessage, ApiSay } from './types';
 
 /** How many messages the log keeps */
 export const MESSAGE_LOG = 200;
@@ -25,8 +25,9 @@ export class ClaudeMessages {
 
     /**
      * @param say checked already (see SnookrPlayerApi.say)
+     * @param drawings of the commentator
      */
-    add(say: ApiSay, player: number | null, now: number): ApiMessage {
+    add(say: ApiSay, player: number | null, now: number, drawings: ApiDrawing[] = []): ApiMessage {
         const message: ApiMessage = {
             id: ++this.next,
             kind: say.kind,
@@ -36,6 +37,7 @@ export class ClaudeMessages {
             expiresAt: say.ttl === undefined ? null : now + say.ttl,
             ...(say.plan ? { plan: say.plan } : {}),
             ...(say.cuePath ? { cuePath: say.cuePath } : {}),
+            ...(drawings.length ? { drawings } : {}),
         };
         this.state.log.push(message);
         if (this.state.log.length > MESSAGE_LOG) {

@@ -2,8 +2,11 @@ import { BallPainter } from './BallPainter';
 import type { BallLook } from './BallPainter';
 import { angle, distance, length, normalize } from './geometry';
 import type { Pocket, TableGeometry, XY } from './geometry';
+import { arrowHead, badgePlace, bowMiddle, HAND_CROSS, numberBadge, PEN_YELLOW } from './handDrawing';
 import { apply, randomOrientation, roll, spin } from './orientation';
 import type { Mat3 } from './orientation';
+import { paintPen } from './penPainter';
+import type { PenMark } from './penPainter';
 import { renderTableArtwork, TABLE_ARTWORK_MARGIN } from './tableArtwork';
 import { CLASSIC_APPEARANCE, CLOTH_RGB } from './tableAppearance';
 import type { TableAppearance } from './tableAppearance';
@@ -117,7 +120,6 @@ export interface PlanMarks {
 /** How much bigger a ball carried at the top looks: it is nearer to the camera */
 const CARRIED_BIGGER = 0.07;
 
-const PLAN_YELLOW = '#ffd23f';
 /** The next steps of the plan are fainter than the one to play now (SNKR-151) */
 const PLAN_NEXT_ALPHA = 0.5;
 
@@ -914,8 +916,8 @@ export class TableRenderer {
         context.shadowBlur = 8;
         context.lineCap = 'round';
         context.lineJoin = 'round';
-        context.strokeStyle = PLAN_YELLOW;
-        context.fillStyle = PLAN_YELLOW;
+        context.strokeStyle = PEN_YELLOW;
+        context.fillStyle = PEN_YELLOW;
         const ring = (ball: XY & { radius: number }): void => {
             const at = this.getScreenPosition(ball);
             context.beginPath();
@@ -934,10 +936,8 @@ export class TableRenderer {
                 context.moveTo(points[0].x, points[0].y);
                 let middle = points[0];
                 for (let index = 1; index < points.length; index++) {
-                    // a little bow, as drawn by hand; less off the cushions, where the angle tells the shot
                     const [from, to] = [points[index - 1], points[index]];
-                    const across = normalize({ x: -(to.y - from.y), y: to.x - from.x }, (points.length > 2 ? 0.0125 : 0.05) * distance(from, to));
-                    middle = { x: (from.x + to.x) / 2 + across.x, y: (from.y + to.y) / 2 + across.y };
+                    middle = bowMiddle(from, to, points.length > 2);
                     context.quadraticCurveTo(middle.x, middle.y, to.x, to.y);
                 }
                 context.stroke();
@@ -969,17 +969,8 @@ export class TableRenderer {
             context.globalAlpha = first ? 1 : 0.8;
             const ball = this.getScreenPosition(step.ball);
             const away = this.getScreenSize(step.ball.radius) * 3.2;
-            // beside the way of the ball: on its upper side, or not where the way comes back off a cushion (straight up without a way)
-            const way = step.ways.at(-1);
-            let side = { x: 0, y: -away };
-            if (way) {
-                const [next, back] = way.slice(1).map(point => this.getScreenPosition(point));
-                side = normalize({ x: -(next.y - ball.y), y: next.x - ball.x }, away);
-                if (back ? side.x * (back.x - next.x) + side.y * (back.y - next.y) > 0 : side.y > 0) {
-                    side = { x: -side.x, y: -side.y };
-                }
-            }
-            planBadge(context, { x: ball.x + side.x, y: ball.y + side.y }, String(step.number), first ? 14 : 9, first ? '900 19px system-ui, sans-serif' : '800 12px system-ui, sans-serif');
+            const at = badgePlace(ball, step.ways.at(-1)?.map(point => this.getScreenPosition(point)), away);
+            numberBadge(context, at, String(step.number), first ? 14 : 9, first ? '900 19px system-ui, sans-serif' : '800 12px system-ui, sans-serif');
         });
         context.restore();
     }
@@ -998,6 +989,17 @@ export class TableRenderer {
             point: at => this.getScreenPosition(at),
             size: tableSize => this.getScreenSize(tableSize),
         });
+    }
+
+    /**
+     * What the commentator draws while speaking (SNKR-158), over all the rest
+     *
+     * @param now the clock of the marks (ms)
+     */
+    paintPen(marks: readonly PenMark[], now: number): void {
+        if (this.isMounted()) {
+            paintPen(this.getContext(), marks, now, { point: at => this.getScreenPosition(at), size: tableSize => this.getScreenSize(tableSize) });
+        }
     }
 
     /** The way on the screen, its start the gap away from the centre of the ball */
@@ -1034,37 +1036,8 @@ export class TableRenderer {
     }
 }
 
-/** The two strokes of a cross drawn by hand, a little bent and uneven: start, middle, end, in halves of its size (screen) */
-export const HAND_CROSS: readonly (readonly [XY, XY, XY])[] = [
-    [{ x: -1.06, y: -0.94 }, { x: 0.22, y: -0.24 }, { x: 0.94, y: 1.1 }],
-    [{ x: 1, y: -1.08 }, { x: 0.2, y: 0.22 }, { x: -1.08, y: 0.9 }],
-];
-
 /** The point the distance from `from` towards `to` (screen) */
 function towards(from: XY, to: XY, distanceFrom: number): XY {
     const direction = normalize({ x: to.x - from.x, y: to.y - from.y }, distanceFrom);
     return { x: from.x + direction.x, y: from.y + direction.y };
-}
-
-function arrowHead(context: CanvasRenderingContext2D, from: XY, to: XY, size: number): void {
-    const direction = angle({ x: to.x - from.x, y: to.y - from.y });
-    context.beginPath();
-    context.moveTo(to.x, to.y);
-    context.lineTo(to.x - size * Math.cos(direction - 0.45), to.y - size * Math.sin(direction - 0.45));
-    context.lineTo(to.x - size * Math.cos(direction + 0.45), to.y - size * Math.sin(direction + 0.45));
-    context.closePath();
-    context.fill();
-}
-
-/** The number of a step of the plan in a circle */
-function planBadge(context: CanvasRenderingContext2D, at: XY, text: string, radius: number, font: string): void {
-    context.beginPath();
-    context.arc(at.x, at.y, radius, 0, 2 * Math.PI);
-    context.fillStyle = PLAN_YELLOW;
-    context.fill();
-    context.fillStyle = '#1a1a1a';
-    context.font = font;
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.fillText(text, at.x, at.y + 0.5);
 }

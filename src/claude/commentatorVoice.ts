@@ -43,12 +43,24 @@ export function commentatorVoice<V extends { name: string; lang: string }>(voice
     return ofLanguage[0] ?? null;
 }
 
+/** Told how the words go, for what is drawn while they are said (SNKR-158) */
+export interface WordsHeard {
+    /** The voice has come to the character */
+    at(character: number): void;
+    /** The words are over, or silenced */
+    ended(): void;
+}
+
 interface Words {
     text: string;
     locale: Locale;
     chosen: string | null;
     volume: number;
+    heard?: WordsHeard;
 }
+
+/** How often the place in the words is reckoned for a voice that does not tell it (ms) */
+const HEARD_STEP = 100;
 
 /** Said now (since when), and the words waiting for it (only the newest: the older ones are late already) */
 let speaking: { words: Words; since: number } | null = null;
@@ -97,19 +109,38 @@ function say(words: Words, retry = true): void {
     utterance.voice = commentatorVoice(speechSynthesis.getVoices(), words.locale, words.chosen);
     utterance.volume = words.volume;
     let started = false;
+    let reckoned: ReturnType<typeof setInterval> | undefined;
     const next = (): void => {
+        clearInterval(reckoned);
         if (current !== utterance) {
             return;
         }
         current = null;
         speaking = null;
+        words.heard?.ended();
         const then = waiting;
         waiting = null;
         if (then) {
             say(then);
         }
     };
-    utterance.onstart = () => started = true;
+    utterance.onstart = () => {
+        started = true;
+        const { heard } = words;
+        if (!heard) {
+            return;
+        }
+        heard.at(0);
+        // the voices of Google do not tell the words they come to: by the time, till one tells
+        const since = Date.now();
+        reckoned = setInterval(() => current === utterance ? heard.at((Date.now() - since) / 1000 * CHARACTERS_A_SECOND) : clearInterval(reckoned), HEARD_STEP);
+    };
+    utterance.onboundary = ({ charIndex }) => {
+        clearInterval(reckoned);
+        if (current === utterance) {
+            words.heard?.at(charIndex);
+        }
+    };
     // Chrome now and then ends the words at once without a sound (no start): they are said once more
     utterance.onend = () => {
         if (!started && retry && current === utterance && !waiting) {
@@ -135,12 +166,13 @@ const RETRY_DELAY = 300;
  * speak.
  *
  * @param volume 0 – 1
+ * @param heard told when the words are said; never for those that were late
  */
-export function speakCommentary(text: string, locale: Locale, chosen: string | null = null, volume = 1): void {
+export function speakCommentary(text: string, locale: Locale, chosen: string | null = null, volume = 1, heard?: WordsHeard): void {
     if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
         return;
     }
-    const words = { text, locale, chosen, volume };
+    const words = { text, locale, chosen, volume, heard };
     if (speaking) {
         waiting = words;
     } else {
@@ -150,9 +182,11 @@ export function speakCommentary(text: string, locale: Locale, chosen: string | n
 
 /** Stops the commentator in the middle of a word (the sound muted) */
 export function silenceCommentary(): void {
+    const silenced = speaking?.words;
     waiting = null;
     speaking = null;
     current = null;
+    silenced?.heard?.ended();
     if (typeof speechSynthesis !== 'undefined') {
         speechSynthesis.cancel();
     }

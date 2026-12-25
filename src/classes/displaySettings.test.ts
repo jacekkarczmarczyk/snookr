@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { DISPLAY_STORAGE_KEY, displaySettings, loadDisplaySettings, THINKING } from './displaySettings';
+import { COMMENTARY_VIEWS, DISPLAY_STORAGE_KEY, displaySettings, loadDisplaySettings, THINKING, thinkingHidden } from './displaySettings';
 
 const load = (saved: string | null) => loadDisplaySettings({ getItem: () => saved });
 
 describe('what the players see on the table (SNKR-164)', () => {
     it('by default the balls of the thought roll, the plan is drawn, a human aims with the ghost ball alone; so too with a setting that is not valid', () => {
-        const defaults = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false };
-        [null, '{}', 'null', '[1', JSON.stringify({ thinking: 'dreams', plan: 'no', aiming: 1, aimingHeld: 'yes' })].forEach(saved => expect(load(saved)).toEqual(defaults));
+        const defaults = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both' };
+        [null, '{}', 'null', '[1', JSON.stringify({ thinking: 'dreams', plan: 'no', aiming: 1, aimingHeld: 'yes', commentary: 'loud' })].forEach(saved => expect(load(saved)).toEqual(defaults));
     });
 
     it('is as it was set', () => {
         THINKING.forEach(each => {
-            const settings = { thinking: each, plan: false, aiming: each, aimingHeld: true };
+            const settings = { thinking: each, plan: false, aiming: each, aimingHeld: true, commentary: COMMENTARY_VIEWS[1] };
             expect(load(JSON.stringify(settings))).toEqual(settings);
         });
     });
@@ -24,9 +24,18 @@ describe('what the players see on the table (SNKR-164)', () => {
         displaySettings.plan = false;
         displaySettings.aiming = 'lines';
         displaySettings.aimingHeld = true;
+        displaySettings.commentary = 'thinking';
         await nextTick();
         vi.unstubAllGlobals();
         expect(setItem).toHaveBeenCalledWith(DISPLAY_STORAGE_KEY, expect.any(String));
-        expect(load(setItem.mock.calls[0][1] as string)).toEqual({ thinking: 'off', plan: false, aiming: 'lines', aimingHeld: true });
+        expect(load(setItem.mock.calls[0][1] as string)).toEqual({ thinking: 'off', plan: false, aiming: 'lines', aimingHeld: true, commentary: 'thinking' });
+    });
+
+    it('the thinking and the plan of Claude give way to the commentator as it was chosen (SNKR-158)', () => {
+        // in turns: only while something is drawn
+        expect([thinkingHidden('both', true, true), thinkingHidden('both', true, false)]).toEqual([true, false]);
+        // the drawing only: never with a commentator heard, but as always without one
+        expect([thinkingHidden('commentator', true, false), thinkingHidden('commentator', false, false)]).toEqual([true, false]);
+        expect(thinkingHidden('thinking', true, true)).toBe(false);
     });
 });

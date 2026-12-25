@@ -84,6 +84,8 @@ export const pl: Texts = {
             plan: 'Plan Claude’a na stole',
             aiming: 'Twoje celowanie',
             aimingHeld: 'Tylko gdy trzymam przycisk myszy',
+            commentary: 'Na stole podczas komentarza',
+            commentaryViews: { both: 'Rysunek komentatora na zmianę z Claude’em', commentator: 'Tylko rysunek komentatora', thinking: 'Tylko myślenie i plan Claude’a' },
             close: 'Zamknij',
         },
         holdClaude: { hold: 'Wstrzymaj Claude’a: poczeka z następnym ruchem', release: 'Niech Claude gra', title: 'Claude czeka', note: 'Nie zagra, dopóki mu nie pozwolisz' },
@@ -177,10 +179,12 @@ export const pl: Texts = {
             connectHint: 'Claude gra przez sesję Claude Code otwartą w katalogu gry. Wklej jej:',
             withCommentary: 'Z komentarzem',
             withoutCommentary: 'Bez komentarza',
-            connectPrompt: (port, players, commentary) => {
+            connectPrompt: (port, players) => {
                 const who = players.map(player => `gracza ${player.number} (${player.name}, poziom ${player.level})`).join(' i ');
-                return `Zagraj w Snookr na porcie ${port} za ${who}. ${commentary ? 'Z komentarzem.' : 'Bez komentarza.'}`;
+                return `Zagraj w Snookr na porcie ${port} za ${who}.`;
             },
+            commentatorHint: 'Komentator to osobna sesja Claude Code. Otwórz drugą w katalogu gry i wklej jej:',
+            commentatorPrompt: port => `Komentuj mecz w Snookr na porcie ${port}.`,
             copy: 'Kopiuj',
             copied: 'Skopiowano',
             hide: 'Ukryj',

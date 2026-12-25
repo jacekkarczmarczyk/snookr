@@ -26,8 +26,35 @@ export function awayClaudes(state: Pick<GameState, 'seats' | 'claudeConnection'>
     });
 }
 
+/** Words to paste with the button that copies them */
+const SnookrUiClaudeWords = defineComponent({
+    name: 'SnookrUiClaudeWords',
+    props: {
+        words: { type: String, required: true },
+    },
+    setup(props) {
+        const copied = ref(false);
+        watch(() => props.words, () => copied.value = false);
+        const copy = (): void => {
+            void navigator.clipboard.writeText(props.words).then(() => copied.value = true);
+        };
+        return () => {
+            const { claude } = texts().ui;
+            return (
+                <div class="snookr-ui-claude-prompt__words">
+                    <code>{props.words}</code>
+                    <button type="button" class="snookr-ui-claude-prompt__copy" onClick={copy}>
+                        {copied.value ? claude.copied : claude.copy}
+                    </button>
+                </div>
+            );
+        };
+    },
+});
+
 /**
- * What to paste into the session of Claude Code (SNKR-102): the choice of the commentary, the words, the copy button.
+ * What to paste into the session of Claude Code that plays (SNKR-102), and with the commentary chosen into the one that
+ * commentates (SNKR-158).
  */
 export const SnookrUiClaudePrompt = defineComponent({
     name: 'SnookrUiClaudePrompt',
@@ -36,23 +63,16 @@ export const SnookrUiClaudePrompt = defineComponent({
     },
     setup(props) {
         const commentary = ref(localStorage.getItem(COMMENTARY_KEY) === '1');
-        const copied = ref(false);
+        const port = Number(location.port) || (location.protocol === 'https:' ? 443 : 80);
 
         const prompt = computed(() => {
-            const { claude } = texts().ui;
-            const port = Number(location.port) || (location.protocol === 'https:' ? 443 : 80);
             const players = props.players.map(each => ({ number: each.player + 1, name: each.name, level: claudeLevelName(each.seat, 'levels') }));
-            return claude.connectPrompt(port, players, commentary.value);
+            return texts().ui.claude.connectPrompt(port, players);
         });
-        watch(prompt, () => copied.value = false);
 
         const setCommentary = (value: boolean): void => {
             commentary.value = value;
             localStorage.setItem(COMMENTARY_KEY, value ? '1' : '0');
-        };
-
-        const copy = (): void => {
-            void navigator.clipboard.writeText(prompt.value).then(() => copied.value = true);
         };
 
         return () => {
@@ -60,6 +80,7 @@ export const SnookrUiClaudePrompt = defineComponent({
             return (
                 <div class="snookr-ui-claude-prompt">
                     <p class="snookr-ui-claude-prompt__text">{claude.connectHint}</p>
+                    <SnookrUiClaudeWords words={prompt.value} />
                     <div class="snookr-ui-claude-prompt__switch" role="radiogroup" aria-label={claude.commentator}>
                         {[false, true].map(value => (
                             <button
@@ -73,12 +94,12 @@ export const SnookrUiClaudePrompt = defineComponent({
                             </button>
                         ))}
                     </div>
-                    <div class="snookr-ui-claude-prompt__words">
-                        <code>{prompt.value}</code>
-                        <button type="button" class="snookr-ui-claude-prompt__copy" onClick={copy}>
-                            {copied.value ? claude.copied : claude.copy}
-                        </button>
-                    </div>
+                    {commentary.value && (
+                        <>
+                            <p class="snookr-ui-claude-prompt__text">{claude.commentatorHint}</p>
+                            <SnookrUiClaudeWords words={claude.commentatorPrompt(port)} />
+                        </>
+                    )}
                 </div>
             );
         };

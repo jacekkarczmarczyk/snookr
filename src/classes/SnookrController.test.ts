@@ -2,21 +2,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PenShape } from '../drawing';
+import { displaySettings } from './displaySettings';
 import type { GameSnapshot, ShotResult } from './gameRecord';
 import { SnookrController } from './SnookrController';
+import type { PlanOnTable } from './SnookrRenderer';
 import type { Seat } from './seats';
 import { Vector } from './Vector';
 
 /** A class whose every method does nothing: no canvas, no sound, no mouse */
-const { nothing } = vi.hoisted(() => ({
-    nothing: () => class {
+const { nothing, painted } = vi.hoisted(() => ({
+    nothing: (called?: string[]) => class {
         constructor() {
-            return new Proxy(this, { get: (_, key) => key === 'then' ? undefined : () => undefined });
+            return new Proxy(this, { get: (_, key) => key === 'then' ? undefined : () => void called?.push(String(key)) });
         }
     },
+    /** What the renderer was asked for, in order */
+    painted: [] as string[],
 }));
 
-vi.mock('./SnookrRenderer', () => ({ SnookrRenderer: nothing() }));
+vi.mock('./SnookrRenderer', () => ({ SnookrRenderer: nothing(painted) }));
 vi.mock('./SnookrAudioPlayer', () => ({ SnookrAudioPlayer: nothing() }));
 vi.mock('./SnookrTableController', () => ({ SnookrTableController: nothing() }));
 vi.mock('./ResourceLoader', () => ({
@@ -140,6 +145,57 @@ describe('the next shot before the frame after the last one (SNKR-150)', () => {
         shoot();
         roll();
         expect(frames).toHaveLength(0);
+    });
+});
+
+describe('the drawing of the commentator (SNKR-158)', () => {
+    /** Whether the plan and the drawing are painted in the frame now, the last of the ones asked for */
+    const seen = (): { plan: boolean; pen: boolean } => {
+        painted.length = 0;
+        nextFrame();
+        return { plan: painted.includes('paintPlan'), pen: painted.includes('paintPen') };
+    };
+    const shape: PenShape = { kind: 'spot', at: { x: 28, y: 50 }, radius: 1 };
+
+    afterEach(() => {
+        displaySettings.commentary = 'both';
+    });
+
+    it('takes the place of the plan of Claude while it is seen, then the plan comes back; gone with the shot', async () => {
+        const { controller, place, shoot } = await setup();
+        place(1);
+        controller.showPlan({ steps: [], cueBallAt: null } as unknown as PlanOnTable);
+        controller.showPen([{ shape, since: now, gone: now + 1000 }]);
+        expect(seen()).toEqual({ plan: false, pen: true });
+        while (frames.length && now < 10_000) {
+            painted.length = 0;
+            nextFrame();
+        }
+        // the last frame, asked for by the drawing itself when it was gone
+        expect(painted).toContain('paintPlan');
+        expect(painted).not.toContain('paintPen');
+
+        controller.showPen([{ shape, since: now, gone: null }]);
+        expect(seen().pen).toBe(true);
+        shoot();
+        expect(seen()).toEqual({ plan: false, pen: false });
+    });
+
+    it('alone is seen with a commentator heard, the plan only without one', async () => {
+        const { controller, place } = await setup();
+        place(1);
+        displaySettings.commentary = 'commentator';
+        controller.showPlan({ steps: [], cueBallAt: null } as unknown as PlanOnTable);
+        controller.showPen([]);
+        expect(seen()).toEqual({ plan: true, pen: false });
+        const gameState = controller.getGameState();
+        gameState.muted = false;
+        gameState.claudeConnection = { players: [true, true], commentator: true };
+        controller.showPen([]);
+        expect(seen()).toEqual({ plan: false, pen: false });
+        gameState.muted = true;
+        controller.showPen([]);
+        expect(seen()).toEqual({ plan: true, pen: false });
     });
 });
 

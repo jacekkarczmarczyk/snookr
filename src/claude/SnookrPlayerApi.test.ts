@@ -5,6 +5,7 @@ import type { GameRecorder, GameSnapshot } from '../classes/gameRecord';
 import type { GameState } from '../classes/SnookrController';
 import type { HeldCueBall, PlanOnTable, ThoughtOnTable } from '../classes/SnookrRenderer';
 import { displaySettings } from '../classes/displaySettings';
+import type { PenMark } from '../drawing';
 import { SnookrBall } from '../classes/SnookrBall';
 import { SnookrBallSet } from '../classes/SnookrBallSet';
 import { claudeAway, HUMAN } from '../classes/seats';
@@ -52,6 +53,7 @@ function setup() {
     const fired: Vector[] = [];
     const chosen: number[] = [];
     const plans: (PlanOnTable | null)[] = [];
+    const pens: (readonly PenMark[])[] = [];
     /** How far the cue is pulled back from the cue ball when shown (ball radii); null: the aim hidden */
     const aims: (number | null)[] = [];
     /** Where the cue was shown aimed, in order */
@@ -77,6 +79,7 @@ function setup() {
         },
         showCueBall: ball => held.push(ball),
         showPlan: plan => plans.push(plan),
+        showPen: marks => pens.push(marks),
         shotFired: ({ speed }) => fired.push(speed),
         choose: index => chosen.push(index),
         extendShotClock: () => undefined,
@@ -98,7 +101,7 @@ function setup() {
     const api = new SnookrPlayerApi(host);
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
-    return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, aims, targets, tries, ghosts, held, restored };
+    return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, pens, aims, targets, tries, ghosts, held, restored };
 }
 
 /** Pool balls in an order other than their numbers, as after a rack: the 8 (id 0), the cue ball, the 2, the 9 */
@@ -761,6 +764,59 @@ describe('the API of the player: what Claude says', () => {
         expect(api.say({ kind: 'plan', text: 'a', plan: [{ number: 0 }] })).toMatchObject({ ok: false });
         expect(api.say({ kind: 'plan', text: 'a', plan: [{ number: 2, via: [5] }] })).toMatchObject({ ok: false, error: expect.stringContaining('numbers') });
         expect(api.say({ kind: 'plan', text: 'a', plan: [{ ball: 2, number: 2 } as never] })).toMatchObject({ ok: false, error: expect.stringContaining('not both') });
+    });
+
+    it('draws what the commentator tells at its words, in the turn of Claude, till the shot (SNKR-158)', async () => {
+        const { api, gameState, pens } = setup();
+        gameState.seats = [{ kind: 'claude', level: 'pro' }, HUMAN];
+        const said = api.say({ kind: 'commentary', text: 'Here [r1] the red, [x 20,20] and there [9]!' });
+        expect(said).toMatchObject({ ok: true, message: { text: 'Here the red, and there!' }, notes: ['[9]: no ball 9 on the table'] });
+        const message = api.commentary()!;
+        expect(message.drawings).toHaveLength(2);
+
+        api.commentaryHeard(message, 0);
+        expect(pens).toHaveLength(0);
+        api.commentaryHeard(message, 5);
+        expect(pens.at(-1)).toMatchObject([{ shape: { kind: 'ball', ways: [] }, gone: null }]);
+        api.commentaryEnded(message);
+        expect(pens.at(-1)?.map(({ gone }) => gone === null)).toEqual([false, false]);
+
+        // gone with the shot, and nothing of the words from before it is drawn later
+        gameState.currentGameState = { playing: true, shooting: false, settingCueBall: false };
+        await nextTick();
+        expect(pens.at(-1)).toEqual([]);
+        gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+        await nextTick();
+        const drawn = pens.length;
+        api.commentaryHeard(message, 100);
+        expect(pens).toHaveLength(drawn);
+    });
+
+    it('the drawing of the commentator stays till the shot when only it is seen, and is not drawn when only the thinking is', () => {
+        const { api, gameState, pens } = setup();
+        gameState.seats = [{ kind: 'claude', level: 'pro' }, HUMAN];
+        api.say({ kind: 'commentary', text: '[r1] the red' });
+        try {
+            displaySettings.commentary = 'thinking';
+            api.commentaryEnded(api.commentary()!);
+            expect(pens).toHaveLength(0);
+            displaySettings.commentary = 'commentator';
+            api.commentaryEnded(api.commentary()!);
+            expect(pens.at(-1)).toMatchObject([{ gone: null }]);
+        } finally {
+            displaySettings.commentary = 'both';
+        }
+    });
+
+    it('draws nothing in the turn of a human nor while the balls roll: the words are said and the reason told', () => {
+        const { api, gameState } = setup();
+        const why = () => api.say({ kind: 'commentary', text: 'Here [r1] the red' });
+        expect(why()).toMatchObject({ ok: true, message: { text: 'Here the red' }, notes: ['nothing is drawn in the turn of a human'] });
+        expect(api.commentary()?.drawings).toBeUndefined();
+        gameState.seats = [{ kind: 'claude', level: 'pro' }, HUMAN];
+        gameState.currentGameState = { playing: true, shooting: false, settingCueBall: false };
+        expect(why()).toMatchObject({ ok: true, notes: ['nothing is drawn while the balls roll'] });
+        expect(api.say({ kind: 'commentary', text: '[r1]' })).toMatchObject({ ok: false });
     });
 
     it('refuses wrong messages', () => {

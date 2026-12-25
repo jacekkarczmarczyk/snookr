@@ -11,6 +11,8 @@ export { renderTableArtwork, TABLE_ARTWORK_CLOTH_RGB, TABLE_ARTWORK_MARGIN } fro
 export { CLASSIC_APPEARANCE, CLOTH_COLORS, CLOTH_RGB, LOOK_CLOTH, normalizeCloth, normalizeLook, TABLE_LOOKS } from './tableAppearance';
 export type { ClothColor, TableAppearance, TableLook } from './tableAppearance';
 export { renderTableLook } from './tableLooks';
+export { penLeft, penMoves, penTime } from './penPainter';
+export type { PenMark, PenShape } from './penPainter';
 export { THOUGHT_LOOKS, thoughtTime } from './thoughtPainter';
 export type { ThoughtLook, ThoughtMarks } from './thoughtPainter';
 export { TableRenderer } from './TableRenderer';

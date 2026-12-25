@@ -4,9 +4,9 @@
 //
 //   node scripts/claude.mjs state                                  the state of the game
 //   node scripts/claude.mjs shoot --aim 50,41 --power 40 [--spin 0.5,-0.2] [--show 1500] [--difficulty 0.6]
-//                           [--commentary "text"] [--wait 0]       with --player it waits till the balls stop and says
-//                                  what came of the shot, whose turn it is and the next pots (SNKR-137); --commentary:
-//                                  words of the commentator said just before the shot; --wait 0: does not wait
+//                           [--wait 0]                             with --player it waits till the balls stop and says
+//                                  what came of the shot, whose turn it is and the next pots (SNKR-137); --wait 0: does
+//                                  not wait
 //   node scripts/claude.mjs place 50,163                           the cue ball in hand
 //   node scripts/claude.mjs call --ball 3 | --number 9 [--pocket 1] [--rails 2,5]   (--number: the pool ball's number)
 //   node scripts/claude.mjs safety | pushout | extend | concede
@@ -16,7 +16,9 @@
 //   node scripts/claude.mjs say debug|plan|comment|commentary "text"   (commentary: the commentator, read aloud)
 // [--plan '[{"ball":3,"pocket":1,"cueBallAt":{"x":50,"y":60}}]']   (pool: {"number":9,...} instead of "ball")
 //                           [--ttl ms]                             what Claude says (plain text);
-//                                  with commentary also "voice": what was said and waiting when the words came
+//                                  commentary: with [tags] of what is drawn at the words (SNKR-158, see
+//                                  src/claude/commentaryDrawing.ts); the answer: "drawn", "notes" (what is not and why),
+//                                  "voice": what was said and waiting when the words came
 //   node scripts/claude.mjs voice [--drop 1]                       what the commentator says now (left: s) and what
 //                                                                  waits; --drop 1 takes away the words waiting
 //   node scripts/claude.mjs messages                               the log, the plans and the comments now
@@ -37,10 +39,12 @@
 //                                                                  with --player only those that matter to them, first
 //                                                                  the turn that waits; from now on without --since
 //   node scripts/claude.mjs wait-turn --player P [--timeout S]     waits until the player is to play or to answer
-//   node scripts/claude.mjs commentate [--since N]                 for the commentator (Monitor): a line a shot (balls
-//                                                                  in diamonds), the plans said, the ends of frames,
+//   node scripts/claude.mjs commentate [--since N]                 for the commentator (Monitor): the table now, a line a
+//                                                                  shot (what came of it, the balls at up,right, in the
+//                                                                  turn of Claude what it may play), the ends of frames,
 //                                                                  "quiet" when nobody speaks (SNKR-157); from now on
 //                                                                  without --since
+//   node scripts/claude.mjs describe                               the table in the words of commentate
 //   node scripts/claude.mjs pots --player P [--top 5] [--play 1]   pool: the clean pots (aim, power, the place of the
 //                                                                  cue ball in hand), the routes and the choice of
 //                                                                  them; --play 1: the choice played
@@ -49,8 +53,8 @@
 //                                                                  ball hit first), aim, power, window (degrees),
 //                                                                  chance (for the level), wins; --play N: the Nth
 //   node scripts/claude.mjs hit --player P [--play 1]              pool: a legal hit of a ball on (straight or off one
-//                                                                  cushion), no pot; --play 1 takes --commentary and
-//                                                                  waits as shoot does (pots too)
+//                                                                  cushion), no pot; --play 1 waits as shoot does (pots
+//                                                                  too)
 //
 // Every command takes --player P (the player who gives it: 0 or 1) and --port N (or SNOOKR_PORT, 5173).
 
@@ -166,13 +170,6 @@ const SHOT_TIME = 45000;
  * the answer goes on playing; told only later by an event, a model tends to end its answer and the game waits.
  */
 async function shoot(shot) {
-    if (options.commentary) {
-        // words that cannot be said do not stop the shot
-        const said = await (await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'say', args: { kind: 'commentary', text: options.commentary } }) })).json();
-        if (!said.ok) {
-            console.log(JSON.stringify({ commentary: said.error }));
-        }
-    }
     if (player === undefined || options.wait === '0') {
         await cmd('shoot', shot);
         return;
@@ -321,56 +318,32 @@ async function watch() {
     }
 }
 
-/** A ball in diamonds from the top left corner of the screen (the long side across, as the user sees the table) */
-function diamonds(table, ball) {
-    const { pool } = table;
-    const diamond = (pool.y1 - pool.y0) / 8;
-    return `(${((ball.y - pool.y0) / diamond).toFixed(1)},${((pool.x1 - ball.x) / diamond).toFixed(1)})`;
+/** What the page says of the table for the commentator: the balls, what Claude may play, the places by the names */
+async function describe() {
+    const body = await (await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'describe' }) })).json();
+    return body.ok ? body : { balls: '', options: [], places: {} };
 }
 
-/**
- * What the next player sees of the balls on (SNKR-112: a safety is told from the table, a shot of a human has no
- * plan): the balls on in a straight line from the cue ball, or SNOOKERED, and how far the nearest one is (diamonds).
- */
-function view(state) {
-    const cue = state.balls.find(ball => ball.type === 'white');
-    const on = state.balls.filter(ball => !ball.potted && ball.legalFirst && ball.type !== 'white');
-    if (!cue || cue.potted || !on.length || state.turn.phase === 'inHand') {
-        return '';
-    }
-    const name = ball => ball.number ?? ball.type;
-    const hidden = ball => state.balls.some(other => {
-        if (other === ball || other === cue || other.potted) {
-            return false;
-        }
-        const [dx, dy] = [ball.x - cue.x, ball.y - cue.y];
-        const t = Math.max(0, Math.min(1, ((other.x - cue.x) * dx + (other.y - cue.y) * dy) / (dx * dx + dy * dy)));
-        return Math.hypot(cue.x + t * dx - other.x, cue.y + t * dy - other.y) < other.radius + cue.radius;
-    });
-    const seen = on.filter(ball => !hidden(ball));
-    const diamond = state.table.pool ? (state.table.pool.y1 - state.table.pool.y0) / 8 : null;
-    const nearest = Math.min(...on.map(ball => Math.hypot(ball.x - cue.x, ball.y - cue.y)));
-    const far = diamond ? ` (${(nearest / diamond).toFixed(1)} diamonds to the nearest)` : '';
-    return seen.length === on.length ? `view: on in sight${far}` : seen.length ? `view: on in sight ${seen.map(name).join(',')}, hidden ${on.filter(hidden).map(name).join(',')}${far}` : `view: SNOOKERED on ${on.map(name).join(',')}${far}`;
-}
-
-/** The table in a line of the commentator: the cue ball, what the next player sees, the balls left, the frames */
-function situation(state) {
-    const cue = state.balls.find(ball => ball.type === 'white');
-    const left = state.balls.filter(ball => !ball.potted && ball.type !== 'white').map(ball => `${ball.number}${diamonds(state.table, ball)}`);
+/** The table in a line of the commentator: whose turn, the balls, the frames, what Claude may play */
+function situation(state, table) {
+    const next = state.players[state.turn.player];
     return [
-        `cue ${cue.potted ? 'potted' : diamonds(state.table, cue)}`,
-        view(state),
-        `left ${left.join(' ')}`,
-        `frames ${state.players.map(each => each.frames).join('-')}`,
-    ];
+        `next ${next.name}${next.level ? ` (${next.level})` : ' (human: no hints, no drawing)'} ${state.turn.phase}`,
+        table.balls,
+        `score ${state.players.map(each => each.score).join('-')}, frames ${state.players.map(each => each.frames).join('-')} of ${state.raceTo}`,
+        ...(next.level && table.options.length ? [`CAN PLAY ${table.options.join(' | ')}`] : []),
+    ].filter(Boolean);
 }
 
+/** The name of a ball as in the tags of the commentator (ballName of src/claude/commentaryDrawing.ts) */
+const nameOf = ball => (!ball ? 'none' : ball.type === 'white' ? 'the cue ball' : String(ball.number ?? (ball.type === 'red' ? `r${ball.id}` : ball.type)));
+
 /**
- * For the commentator (SNKR-83): one line a shot (what went in, the first ball hit, a foul, the next player, the cue
- * ball and the balls left in diamonds, the frames, the plan said), a line when the player at the table says the plan
- * (thinking), the end of a frame and of the match. Of every player, Claude or not. When nobody speaks for a while and a
- * player thinks, a line "quiet" (SNKR-157): without it nothing wakes the commentator till the next shot.
+ * For the commentator (SNKR-83, SNKR-158): the table now, then a line a shot (what was called, what went in, the first
+ * ball hit, a foul, why the visit is over, the balls moved, whose turn it is, the balls, and what Claude may play), the
+ * end of a frame and of the match. Of every player, Claude or not; the plan of Claude is not told: the commentator sees
+ * what anybody watching does. When nobody speaks for a while and a player thinks, a line "quiet" (SNKR-157): without it
+ * nothing wakes the commentator till the next shot.
  */
 async function commentate() {
     const since = options.since === undefined ? await lastSeq() : Number(options.since);
@@ -379,23 +352,29 @@ async function commentate() {
         console.log(await response.text());
         process.exit(1);
     }
-    const plans = [null, null];
+    /** What was called for the shot, and where the balls were before it */
+    let called = null;
+    let places = {};
     const silence = silenceWatch(Date.now());
     const tell = (line) => {
         silence.told(Date.now());
         console.log(line);
     };
+    const tellNow = async (word) => {
+        const [state, table] = [await stateNow(), await describe()];
+        // not while the balls roll (the line of the shot comes), while Claude is held back or without a match
+        if (state?.balls?.length && ['aiming', 'inHand', 'question'].includes(state.turn.phase)) {
+            places = table.places;
+            tell([word, ...situation(state, table)].join(' | '));
+        }
+    };
+    await tellNow('now');
     let asking = false;
     const quiet = setInterval(async () => {
-        if (asking || !silence.isDue(Date.now())) {
-            return;
-        }
-        asking = true;
-        const state = await stateNow();
-        asking = false;
-        // not while the balls roll (the line of the shot comes), while Claude is held back or without a match
-        if (state?.balls && ['aiming', 'inHand', 'question'].includes(state.turn.phase) && silence.isDue(Date.now())) {
-            tell(['quiet: say something', `${state.players[state.turn.player].name} ${state.turn.phase}`, ...situation(state)].filter(Boolean).join(' | '));
+        if (!asking && silence.isDue(Date.now())) {
+            asking = true;
+            await tellNow('quiet: say something');
+            asking = false;
         }
     }, 1000);
     const decoder = new TextDecoder();
@@ -406,37 +385,61 @@ async function commentate() {
         buffer = lines.pop();
         for (const line of lines.filter(Boolean)) {
             const event = JSON.parse(line);
-            if (event.type === 'said' && event.message.kind === 'plan' && event.message.player !== null) {
-                plans[event.message.player] = event.message.text;
-                tell(`thinking #${event.seq} player ${event.message.player}: ${event.message.text}`);
-            } else if (event.type === 'said' && event.message.kind === 'commentary') {
+            if (event.type === 'said' && event.message.kind === 'commentary') {
                 silence.said(event.message.text, Date.now());
+            } else if (event.type === 'shotStarted') {
+                called = (await stateNow())?.turn?.call ?? null;
             } else if (event.type === 'shotCompleted') {
-                const { state } = await (await request('/state')).json();
+                const [state, table] = [await stateNow(), await describe()];
                 if (!state?.balls) {
                     tell(`#${event.seq} shot of the player ${event.player} (no state)`);
                     continue;
                 }
-                const number = id => state.balls[id]?.number ?? 'cue';
                 const shooter = state.players[event.player];
                 tell([
-                    `#${event.seq} ${shooter.name}${shooter.level ? ` (${shooter.level})` : ''}${event.executed ? '' : ' [mouse]'}`,
-                    `potted [${event.potted.map(number).join(',')}]`,
-                    `first ${event.firstTouched === null ? 'none' : number(event.firstTouched)}`,
-                    event.points.some(Boolean) ? `points ${event.points.join('-')}` : '',
-                    event.foul ? `FOUL ${event.message?.foul?.kind ?? event.message?.kind ?? ''}` : '',
-                    event.winner === null ? '' : `FRAME WON by ${state.players[event.winner].name}`,
-                    `next ${state.players[state.turn.player].name} ${state.turn.phase}`,
-                    ...situation(state),
-                    `plan: ${plans[event.player] ?? '-'}`,
-                ].filter(Boolean).join(' | '));
-                plans[event.player] = null;
+                    `#${event.seq} ${shooter.name}${shooter.level ? ` (${shooter.level})` : ''}`,
+                    ...shotWords(event, state, called, movedBalls(places, table.places)),
+                    ...(event.winner === null ? situation(state, table) : []),
+                ].join(' | '));
+                called = null;
+                places = table.places;
             } else if (event.type === 'frameOver' || event.type === 'matchOver') {
-                tell(`${event.type} ${JSON.stringify(event)}`);
+                const players = (await stateNow())?.players;
+                tell(`${event.type}: ${players?.[event.winner]?.name ?? `player ${event.winner}`} wins${event.frames ? `, frames ${event.frames.join('-')}` : ''}`);
             }
         }
     }
     clearInterval(quiet);
+}
+
+/** What came of the shot, in words */
+function shotWords(event, state, called, moved) {
+    const potted = event.potted.map(id => state.balls[id]);
+    const pocket = called?.pocket === undefined ? null : state.table.pockets[called.pocket];
+    const inOff = potted.some(ball => ball?.type === 'white');
+    const over = event.winner === null && state.turn.player !== event.player && !['question', 'waiting'].includes(state.turn.phase);
+    return [
+        called?.safety ? 'called a safety' : called?.pushOut ? 'called a push out' : called?.ball === undefined ? '' : `called ${nameOf(state.balls[called.ball])}${pocket ? `>${pocket.along[0]}${pocket.across[0]}` : ''}`,
+        `potted ${potted.map(nameOf).join(', ') || 'nothing'}`,
+        event.firstTouched === null ? 'hit no ball' : `first hit ${nameOf(state.balls[event.firstTouched])}`,
+        event.points.some(Boolean) ? `points ${event.points.join('-')}` : '',
+        event.foul ? `FOUL ${inOff ? 'the cue ball in' : event.message?.foul?.kind ?? event.message?.kind ?? ''}` : '',
+        event.winner === null ? '' : `FRAME WON by ${state.players[event.winner].name}`,
+        over ? `the visit is over: ${event.foul ? 'a foul' : called?.safety ? `a safety${potted.length ? ' (the ball potted stays down, the turn passes all the same)' : ''}` : potted.length ? 'by the rules, though a ball went in' : 'nothing potted'}` : '',
+        moved ? `moved ${moved}` : '',
+    ].filter(Boolean);
+}
+
+/** The object balls that are elsewhere than before the shot; most of them (the break, a new rack): not told */
+function movedBalls(before, after) {
+    const moved = Object.entries(after).filter(([name, place]) => {
+        if (!before[name] || name === '0' || name === 'white') {
+            return false;
+        }
+        const [[x, y], [u, v]] = [before[name], place].map(each => each.split(',').map(Number));
+        return Math.hypot(x - u, y - v) > 1.5;
+    });
+    return moved.length > 6 ? '' : moved.map(([name, place]) => `${name} from ${before[name]} to ${place}`).join(', ');
 }
 
 async function waitTurn() {
@@ -680,6 +683,9 @@ switch (command) {
     case 'commentate':
         await commentate();
         break;
+    case 'describe':
+        console.log([...situation(await stateNow(), await describe())].join('\n'));
+        break;
     case 'wait-turn':
         await waitTurn();
         break;
@@ -689,5 +695,5 @@ switch (command) {
         await quickShot(command);
         break;
     default:
-        fail('commands: state, shoot, aim, simulate, say, voice, messages, place, call, safety, pushout, extend, concede, choose, cmd, events, watch, wait-turn, pots, routes, hit (see the top of scripts/claude.mjs)');
+        fail('commands: state, shoot, aim, simulate, say, voice, messages, place, call, safety, pushout, extend, concede, choose, cmd, events, watch, commentate, describe, wait-turn, pots, routes, hit (see the top of scripts/claude.mjs)');
 }

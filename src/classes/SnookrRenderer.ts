@@ -1,5 +1,5 @@
 import { TableRenderer } from '../drawing';
-import type { BallAppearance, BallLook, CallMarks as DrawnCallMarks, MovingBall, PlanMarks, TableAppearance, TableGeometry, ThoughtMarks, XY } from '../drawing';
+import type { BallAppearance, BallLook, CallMarks as DrawnCallMarks, MovingBall, PenMark, PlanMarks, TableAppearance, TableGeometry, ThoughtMarks, XY } from '../drawing';
 import { Point } from './Point';
 import type { ResourceLoader } from './ResourceLoader';
 import type { SnookrBall } from './SnookrBall';
@@ -187,6 +187,11 @@ export class SnookrRenderer {
             })),
         };
         this.renderer.paintPlan(marks);
+    }
+
+    /** @param time performance.now(): the clock of the marks */
+    paintPen(marks: readonly PenMark[], time: number): void {
+        this.renderer.paintPen(marks, time);
     }
 
     /** @param time performance.now(): the balls of the thought go with it */

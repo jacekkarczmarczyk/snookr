@@ -9,10 +9,13 @@ import type { Vector } from '../classes/Vector';
 import type { Ball, FrameState, Shot, ShotCall, ShotOutcome } from '../rules';
 import type { HeldCueBall, PlanOnTable, ThoughtOnTable } from '../classes/SnookrRenderer';
 import { displaySettings } from '../classes/displaySettings';
+import type { PenMark } from '../drawing/penPainter';
 import { thoughtTime } from '../drawing/thoughtPainter';
 import { claudeWaits, isClaudeSeat, seatParam } from '../classes/seats';
 import { ClaudeMessages } from './ClaudeMessages';
 import type { ClaudeMessagesState } from './ClaudeMessages';
+import { ballName, readCommentary } from './commentaryDrawing';
+import { CommentatorPen } from './CommentatorPen';
 import { CueThoughts } from './CueThoughts';
 import type { CueThought } from './CueThoughts';
 import { bridgeTroubleOf } from './cueBridge';
@@ -29,6 +32,7 @@ import { firstContact, stepLines } from './shotLines';
 import { ghostOf, lineScene, serializeTable, THOUGHT_POWER, thoughtWays } from './thoughtWays';
 import type { ThoughtWays } from './thoughtWays';
 import { simulateShot } from './simulateShot';
+import { describeBalls, describeOptions, placesOf } from './tableFacts';
 import type { BlockedShot, SimulatedShot, SimulationResult } from './simulateShot';
 import type {
     ApiBall, ApiCall, ApiClaudePlayer, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiMessage, ApiPhase, ApiPlanStep, ApiPlanStepAsked, ApiQuestion, ApiResult,
@@ -63,6 +67,8 @@ export interface PlayerApiHost {
     showCueBall(held: HeldCueBall | null): void;
     /** Draws the plan of the player at the table (null: none) */
     showPlan(plan: PlanOnTable | null): void;
+    /** What the commentator draws at its words (SNKR-158), by the clock of performance.now() */
+    showPen(marks: readonly PenMark[]): void;
     shotFired(data: { speed: Vector }): void;
     choose(index: number): void;
     extendShotClock(): void;
@@ -147,6 +153,7 @@ export class SnookrPlayerApi {
     private executed: ApiExecutedShot | null = null;
     /** What Claude says (see say): the plan is drawn on the table, the commentary read aloud */
     private readonly messages = new ClaudeMessages();
+    private readonly pen: CommentatorPen;
     private planTimer: ReturnType<typeof setTimeout> | undefined;
     /** The last message before the last shot: a plan up to it is played, off the table for good (SNKR-144) */
     private playedMessage = 0;
@@ -178,6 +185,7 @@ export class SnookrPlayerApi {
             // not the dice of the errors: the same seed keeps giving the same shots
             random: Math.random,
         });
+        this.pen = new CommentatorPen(marks => host.showPen(marks));
         host.onShotCompleted((shot, outcome, player) => {
             this.emit(this.shotCompletedEvent(shot, outcome, player, this.executed));
             this.executed = null;
@@ -210,6 +218,7 @@ export class SnookrPlayerApi {
             if (playing) {
                 this.playedMessage = this.messages.state.log.at(-1)?.id ?? 0;
                 this.updatePlan();
+                this.pen.clear();
             }
         });
     }
@@ -319,6 +328,12 @@ export class SnookrPlayerApi {
             question: this.question(),
             maxShotPower: game?.getPhysics().getSetting('maxShotPower') ?? 0,
         };
+    }
+
+    /** The table in words for the commentator (SNKR-158): the balls and, in the turn of Claude, what it may play */
+    describe(): ApiResult<{ balls: string; options: string[]; places: Record<string, string> }> {
+        const state = this.getState();
+        return state.table ? { ok: true, balls: describeBalls(state), options: describeOptions(state), places: placesOf(state) } : fail('no match is played');
     }
 
     // ---- the levels ----
@@ -809,10 +824,12 @@ export class SnookrPlayerApi {
      * A debug line, the plan of the game (drawn on the table), a comment of a player or the commentary of the
      * commentator of the match (SNKR-83: not a player, also of a match of people), as plain text.
      *
-     * @param say a ball of the plan by its id or, in pool, by its number (SNKR-110)
+     * @param say a ball of the plan by its id or, in pool, by its number (SNKR-110); in the commentary the tags of what is
+     * drawn at the words (see commentaryDrawing.ts)
      * @param player who says it (left out: the player at the table); not with the commentary
+     * @returns notes: what of the commentary is not drawn and why
      */
-    say(say: Omit<ApiSay, 'plan'> & { plan?: ApiPlanStepAsked[] }, player?: number): ApiResult<{ message: ApiMessage }> {
+    say(say: Omit<ApiSay, 'plan'> & { plan?: ApiPlanStepAsked[] }, player?: number): ApiResult<{ message: ApiMessage; notes?: string[] }> {
         const commentary = say?.kind === 'commentary';
         const speaker = commentary ? null : player ?? this.host.getGameState().currentPlayer;
         if (speaker !== null && speaker !== 0 && speaker !== 1) {
@@ -824,10 +841,49 @@ export class SnookrPlayerApi {
         }
         const now = Date.now();
         this.messages.expire(now);
-        const message = this.messages.add(checked, speaker, now);
+        const game = this.host.findGame();
+        const read = commentary && game ? readCommentary(checked.text, lineScene(game), this.serializeBalls(game, null).map(ballName)) : null;
+        if (read && !read.text.trim()) {
+            return fail('no words: only what is drawn');
+        }
+        const why = read && read.drawings.length ? this.whyNotDrawn() : null;
+        const notes = [...read?.problems ?? [], ...(why ? [why] : [])];
+        const message = this.messages.add(read ? { ...checked, text: read.text } : checked, speaker, now, why ? [] : read?.drawings);
         this.emit({ type: 'said', message });
-        this.recorder?.said({ player: speaker, kind: message.kind, text: message.text, ...(message.plan ? { plan: message.plan } : {}) });
-        return { ok: true, message };
+        // with the tags: a replay draws them again
+        this.recorder?.said({ player: speaker, kind: message.kind, text: checked.text, ...(message.plan ? { plan: message.plan } : {}) });
+        return { ok: true, message, ...(notes.length ? { notes } : {}) };
+    }
+
+    /**
+     * The commentator draws only in the turn of Claude, in that of a human it would be a hint (a replay is nobody's turn),
+     * and not while the balls roll; null: it may draw
+     */
+    private whyNotDrawn(): string | null {
+        const { replay, seats, currentPlayer, currentGameState } = this.host.getGameState();
+        if (currentGameState.playing || !currentGameState.shooting) {
+            return 'nothing is drawn while the balls roll';
+        }
+        return replay || isClaudeSeat(seats[currentPlayer]) ? null : 'nothing is drawn in the turn of a human';
+    }
+
+    /** The voice of the commentator has come to the character of the words: what belongs there is drawn (SNKR-158) */
+    commentaryHeard(message: Readonly<ApiMessage>, character: number): void {
+        if (this.isDrawn(message)) {
+            this.pen.heard(toRaw(message), character, performance.now());
+        }
+    }
+
+    /** The words are over: the drawing gives way to the thinking of Claude, or stays till the shot (the settings) */
+    commentaryEnded(message: Readonly<ApiMessage>): void {
+        if (this.isDrawn(message)) {
+            this.pen.ended(toRaw(message), displaySettings.commentary === 'commentator', performance.now());
+        }
+    }
+
+    /** Not what was said about the balls before the last shot */
+    private isDrawn(message: Readonly<ApiMessage>): boolean {
+        return !!message.drawings && message.id > this.playedMessage && displaySettings.commentary !== 'thinking' && this.whyNotDrawn() === null;
     }
 
     /** The recorded games, the newest last (SNKR-61; a tool for the tests, not for playing) */

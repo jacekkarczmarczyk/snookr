@@ -7,6 +7,13 @@ export type Thinking = ThoughtLook | 'off';
 
 export const THINKING: readonly Thinking[] = [...THOUGHT_LOOKS, 'off'];
 
+/**
+ * What is seen of Claude's turn while a commentator is heard (SNKR-158): its drawing in turns with the thinking and the
+ * plan of Claude, only the drawing, or only the thinking and the plan
+ */
+export const COMMENTARY_VIEWS = ['both', 'commentator', 'thinking'] as const;
+export type CommentaryView = typeof COMMENTARY_VIEWS[number];
+
 /** What the players see on the table (SNKR-164). Remembered in localStorage. */
 export interface DisplaySettings {
     thinking: Thinking;
@@ -16,11 +23,12 @@ export interface DisplaySettings {
     aiming: Thinking;
     /** It is shown only while the button of the mouse is held (the cue is drawn), else all the time */
     aimingHeld: boolean;
+    commentary: CommentaryView;
 }
 
 export const DISPLAY_STORAGE_KEY = 'snookr.display';
 
-const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false };
+const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both' };
 
 /**
  * The settings remembered, the defaults for what is missing or not valid.
@@ -35,10 +43,21 @@ export function loadDisplaySettings(storage?: Pick<Storage, 'getItem'>): Display
             plan: typeof saved?.plan === 'boolean' ? saved.plan : DEFAULTS.plan,
             aiming: THINKING.find(each => each === saved?.aiming) ?? DEFAULTS.aiming,
             aimingHeld: typeof saved?.aimingHeld === 'boolean' ? saved.aimingHeld : DEFAULTS.aimingHeld,
+            commentary: COMMENTARY_VIEWS.find(each => each === saved?.commentary) ?? DEFAULTS.commentary,
         };
     } catch {
         return { ...DEFAULTS };
     }
+}
+
+/**
+ * The thinking and the plan of Claude give way to the commentator
+ *
+ * @param heard a commentator is connected and heard
+ * @param drawing its drawing is on the table now
+ */
+export function thinkingHidden(view: CommentaryView, heard: boolean, drawing: boolean): boolean {
+    return view === 'both' ? drawing : view === 'commentator' && (heard || drawing);
 }
 
 export const displaySettings: DisplaySettings = reactive(loadDisplaySettings());

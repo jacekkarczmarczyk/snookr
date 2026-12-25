@@ -11,9 +11,10 @@ import { Point } from './Point';
 import { isGoodSafety, isOffCushion, isTrickPot, NearMiss } from './crowdMoments';
 import { CrowdReaction } from './crowdReaction';
 import { SnookrAudioPlayer } from './SnookrAudioPlayer';
-import { displaySettings } from './displaySettings';
-import { crowdLevel, murmurLevel } from './soundSettings';
-import type { TableAppearance } from '../drawing';
+import { displaySettings, thinkingHidden } from './displaySettings';
+import { commentatorLevel, crowdLevel, murmurLevel } from './soundSettings';
+import { penLeft, penMoves } from '../drawing';
+import type { PenMark, TableAppearance } from '../drawing';
 import { cueLaunch } from './snookrCueLaunch';
 import type { SnookrBall } from './SnookrBall';
 import type { SnookrGame } from './SnookrGame';
@@ -210,6 +211,8 @@ export class SnookrController {
     private plan: PlanOnTable | null = null;
     /** The shot this player thinks about now, see showAim */
     private thought: ThoughtOnTable | null = null;
+    /** What the commentator draws, see showPen */
+    private pen: readonly PenMark[] = [];
     /** A repaint waits for the next frame */
     private repaintAsked = false;
     /** The shot a human aims shown as the thoughts of Claude (SNKR-170) */
@@ -274,7 +277,7 @@ export class SnookrController {
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
         // the cue moves aside with the side spin (SNKR-138), whoever sets it
         watch(() => this.gameState.spinPower.getSideSpinPower(), () => this.repaint());
-        watch(() => [displaySettings.plan, displaySettings.aiming, displaySettings.aimingHeld], () => this.repaint());
+        watch(() => [displaySettings.plan, displaySettings.aiming, displaySettings.aimingHeld, displaySettings.commentary, this.isCommentatorHeard()], () => this.repaint());
         // the ways of the balls in the shot a human aims change with it
         watch(() => this.gameState.spinPower.getForwardSpinPower(), () => displaySettings.aiming !== 'off' && this.repaint());
         watch(() => crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
@@ -638,6 +641,17 @@ export class SnookrController {
         this.repaint();
     }
 
+    /** What the commentator draws at its words (SNKR-158), by the clock of performance.now(); not while the balls roll */
+    showPen(marks: readonly PenMark[]): void {
+        this.pen = marks;
+        this.askRepaint();
+    }
+
+    /** A session of Claude commentates and its voice is on */
+    private isCommentatorHeard(): boolean {
+        return !!this.gameState.claudeConnection?.commentator && !this.gameState.muted && commentatorLevel() > 0;
+    }
+
     onShotCompleted(listener: (shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void): void {
         this.shotCompletedListeners.push(listener);
     }
@@ -761,14 +775,24 @@ export class SnookrController {
             if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
                 this.tableRenderer.paintCall(this.getCallMarks());
             }
-            if (this.plan && displaySettings.plan && !this.gameState.currentGameState.playing) {
+            const now = performance.now();
+            const pen = playing ? [] : penLeft(this.pen, now);
+            const hidden = thinkingHidden(displaySettings.commentary, this.isCommentatorHeard(), pen.length > 0);
+            if (this.plan && displaySettings.plan && !hidden && !playing) {
                 this.tableRenderer.paintPlan(this.plan);
             }
-            const thought = aimed?.thought ?? this.thought;
-            if (thought && !this.gameState.currentGameState.playing) {
-                this.tableRenderer.paintThought(thought, performance.now());
+            const thought = aimed?.thought ?? (hidden ? null : this.thought);
+            if (thought && !playing) {
+                this.tableRenderer.paintThought(thought, now);
                 // its balls go smoothly, the cue of Claude is moved less often
                 if (!aimed || aimed.moving) {
+                    this.askRepaint();
+                }
+            }
+            if (pen.length) {
+                this.tableRenderer.paintPen(pen, now);
+                // once more after the last of it is gone: the plan and the thinking come back
+                if (penMoves(pen, now)) {
                     this.askRepaint();
                 }
             }
@@ -780,6 +804,7 @@ export class SnookrController {
      */
     private resetDeclarations(state: FrameState): void {
         this.thought = null;
+        this.pen = [];
         this.heldCueBall = null;
         this.gameState.call = null;
         this.gameState.calling = false;

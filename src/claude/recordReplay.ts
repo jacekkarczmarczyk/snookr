@@ -3,6 +3,7 @@ import { Point } from '../classes/Point';
 import { Vector } from '../classes/Vector';
 import type { GameRecord, RecordEntry } from '../classes/gameRecord';
 import { PHYSICS_VERSION } from '../classes/snookrFlatPhysics';
+import { withoutTags } from './commentaryDrawing';
 import type { PlayerApiHost } from './SnookrPlayerApi';
 import type { ApiPlanStep, ApiSay } from './types';
 
@@ -271,7 +272,7 @@ export class RecordReplay {
                 return;
             }
             this.commentary(text);
-            await this.clock.sleep(text.length * (this.options.msPerLetter ?? 65));
+            await this.clock.sleep(withoutTags(text).length * (this.options.msPerLetter ?? 65));
         }
     }
 

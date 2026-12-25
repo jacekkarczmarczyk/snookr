@@ -62,8 +62,8 @@ export interface UiTexts {
     callHintBall: string;
     /** The menu of the sound: the game on or off, the murmur, the crowd and the commentator each with its volume */
     sound: { title: string; all: string; murmur: string; crowd: string; commentator: string; voice: string; close: string };
-    /** The settings of the game: how Claude shows what it thinks about, its plan on the table (SNKR-164) */
-    settings: { title: string; thinking: string; thinkingLooks: Record<'ghosts' | 'lines' | 'streaks' | 'direction' | 'off', string>; plan: string; aiming: string; aimingHeld: string; close: string };
+    /** The settings of the game: how Claude shows what it thinks about, its plan on the table (SNKR-164), what is seen while a commentator draws (SNKR-158) */
+    settings: { title: string; thinking: string; thinkingLooks: Record<'ghosts' | 'lines' | 'streaks' | 'direction' | 'off', string>; plan: string; aiming: string; aimingHeld: string; commentary: string; commentaryViews: Record<'both' | 'commentator' | 'thinking', string>; close: string };
     /** Claude held back from its next move (SNKR-153): the button, the card over the table */
     holdClaude: { hold: string; release: string; title: string; note: string };
     concedeFrame: string;
@@ -144,8 +144,11 @@ export interface UiTexts {
         connectHint: string;
         withCommentary: string;
         withoutCommentary: string;
-        /** The words for the session of Claude Code: the port of the game, the players to play for, the commentary */
-        connectPrompt(port: number, players: readonly { number: number; name: string; level: string }[], commentary: boolean): string;
+        /** The words for the session of Claude Code that plays: the port of the game, the players to play for */
+        connectPrompt(port: number, players: readonly { number: number; name: string; level: string }[]): string;
+        /** Where to paste the words of the commentator, and the words: another session (SNKR-158) */
+        commentatorHint: string;
+        commentatorPrompt(port: number): string;
         copy: string;
         copied: string;
         hide: string;

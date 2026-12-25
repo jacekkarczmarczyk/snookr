@@ -5,6 +5,7 @@
  * the right (see SnookrRenderer.getScreenPosition).
  */
 
+import type { PenShape } from '../drawing/penPainter';
 import type { BoardNote, CallOptions, CueBallZone, RulesMessage } from '../rules';
 import type { ClaudeLevelId } from './levels';
 import type { ClaudeTraits } from './traits';
@@ -206,8 +207,18 @@ export interface ApiSay {
     ttl?: number;
 }
 
+/** What the commentator draws on the table when its voice comes to the character of the words (SNKR-158) */
+export interface ApiDrawing {
+    at: number;
+    shapes: PenShape[];
+    /** What is drawn already goes out first */
+    wipe?: true;
+}
+
 export interface ApiMessage extends Omit<ApiSay, 'ttl'> {
     id: number;
+    /** Only of the commentator */
+    drawings?: ApiDrawing[];
     /** null: the commentator */
     player: number | null;
     /** Date.now() of the message and of its end (null: no end) */

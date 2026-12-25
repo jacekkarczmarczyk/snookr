@@ -12,6 +12,7 @@ export function bridgeCommands(api: SnookrPlayerApi): Record<string, BridgeHandl
     const data = (args: unknown) => (args ?? {}) as never;
     return {
         getState: () => ({ ok: true, state: api.getState() }),
+        describe: () => api.describe(),
         eventsSince: args => ({ ok: true, events: api.eventsSince(Number((args as { seq?: number } | undefined)?.seq ?? 0)) }),
         placeCueBall: (args, player) => api.placeCueBall(data(args), player),
         call: (args, player) => api.call(data(args), player),
@@ -28,7 +29,10 @@ export function bridgeCommands(api: SnookrPlayerApi): Record<string, BridgeHandl
             // what the voice said and kept waiting when these words came (SNKR-84): read before the words are spoken
             const voice = commentatorStatus();
             const said = api.say(data(args), player);
-            return said.ok && said.message.kind === 'commentary' ? { ...said, voice } : said;
+            if (!said.ok || said.message.kind !== 'commentary') {
+                return said;
+            }
+            return { ok: true, drawn: said.message.drawings?.length ?? 0, ...(said.notes ? { notes: said.notes } : {}), voice };
         },
         voice: args => {
             const dropped = (args as { drop?: boolean } | undefined)?.drop ? dropWaitingCommentary() : null;

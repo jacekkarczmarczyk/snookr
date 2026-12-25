@@ -37,12 +37,13 @@ describe('the voice of the commentator', () => {
 
 describe('the commentator speaking (SNKR-84)', () => {
     /** The speech of the browser: the utterances given, ended by the test */
-    interface Spoken { text: string; onstart: (() => void) | null; onend: (() => void) | null }
+    interface Spoken { text: string; onstart: (() => void) | null; onend: (() => void) | null; onboundary: ((event: { charIndex: number }) => void) | null }
     const spoken: Spoken[] = [];
     vi.stubGlobal('SpeechSynthesisUtterance', class {
         onstart: (() => void) | null = null;
         onend: (() => void) | null = null;
         onerror: (() => void) | null = null;
+        onboundary: ((event: { charIndex: number }) => void) | null = null;
         constructor(readonly text: string) {}
     });
     vi.stubGlobal('speechSynthesis', { getVoices: () => [], speak: (utterance: Spoken) => spoken.push(utterance), cancel: () => undefined });
@@ -103,6 +104,31 @@ describe('the commentator speaking (SNKR-84)', () => {
         silenceCommentary();
         vi.advanceTimersByTime(300);
         expect(spoken).toHaveLength(1);
+    });
+
+    it('tells how the words go: by the voice, or by the time when it does not tell (SNKR-158)', () => {
+        vi.useFakeTimers();
+        const heard: (number | 'ended')[] = [];
+        const listener = { at: (character: number) => heard.push(Math.round(character)), ended: () => heard.push('ended') };
+        speakCommentary('What a pot into the middle!', 'en', null, 1, listener);
+        expect(heard).toEqual([]);
+        spoken[0].onstart?.();
+        vi.advanceTimersByTime(1000);
+        expect(heard[0]).toBe(0);
+        expect(heard.at(-1)).toBe(14);
+        // the voice tells it itself: no more by the time
+        spoken[0].onboundary?.({ charIndex: 16 });
+        vi.advanceTimersByTime(1000);
+        expect(heard.at(-1)).toBe(16);
+        spoken[0].onend?.();
+        expect(heard.at(-1)).toBe('ended');
+
+        // silenced: over too, once
+        speakCommentary('The pink next.', 'en', null, 1, listener);
+        spoken[1].onstart?.();
+        silenceCommentary();
+        vi.advanceTimersByTime(1000);
+        expect(heard.slice(-2)).toEqual([0, 'ended']);
     });
 
     it('goes on with the end of the words it is told late (the newer words do not wait for ever)', () => {

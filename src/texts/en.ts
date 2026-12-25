@@ -84,6 +84,8 @@ export const en: Texts = {
             plan: 'Claude’s plan on the table',
             aiming: 'Your aiming',
             aimingHeld: 'Only while I hold the mouse button',
+            commentary: 'On the table during the commentary',
+            commentaryViews: { both: 'The commentator’s drawing in turns with Claude', commentator: 'Only the commentator’s drawing', thinking: 'Only Claude’s thinking and plan' },
             close: 'Close',
         },
         holdClaude: { hold: 'Hold Claude: it waits with its next move', release: 'Let Claude play', title: 'Claude waits', note: 'It will not play till you let it' },
@@ -177,10 +179,12 @@ export const en: Texts = {
             connectHint: 'Claude plays through a Claude Code session open in the folder of the game. Paste this there:',
             withCommentary: 'With commentary',
             withoutCommentary: 'No commentary',
-            connectPrompt: (port, players, commentary) => {
+            connectPrompt: (port, players) => {
                 const who = players.map(player => `player ${player.number} (${player.name}, level ${player.level})`).join(' and ');
-                return `Play Snookr on port ${port} for ${who}. ${commentary ? 'With commentary.' : 'No commentary.'}`;
+                return `Play Snookr on port ${port} for ${who}.`;
             },
+            commentatorHint: 'The commentator is a session of its own. Open another Claude Code in the folder of the game and paste this there:',
+            commentatorPrompt: port => `Commentate the match of Snookr on port ${port}.`,
             copy: 'Copy',
             copied: 'Copied',
             hide: 'Hide',
