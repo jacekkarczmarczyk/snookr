@@ -29,8 +29,8 @@ export function bestPlaces(pots) {
  * best places (SNKR-162)
  */
 export function offersOf(state, player) {
-    const { pots: straight = [] } = findPots(state, player);
-    const { routes: all = [], hangers = [], escapes = [], worth } = findRoutes(state, player);
+    const { pots = [] } = findPots(state, player);
+    const { straight = pots, routes: all = [], hangers = [], escapes = [], worth } = findRoutes(state, player, undefined, pots);
     const { hit = null } = findHit(state, player);
     const escape = escapes[0] && { ball: escapes[0].ball, number: escapes[0].number, aim: escapes[0].aim, power: escapes[0].power, cushions: escapes[0].cushions };
     const chosen = choose(straight, all, worth);

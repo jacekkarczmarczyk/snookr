@@ -1,4 +1,5 @@
 import type { OfferedHit, OfferedPot, Offers } from '../../../scripts/claudeOffers.mjs';
+import { throwOf } from '../../../scripts/claudeRoutes.mjs';
 import { TRANSFER, CUSHION_KEPT, segmentDistance } from '../../../scripts/claudeShots.mjs';
 import { pocketAim } from '../../shots/pocketAim';
 import { boundsOf } from '../../shots/shotLines';
@@ -93,6 +94,18 @@ function placesOf({ state, cue, balls }: Table): XY[] {
     return places;
 }
 
+/**
+ * Where to aim so that the ball goes along u: the friction throws it off the line of the centres to the side the cue ball
+ * goes on to, so the ghost ball is turned around the ball the other way (SNKR-228)
+ */
+function aimOf(state: ApiState, ball: ApiBall, u: XY, reach: number, from: XY, cut: number, power: number): XY {
+    const ghost = { x: ball.x - u.x * reach, y: ball.y - u.y * reach };
+    const side = Math.sign(u.x * (ghost.y - from.y) - u.y * (ghost.x - from.x));
+    const turn = -side * throwOf(cut, power, far(from, ghost), state.maxShotPower) * Math.PI / 180;
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    return { x: ball.x - (u.x * cos - u.y * sin) * reach, y: ball.y - (u.x * sin + u.y * cos) * reach };
+}
+
 function potsOf(table: Table, player: number): (OfferedPot & { chance: number; value: number })[] {
     const { state, cue, on, bounds } = table;
     const errors = state.players[player].claude?.errors ?? { aim: 0, aimPerPower: 0, eye: 0, power: 0, spin: 0, bridge: 0, blunder: 0 };
@@ -123,7 +136,7 @@ function potsOf(table: Table, player: number): (OfferedPot & { chance: number; v
             const chance = round((clean + JAWS_FALL * (comesInto(roomWithJaws) - clean)) * edge, 2);
             return [{
                 ball: ball.id, number: ball.number, name: nameOf(ball), pocket: pocket.id, pocketName: `${pocket.along}-${pocket.across}`,
-                aim: roundXY(ghost), power, cut: round(cut, 1), chance, difficulty: round(Math.min(1, 0.1 + cut / 70 + ballWay / diameter / 60), 2),
+                aim: roundXY(aimOf(state, ball, u, ball.radius + cue.radius, from, cut, power)), power, cut: round(cut, 1), chance, difficulty: round(Math.min(1, 0.1 + cut / 70 + ballWay / diameter / 60), 2),
                 value: VALUES[ball.type] ?? 1,
                 ...(inHand ? { place: roundXY(from) } : {}),
             }];

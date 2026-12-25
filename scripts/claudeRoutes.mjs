@@ -58,6 +58,11 @@ const OFF_WAY = 40;
 const PLAYS = [[8, 0], [11, 0], [15, 0], [20, 0], [8, 0.7], [11, 0.7], [15, 0.7], [15, -0.7], [20, -0.7], [27, -0.7]];
 const ASIDE = 3;
 
+/** How far to the sides of the ghost ball the directions of a straight pot are looked for (degrees, SNKR-228) */
+const POT_ASIDE = 4;
+/** A straight pot is played with the power and the aim of the search when that is surer by so much */
+const SURER = 0.05;
+
 /** The rails next to the pockets by their ids (POCKET_RAILS of src/table/poolTable.ts) */
 const POCKET_RAILS = [[3, 4], [1, 6], [2, 3], [1, 2], [4, 5], [5, 6]];
 /** The foot pockets of one-pocket by the note of the player (footPockets of src/table/poolTable.ts) */
@@ -137,6 +142,32 @@ export function cushion({ vt, vn, ut, un, w }) {
 }
 
 const speedOf = m => Math.hypot(m.vx, m.vy);
+
+/** The friction of two balls that slide on each other with the speed (m/s), pressed by the impulse (ballFriction of src/physics/realPhysics.ts) */
+function rubbing(slip, impulse) {
+    return Math.min((9.951e-3 + 0.108 * Math.exp(-1.088 * slip)) * impulse, slip / 7);
+}
+
+/**
+ * How far the friction of the balls throws the object ball off the line of the centres (degrees), to the side the cue ball
+ * goes on to (SNKR-228); a shot without spin
+ *
+ * @param cut degrees
+ * @param power % of the strongest shot
+ * @param way of the cue ball to the contact (units)
+ */
+export function throwOf(cut, power, way, maxShotPower) {
+    const start = power / 100 * maxShotPower * SPEED;
+    // it slides till it rolls with 5/7 of the speed
+    const sliding = 12 / 49 * start * start / SLIDING;
+    const left = way * METRES - sliding;
+    const speed = Math.sqrt(Math.max(0, left < 0 ? start * start - 2 * SLIDING * way * METRES : 25 / 49 * start * start - 2 * ROLLING * left));
+    const rolling = left < 0 ? 2.5 * (start - speed) : speed;
+    const slipT = speed * Math.sin(cut * DEG);
+    const slip = Math.hypot(slipT, rolling * Math.cos(cut * DEG));
+    const impulse = (1 + BALL_RESTITUTION) / 2 * speed * Math.cos(cut * DEG);
+    return slip > 0 && impulse > 0 ? Math.atan(rubbing(slip, impulse) * slipT / slip / impulse) / DEG : 0;
+}
 
 /**
  * The next straight piece of the way of a ball (the way of a sliding ball bends, so it goes in pieces): the direction,
@@ -272,7 +303,7 @@ function meets(scene, from, dir, radius, gone, self, stopped) {
                 const touch = Math.max(0, along - Math.sqrt(reach * reach - aside * aside));
                 // also just behind the line of the mouth
                 if (!met.tip || touch < met.way) {
-                    met = { kind: 'jaw', way: touch, tip: p };
+                    met = { kind: 'jaw', way: touch, tip: p, pocket };
                 }
             }
         }
@@ -302,6 +333,8 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
         let m = motion;
         let cushions = 0;
         let jaws = 0;
+        /** The pocket whose jaw it touched last */
+        let jawOf = null;
         const rails = [];
         const isCue = ball === scene.cue;
         const stop = (point) => {
@@ -341,6 +374,7 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
                 if (result.first) {
                     result.rail = true;
                 }
+                jawOf = met.pocket;
                 const size = Math.hypot(met.tip.x - point.x, met.tip.y - point.y);
                 const nx = (met.tip.x - point.x) / size;
                 const ny = (met.tip.y - point.y) / size;
@@ -352,7 +386,7 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
                 if (isCue) {
                     result.scratch = true;
                 } else {
-                    potted.push({ ball, pocket: met.pocket, cushions, rails, history });
+                    potted.push({ ball, pocket: met.pocket, cushions, rails, history, offJaw: !!jawOf && jawOf !== met.pocket });
                 }
                 return;
             }
@@ -394,7 +428,7 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
             const slipT = next.vy * nx - next.vx * ny + next.w;
             const slipUp = -next.ux * nx - next.uy * ny;
             const slip = Math.hypot(slipT, slipUp);
-            const friction = slip > 0 ? Math.min((9.951e-3 + 0.108 * Math.exp(-1.088 * slip)) * impulse, slip / 7) / slip : 0;
+            const friction = slip > 0 ? rubbing(slip, impulse) / slip : 0;
             const frictionT = friction * slipT;
             const up = 2.5 * friction * slipUp;
             const changeX = -impulse * nx + frictionT * ny;
@@ -588,8 +622,10 @@ const RAIL_FIRST_KISS = 0.85;
  * in a pocket goes in (gone: its number), the own one stays there; the visit ends.
  *
  * @param level of the player (null: as a pro)
+ * @param straight the pots of findPots: given back (straight) with the aim that pots them, as the friction throws the ball
+ * off the ghost, and with the chance of that very shot (SNKR-228); without a chance: no aim pots it with that power
  */
-export function findRoutes(state, player, level = state.players?.[player]?.level) {
+export function findRoutes(state, player, level = state.players?.[player]?.level, straight = []) {
     if (!state.table?.pool) {
         return { error: 'routes work on a pool table' };
     }
@@ -611,7 +647,8 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
         if (!shot.first || shot.scratch || !starts(shot.first) || shot.potted.some(bad)) {
             return [];
         }
-        const pots = shot.potted.filter(pot => pot.history.length <= most.contacts && wanted(pot, shot));
+        // off the round jaw of one pocket into another one: luck, a hair decides where it goes (SNKR-228)
+        const pots = shot.potted.filter(pot => !pot.offJaw && pot.history.length <= most.contacts && wanted(pot, shot));
         return pots.length
             ? pots.map(pot => ({ kind: kindOf(shot, pot), pot, shot, key: `${kindOf(shot, pot)}-${pot.ball.id}-${pot.pocket.id}-${shot.first.id}-${shot.cushionsBefore}` }))
             : [{ kind: 'escape', pot: null, shot, key: `escape-${shot.first.id}-${shot.cushionsBefore}` }].filter(() => shot.cushionsBefore && shot.rail);
@@ -747,6 +784,23 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
         ...(forward ? { spin: { forward, side: 0 } } : {}),
         window: round(window),
     });
+    /** The straight pot with its own power: the widest run of the directions around the ghost that pot it, without a scratch */
+    const aimed = (shot) => {
+        const falls = (...played) => read(...played).some(({ kind, pot }) => kind === 'pot' && pot.ball.id === shot.ball && pot.pocket.id === shot.pocket);
+        const ghost = Math.atan2(shot.aim.y - from.y, shot.aim.x - from.x) / DEG;
+        let run = null;
+        let widest = null;
+        for (let index = -POT_ASIDE / STEP; index <= POT_ASIDE / STEP; index++) {
+            const angle = ghost + index * STEP;
+            run = falls(angle, shot.power) ? { start: run?.start ?? angle, end: angle, power: shot.power } : null;
+            widest = run && (!widest || run.end - run.start >= widest.end - widest.start) ? run : widest;
+        }
+        if (!widest) {
+            return shot;
+        }
+        const { middle, window, chance } = measure(widest, falls, falls);
+        return { ...shot, aim: shotOf(middle, shot.power, window).aim, chance: round(chance), ...(wins(state, scene.balls.find(({ id }) => id === shot.ball), scene) ? { wins: true } : {}) };
+    };
     const routes = [];
     for (const [key, run] of best) {
         // the hand of the level: how many of its shots do what this one should (the ball falls, whatever the way there)
@@ -774,7 +828,7 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
     }
     routes.sort((a, b) => b.chance + (b.wins ? 0.25 : 0) - a.chance - (a.wins ? 0.25 : 0));
     const pots = routes.filter(route => route.kind !== 'escape' && route.chance >= 0.1);
-    return { routes: pots, hangers, worth: most.worth, escapes: direct ? [] : routes.filter(route => route.kind === 'escape').slice(0, 3) };
+    return { straight: straight.map(aimed), routes: pots, hangers, worth: most.worth, escapes: direct ? [] : routes.filter(route => route.kind === 'escape').slice(0, 3) };
 }
 
 /**
@@ -798,9 +852,9 @@ export function isLastPot(state, player, choice) {
 }
 
 /**
- * What to play (SNKR-108, SNKR-123): the straight pots (findPots, the best first; they get their chance here) against
- * the other routes. A route goes first when it wins the frame with a good chance, or when no straight pot is likely;
- * null: nothing is likely, a safety is better.
+ * What to play (SNKR-108, SNKR-123): the straight pots (the best first, with the chances of findRoutes; one without a
+ * chance or with a clearly smaller one takes the shot the search found for it) against the other routes. A route goes first
+ * when it wins the frame with a good chance, or when no straight pot is likely; null: nothing is likely, a safety is better.
  *
  * @param all what findRoutes gives, with the straight pots
  * @param worth the least chance worth playing before a safety (findRoutes gives it for the level)
@@ -809,7 +863,7 @@ export function isLastPot(state, player, choice) {
 export function choose(straight, all, worth = LEVELS.pro.worth) {
     const pots = straight.map(pot => {
         const same = all.find(route => route.kind === 'pot' && route.ball === pot.ball && route.pocket === pot.pocket);
-        return same ? { ...pot, chance: same.chance, ...(same.wins ? { wins: true } : {}) } : pot;
+        return same && !(pot.chance >= same.chance - SURER) ? { ...pot, aim: same.aim, power: same.power, chance: same.chance, ...(same.spin ? { spin: same.spin } : {}), ...(same.wins ? { wins: true } : {}) } : pot;
     });
     // a ball that hangs in the jaws falls at a cut too thin for findPots
     pots.push(...all.filter(route => route.kind === 'pot' && !straight.some(pot => route.ball === pot.ball && route.pocket === pot.pocket)));

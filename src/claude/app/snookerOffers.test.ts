@@ -105,7 +105,8 @@ describe.each(['12', '9'])('the offers on a snooker table of %s ft (SNKR-182)', 
             }
         }
         expect(count.offered).toBeGreaterThan(100);
-        expect(count.potted / count.offered).toBeGreaterThan(0.9);
+        // 0.93 and 0.94 while the aim left out the throw of the balls (SNKR-228)
+        expect(count.potted / count.offered).toBeGreaterThan(0.95);
         expect(count.hits).toBeGreaterThan(50);
         expect(count.fair / count.hits).toBeGreaterThan(0.9);
     });

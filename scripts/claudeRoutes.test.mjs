@@ -6,7 +6,7 @@ import { bridgeTrouble as bridgeOfGame } from '../src/shots/cueBridge';
 import { CLAUDE_LEVELS, seededRandom } from '../src/players/levels';
 import { offersOf } from './claudeOffers.mjs';
 import { findPositions } from './claudePosition.mjs';
-import { bridgeTrouble, choose, cushion, findRoutes, follow, isLastPot, LATER_CUSHIONS, LEVELS, planStep, sceneOf } from './claudeRoutes.mjs';
+import { bridgeTrouble, choose, cushion, findRoutes, follow, isLastPot, LATER_CUSHIONS, LEVELS, planStep, sceneOf, throwOf } from './claudeRoutes.mjs';
 import { findPots } from './claudeShots.mjs';
 
 const R = 1.08857;
@@ -269,6 +269,32 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         expect(choose([pot], [bank(0.9), straight(0.6)]).choice).toMatchObject({ pocket: 3, chance: 0.6 });
         expect(choose([pot], [bank(0.6), straight(0.2)]).choice).toMatchObject({ kind: 'bank' });
         expect(choose([pot], [bank(0.3), straight(0.2)]).choice).toBeNull();
+    });
+
+    it('aims a far cut so that the friction of the balls sends the ball into the pocket (SNKR-228)', () => {
+        // told 99 % and never made: the 1 cut by 32° to the middle pocket
+        const table = state([[0, 24.9, 11.1], [1, 27.6, 22.6], [2, 27.6, 57.7], [3, 30.7, 7.7], [4, 44.2, 95.9], [5, 44.8, 47.3]]);
+        const falls = ({ aim, power }) => follow(sceneOf(table), table.balls[0], Math.atan2(aim.y - 11.1, aim.x - 24.9) * 180 / Math.PI, power, LEVELS.efren).potted.map(({ ball, pocket }) => [ball.number, pocket.id]);
+        expect(falls(findPots(table, 0).pots.find(({ pocket }) => pocket === 0))).toEqual([]);
+        const pot = offersOf(table, 0).pots.find(({ pocket }) => pocket === 0);
+        expect(falls(pot)).toEqual([[1, 0]]);
+        expect(pot.chance).toBeGreaterThan(0.9);
+    });
+
+    it('counts less throw for a hard shot, none for a straight one (SNKR-228)', () => {
+        const thrown = (cut, power) => throwOf(cut, power, 20, 6.0493);
+        expect(thrown(0, 8)).toBe(0);
+        expect(thrown(30, 8)).toBeGreaterThan(thrown(30, 30));
+        expect(thrown(30, 8)).toBeGreaterThan(thrown(10, 8));
+        // the friction of the balls is 0.118 at the most
+        expect(thrown(30, 8)).toBeLessThan(0.118 * 180 / Math.PI);
+    });
+
+    it('does not take a ball that goes off the jaw of one pocket into another for a pot (SNKR-228)', () => {
+        // the 5 by the jaw of the middle pocket: told 99 % to the opposite one, never made in the game
+        const table = state([[0, 29.6, 78.14], [5, 51.09, 50.48], [8, 45.7, 15.43], [9, 32.07, 29.35], [6, 23.21, 22.95], [7, 29.61, 29.84]]);
+        const { pots, routes } = offersOf(table, 0);
+        expect([...pots, ...routes].filter(({ number, pocket, kind, chance }) => number === 5 && pocket === 1 && kind === 'pot' && chance)).toEqual([]);
     });
 
     it('pots the ball that hangs in the jaws also at a cut too thin for the straight pots (SNKR-108)', () => {
