@@ -10,7 +10,9 @@
     "type-check": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "claude:play": "node scripts/claude-play.mjs",
+    "app:dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
+    "app:build": "tauri build",
+    "claude:play":"node scripts/claude-play.mjs",
     "claude:commentate": "node scripts/claude-play.mjs --commentator"
   },
   "dependencies": {
@@ -19,6 +21,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tauri-apps/cli": "^2.13.1",
     "@typescript/native": "npm:typescript@^7.1.2",
     "@vitejs/plugin-vue-jsx": "^5.1.8",
     "@vue/test-utils": "^2.6.0",

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Snookr dev",
+  "identifier": "io.github.jacekkarczmarczyk.snookr.dev",
+  "app": {
+    "windows": [{ "title": "Snookr (dev)", "width": 1400, "height": 900, "maximized": true }]
+  }
+}

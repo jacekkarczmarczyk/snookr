@@ -16,6 +16,8 @@ export default defineConfig({
             hotUpdate: ({ file }) => file.includes('/.claude/local/') ? [] : undefined,
         },
     ],
+    // the desktop app: its build writes there thousands of files, some of them locked
+    server: { watch: { ignored: ['**/src-tauri/**'] } },
     test: {
         // worktrees and local tools of Claude Code: other branches, not this one
         exclude: [...configDefaults.exclude, '.claude/**'],

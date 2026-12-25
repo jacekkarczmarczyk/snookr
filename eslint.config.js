@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
     // .claude: worktrees (other branches) and local tools of Claude Code
-    { ignores: ['dist/', 'public/', 'mocks/', '.claude/'] },
+    { ignores: ['dist/', 'public/', 'mocks/', '.claude/', 'src-tauri/'] },
     js.configs.recommended,
     tseslint.configs.recommended,
     {
