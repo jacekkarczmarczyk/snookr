@@ -94,9 +94,10 @@ export interface PlayedShot {
  * The shot rolled on copies of the balls by the physics of the game (FlatPhysics, the whole shot at once: the same to
  * the bit as the game rolls it step by step), recorded for the rules.
  *
- * @param watch told the balls before the first step and after every one, with the number of the steps
+ * @param watch told the balls before the first step and after every one, with the number of the steps; false: the rest of
+ *   the shot is not needed
  */
-export function playShot(game: SnookrGame, shot: SimulatedShot, watch?: (flat: FlatPhysics, steps: number) => void): PlayedShot {
+export function playShot(game: SnookrGame, shot: SimulatedShot, watch?: (flat: FlatPhysics, steps: number) => boolean): PlayedShot {
     const originals = game.getBallSet().map(ball => ball);
     const copies = originals.map(ball => {
         const copy = new SnookrBall(ball.getBallRadius(), ball.getBallType(), ball.getPosition(), ball.getBallNumber());
@@ -127,12 +128,12 @@ export function playShot(game: SnookrGame, shot: SimulatedShot, watch?: (flat: F
     const cue = copies.indexOf(cueBall);
     const cuePath: XY[] = shot.path ? [xy(cueBall.getPosition())] : [];
     let steps = 0;
-    watch?.(flat, steps);
-    while (!flat.allStopped() && steps < MAX_STEPS) {
+    let goes = watch?.(flat, steps) ?? true;
+    while (goes && !flat.allStopped() && steps < MAX_STEPS) {
         flat.step(1);
         flat.track();
         steps++;
-        watch?.(flat, steps);
+        goes = watch?.(flat, steps) ?? true;
         if (shot.path && steps % PATH_STEP === 0 && !flat.potted[cue]) {
             cuePath.push({ x: flat.x[cue], y: flat.y[cue] });
         }

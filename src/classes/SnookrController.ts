@@ -4,6 +4,8 @@ import { DEFAULT_REDS, DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../v
 import { railsOf } from '../claude/cueBridge';
 import { pocketMouths } from '../claude/pocketAim';
 import type { PocketMouth } from '../claude/pocketAim';
+import { AimPreview } from './AimPreview';
+import type { AimShown } from './AimPreview';
 import { LineArc } from './LineArc';
 import { Point } from './Point';
 import { isGoodSafety, isOffCushion, isTrickPot, NearMiss } from './crowdMoments';
@@ -208,8 +210,10 @@ export class SnookrController {
     private plan: PlanOnTable | null = null;
     /** The shot this player thinks about now, see showAim */
     private thought: ThoughtOnTable | null = null;
-    /** The balls of the thought go: a repaint every frame */
-    private showingThought = false;
+    /** A repaint waits for the next frame */
+    private repaintAsked = false;
+    /** The shot a human aims shown as the thoughts of Claude (SNKR-170) */
+    private readonly aimPreview = new AimPreview();
     /** Where the cue ball in hand is seen now, see showCueBall */
     private heldCueBall: HeldCueBall | null = null;
     /** Told about the game for the record (SNKR-61), see GameRecorder */
@@ -270,7 +274,9 @@ export class SnookrController {
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
         // the cue moves aside with the side spin (SNKR-138), whoever sets it
         watch(() => this.gameState.spinPower.getSideSpinPower(), () => this.repaint());
-        watch(() => displaySettings.plan, () => this.repaint());
+        watch(() => [displaySettings.plan, displaySettings.aiming, displaySettings.aimingHeld], () => this.repaint());
+        // the ways of the balls in the shot a human aims change with it
+        watch(() => this.gameState.spinPower.getForwardSpinPower(), () => displaySettings.aiming !== 'off' && this.repaint());
         watch(() => crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
         watch(() => murmurLevel(this.gameState.game !== null), volume => this.audioPlayer.setMurmurVolume(volume), { immediate: true });
 
@@ -446,8 +452,6 @@ export class SnookrController {
     }
 
     initListeners(): void {
-        const repaint = this.repaint.bind(this);
-
         window.addEventListener('mousedown', (event) => {
             if (!this.isHumanAtTable()) {
                 return;
@@ -457,7 +461,7 @@ export class SnookrController {
             } else if (this.snookr && !this.gameState.currentGameState.playing) {
                 this.tableController.handleMouseDown(event, this.tableRenderer, this.snookr.getCueBall(), this.gameState.currentGameState);
             }
-            window.requestAnimationFrame(repaint);
+            this.askRepaint();
         });
 
         window.addEventListener('mouseup', (event) => {
@@ -468,7 +472,7 @@ export class SnookrController {
                 this.tableController.handleMouseUp(event, this.tableRenderer, this.snookr.getCueBall(), this.gameState.currentGameState);
             }
             if (!this.gameState.currentGameState.playing) {
-                window.requestAnimationFrame(repaint);
+                this.askRepaint();
             }
         });
 
@@ -480,7 +484,7 @@ export class SnookrController {
                 this.tableController.handleMouseMove(event, this.tableRenderer, this.snookr.getCueBall(), this.gameState.currentGameState);
             }
             if (!this.gameState.currentGameState.playing) {
-                window.requestAnimationFrame(repaint);
+                this.askRepaint();
             }
         });
 
@@ -586,27 +590,35 @@ export class SnookrController {
         this.thought = thought ?? null;
         this.tableController.aimAt(target && this.tableRenderer.getScreenPosition(target), this.tableRenderer, this.snookr.getCueBall(), pull, ghost && this.tableRenderer.getScreenPosition(ghost));
         if (thought) {
-            this.runThought();
+            this.askRepaint();
         } else {
             this.repaint();
         }
     }
 
-    /** Repaints every frame while a thought is shown: its balls go smoothly, the cue is moved less often */
-    private runThought(): void {
-        if (this.showingThought) {
+    /** What is shown of the shot a human aims, null: nothing more than the ghost ball under the mouse */
+    private showMouseAim(): AimShown | null {
+        const { aiming, aimingHeld } = displaySettings;
+        const { currentGameState, spinPower } = this.gameState;
+        const aim = aiming !== 'off' && !currentGameState.playing && this.isHumanAtTable() ? this.tableController.getMouseAim(currentGameState) : null;
+        if (aiming === 'off' || !aim || (aimingHeld && !aim.held) || !this.tableRenderer.isMounted()) {
+            this.aimPreview.clear();
+            return null;
+        }
+        const at = this.tableRenderer.getTablePosition(aim.at);
+        return this.aimPreview.show(this.getGame(), { x: at.getX(), y: at.getY() }, { forward: spinPower.getForwardSpinPower(), side: spinPower.getSideSpinPower() }, aiming, performance.now());
+    }
+
+    /** Repaints in the next frame, once however many times it is asked */
+    private askRepaint(): void {
+        if (this.repaintAsked) {
             return;
         }
-        this.showingThought = true;
-        const frame = (): void => {
-            if (this.thought && !this.gameState.currentGameState.playing) {
-                this.repaint();
-                window.requestAnimationFrame(frame);
-            } else {
-                this.showingThought = false;
-            }
-        };
-        window.requestAnimationFrame(frame);
+        this.repaintAsked = true;
+        window.requestAnimationFrame(() => {
+            this.repaintAsked = false;
+            this.repaint();
+        });
     }
 
     /**
@@ -743,7 +755,8 @@ export class SnookrController {
             const held = settingCueBall && !playing ? this.heldCueBall : null;
             // the arrows on the cue ball in hand are for the mouse of a human
             const byMouse = settingCueBall && !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
-            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), { ...this.gameState.currentGameState, settingCueBall: byMouse }, blur, this.gameState.spinPower.getSideSpinPower(), held);
+            const aimed = this.showMouseAim();
+            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), { ...this.gameState.currentGameState, settingCueBall: byMouse }, blur, this.gameState.spinPower.getSideSpinPower(), held, aimed?.ghost && this.tableRenderer.getScreenPosition(aimed.ghost));
             const { call, calling } = this.gameState;
             if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
                 this.tableRenderer.paintCall(this.getCallMarks());
@@ -751,8 +764,13 @@ export class SnookrController {
             if (this.plan && displaySettings.plan && !this.gameState.currentGameState.playing) {
                 this.tableRenderer.paintPlan(this.plan);
             }
-            if (this.thought && !this.gameState.currentGameState.playing) {
-                this.tableRenderer.paintThought(this.thought, performance.now());
+            const thought = aimed?.thought ?? this.thought;
+            if (thought && !this.gameState.currentGameState.playing) {
+                this.tableRenderer.paintThought(thought, performance.now());
+                // its balls go smoothly, the cue of Claude is moved less often
+                if (!aimed || aimed.moving) {
+                    this.askRepaint();
+                }
             }
         }
     }

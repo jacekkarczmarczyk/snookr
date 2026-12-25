@@ -52,14 +52,15 @@ export class SnookrTableController {
      * @param ghostBlur how blurred the ghost ball is (ball radii, SNKR-85), 0: sharp
      * @param sideSpin −1 … 1: the cue moves aside with it (SNKR-138)
      * @param held where the cue ball in hand is seen while a player without the mouse carries it (SNKR-162)
+     * @param contact the ghost ball there (screen coordinates), not under the mouse that aims (SNKR-170)
      */
-    repaint(tableRenderer: SnookrRenderer, ballSet: SnookrBallSet, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState, ghostBlur = 0, sideSpin = 0, held: HeldCueBall | null = null): void {
+    repaint(tableRenderer: SnookrRenderer, ballSet: SnookrBallSet, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState, ghostBlur = 0, sideSpin = 0, held: HeldCueBall | null = null, contact: Point | null = null): void {
         const screenCueBallOffset = this.getScreenCueBallOffset(settingCueBall);
         const ghostScreenPosition = this.getScreenGhostPosition(shooting);
 
         tableRenderer.invalidateCanvasSize();
         const aimed = this.aimedGhost !== undefined;
-        tableRenderer.paintCanvas(ballSet, cueBall, aimed ? this.aimedGhost! : ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall(), ghostBlur, aimed, held);
+        tableRenderer.paintCanvas(ballSet, cueBall, aimed ? this.aimedGhost! : contact ?? ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall(), ghostBlur, aimed || contact !== null, held);
         if (this.cueScreenDistance) {
             tableRenderer.paintCue(cueBall, shooting, this.isDraggingCueBall(settingCueBall), settingCueBall, this.isPointerOnCueBall(), ghostScreenPosition, this.cueScreenDistance, sideSpin, held);
         }
@@ -67,6 +68,16 @@ export class SnookrTableController {
 
     getScreenGhostPosition(shooting: boolean): Point | null {
         return this.isDraggingCue(shooting) ? this.dragData!.startPosition : this.ghostScreenPosition;
+    }
+
+    /**
+     * Where the mouse aims the cue (screen coordinates), null: it does not; held: with its button held, the cue is drawn
+     */
+    getMouseAim({ shooting, settingCueBall }: CurrentGameState): { at: Point; held: boolean } | null {
+        const at = this.getScreenGhostPosition(shooting);
+        const held = this.isDraggingCue(shooting);
+        const aims = shooting && this.aimedGhost === undefined && !this.isDraggingCueBall(settingCueBall) && (held || !this.mouseOnCueBall);
+        return aims && at ? { at, held } : null;
     }
 
     getScreenCueBallOffset(settingCueBall: boolean): Vector {

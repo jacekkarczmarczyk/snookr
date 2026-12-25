@@ -8,7 +8,7 @@ import { SnookrUiThoughtPreview } from './SnookrUiThoughtPreview';
 
 /**
  * The button of the settings of the game with their dialog over the table (SNKR-164): how Claude shows the shots it
- * thinks about, and whether its plan is drawn. They count at once. Escape, the backdrop or the button close it.
+ * thinks about, whether its plan is drawn, and the same looks for the shot a human aims (SNKR-170). They count at once. Escape, the backdrop or the button close it.
  */
 export const SnookrUiSettingsMenu = defineComponent({
     name: 'SnookrUiSettingsMenu',
@@ -24,6 +24,21 @@ export const SnookrUiSettingsMenu = defineComponent({
             dialog.value?.close();
             open.value = false;
         };
+
+        const looks = (label: string, chosen: Thinking, choose: (thinking: Thinking) => void) => (
+            <label class="snookr-ui-sound-menu__voice">
+                <span>{label}</span>
+                <select value={chosen} onChange={(event: Event) => choose((event.target as HTMLSelectElement).value as Thinking)}>
+                    {/* the previews in the open list only: the closed select, and a browser without the customizable one, show the text */}
+                    {THINKING.map(each => (
+                        <option key={each} value={each}>
+                            <SnookrUiThoughtPreview thinking={each} />
+                            {texts().ui.settings.thinkingLooks[each]}
+                        </option>
+                    ))}
+                </select>
+            </label>
+        );
 
         return () => {
             const { settings } = texts().ui;
@@ -48,24 +63,22 @@ export const SnookrUiSettingsMenu = defineComponent({
                             <SnookrUiBar class="snookr-ui-choice__panel">
                                 <div class="snookr-ui-choice__title snookr-ui-gold">{settings.title}</div>
                                 <div class="snookr-ui-sound-menu__body">
-                                    <label class="snookr-ui-sound-menu__voice">
-                                        <span>{settings.thinking}</span>
-                                        <select value={displaySettings.thinking} onChange={(event: Event) => displaySettings.thinking = (event.target as HTMLSelectElement).value as Thinking}>
-                                            {/* the previews in the open list only: the closed select, and a browser without the customizable one, show the text */}
-                                            {THINKING.map(each => (
-                                                <option key={each} value={each}>
-                                                    <SnookrUiThoughtPreview thinking={each} />
-                                                    {settings.thinkingLooks[each]}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
+                                    {looks(settings.thinking, displaySettings.thinking, thinking => displaySettings.thinking = thinking)}
                                     <div class="snookr-ui-sound-menu__row">
                                         <label>
                                             <input type="checkbox" checked={displaySettings.plan} onChange={(event: Event) => displaySettings.plan = (event.target as HTMLInputElement).checked} />
                                             {settings.plan}
                                         </label>
                                     </div>
+                                    {looks(settings.aiming, displaySettings.aiming, aiming => displaySettings.aiming = aiming)}
+                                    <fieldset class="snookr-ui-sound-menu__group" disabled={displaySettings.aiming === 'off'}>
+                                        <div class="snookr-ui-sound-menu__row">
+                                            <label>
+                                                <input type="checkbox" checked={displaySettings.aimingHeld} onChange={(event: Event) => displaySettings.aimingHeld = (event.target as HTMLInputElement).checked} />
+                                                {settings.aimingHeld}
+                                            </label>
+                                        </div>
+                                    </fieldset>
                                 </div>
                                 <div class="snookr-ui-choice__options">
                                     <button type="button" class="snookr-ui-choice__option snookr-ui-sound-menu__close" onClick={close}>{settings.close}</button>

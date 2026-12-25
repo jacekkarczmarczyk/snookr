@@ -2,7 +2,7 @@ import { reactive, watch } from 'vue';
 import { THOUGHT_LOOKS } from '../drawing/thoughtPainter';
 import type { ThoughtLook } from '../drawing/thoughtPainter';
 
-/** How Claude shows the shots it thinks about; off: only the ghost ball at the cue */
+/** How the shot Claude thinks about, or a human aims, is shown; off: only the ghost ball at the cue */
 export type Thinking = ThoughtLook | 'off';
 
 export const THINKING: readonly Thinking[] = [...THOUGHT_LOOKS, 'off'];
@@ -12,11 +12,15 @@ export interface DisplaySettings {
     thinking: Thinking;
     /** The plan of Claude is drawn on the table */
     plan: boolean;
+    /** The shot a human aims (SNKR-170) */
+    aiming: Thinking;
+    /** It is shown only while the button of the mouse is held (the cue is drawn), else all the time */
+    aimingHeld: boolean;
 }
 
 export const DISPLAY_STORAGE_KEY = 'snookr.display';
 
-const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true };
+const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false };
 
 /**
  * The settings remembered, the defaults for what is missing or not valid.
@@ -29,6 +33,8 @@ export function loadDisplaySettings(storage?: Pick<Storage, 'getItem'>): Display
         return {
             thinking: THINKING.find(each => each === saved?.thinking) ?? DEFAULTS.thinking,
             plan: typeof saved?.plan === 'boolean' ? saved.plan : DEFAULTS.plan,
+            aiming: THINKING.find(each => each === saved?.aiming) ?? DEFAULTS.aiming,
+            aimingHeld: typeof saved?.aimingHeld === 'boolean' ? saved.aimingHeld : DEFAULTS.aimingHeld,
         };
     } catch {
         return { ...DEFAULTS };

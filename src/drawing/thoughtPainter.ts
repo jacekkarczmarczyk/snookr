@@ -37,6 +37,12 @@ export interface ScreenView {
 /** ms: the cue stands at the shot before the balls roll */
 const START = 350;
 
+/** ms: a thought comes up */
+const SOFT = 200;
+
+/** The lines are drawn in this part of the time the balls roll */
+const DRAWN = 0.6;
+
 const WHITE = '#f4f8ff';
 const YELLOW = '#ffd84a';
 const DASH = [6, 7];
@@ -51,6 +57,11 @@ const STREAK_LIGHTER: Record<string, number> = { '#1b4fb8': 0.45, '#55308f': 0.4
 /** How long the look needs to show the whole shot (ms), 0: it does not move */
 export function thoughtTime(look: ThoughtLook, rolls: number): number {
     return look === 'ghosts' || look === 'lines' ? START + rolls + 500 : 0;
+}
+
+/** When the whole shot is seen (ms), before it goes out; a look that rolls the balls never shows the whole of it */
+export function thoughtDrawn(look: ThoughtLook, rolls: number): number {
+    return look === 'ghosts' ? Infinity : look === 'lines' ? Math.max(SOFT, DRAWN * rolls) : SOFT;
 }
 
 /** @param shown ms since the cue stands at the shot */
@@ -70,7 +81,7 @@ const PAINTERS: Record<ThoughtLook, (context: CanvasRenderingContext2D, marks: T
 const clamp = (value: number): number => Math.max(0, Math.min(1, value));
 
 /** Comes up softly after the swing of the cue */
-const softly = (shown: number): number => clamp(shown / 200);
+const softly = (shown: number): number => clamp(shown / SOFT);
 
 /** The ways on the screen from the edge of the ball: the cue ball and the balls sent on to the edge of the ball they hit */
 function waysOnScreen({ radius, cue, after, balls }: ThoughtMarks, view: ScreenView): { cue: XY[]; balls: XY[][]; after: XY[] } {
@@ -81,7 +92,7 @@ function waysOnScreen({ radius, cue, after, balls }: ThoughtMarks, view: ScreenV
     };
     const sent = balls.filter(({ aside }) => !aside);
     return {
-        cue: trim(cue, sent.length ? r : 0),
+        cue: trim(cue, r),
         balls: sent.map(({ way, until }, index) => trim(upTo(way, until), index < sent.length - 1 ? r : 0)),
         after: trim(after, 0),
     };
@@ -145,7 +156,7 @@ function paintLines(context: CanvasRenderingContext2D, marks: ThoughtMarks, show
     const ways = [cue, ...balls];
     const all = ways.reduce((sum, way) => sum + wayLength(way), 0);
     const left = softly(shown) * clamp((START + marks.rolls + 100 - shown) / 400);
-    let drawn = clamp(shown / (0.6 * marks.rolls)) * all;
+    let drawn = clamp(shown / (DRAWN * marks.rolls)) * all;
     // the cue ball goes on while the balls it hit go; a hard shot does not fill the table with its line
     const gone = clamp((drawn - wayLength(cue)) / (all - wayLength(cue) || 1));
     const fade = Math.min(wayLength(after), view.size(marks.length));

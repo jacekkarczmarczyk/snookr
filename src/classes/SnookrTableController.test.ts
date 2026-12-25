@@ -55,6 +55,27 @@ describe('the ghost ball', () => {
     });
 });
 
+describe('the aim of the mouse (SNKR-170)', () => {
+    it('is under the mouse, stays while the button is held; none over the cue ball or when the cue is aimed without the mouse', () => {
+        const { controller, move, down, renderer, cueBall } = setUp();
+        expect(controller.getMouseAim(SHOOTING)).toBeNull();
+        move(0, 500, 200);
+        expect(controller.getMouseAim(SHOOTING)).toEqual({ at: Point.create(500, 200), held: false });
+        expect(controller.getMouseAim({ ...SHOOTING, shooting: false })).toBeNull();
+        down(10, 500, 200);
+        move(20, 500, 240);
+        expect(controller.getMouseAim(SHOOTING)).toEqual({ at: Point.create(500, 200), held: true });
+        // the cue drawn over the cue ball
+        move(30, 500, 302);
+        expect(controller.getMouseAim(SHOOTING)).toMatchObject({ held: true });
+
+        controller.handleMouseUp({} as MouseEvent, renderer, cueBall, SHOOTING);
+        expect(controller.getMouseAim(SHOOTING)).toBeNull();
+        controller.aimAt(Point.create(800, 300), renderer, cueBall);
+        expect(controller.getMouseAim(SHOOTING)).toBeNull();
+    });
+});
+
 describe('the cue drawn with the mouse', () => {
     it('is still drawn when the mouse leaves the table, and strikes when pushed forward', () => {
         const { controller, shots, move, down } = setUp();

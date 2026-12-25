@@ -80,6 +80,32 @@ describe('the ways of the balls in a shot (SNKR-164)', () => {
         expect(wayLength(miss.cue)).toBeGreaterThan(5);
     });
 
+    it('to the contact only: the cue ball till it hits a ball, the same as in the whole shot (SNKR-170)', () => {
+        const table = game([50, 150], [50, 100], [50, 97.9]);
+        const shot = { aimAt: { x: 50.5, y: 100 }, power: 60 };
+        const { cue, after, balls, pace } = shotWays(table, shot, LENGTH, true);
+        expect(cue).toEqual(shotWays(table, shot, LENGTH).cue);
+        expect([after, balls]).toEqual([[], []]);
+        expect(pace.at(-1)!.t).toBe(cue.at(-1)!.t);
+        // no ball hit: the whole way of the cue ball
+        const miss = { aimAt: { x: 90, y: 150 }, power: 10 };
+        expect(shotWays(table, miss, LENGTH, true)).toEqual(shotWays(table, miss, LENGTH));
+    });
+
+    it('out of time: the same ways, only shorter, never before a ball is hit (SNKR-170)', () => {
+        const table = game([50, 150], [50, 100]);
+        const shot = { aimAt: { x: 50.5, y: 100 }, power: 40 };
+        const all = shotWays(table, shot, LENGTH);
+        let asked = 0;
+        const part = shotWays(table, shot, LENGTH, false, () => ++asked > 5);
+        expect([all.whole, part.whole]).toEqual([true, false]);
+        expect(part.cue).toEqual(all.cue);
+        expect(part.balls[0].way.length).toBeGreaterThan(3);
+        expect(part.balls[0].way.length).toBeLessThan(all.balls[0].way.length);
+        expect(part.balls[0].way).toEqual(all.balls[0].way.slice(0, part.balls[0].way.length));
+        expect(part.after).toEqual(all.after.slice(0, part.after.length));
+    });
+
     it('a harder shot is shown longer, never longer than 2.6 s', () => {
         const table = game([50, 150], [50, 100]);
         const time = (power: number) => rollTime(shotWays(table, { aimAt: { x: 50, y: 100 }, power }, LENGTH), LENGTH);

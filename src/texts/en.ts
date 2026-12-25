@@ -82,6 +82,8 @@ export const en: Texts = {
             thinking: 'Claude’s thinking',
             thinkingLooks: { ghosts: 'Rolling ghosts', lines: 'Lines', streaks: 'Streaks', direction: 'Line and direction', off: 'Only the ghost ball' },
             plan: 'Claude’s plan on the table',
+            aiming: 'Your aiming',
+            aimingHeld: 'Only while I hold the mouse button',
             close: 'Close',
         },
         holdClaude: { hold: 'Hold Claude: it waits with its next move', release: 'Let Claude play', title: 'Claude waits', note: 'It will not play till you let it' },

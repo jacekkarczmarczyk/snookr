@@ -1,5 +1,4 @@
 import { markRaw, reactive, toRaw, watch } from 'vue';
-import { LineArc } from '../classes/LineArc';
 import { Point } from '../classes/Point';
 import type { SnookrBall } from '../classes/SnookrBall';
 import type { GameState } from '../classes/SnookrController';
@@ -24,17 +23,16 @@ import { claudePlayer, headLevel, LEVEL_TRAITS } from './traits';
 import type { ClaudeTraits } from './traits';
 import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../classes/gameRecord';
 import { isFoulMessage } from '../classes/matchStats';
-import { pocketMouths } from './pocketAim';
 import { firstPosition, readReplayFile, RecordReplay, REPLAY_COMMENTARIES } from './recordReplay';
 import type { ReplayHost, ReplayOptions, ReplayRecord, ReplayState } from './recordReplay';
-import { boundsOf, firstContact, stepLines } from './shotLines';
-import type { LineScene } from './shotLines';
-import { rollTime, shotWays } from './shotWays';
+import { firstContact, stepLines } from './shotLines';
+import { ghostOf, lineScene, serializeTable, THOUGHT_POWER, thoughtWays } from './thoughtWays';
+import type { ThoughtWays } from './thoughtWays';
 import { simulateShot } from './simulateShot';
 import type { BlockedShot, SimulatedShot, SimulationResult } from './simulateShot';
 import type {
-    ApiBall, ApiCall, ApiClaudePlayer, ApiCushion, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiMessage, ApiPhase, ApiPlanStep, ApiPlanStepAsked, ApiPocket, ApiQuestion, ApiResult,
-    ApiRulesMessage, ApiSay, ApiSayKind, ApiShot, ApiState, ApiTable, XY,
+    ApiBall, ApiCall, ApiClaudePlayer, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiMessage, ApiPhase, ApiPlanStep, ApiPlanStepAsked, ApiQuestion, ApiResult,
+    ApiRulesMessage, ApiSay, ApiSayKind, ApiShot, ApiState, XY,
 } from './types';
 
 declare global {
@@ -79,9 +77,6 @@ export interface PlayerApiHost {
 /** The kinds of the messages of the rules that tell about a foul */
 /** How long the aim is shown before the shot when the player does not say (ms) */
 const DEFAULT_SHOW_FOR = 1000;
-
-/** % of the strongest shot: a shot Claude thinks about before it knows how hard to play it */
-const THOUGHT_POWER = 30;
 
 /** One try of the cue in another place before the shot (SNKR-76): shown for hold … hold + spread ms */
 const REHEARSAL = { hold: 700, spread: 500 };
@@ -161,7 +156,7 @@ export class SnookrPlayerApi {
     /** The cue shows what Claude tries while it thinks (SNKR-140) */
     private readonly thoughts: CueThoughts;
     /** Where the balls go in the shots it thinks about */
-    private readonly thoughtWays = new WeakMap<CueThought, Omit<ThoughtOnTable, 'look' | 'since'>>();
+    private readonly thoughtWays = new WeakMap<CueThought, ThoughtWays>();
 
     /**
      * @param recorder records the games (SNKR-61): told what the players say and shoot
@@ -235,7 +230,7 @@ export class SnookrPlayerApi {
             this.planTimer = setTimeout(() => this.messages.expire(Date.now()), Math.max(0, message.expiresAt - Date.now()));
         }
         const balls = game.getBallSet().map(ball => ball);
-        const scene = this.lineScene(game);
+        const scene = lineScene(game);
         const { plan } = message;
         this.host.showPlan({
             steps: plan.map((step, index) => {
@@ -252,59 +247,19 @@ export class SnookrPlayerApi {
         });
     }
 
-    /**
-     * The table and the balls for the lines drawn on it (SNKR-151, SNKR-152)
-     *
-     * @param cueBallAt the cue ball in hand taken as if it were there (SNKR-162)
-     */
-    private lineScene(game: SnookrGame, cueBallAt?: XY): LineScene {
-        const table = this.serializeTable(game);
-        const balls = game.getBallSet().map(ball => ball);
-        return {
-            bounds: boundsOf(table),
-            pockets: table.pockets,
-            balls: balls.map(ball => ball.isPotted() ? null : { ...(cueBallAt && ball === game.getCueBall() ? cueBallAt : xy(ball.getPosition())), radius: ball.getBallRadius() }),
-            cue: balls.indexOf(game.getCueBall()),
-        };
-    }
-
     /** Where the balls would go in the shot Claude thinks about (SNKR-164), by the physics of the game */
-    private waysOf(thought: CueThought): Omit<ThoughtOnTable, 'look' | 'since'> {
-        let shown = this.thoughtWays.get(thought);
-        if (!shown) {
-            const game = this.host.findGame()!;
-            const balls = game.getBallSet().map(ball => ball);
-            const scene = this.lineScene(game, thought.cueBallAt);
-            const length = scene.bounds.y1 - scene.bounds.y0;
-            const ways = shotWays(game, { ...thought, power: thought.power ?? THOUGHT_POWER }, length);
-            const contact = firstContact(thought.aimAt, scene);
-            shown = {
-                ...ways,
-                balls: ways.balls.map(({ id, ...way }) => ({ ...way, ball: balls[id] })),
-                radius: game.getCueBall().getBallRadius(),
-                rolls: rollTime(ways, length),
-                length,
-                over: [...scene.balls.flatMap(ball => ball ?? []), ...(contact ? [contact.at] : [])],
-            };
-            this.thoughtWays.set(thought, shown);
+    private waysOf(thought: CueThought): ThoughtWays {
+        let ways = this.thoughtWays.get(thought);
+        if (!ways) {
+            ways = thoughtWays(this.host.findGame()!, { ...thought, power: thought.power ?? THOUGHT_POWER });
+            this.thoughtWays.set(thought, ways);
         }
-        return shown;
+        return ways;
     }
 
-    /**
-     * The ghost ball of a shot: where the cue ball first touches a ball or a cushion (SNKR-159); none so near that it
-     * would lie on the cue ball
-     */
     private ghostOf(aimAt: XY, cueBallAt?: XY): Point | null {
         const game = this.host.findGame();
-        const contact = game && firstContact(aimAt, this.lineScene(game, cueBallAt));
-        if (!game || !contact) {
-            return null;
-        }
-        const ghost = Point.create(contact.at.x, contact.at.y);
-        const cueBall = game.getCueBall();
-        const from = cueBallAt ? Point.create(cueBallAt.x, cueBallAt.y) : cueBall.getPosition();
-        return ghost.getDistance(from) < 2 * cueBall.getBallRadius() ? null : ghost;
+        return game && ghostOf(game, aimAt, cueBallAt);
     }
 
     /**
@@ -316,7 +271,7 @@ export class SnookrPlayerApi {
         if (!game) {
             return shots.map(() => null);
         }
-        const scene = this.lineScene(game);
+        const scene = lineScene(game);
         const radius = game.getCueBall().getBallRadius();
         const legal = this.serializeBalls(game, this.host.getFrameState()).map(ball => ball.legalFirst);
         return shots.map(({ aimAt, cueBallAt, call }) => {
@@ -336,7 +291,7 @@ export class SnookrPlayerApi {
         const shotClock = gameState.shotClock;
         return {
             game: game && gameState.game !== null ? { name: gameState.game, rules: gameState.rules, reds: gameState.reds, table: gameState.table } : null,
-            table: game ? this.serializeTable(game) : null,
+            table: game ? serializeTable(game) : null,
             balls,
             turn: {
                 player: gameState.currentPlayer,
@@ -1334,58 +1289,6 @@ export class SnookrPlayerApi {
             potted: ball.isPotted(),
             legalFirst: !!frameState && ball !== cueBall && !ball.isPotted() && game.getRuleset().isBallOn(frameState, ball),
         }));
-    }
-
-    private serializeTable(game: SnookrGame): ApiTable {
-        const table = game.getTable();
-        const width = table.getTableWidth();
-        const length = table.getTableLength();
-        const pockets: ApiPocket[] = table.getTablePots().getPots().map((pot, id) => {
-            const center = pot.getCenter();
-            const y = center.getY();
-            return {
-                id,
-                x: center.getX(),
-                y,
-                radius: pot.getRadius(),
-                // the table x grows up the screen, the table y to the right
-                along: Math.abs(y - length / 2) < length / 6 ? 'middle' : y < length / 2 ? 'left' : 'right',
-                across: center.getX() > width / 2 ? 'top' : 'bottom',
-            };
-        });
-        const cushions: ApiCushion[] = game.getTableBoundary().getBoundaryElements().map(element => element instanceof LineArc
-            ? { kind: 'arc', center: xy(element.getCenter()), radius: element.getRadius() }
-            : { kind: 'line', from: xy(element.getP1()), to: xy(element.getP2()) });
-        // the jaws of each pocket, to aim through its mouth and not at its centre behind the cushion (SNKR-88)
-        const mouths = pocketMouths(pockets, cushions.filter(cushion => cushion.kind === 'arc'));
-        pockets.forEach((pocket, index) => {
-            const mouth = mouths[index];
-            if (mouth) {
-                pocket.mouth = mouth;
-            }
-        });
-        const layout = table.getPoolLayout();
-        const rails = layout ? Object.fromEntries(Object.entries(railLines(layout)).map(([rail, [from, to]]) => [rail, [xy(from), xy(to)] as [XY, XY]])) : null;
-        return {
-            width,
-            length,
-            pockets,
-            cushions,
-            d: layout ? null : { center: xy(table.getDCenter()), radius: table.getDRadius() },
-            pool: layout ? {
-                x0: layout.x0,
-                x1: layout.x1,
-                y0: layout.y0,
-                y1: layout.y1,
-                headStringY: layout.headStringY,
-                baulkY: layout.baulkY,
-                breakBox: layout.breakBox,
-                breakEnds: layout.breakEnds,
-                footSpot: xy(layout.footSpot),
-                headSpot: xy(layout.headSpot),
-            } : null,
-            rails,
-        };
     }
 
     private serializeCall(game: SnookrGame, call: ShotCall<SnookrBall> | null): ApiCall | null {

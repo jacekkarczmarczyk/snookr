@@ -82,6 +82,8 @@ export const pl: Texts = {
             thinking: 'Myślenie Claude’a',
             thinkingLooks: { ghosts: 'Jadące duchy', lines: 'Linie', streaks: 'Smugi', direction: 'Linia i kierunek bili', off: 'Tylko duch białej' },
             plan: 'Plan Claude’a na stole',
+            aiming: 'Twoje celowanie',
+            aimingHeld: 'Tylko gdy trzymam przycisk myszy',
             close: 'Zamknij',
         },
         holdClaude: { hold: 'Wstrzymaj Claude’a: poczeka z następnym ruchem', release: 'Niech Claude gra', title: 'Claude czeka', note: 'Nie zagra, dopóki mu nie pozwolisz' },
