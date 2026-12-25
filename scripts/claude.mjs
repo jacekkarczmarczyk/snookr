@@ -600,9 +600,11 @@ switch (command) {
     case 'commentate':
         await commentate();
         break;
-    case 'describe':
-        console.log([...situation(await stateNow(), await describe())].join('\n'));
+    case 'describe': {
+        const state = await stateNow();
+        console.log(state?.balls?.length ? situation(state, await describe()).join('\n') : 'no game is open');
         break;
+    }
     case 'wait-turn':
         await waitTurn();
         break;
