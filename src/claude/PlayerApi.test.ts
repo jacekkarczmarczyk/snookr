@@ -764,6 +764,31 @@ describe('the API of the player: the commands', () => {
         expect(api.call({ ball: 1 })).toEqual({ ok: true });
     });
 
+    // WPA 1.7: the ball and the pocket, or a safety; 6.5: no safety at 10-ball; WPBSA S2 R12: the nominated ball
+    it('plays nothing before the declaration when the players must declare (SNKR-155)', async () => {
+        const { api, fired, gameState } = setup();
+        const shoot = () => api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 });
+        gameState.callOptions = { pocket: true, safety: false };
+        expect(api.getState().turn.callRequired).toBe(false);
+        displaySettings.mustCall = true;
+        try {
+            expect(api.getState().turn.callRequired).toBe(true);
+            expect(await shoot()).toEqual({ ok: false, error: 'the players must declare here: the ball, the pocket first (call), also when you play safe' });
+            gameState.callOptions = { pocket: false, safety: false };
+            expect(await shoot()).toEqual({ ok: false, error: 'the players must declare here: nominate the ball first (call)' });
+            expect(fired).toHaveLength(0);
+            expect(api.call({ ball: 1 })).toEqual({ ok: true });
+            expect(await shoot()).toMatchObject({ ok: true });
+            // nothing to declare
+            gameState.call = null;
+            gameState.callOptions = null;
+            expect(await shoot()).toMatchObject({ ok: true });
+            expect(fired).toHaveLength(2);
+        } finally {
+            displaySettings.mustCall = false;
+        }
+    });
+
     it('declares a pool ball by its number too, whatever its id (SNKR-110)', () => {
         const { api, game, gameState } = setup();
         setPoolBalls(game);

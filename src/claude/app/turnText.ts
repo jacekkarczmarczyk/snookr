@@ -63,8 +63,8 @@ function describeOption(pot: OfferedPot, number: number, best: boolean): string 
 }
 
 function describeCall({ turn, table }: ApiState): string {
-    const { callOptions, pushOutAllowed } = turn;
-    const push = pushOutAllowed ? ' You may declare push_out.' : '';
+    const { callOptions, callRequired, pushOutAllowed } = turn;
+    const push = `${callRequired ? ' Nothing is played without it.' : ''}${pushOutAllowed ? ' You may declare push_out.' : ''}`;
     if (!callOptions) {
         return push.trim();
     }

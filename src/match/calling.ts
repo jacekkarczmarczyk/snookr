@@ -4,12 +4,29 @@ import type { TableBall } from '../physics/TableBall';
 import type { Game } from '../table/Game';
 import { railAt, railLines } from '../table/poolTable';
 import type { CallMarks } from '../table/GameRenderer';
+import { displaySettings } from './displaySettings';
 import type { GameState } from './gameState';
 import type { CallOptions, FrameState, ShotCall } from '../rules';
 
 /*
  * The call of the next shot by the clicks on the table: the ball, the pocket, the rails.
  */
+
+/** Everything the rules ask for is called */
+function isComplete(options: CallOptions, call: ShotCall<TableBall>): boolean {
+    if (options.pocketChoice) {
+        return call.pocket !== undefined;
+    }
+    return !!call.ball && (!options.pocket || call.pocket !== undefined) && (!options.rails || !!call.rails?.length);
+}
+
+/**
+ * The shot waits for its declaration (SNKR-155): the option is on and the ball (the pocket, the rails) is not called, nor a
+ * safety or a push out instead. The table that is tried has no declarations.
+ */
+export function isCallMissing({ callOptions, call, trial }: Pick<GameState, 'callOptions' | 'call' | 'trial'>): boolean {
+    return displaySettings.mustCall && !trial && !!callOptions && !call?.safety && !call?.pushOut && !(call && isComplete(callOptions, call as ShotCall<TableBall>));
+}
 
 /**
  * Calling: a click on an object ball calls it, a click on a pocket calls the pocket, a click on a rail (bank pool)
@@ -47,7 +64,7 @@ export function pickCall(game: Game, state: FrameState, options: CallOptions, ca
     } else {
         return null;
     }
-    return { call, complete: !!call.ball && (!options.pocket || call.pocket !== undefined) && (!options.rails || !!call.rails?.length) };
+    return { call, complete: isComplete(options, call) };
 }
 
 /**

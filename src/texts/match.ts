@@ -17,10 +17,12 @@ export interface MatchTexts {
     callHintRails: string;
     callHintPocket: string;
     callHintBall: string;
+    /** No shot before the declaration (SNKR-155) */
+    callFirst: string;
     /** The menu of the sound: the game on or off, the murmur, the crowd and the commentator each with its volume */
     sound: { title: string; all: string; murmur: string; crowd: string; commentator: string; voice: string };
     /** The settings of the game: how Claude shows what it thinks about, its plan on the table (SNKR-164), what is seen while a commentator draws (SNKR-158) */
-    settings: { title: string; thinking: string; thinkingLooks: Record<'ghosts' | 'lines' | 'streaks' | 'direction' | 'off', string>; plan: string; aiming: string; aimingHeld: string; commentary: string; commentaryViews: Record<'both' | 'commentator' | 'thinking', string> };
+    settings: { title: string; thinking: string; thinkingLooks: Record<'ghosts' | 'lines' | 'streaks' | 'direction' | 'off', string>; plan: string; aiming: string; aimingHeld: string; mustCall: string; commentary: string; commentaryViews: Record<'both' | 'commentator' | 'thinking', string> };
     concedeFrame: string;
     wins(player: string): string;
     undoTitle: string;
@@ -69,6 +71,7 @@ export const pl: MatchTexts = {
     callHintRails: 'Kliknij bilę, bandy po kolei, potem łuzę',
     callHintPocket: 'Kliknij bilę, potem łuzę',
     callHintBall: 'Kliknij bilę',
+    callFirst: 'Najpierw zapowiedź',
     sound: { title: 'Dźwięk', all: 'Dźwięk gry', murmur: 'Szum sali', crowd: 'Publiczność (oklaski, jęki)', commentator: 'Komentator', voice: 'Głos' },
     settings: {
         title: 'Ustawienia',
@@ -77,6 +80,7 @@ export const pl: MatchTexts = {
         plan: 'Plan Claude’a na stole',
         aiming: 'Twoje celowanie',
         aimingHeld: 'Tylko gdy trzymam przycisk myszy',
+        mustCall: 'Bez zapowiedzi nie ma uderzenia (bila i łuza, w snookerze kolor)',
         commentary: 'Na stole podczas komentarza',
         commentaryViews: { both: 'Rysunek komentatora na zmianę z Claude’em', commentator: 'Tylko rysunek komentatora', thinking: 'Tylko myślenie i plan Claude’a' },
     },
@@ -124,6 +128,7 @@ export const en: MatchTexts = {
     callHintRails: 'Click the ball, the rails in order, then the pocket',
     callHintPocket: 'Click the ball, then the pocket',
     callHintBall: 'Click the ball',
+    callFirst: 'Call first',
     sound: { title: 'Sound', all: 'Game sound', murmur: 'Murmur of the hall', crowd: 'Crowd (applause, groans)', commentator: 'Commentator', voice: 'Voice' },
     settings: {
         title: 'Settings',
@@ -132,6 +137,7 @@ export const en: MatchTexts = {
         plan: 'Claude’s plan on the table',
         aiming: 'Your aiming',
         aimingHeld: 'Only while I hold the mouse button',
+        mustCall: 'No shot without a call (the ball and the pocket, the colour in snooker)',
         commentary: 'On the table during the commentary',
         commentaryViews: { both: 'The commentator’s drawing in turns with Claude', commentator: 'Only the commentator’s drawing', thinking: 'Only Claude’s thinking and plan' },
     },

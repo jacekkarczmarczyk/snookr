@@ -43,7 +43,7 @@ function stateOf(game: Game, inHand = false, level: ClaudeLevelId = 'pro'): ApiS
             id, type: ball.getBallType(), number: null, x: ball.getPosition().getX(), y: ball.getPosition().getY(), radius: ball.getBallRadius(),
             potted: ball.isPotted(), legalFirst: ball.getBallType() === 'red' && !ball.isPotted(),
         })),
-        turn: { player: 0, phase: inHand ? 'inHand' : 'aiming', inHandZone: inHand ? 'D' : null, callOptions: null, pushOutAllowed: false, call: null },
+        turn: { player: 0, phase: inHand ? 'inHand' : 'aiming', inHandZone: inHand ? 'D' : null, callOptions: null, callRequired: false, pushOutAllowed: false, call: null },
         players: [player('A'), player('B')],
         raceTo: 1, winner: null, notes: [[], []], clocks: { shot: null, frame: null }, question: null, maxShotPower: game.getPhysics().getSetting('maxShotPower'),
     };

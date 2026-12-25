@@ -87,7 +87,7 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
      (`notes`: `group`, `onTheEight`, `openTable`), a 8 przed czasem przegrywa frejm;
    - `table.pockets[]`: `id`, `x`, `y`, `radius`, `along` (left/middle/right na ekranie), `across` (top/bottom);
      `table.pool` (bilard: `x0..x1`, `y0..y1` pole gry, `headStringY`), `table.d` (snooker: półkole D);
-   - `turn`: `phase`, `inHandZone` (`D`, `kitchen`, `breakBox`, `breakEnds`, `baulk`, `anywhere`; box: `table.pool.breakBox`; heyball rozbija z linii głównej między punktem `table.pool.breakEnds` a boczną bandą), `callOptions` (co trzeba zadeklarować),
+   - `turn`: `phase`, `inHandZone` (`D`, `kitchen`, `breakBox`, `breakEnds`, `baulk`, `anywhere`; box: `table.pool.breakBox`; heyball rozbija z linii głównej między punktem `table.pool.breakEnds` a boczną bandą), `callOptions` (co trzeba zadeklarować), `callRequired` (gracze włączyli obowiązkową zapowiedź: bez niej `shoot` odmawia),
      `pushOutAllowed`;
    - `players[]` (`score`, `break`, `frames`, `level`), `raceTo`, `winner`, `clocks`, `question`;
    - `notes` — tablica gracza (np. `{"kind":"ballOn","number":3}`, `{"kind":"break"}`), `maxShotPower` (siła 100 %

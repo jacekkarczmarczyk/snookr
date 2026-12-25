@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { reactive } from 'vue';
 import { HUMAN } from '../players/seats';
 import type { Seat } from '../players/seats';
+import { displaySettings } from '../match/displaySettings';
 import type { GameState } from '../match/gameState';
 import { SpinPower } from '../match/SpinPower';
 import { texts } from '../texts/i18n';
@@ -57,6 +58,20 @@ it('shows in a replay who played in the match', () => {
 });
 
 describe('the declarations on the board', () => {
+    afterEach(() => void (displaySettings.mustCall = false));
+
+    it('tells a human why the shot is not played yet when it must be declared (SNKR-155)', () => {
+        const { ui } = texts();
+        const told = (seats: [Seat, Seat], state: Partial<GameState> = {}) => board(seats, 0, state).wrapper.text().includes(ui.callFirst);
+
+        expect(told([HUMAN, CLAUDE])).toBe(false);
+        displaySettings.mustCall = true;
+        expect(told([HUMAN, CLAUDE])).toBe(true);
+        expect(told([CLAUDE, HUMAN])).toBe(false);
+        expect(told([HUMAN, CLAUDE], { call: { safety: true } })).toBe(false);
+        expect(told([HUMAN, CLAUDE], { callOptions: null })).toBe(false);
+    });
+
     // SNKR-169
     it('in the turn of Claude its declaration is seen, a click does not change it', async () => {
         const { ui } = texts();

@@ -26,7 +26,7 @@ function table(): ApiState {
             { id: 0, type: 'white', number: 0, x: 30, y: 30, radius: 1, potted: false, legalFirst: false },
             { id: 1, type: 'pool', number: 9, x: 18, y: 18, radius: 1, potted: false, legalFirst: true },
         ],
-        turn: { player: 1, phase: 'aiming', inHandZone: null, callOptions: { pocket: true, safety: true }, pushOutAllowed: false, call: null },
+        turn: { player: 1, phase: 'aiming', inHandZone: null, callOptions: { pocket: true, safety: true }, callRequired: false, pushOutAllowed: false, call: null },
         players: [player('Anna', null), player('Claude', 'club')],
         raceTo: 3, winner: null, notes: [[], []], clocks: { shot: null, frame: null }, question: null, maxShotPower: 8.5,
     };
@@ -141,6 +141,24 @@ describe('Claude run by the game', () => {
         options.onAnswer({ text: 'Done.', error: null });
         await vi.advanceTimersByTimeAsync(5);
         expect(game.commands.filter(({ cmd }) => cmd === 'shoot')).toHaveLength(1);
+    });
+
+    // WPA 6.5: no safety call at 10-ball, the ball and the pocket are called on each shot
+    it('declares the ball and a pocket for a safety too when the players must declare and none can be called (SNKR-155)', async () => {
+        const game = setUp();
+        game.state.turn.callOptions = { pocket: true, safety: false };
+        game.state.table!.pockets[1].x = 50;
+        const calls = async () => {
+            game.commands.length = 0;
+            void game.sessions[0].options.onTool('shoot', { aim: { x: 20, y: 20 }, power: 12, ball: 9, safety: true });
+            await vi.advanceTimersByTimeAsync(5);
+            await game.shot();
+            return game.commands.filter(({ cmd }) => cmd === 'call').map(({ args }) => args);
+        };
+        await game.turn();
+        expect(await calls()).toEqual([]);
+        game.state.turn.callRequired = true;
+        expect(await calls()).toEqual([{ ball: 1, pocket: 0 }]);
     });
 
     it('waits with the shot while the players hold Claude back', async () => {

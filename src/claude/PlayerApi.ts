@@ -4,6 +4,7 @@ import type { ReplayState } from '../match/gameState';
 import type { PlayerApiHost } from '../match/PlayerApiHost';
 import type { ClaudeConnection } from '../players/seats';
 import { railLines } from '../table/poolTable';
+import { isCallMissing } from '../match/calling';
 import { displaySettings } from '../match/displaySettings';
 import { thoughtTime } from '../drawing/thoughtPainter';
 import { claudeWaits, isClaudeSeat, seatParam } from '../players/seats';
@@ -268,6 +269,7 @@ export class PlayerApi {
                 phase: this.phase(),
                 inHandZone: game && frameState && gameState.currentGameState.settingCueBall ? game.getRuleset().cueBallZone(frameState) : null,
                 callOptions: gameState.callOptions ? { ...gameState.callOptions } : null,
+                callRequired: displaySettings.mustCall && !!gameState.callOptions,
                 pushOutAllowed: gameState.pushOutAllowed,
                 call: game ? serializeCall(game, gameState.call) : null,
             },
@@ -545,7 +547,7 @@ export class PlayerApi {
      * the aim for showFor ms. The level of the player at the table adds its error: executed is the shot played.
      */
     async shoot(shot: ApiShot, player?: number): Promise<ApiResult<{ executed: ApiExecutedShot }>> {
-        const check = this.checkTurn(player) ?? this.checkShotNow(shot);
+        const check = this.checkTurn(player) ?? this.checkShotNow(shot) ?? this.checkCall();
         if (check) {
             return check;
         }
@@ -557,6 +559,22 @@ export class PlayerApi {
         } finally {
             this.shooting = false;
         }
+    }
+
+    /** With the option of the players nothing is played before the declaration the rules ask for (SNKR-155) */
+    private checkCall(): ReturnType<typeof fail> | null {
+        const gameState = this.host.getGameState();
+        const { callOptions } = gameState;
+        if (!callOptions || !isCallMissing(gameState)) {
+            return null;
+        }
+        if (callOptions.pocketChoice) {
+            return fail(`the players must declare here: choose your pocket first, one of ${callOptions.pocketChoice.join(', ')} (call)`);
+        }
+        if (!callOptions.pocket) {
+            return fail('the players must declare here: nominate the ball first (call)');
+        }
+        return fail(`the players must declare here: the ball, the pocket${callOptions.rails ? ' and the rails' : ''} first (call)${callOptions.safety ? ', or a safety' : ', also when you play safe'}`);
     }
 
     private async playShot(shot: ApiShot, player: number | undefined): Promise<ApiResult<{ executed: ApiExecutedShot }>> {

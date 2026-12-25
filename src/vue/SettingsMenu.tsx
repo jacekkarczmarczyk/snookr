@@ -11,7 +11,8 @@ import { ThoughtPreview } from './ThoughtPreview';
 
 /**
  * The button of the settings of the game with their dialog over the table (SNKR-164): how Claude shows the shots it
- * thinks about, whether its plan is drawn, and the same looks for the shot a human aims (SNKR-170),
+ * thinks about, whether its plan is drawn, and the same looks for the shot a human aims (SNKR-170), whether a shot must be
+ * declared (SNKR-155),
  * and what is seen while a commentator draws (SNKR-158); the language too; from here the panel
  * of the physics opens (SNKR-190). They count at once. Escape, the backdrop or the × close it.
  */
@@ -90,6 +91,12 @@ export const SettingsMenu = defineComponent({
                                             </label>
                                         </div>
                                     </fieldset>
+                                    <div class="snookr-ui-sound-menu__row">
+                                        <label>
+                                            <input type="checkbox" checked={displaySettings.mustCall} onChange={(event: Event) => displaySettings.mustCall = (event.target as HTMLInputElement).checked} />
+                                            {settings.mustCall}
+                                        </label>
+                                    </div>
                                     <label class="snookr-ui-sound-menu__voice">
                                         <span>{settings.commentary}</span>
                                         <select value={displaySettings.commentary} onChange={(event: Event) => displaySettings.commentary = (event.target as HTMLSelectElement).value as CommentaryView}>

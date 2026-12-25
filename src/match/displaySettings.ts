@@ -14,7 +14,7 @@ export const THINKING: readonly Thinking[] = [...THOUGHT_LOOKS, 'off'];
 export const COMMENTARY_VIEWS = ['both', 'commentator', 'thinking'] as const;
 export type CommentaryView = typeof COMMENTARY_VIEWS[number];
 
-/** What the players see on the table (SNKR-164). Remembered in localStorage. */
+/** What the players see on the table (SNKR-164) and how they play in every game. Remembered in localStorage. */
 export interface DisplaySettings {
     thinking: Thinking;
     /** The plan of Claude is drawn on the table */
@@ -26,11 +26,13 @@ export interface DisplaySettings {
     commentary: CommentaryView;
     /** The last shot is played again in slow motion (SNKR-163) */
     slowReplay: boolean;
+    /** Where a shot is to be declared (the ball and the pocket, a colour in snooker), it is not played before (SNKR-155) */
+    mustCall: boolean;
 }
 
 export const DISPLAY_STORAGE_KEY = 'snookr.display';
 
-const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both', slowReplay: false };
+const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both', slowReplay: false, mustCall: false };
 
 /**
  * The settings remembered, the defaults for what is missing or not valid.
@@ -47,6 +49,7 @@ export function loadDisplaySettings(storage?: Pick<Storage, 'getItem'>): Display
             aimingHeld: typeof saved?.aimingHeld === 'boolean' ? saved.aimingHeld : DEFAULTS.aimingHeld,
             commentary: COMMENTARY_VIEWS.find(each => each === saved?.commentary) ?? DEFAULTS.commentary,
             slowReplay: typeof saved?.slowReplay === 'boolean' ? saved.slowReplay : DEFAULTS.slowReplay,
+            mustCall: typeof saved?.mustCall === 'boolean' ? saved.mustCall : DEFAULTS.mustCall,
         };
     } catch {
         return { ...DEFAULTS };

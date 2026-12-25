@@ -113,6 +113,8 @@ export interface ApiState {
         inHandZone: CueBallZone | null;
         /** What the player may declare before the shot (null: nothing) */
         callOptions: CallOptions | null;
+        /** The shot is not played before it is declared (the option of the players, SNKR-155) */
+        callRequired: boolean;
         pushOutAllowed: boolean;
         /** What is declared now */
         call: ApiCall | null;

@@ -1,5 +1,6 @@
 import { defineComponent } from 'vue';
 import type { PropType, VNode } from 'vue';
+import { isCallMissing } from '../match/calling';
 import type { GameState } from '../match/gameState';
 import { claudeAway, isClaudeSeat, seatSpinDotBlur } from '../players/seats';
 import { getPoolVariant } from '../table/poolGames';
@@ -132,6 +133,10 @@ export const ScoreBoard = defineComponent({
             const { callOptions, calling } = props.gameState;
             if (player === currentPlayer && callOptions && currentGameState.shooting) {
                 const safety = !!call?.safety;
+                if (human && isCallMissing(props.gameState)) {
+                    // the shot is not played yet: a click on the table declares (SNKR-155)
+                    items.push(<span class={NOTE_CLASSES.warning}>{ui.callFirst}</span>);
+                }
                 // the ball, the rails and the pocket are marked on the table
                 const rails = call?.rails?.length ? ui.calledRails(call.rails.length) : '';
                 let label: string;

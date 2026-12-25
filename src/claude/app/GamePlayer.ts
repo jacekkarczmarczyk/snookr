@@ -46,6 +46,17 @@ function spinOf(value: unknown): { forward: number; side: number } {
     return { forward: numberOf(forward) ?? 0, side: numberOf(side) ?? 0 };
 }
 
+/** No safety can be called, though the shot must be (10-ball, bank pool): the ball into the nearest pocket, off any rail */
+function anyPocket({ balls, table }: ApiState, id: number): { pocket?: number; rails?: number[] } {
+    const ball = balls.find(each => each.id === id);
+    if (!ball || !table) {
+        return {};
+    }
+    const distance = ({ x, y }: XY): number => Math.hypot(x - ball.x, y - ball.y);
+    const [nearest] = [...table.pockets].sort((one, other) => distance(one) - distance(other));
+    return { pocket: nearest.id, ...(table.rails ? { rails: [Number(Object.keys(table.rails)[0])] } : {}) };
+}
+
 /**
  * A player of Claude in the match (SNKR-182): a session of its own, told when it is its turn with all it needs, playing
  * by the tools. The game goes on whatever the session does: one that ends its answer without a shot is reminded, and at
@@ -355,7 +366,7 @@ export class GamePlayer {
 
     /** What the rules ask for before the shot; the error, null: declared */
     private async declare(state: ApiState, { ball, pocket, rails, safety, pushOut }: { ball?: number; pocket?: number; rails?: number[]; safety?: boolean; pushOut?: boolean }): Promise<string | null> {
-        const { callOptions, pushOutAllowed } = state.turn;
+        const { callOptions, callRequired, pushOutAllowed } = state.turn;
         const run = async (cmd: string, args?: unknown): Promise<string | null> => {
             const answer = await this.free(cmd, args);
             return answer.ok ? null : answer.error;
@@ -367,14 +378,18 @@ export class GamePlayer {
             return null;
         }
         if (callOptions.pocketChoice) {
-            return pocket === undefined || !callOptions.pocketChoice.includes(pocket) ? null : run('call', { pocket });
+            const chosen = pocket !== undefined && callOptions.pocketChoice.includes(pocket) ? pocket : callRequired ? callOptions.pocketChoice[0] : undefined;
+            return chosen === undefined ? null : run('call', { pocket: chosen });
         }
         if (safety && callOptions.safety) {
             return run('callSafety');
         }
         if (ball === undefined || callOptions.pocket && pocket === undefined) {
             // nothing meant to go in: a safety where it can be called, else the shot is played without a call
-            return callOptions.safety && !safety ? run('callSafety') : null;
+            if (callOptions.safety && !safety) {
+                return run('callSafety');
+            }
+            return callRequired && ball !== undefined ? run('call', { ball, ...anyPocket(state, ball) }) : null;
         }
         return run('call', { ball, pocket, ...(callOptions.rails ? { rails: rails ?? [] } : {}) });
     }

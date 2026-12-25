@@ -42,7 +42,7 @@ import { Vector } from '../math/Vector';
 import { texts } from '../texts/i18n';
 import { describeChoices, describeMessage } from '../texts/rulesTexts';
 import type { RulesTextContext } from '../texts/rulesTexts';
-import { getCallMarks, pickCall } from './calling';
+import { getCallMarks, isCallMissing, pickCall } from './calling';
 import { GameClocks } from './GameClocks';
 import { TableCrowd } from './TableCrowd';
 
@@ -513,7 +513,11 @@ export class GameController {
             if (!this.isHumanAtTable()) {
                 return;
             }
-            if (this.snookr && this.gameState.calling && event.target === this.tableRenderer.canvasElement) {
+            const { calling, currentGameState } = this.gameState;
+            // before the declaration only the cue ball in hand is moved (SNKR-155)
+            const callFirst = currentGameState.shooting && isCallMissing(this.gameState) && !(currentGameState.settingCueBall && this.tableController.isPointerOnCueBall());
+            if (this.snookr && (calling || callFirst) && event.target === this.tableRenderer.canvasElement) {
+                this.gameState.calling = true;
                 this.pickCall(this.tableRenderer.getPointer(event));
             } else if (this.snookr && !this.gameState.currentGameState.playing) {
                 this.tableController.handleMouseDown(event, this.tableRenderer, this.snookr.getCueBall(), this.gameState.currentGameState);

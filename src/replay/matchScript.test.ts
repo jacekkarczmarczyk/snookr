@@ -25,7 +25,7 @@ function position() {
     const state: ApiState = {
         game: { name: 'regular', rules: '', reds: 15, table: '12' }, table,
         balls: balls.map((ball, id) => ({ id, type: ball.getBallType(), number: null, x: ball.getPosition().getX(), y: ball.getPosition().getY(), radius: ball.getBallRadius(), potted: ball.isPotted(), legalFirst: ball === blue })),
-        turn: { player: 0, phase: 'aiming', inHandZone: null, callOptions: null, pushOutAllowed: false, call: null },
+        turn: { player: 0, phase: 'aiming', inHandZone: null, callOptions: null, callRequired: false, pushOutAllowed: false, call: null },
         players: ['A', 'B'].map(name => ({ name, score: 0, break: 0, frames: 0, level: null, claude: null })),
         raceTo: 4, winner: null, notes: [[], []], clocks: { shot: null, frame: null }, question: null, maxShotPower: game.getPhysics().getSetting('maxShotPower'),
     };
