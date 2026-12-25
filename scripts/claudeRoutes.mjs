@@ -539,7 +539,9 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
         if (!shot.first || shot.scratch || !starts(shot.first) || shot.potted.some(bad)) {
             return [];
         }
-        const pots = shot.potted.filter(pot => pot.history.length <= most.contacts && wanted(pot, shot));
+        // off two cushions and then off another ball: a fluke, nobody plays for it
+        const fluke = pot => pot.history.slice(1).some(step => step.by === pot.ball && step.cushions > 1);
+        const pots = shot.potted.filter(pot => pot.history.length <= most.contacts && wanted(pot, shot) && !fluke(pot));
         return pots.length
             ? pots.map(pot => ({ kind: kindOf(shot, pot), pot, shot, key: `${kindOf(shot, pot)}-${pot.ball.id}-${pot.pocket.id}-${shot.first.id}-${shot.cushionsBefore}` }))
             : [{ kind: 'escape', pot: null, shot, key: `escape-${shot.first.id}-${shot.cushionsBefore}` }].filter(() => shot.cushionsBefore && shot.rail);
