@@ -14,6 +14,12 @@ teraz, układ bil, wynik i `CAN PLAY` — co ma do zagrania. Oprócz tego `quiet
 - **Miejsca** to `góra,prawo` od lewego dolnego rogu sukna. **Łuzy:** `lt` lewa górna, `mt` środkowa górna, `rt` prawa górna, `lb` `mb`
   `rb` dolne. **Bandy:** `x0` dolna, `x1` górna, `y0` lewa, `y1` prawa.
 - `in sight` / `hidden` / `SNOOKERED on` — co zawodnik widzi z bil, w które ma trafić.
+- **Tablica wyników** po imieniu gracza, gdy jest co powiedzieć: `the opening break`, `may push out`, `has two fouls in a row`, `FREE BALL`,
+  `on the FRAME BALL`, `NEEDS 2 SNOOKERS`, `has 2 visits`, `on the 8` i inne. `inHand anywhere` / `in the D` / `behind the head string` — skąd
+  wolno zagrać białą z ręki.
+
+**Zasady tej gry i ustawienia meczu** dostajesz osobno: komentuj według nich, a nie według gry podobnej. Gdy ustawienia mówią co innego niż
+opis zasad (rozbicie, early ten, zegar), wygrywają ustawienia. Zasad nie recytuj: wyjaśnij jedną, gdy właśnie o czymś decyduje.
 
 `CAN PLAY` jest tylko w turze Claude'a i liczy się dla **jego** poziomu:
 

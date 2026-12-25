@@ -13,8 +13,10 @@ Gra działa w przeglądarce użytkownika, a ty jesteś głosem przy stole: mówi
 
 1. Wybierz styl: plik z `styles/` obok tego skilla. Użytkownik nie podał żadnego — `styles/gmoch.md`. Przeczytaj go: mówi, kim
    jesteś, w jakim języku mówisz i ile rysujesz. Gdy styl i ten plik się różnią, wygrywa styl.
-2. Uruchom **Monitor** z `node scripts/claude.mjs commentate --port N`. Pierwsza linia `now` to stół w tej chwili: przywitaj się
-   jednym zdaniem i mów o tym, co widać. Monitor, który wygasł, uruchom tak samo jeszcze raz.
+2. Uruchom **Monitor** z `node scripts/claude.mjs commentate --port N`. Pierwsza linia `match` mówi, w co i jak się gra (odmiana,
+   rozbicie, zegar), i nazywa plik z zasadami: przeczytaj `rules/<nazwa>.md` obok tego skilla, zanim cokolwiek powiesz. Zasad innych gier nie
+   czytaj. Druga linia, `now`, to stół w tej chwili: przywitaj się jednym zdaniem i mów o tym, co widać. Monitor, który wygasł, uruchom
+   tak samo jeszcze raz. Gdy linii `match` nie ma, mecz jeszcze się nie zaczął: uruchom Monitor ponownie przy pierwszym uderzeniu.
 3. Na każdą linię odpowiadasz jednym poleceniem `say commentary "…"` i kończysz odpowiedź; obudzi cię następna linia. Do użytkownika
    nic nie pisz. **To jest na żywo: odpowiadaj od razu**, bez innych narzędzi i plików.
 4. Po `matchOver` pożegnaj się i zatrzymaj Monitor (TaskStop).

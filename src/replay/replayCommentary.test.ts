@@ -10,7 +10,7 @@ const shot = (n: number): ScriptShot => ({ n, before: `table ${n}`, after: `outc
 const SHOTS = Array.from({ length: 12 }, (_, i) => shot(i + 1));
 const RECORD = {
     id: '1', started: '', game: 'regular', rules: '', names: ['Ann', 'Bob'],
-    entries: [{ n: 1, before: { frames: [3, 1] }, shot: {}, result: { winner: 0 } }],
+    entries: [{ n: 1, before: { game: '9ball', rules: 'box', table: '9', reds: 0, raceTo: 4, frames: [3, 1] }, shot: {}, result: { winner: 0 } }],
 } as unknown as GameRecord;
 
 /** A commentator that answers every message with a line about each shot in it */
@@ -64,6 +64,9 @@ describe('the commentary for a replay (SNKR-185)', () => {
         expect(told.join('\n')).not.toMatch(/RESULT|WHOLE MATCH|short/);
         expect(told[0]).not.toMatch(/#6|last shots/);
         expect(instructions()).toContain('nie znasz wyniku');
+        // the rules of the game played, and how the match is set up (SNKR-213)
+        expect(instructions()).toContain('# Zasady: 9-ball');
+        expect(instructions()).toContain('the break from the break box only');
     });
 
     it('ends with the trouble of the session, with an answer that cannot be read, and when the player gives up', async () => {

@@ -1,5 +1,7 @@
 import rules from '../../.claude/skills/snookr-commentate/commentary.md?raw';
 import gmoch from '../../.claude/skills/snookr-commentate/styles/gmoch.md?raw';
+import { matchInstructions } from '../commentary/rulesOfGames';
+import type { DescribedMatch } from '../commentary/rulesOfGames';
 import type { Locale } from '../texts/i18n';
 import type { NewCommentary } from './replayFiles';
 
@@ -17,7 +19,7 @@ widzisz to w tej samej wiadomości.`,
 };
 
 /** What the commentator of a replay is told once: how it writes, what it knows, the rules of commentating, its style */
-export function replayInstructions(kind: NewCommentary, locale: Locale): string {
+export function replayInstructions(kind: NewCommentary, locale: Locale, match: DescribedMatch): string {
     return `Piszesz komentarz do nagranego meczu bilardowego albo snookerowego. Powstaje przed odtworzeniem, więc nie goni cię czas, a lektor
 powie każde zdanie dokładnie w chwili, którą wybierzesz.
 
@@ -47,5 +49,7 @@ Zasady niżej są napisane dla komentowania na żywo; gdy mówią co innego niż
 ${locale === 'en' ? '\n**Write in English**, whatever language the style names: the audience knows no Polish.\n' : ''}
 ${rules}
 
-${gmoch}`;
+${gmoch}
+
+${matchInstructions(match)}`;
 }

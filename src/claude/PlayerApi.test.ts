@@ -140,6 +140,14 @@ describe('the API of the player: Claude connected (SNKR-102)', () => {
     });
 });
 
+describe('the API of the player: the match for the commentator (SNKR-213)', () => {
+    it('names the rules of the game and tells how the match is set up', () => {
+        const { api, gameState } = setup();
+        gameState.breaks = 'winner';
+        expect(api.describe()).toMatchObject({ ok: true, match: { rules: 'snooker', setup: 'snooker | 15 reds | table 12 ft | the first to win 4 frames | the winner of a frame breaks the next one' } });
+    });
+});
+
 describe('the API of the player: a match begins and is left (SNKR-182)', () => {
     it('tells the turn also when the game is known only after the table is set, and that the match is left', async () => {
         const { events, gameState } = setup();

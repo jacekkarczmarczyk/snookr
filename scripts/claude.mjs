@@ -39,7 +39,8 @@
 //                                                                  with --player only those that matter to them, first
 //                                                                  the turn that waits; from now on without --since
 //   node scripts/claude.mjs wait-turn --player P [--timeout S]     waits until the player is to play or to answer
-//   node scripts/claude.mjs commentate [--since N]                 for the commentator (Monitor): the table now, a line a
+//   node scripts/claude.mjs commentate [--since N]                 for the commentator (Monitor): how the match is set up
+//                                                                  and its rules (SNKR-213), the table now, a line a
 //                                                                  shot (what came of it, the balls at up,right, in the
 //                                                                  turn of Claude what it may play), the ends of frames,
 //                                                                  "quiet" when nobody speaks (SNKR-157); from now on
@@ -320,6 +321,10 @@ async function commentate() {
             tell(tableLine(word, state, table), isQuiet);
         }
     };
+    const { match } = await describe();
+    if (match) {
+        console.log(`match: ${match.setup} | its rules: read rules/${match.rules}.md of the skill before you speak`);
+    }
     await tellNow('now');
     let asking = false;
     const quiet = setInterval(async () => {

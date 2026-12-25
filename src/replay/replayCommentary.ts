@@ -2,6 +2,7 @@ import { reactive, watch } from 'vue';
 import type { GameRecord } from '../match/gameRecord';
 import { recordInfo } from '../match/gameRecord';
 import { getLocale } from '../texts/i18n';
+import { describeMatch } from '../match/matchFacts';
 import type { ScriptShot } from './matchScript';
 import type { ReplayState } from '../match/gameState';
 import type { ReplayCue, ReplayOptions } from './recordReplay';
@@ -61,7 +62,7 @@ export async function writeCommentary({ record, shots, kind, host, model, onProg
     const fail = (error: string): void => answered?.reject(new Error(error));
     const session = await host.start({
         model,
-        instructions: replayInstructions(kind, getLocale()),
+        instructions: replayInstructions(kind, getLocale(), describeMatch(record.entries[0].before)),
         tools: [],
         onTool: () => Promise.resolve({ text: 'there are no tools', failed: true }),
         onAnswer: ({ text, error }) => error ? fail(error) : answered?.resolve(text),

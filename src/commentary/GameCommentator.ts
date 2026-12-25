@@ -3,6 +3,7 @@ import type { DescribedTable } from '../../scripts/claudeCommentary.mjs';
 import { silenceWatch } from '../../scripts/claudeWatch.mjs';
 import { withoutTags } from './commentaryDrawing';
 import type { CommentatorStatus } from './commentatorVoice';
+import { matchInstructions } from './rulesOfGames';
 import type { ApiCall, ApiEventWithSeq, ApiState, GameCall } from '../api/types';
 import type { ClaudeHost, ClaudeSession } from '../desktop/host';
 
@@ -52,6 +53,8 @@ export class GameCommentator {
     /** The call of the shot being played, and where the balls were before it */
     private called: ApiCall | null = null;
     private places: Record<string, string> = {};
+    /** The rules of the game and how the match is set up: every session is told them (SNKR-213) */
+    private match: DescribedTable['match'];
     private readonly silence = silenceWatch(Date.now(), undefined, () => this.setup.isSaving());
     private readonly timer: ReturnType<typeof setInterval>;
     /** The events one after another: each reads the state of the game */
@@ -188,7 +191,7 @@ export class GameCommentator {
             model,
             effort,
             shortCache: true,
-            instructions,
+            instructions: this.match ? `${instructions}\n\n${matchInstructions(this.match)}` : instructions,
             tools: [],
             onTool: () => Promise.resolve({ text: 'there are no tools', failed: true }),
             onAnswer: ({ text, error }) => {
@@ -260,7 +263,11 @@ export class GameCommentator {
 
     private async describe(): Promise<DescribedTable> {
         const answer = await this.setup.game<DescribedTable>('describe');
-        return answer.ok ? answer : { balls: '', options: [], places: {} };
+        if (!answer.ok) {
+            return { balls: '', options: [], places: {} };
+        }
+        this.match = answer.match;
+        return answer;
     }
 }
 

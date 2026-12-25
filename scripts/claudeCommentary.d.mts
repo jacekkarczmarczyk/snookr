@@ -5,6 +5,8 @@ export interface DescribedTable {
     balls: string;
     options: string[];
     places: Record<string, string>;
+    /** The rules of the game (the name of the file in the skill of the commentator) and how the match is set up */
+    match?: { rules: string; setup: string };
 }
 
 type EventOf<T extends ApiEventWithSeq['type']> = Extract<ApiEventWithSeq, { type: T }>;

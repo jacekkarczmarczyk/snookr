@@ -240,6 +240,27 @@ describe('Claude run by the game', () => {
         expect(first).toContain('potted 9');
     });
 
+    it('tells every session of the commentator the rules of the game and how the match is set up (SNKR-213)', async () => {
+        const game = setUp(true);
+        const setup = '9-ball | the break from the break box only';
+        game.answers.describe = () => ({ ok: true, balls: 'cue 1,1', options: [], places: {}, match: { rules: '9ball', setup } });
+        await game.turn();
+        const commentators = () => game.sessions.filter(({ options }) => options.model === 'sonnet');
+        commentators()[0].options.onAnswer({ text: 'Dzień dobry.', error: null });
+        await vi.advanceTimersByTimeAsync(5);
+        await game.emit({ type: 'frameOver', winner: 1, frames: [0, 1] });
+        commentators()[0].options.onAnswer({ text: 'Pierwsza partia.', error: null });
+        await vi.advanceTimersByTimeAsync(5);
+        await game.shot();
+        expect(commentators()).toHaveLength(2);
+        commentators().forEach(({ options }) => {
+            expect(options.instructions).toMatch(/^speak\n/);
+            expect(options.instructions).toContain('# Zasady: 9-ball');
+            expect(options.instructions).not.toContain('# Zasady: snooker');
+            expect(options.instructions).toContain(setup);
+        });
+    });
+
     it('has no session of the commentator while it is turned off, and a new one that knows the match once it is on again (SNKR-211)', async () => {
         const on = ref(true);
         const game = setUp(true, on);

@@ -27,6 +27,8 @@ import { ghostOf, lineScene, serializeTable, THOUGHT_POWER, thoughtWays } from '
 import type { ThoughtWays } from '../shots/thoughtWays';
 import { simulateShot } from '../shots/simulateShot';
 import type { ScriptShot } from '../replay/matchScript';
+import { describeMatch } from '../match/matchFacts';
+import type { DescribedMatch } from '../commentary/rulesOfGames';
 import { describeBalls, describeOptions, placesOf } from '../commentary/tableFacts';
 import type { BlockedShot, SimulatedShot, SimulationResult } from '../shots/simulateShot';
 import type { ApiClaudePlayer, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiMessage, ApiPhase, ApiPlanStepAsked, ApiQuestion, ApiResult, ApiSay, ApiShot, ApiSpin, ApiState, XY } from '../api/types';
@@ -293,10 +295,16 @@ export class PlayerApi {
         };
     }
 
-    /** The table in words for the commentator (SNKR-158): the balls and, in the turn of Claude, what it may play */
-    describe(): ApiResult<{ balls: string; options: string[]; places: Record<string, string> }> {
+    /**
+     * The table in words for the commentator (SNKR-158): the balls and, in the turn of Claude, what it may play; the match:
+     * its rules and how it is set up (SNKR-213)
+     */
+    describe(): ApiResult<{ balls: string; options: string[]; places: Record<string, string>; match: DescribedMatch }> {
         const state = this.getState();
-        return state.table ? { ok: true, balls: describeBalls(state), options: describeOptions(state), places: placesOf(state) } : fail('no match is played');
+        const { breaks, clock } = this.host.getGameState();
+        return state.table && state.game
+            ? { ok: true, balls: describeBalls(state), options: describeOptions(state), places: placesOf(state), match: describeMatch({ ...state.game, game: state.game.name, raceTo: state.raceTo, breaks, clock }) }
+            : fail('no match is played');
     }
 
     // ---- the levels ----

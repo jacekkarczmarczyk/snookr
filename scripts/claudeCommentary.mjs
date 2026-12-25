@@ -2,11 +2,42 @@
 // commentate and for the desktop app (src/commentary). The plan of Claude is not told: the commentator sees what anybody
 // watching does.
 
+/** The notes of the board (BoardNote of src/rules/messages.ts) in words; those the line tells anyway: none */
+const NOTES = {
+    freeBall: () => 'has a FREE BALL',
+    touchingBall: () => 'the cue ball touches a ball',
+    frameBall: () => 'on the FRAME BALL',
+    snookersRequired: ({ count }) => `NEEDS ${count} SNOOKER${count > 1 ? 'S' : ''}`,
+    deciderPots: ({ pots, attempts }) => `the blue ball decider: ${pots} potted of ${attempts}`,
+    break: () => 'the opening break',
+    group: ({ group }) => `plays the ${group === 'low' ? 'low' : 'high'} balls`,
+    onTheEight: () => 'on the 8',
+    openTable: () => 'the table is open',
+    visits: ({ count }) => `has ${count} visits`,
+    freeShot: () => 'a free shot: any ball first',
+    pushOutAllowed: () => 'may push out',
+    twoFoulsInRow: () => 'has two fouls in a row, the third one loses the rack',
+    ballsOwed: ({ count }) => `owes ${count} ball${count > 1 ? 's' : ''}`,
+    pocket: ({ side }) => `scores in ${side === 'left' ? 'lb' : 'lt'}`,
+};
+
+/** What the board says of the players, the one at the table first (SNKR-213) */
+function boardNotes({ players, notes, turn }) {
+    return [turn.player, 1 - turn.player].flatMap(player => {
+        const words = (notes?.[player] ?? []).map(note => NOTES[note.kind]?.(note)).filter(Boolean);
+        return words.length ? [`${players[player].name}: ${words.join(', ')}`] : [];
+    });
+}
+
+const ZONES = { D: 'in the D', anywhere: 'anywhere', kitchen: 'behind the head string', breakBox: 'in the break box', breakEnds: 'on the head string near a side cushion', baulk: 'in baulk' };
+
 /** The table in a line: whose turn, the balls, the frames, what Claude may play (`table`: the describe of the page) */
 export function situation(state, table) {
     const next = state.players[state.turn.player];
+    const zone = state.turn.phase === 'inHand' ? ZONES[state.turn.inHandZone] : undefined;
     return [
-        `next ${next.name}${next.level ? ` (${next.level})` : ' (human: no hints, no drawing)'} ${state.turn.phase}`,
+        `next ${next.name}${next.level ? ` (${next.level})` : ' (human: no hints, no drawing)'} ${state.turn.phase}${zone ? ` ${zone}` : ''}`,
+        ...boardNotes(state),
         table.balls,
         `score ${state.players.map(each => each.score).join('-')}, frames ${state.players.map(each => each.frames).join('-')} of ${state.raceTo}`,
         ...(next.level && table.options.length ? [`CAN PLAY ${table.options.join(' | ')}`] : []),
