@@ -10,6 +10,8 @@ import { TableBoundaryPoint } from '../../physics/TableBoundaryPoint';
 import { TablePot } from '../../physics/TablePot';
 import { withTable } from '../../table/tableSize';
 import { playShot } from '../../shots/simulateShot';
+import { pocketAim } from '../../shots/pocketAim';
+import { boundsOf } from '../../shots/shotLines';
 import { serializeTable } from '../../shots/thoughtWays';
 import type { ClaudeLevelId } from '../../players/levels';
 import { claudePlayer, LEVEL_TRAITS } from '../../players/traits';
@@ -106,6 +108,28 @@ describe.each(['12', '9'])('the offers on a snooker table of %s ft (SNKR-182)', 
         expect(count.potted / count.offered).toBeGreaterThan(0.9);
         expect(count.hits).toBeGreaterThan(50);
         expect(count.fair / count.hits).toBeGreaterThan(0.9);
+    });
+
+    it('know the pots off the big round jaws: a red by the cushion falls, though it has no clear way in (SNKR-217)', () => {
+        const game = snooker(size);
+        const balls = game.getBallSet().map(ball => ball);
+        const red = balls.find(ball => ball.getBallType() === 'red')!;
+        balls.forEach(ball => ball !== red && ball !== game.getCueBall() && ball.setPotted());
+        const { bounds, length, pockets } = (table => ({ ...table, bounds: boundsOf(table) }))(serializeTable(game));
+        const radius = red.getBallRadius();
+        const x = bounds.x0 + 1.5 * radius;
+        red.setPosition(Point.create(x, 0.25 * length));
+        const pocket = pockets.find(each => each.x < x + 5 && each.y < 0.1 * length)!;
+        const goal = pocketAim({ x, y: 0.25 * length }, pocket.mouth!, radius);
+        expect(goal.clearance).toBeLessThan(0);
+        // straight behind it
+        const back = 0.2 * length / (0.25 * length - goal.y);
+        game.getCueBall().setPosition(Point.create(x + (x - goal.x) * back, 0.25 * length + (0.25 * length - goal.y) * back));
+
+        const { choice } = snookerOffers(stateOf(game), 0);
+        expect(choice).toMatchObject({ pocket: pocket.id, ball: balls.indexOf(red) });
+        expect(choice!.chance).toBeGreaterThan(0.6);
+        expect(playShot(game, { aimAt: choice!.aim, power: choice!.power }).copies[choice!.ball].isPotted()).toBe(true);
     });
 
     it('give a weaker player a smaller chance of the same pots', () => {

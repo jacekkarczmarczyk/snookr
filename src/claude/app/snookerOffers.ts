@@ -31,6 +31,14 @@ const HIT_ON = 3;
 const [MIN_POWER, MAX_POWER] = [2, 50];
 /** The thinnest cut offered (degrees) */
 const MAX_CUT = 65;
+/**
+ * The big round jaws send in a ball that touches them (SNKR-217): so much of their radius is room too, and of the balls
+ * that come there this part falls. Fitted to 1470 pots played with the hands of the club player and the pro
+ */
+const JAWS_GIVE = 0.55;
+const JAWS_FALL = 0.85;
+/** The least room for a ball to go in */
+const LEAST_ROOM = 0.05;
 /** A pot less likely than this is not recommended */
 const LEAST_CHANCE = 0.45;
 /** Where on the ball a hit may go to: across it, in its radii */
@@ -95,7 +103,8 @@ function potsOf(table: Table, player: number): (OfferedPot & { chance: number; v
         const { mouth } = pocket;
         const goal = mouth ? pocketAim(ball, mouth, ball.radius) : { x: pocket.x, y: pocket.y, clearance: pocket.radius - ball.radius };
         const ballWay = far(ball, goal);
-        if (goal.clearance < 0.05 || !isClear(table, ball, goal, [ball], ball.radius)) {
+        const roomWithJaws = goal.clearance + JAWS_GIVE * (mouth?.radius ?? 0);
+        if (roomWithJaws < LEAST_ROOM ||!isClear(table, ball, goal, [ball], ball.radius)) {
             return [];
         }
         const u = { x: (goal.x - ball.x) / ballWay, y: (goal.y - ball.y) / ballWay };
@@ -109,7 +118,9 @@ function potsOf(table: Table, player: number): (OfferedPot & { chance: number; v
             const power = powerFor(state, ballWay / diameter / (TRANSFER * Math.cos(cut * Math.PI / 180) ** 2) + cueWay / diameter, POT_MARGIN);
             // the cue on the cushion: the hand cannot hit the ball as it wants to
             const edge = Math.min(from.x - bounds.x0, bounds.x1 - from.x, from.y - bounds.y0, bounds.y1 - from.y) < 1.5 * diameter ? 0.9 : 1;
-            const chance = round(within(ratioOf({ room: goal.clearance, ballWay, cueWay, cut, radius: ball.radius }, errors)) * edge, 2);
+            const comesInto = (room: number): number => room > 0 ? within(ratioOf({ room, ballWay, cueWay, cut, radius: ball.radius }, errors)) : 0;
+            const clean = comesInto(goal.clearance);
+            const chance = round((clean + JAWS_FALL * (comesInto(roomWithJaws) - clean)) * edge, 2);
             return [{
                 ball: ball.id, number: ball.number, name: nameOf(ball), pocket: pocket.id, pocketName: `${pocket.along}-${pocket.across}`,
                 aim: roundXY(ghost), power, cut: round(cut, 1), chance, difficulty: round(Math.min(1, 0.1 + cut / 70 + ballWay / diameter / 60), 2),
