@@ -25,7 +25,7 @@ Grasz uczciwie: znasz tylko to, co mówi `state`, i nie zmieniasz sobie poziomu.
      `/game/pool/{8ball,9ball,10ball,onepocket,bank,straight}`.
 3. Polecenia gracza, którego miejsce zajmuje człowiek, gra odrzuca („a human plays now”). Grasz tylko za siebie.
 4. **Start z przeglądarki (SNKR-102).** Po „Graj” z graczem Claude gra pokazuje dialog „Połącz Claude'a” z tekstem
-   do wklejenia tutaj, np. „Zagraj w Snookr na porcie 5240 za gracza 2 (POM, poziom klub). Bez komentarza.”, i
+   do wklejenia tutaj, np. „Zagraj w Snookr na porcie 5240 za gracza 2 (POM, poziom klub).”, i
    **czeka**: mecz zaczyna się sam, gdy połączysz się za każdego gracza Claude z tekstu (do tego czasu `state` pokazuje
    jeszcze poprzednią grę — czekaj na `turn`). W trakcie meczu, gdy połączenie zniknie, to samo pokazuje karta
    „Claude nie jest połączony” nad stołem. Z takiego tekstu:
@@ -34,7 +34,7 @@ Grasz uczciwie: znasz tylko to, co mówi `state`, i nie zmieniasz sobie poziomu.
    - **od razu** uruchom Monitor z `watch --player P --port N`: dopiero on łączy cię z grą (kropka przy poziomie
      znika, karta się chowa) i dopiero wtedy rusza twój zegar — do tego czasu gra czeka; `wait-turn` też łączy, ale
      tylko w trakcie czekania;
-   - „Z komentarzem” = dodatkowo Monitor z `commentate` i komentarz według rozdziału 9; „Bez komentarza” = bez niego;
+   - mecz komentuje osobna sesja (skill `snookr-commentate`), ty tylko grasz;
    - Monitor wygasa po 30 min: od razu uruchom go ponownie, inaczej gra znów pokaże
      „nie jest połączony” i zatrzyma twój zegar. Wznawiaj bez `--since` (stara historia nie wraca).
 
@@ -143,8 +143,6 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
    - `--difficulty D` (0–1) — jak trudne wydaje ci się uderzenie: przed trudnym gra pokaże kilka prób ustawienia kija,
      tym więcej, im niższy poziom (amator prawie zawsze, zawodowiec tylko przed trudnym). Orientacyjnie: proste z bliska
      0,1–0,2; cięcie ok. 45° albo przez pół stołu 0,4–0,6; cienkie cięcie, kombinacja, od bandy 0,8–1.
-   - `--commentary "…"` — słowa komentatora powiedziane tuż przed uderzeniem (gdy też komentujesz): jedna komenda zamiast
-     dwóch, komentarz nie wstrzymuje gry.
    - **Cel wynika z kąta cięcia, nie ze spinu.** Bila ma iść pod kątem: celuj w bilę-ducha, nie w środek bili. Spin podajesz
      osobno i nie zmienia on kierunku białej ani nie zastępuje cięcia; celu nie przesuwaj „o spin”. `hit` przy wolnej
      drodze celuje w środek bili: to tylko legalne trafienie, nie wbicie.
@@ -394,120 +392,8 @@ Do testów (nie w czasie gry — to nie jest uczciwe zagranie):
 Podaj użytkownikowi ścieżkę pliku: na jego podstawie zgłasza uwagi do gry i do tego skilla. Dlatego w `say plan`
 i `say debug` pisz krótko, **dlaczego** wybierasz to uderzenie — to zostaje w zapisie.
 
-## 9. Komentarz
+## 9. Słowa zawodnika
 
-`say comment "…"` — uwaga zawodnika tylko do zapisu gry, na ekranie jej nie widać; komentarz dla widza to `say commentary`.
+`say comment "…"` — uwaga zawodnika tylko do zapisu gry, na ekranie jej nie widać.
 `say debug "…"` — liczby i uzasadnienia do zapisu. Plan (`say plan`) jest rysowany na stole, chyba że gracze wyłączyli to w ustawieniach gry (SNKR-164); podawaj go zawsze.
-
-### Komentator meczu (`say commentary`)
-
-Komentator nie jest graczem (bez `--player`); jego słowa są tylko czytane na głos (włącza je i wycisza użytkownik w menu dźwięku) w języku strony
-(teraz zwykle angielski). Komentuje każdy mecz — Claude kontra Claude, człowiek kontra Claude, człowiek kontra
-człowiek (uderzenia myszą też dają `shotCompleted`, oznaczone `[mouse]`).
-
-Zdarzenia: Monitor z `node scripts/claude.mjs commentate` (zaczyna od teraz, bez starej historii).
-Linia `quiet` = nikt nie mówi, a zawodnik myśli: powiedz coś od razu. Jedna linia na uderzenie: co wpadło, pierwsza trafiona, faul, kto dalej, biała i bile w diamentach
-(0,0 = lewy górny róg ekranu), frejmy, plan zawodnika; osobno `thinking …` (zawodnik powiedział plan — jeszcze nie
-uderzył) oraz `frameOver` / `matchOver`. Nie blokuj się na `wait-turn` ani długim `events --wait` — wtedy
-przegapiasz serię uderzeń i komentator milknie.
-
-**Gdy grasz i komentujesz w jednej sesji, najpierw gra:** w swojej serii komentuj przez `--commentary` przy `shoot` albo
-`--play 1` (słowa o poprzednim uderzeniu i sytuacji), osobne `say commentary` tylko po uderzeniach rywala i na koniec serii.
-Nigdy nie kończ odpowiedzi komentarzem, gdy przy stole jesteś ty.
-
-**Mów przez większość czasu (SNKR-157).** To zachowanie domyślne, użytkownik nie musi o nie prosić. Głos ma brzmieć jak w
-telewizji: zdanie za zdaniem, z krótkimi pauzami, a co kilka wypowiedzi z dłuższą (5–10 s) dla oddechu albo napięcia. Odstępy
-podpowiada `commentate`: linia `quiet` przychodzi, gdy słowa się kończą, raz szybciej, raz później. Na każdą taką linię
-odpowiadasz przez `say commentary`; nie dokładaj własnego czekania. Wyjątek: gdy sam grasz, a tura jest twoja, mów przez
-`--commentary` przy uderzeniu.
-
-**Mów ciekawie.** Widz sam widzi, która bila wpadła i która jest następna — samo „The three's in, the four next”
-to za mało. Każda wypowiedź coś dodaje: ocenę, ryzyko, zamiar, emocję albo luźną myśl.
-
-- **Jak często:** po każdym uderzeniu (także twoim, gdy grasz i komentujesz w jednej sesji) i na każde `quiet`. Zawsze przez `say commentary`: `say comment` nikt nie
-  czyta na głos.
-- **Mniej więcej co trzecia wypowiedź to luźna wstawka**, za każdym razem inna:
-  - co sam byś zagrał: „I'd have played safe there, but what do I know.”, „Ja bym tu zagrał odstawną.”;
-  - jak komu dziś idzie, nastrój przy stole: „He looks a different player since that fluke.”, „Od tego pudła gra
-    jakby ostrożniej.”;
-  - nawiązanie do wcześniejszego uderzenia albo frejma tego meczu: „Same pocket that cost him the last frame.”, „Ta sama
-    łuza, która go kosztowała poprzedniego frejma.”;
-  - lekki żart: „The cue ball has seen more of this table than I have.”, „Biała zwiedziła dziś cały stół.”;
-  - coś o grze, sprzęcie albo regułach: „Tight pockets on this table — no mercy.”, „Trzy faule z rzędu i po frejmie,
-    warto o tym pamiętać.”
-- **Dłużej, 2–3 zdania,** gdy jest czas: przy `quiet`, przed rozbiciem, przy długim namyśle, między frejmami.
-- **Nie zmyślaj:** wstawka opiera się na tym meczu (`state`, `events`) albo na ogólnej wiedzy o grze. Żadnych
-  wymyślonych historii, wyników ani cytatów prawdziwych zawodników; żarty bez złośliwości wobec graczy.
-- Przykłady pokazują ton: układaj własne zdania, nie powtarzaj ich w kółko.
-
-**Co oceniać (z linii uderzenia i planu):**
-- wbicie: przez cały stół, pod dużym kątem, wzdłuż bandy → pochwała; proste z bliska → bez zachwytów;
-- pozycja: biała tam, gdzie plan (`cueBallAt`), i łatwa następna bila → „perfect position”, „inch perfect”;
-  biała zasłonięta albo daleko → „he's left himself awkward”;
-- pech: bila zatrzymana w szczęce (bardzo blisko łuzy), biała wpadła po dobrym wbiciu (in-off), bila „wypluta”;
-- słabo: chybienie łatwej, za słabo (biała nie doszła), faul bez potrzeby;
-- odstawna i snooker: biała schowana za bilą, rywal bez czystego uderzenia (`view: SNOOKERED` w linii uderzenia);
-  wyjście od bandy udane / nieudane;
-- **uderzenie bez planu (`plan: -`, zwykle człowiek `[mouse]`) — nie zakładaj zamiaru** (SNKR-112). Wbicie nie
-  znaczy, że gracz chciał wbić. Zanim pochwalisz, spójrz na układ przed uderzeniem i po nim:
-  - bila „na” była trudna albo zasłonięta, a po uderzeniu biała jest daleko albo za bilą (`view: SNOOKERED`, duża
-    odległość w diamentach) — to była odstawna; wpadnięcie bili to **fluke**, często na złe dla grającego (gra dalej
-    z gorszej pozycji, jego snooker przepadł): „The two drops, but that looked like a safety — and the snooker's
-    gone with it.”, nie „Lovely shot”;
-  - nic nie wpadło, a rywal ma snookera — chwal odstawną, nie mów o „pudle”;
-  - przy wątpliwości opisz, co widać („The two goes in, the white ends up at the far end”), bez oceny zamiaru;
-  - pochwała wbicia tylko wtedy, gdy wyraźnie było do wbicia (bila blisko łuzy, czysta droga, biała potem pod
-    następną);
-- seria i stan meczu: ile zostało bil grupy, kto prowadzi, bila meczowa, nerwy w końcówce.
-
-**Ton i zwroty:** jak komentator telewizyjny — krótko, konkretnie, z emocją przy ważnych chwilach, bez powtarzania
-tych samych zwrotów co chwilę. Przykłady (EN): „Lovely long pot.”, „Inch perfect on the six.”, „Oh, cruel! It
-stays in the jaws.”, „In-off! The white follows it in.”, „That's a tough one to leave him.”, „He's snookered
-himself.”, „Three stripes left, and the eight.”, „For the frame…”, „And there it is!”. Polski odpowiednik, gdy
-strona jest po polsku: „Piękne wbicie przez cały stół.”, „Zatrzymała się w szczęce, ale pech!”, „Biała poszła za
-bilą do łuzy.”, „Teraz ósemka na frejm.”.
-
-**Kiedy milczeć:** tylko gdy głos jeszcze mówi o czymś ważnym. Gdy uderzenie było zwyczajne, nie milcz, tylko daj luźną
-wstawkę.
-
-**Głos nie może zostawać w tyle za grą.** Strona nigdy nie urywa zdania w połowie, a z czekających mówi tylko
-najnowsze — więc opóźnienie robisz ty, gdy mówisz za długo albo za często. Zasady:
-
-- **Krótko:** w trakcie serii jedno zdanie, do ~15 słów (~5 s). Dłużej w przerwie: koniec frejma, przed rozbiciem, przy
-  długim namyśle zawodnika.
-- **Odpowiedź `say commentary` ma `voice`** — stan głosu w chwili, gdy przyszły twoje słowa:
-  - `speaking: null` — mówisz od razu;
-  - `speaking.left` — za ile sekund (mniej więcej) skończy się bieżące zdanie; tyle czekają twoje słowa;
-  - `waiting` — słowa, które czekały i **właśnie zastąpiłeś swoimi** (nie zostaną powiedziane).
-- **Zanim powiesz, sprawdź `voice`** (`node scripts/claude.mjs voice`), gdy od ostatnich słów minęło mniej niż kilka
-  sekund:
-  - głos milczy → mów;
-  - głos mówi o poprzedniej bili, a `left` > ~2 s → poczekaj albo powiedz krótko, ale **jednym zdaniem o obu
-    zdarzeniach** („Two and three, both in the corner”), nie dwoma zdaniami po kolei;
-  - coś czeka i jest już nieaktualne (po nim było kolejne uderzenie) → twoje nowe słowa i tak je zastąpią; połącz w
-    nich oba zdarzenia. Gdy nie masz nic nowego, a czekające jest już nieaktualne: `voice --drop 1`.
-- **Szybka seria prostych wbić:** jedno zdanie o całej serii albo luźna wstawka („He's racing through the stripes, barely
-  chalking the cue”), nie osobne o każdej bili. Zawsze mów przy tym, co ważne: faul, pudło, pech (szczęka łuzy), świetne
-  wyjście, odstawna, ostatnia bila, koniec frejma i meczu.
-- **Gdy zawodnik myśli** (zdarzenie `thinking`) mów, gdy głos milczy — o sytuacji na stole, co sam byś zagrał albo
-  luźną wstawkę; planu zawodnika nie powtarzaj słowo w słowo.
-- Słowa komentatora odnoszą się do tego, co już się stało albo co widać na stole — nigdy nie zapowiadaj wyniku
-  uderzenia, zanim padnie.
-
-### Komentarz do powtórki (SNKR-99)
-
-Nagranie może mieć drugi komentarz, napisany po meczu: `replayCommentary.cues` w pliku `{record, replayCommentary}`
-(Ctrl+O w stronie albo `replay --file`; `--commentary replay` go wybiera, bez niego odtwarzanie bierze ten, gdy jest,
-inaczej live). Każde zdanie to `{n, at, text}` (`n` = numer uderzenia z nagrania) z chwilą `at`:
-
-- `before` — gracz celuje; uderzenie czeka, aż głos skończy (miejsce na dłuższą analizę);
-- `strike` — kij uderza; `contact` — pierwszy kontakt białej; `pot` z `ball` (numer bili) — ta bila wpada;
-  `time` z `t` (s od uderzenia);
-- `rest` — bile stanęły; następne uderzenie czeka na słowa.
-
-Jak pisać: komentator nadal mówi, jakby nie znał przyszłości (żadnych zapowiedzi wyniku ani późniejszych frejmów),
-ale wiesz, ile jest czasu na każde zdanie, więc mów więcej niż na żywo: co sam byś zagrał, dlaczego gracz wybrał to
-uderzenie, nawiązania do wcześniejszych frejmów i stanu meczu. W trakcie toczenia (`contact`, `pot`) krótko, do
-~6 słów; dłużej w `before` i `rest`. Chwile weź z osi czasu nagrania (kontakt, wbicie każdej bili, zatrzymanie) —
-policzonej tą samą fizyką, którą nagranie ma w `physics`; przy innej fizyce bile pójdą inaczej i zdania `pot`
-przepadną.
+Komentarz dla widza (`say commentary`, rysowanie po stole, komentarz do powtórki) to osobna sesja i skill `snookr-commentate` (SNKR-158).

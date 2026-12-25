@@ -10,7 +10,8 @@
     "type-check": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "claude:play": "node scripts/claude-play.mjs"
+    "claude:play": "node scripts/claude-play.mjs",
+    "claude:commentate": "node scripts/claude-play.mjs --commentator"
   },
   "dependencies": {
     "vue": "^3.5.48",
