@@ -31,7 +31,7 @@ export function playerTools(state: ApiState, simulations: number | null): GameTo
         {
             name: 'play',
             description: 'Plays a numbered option of your turn: places the cue ball, declares, shoots. Waits until the balls stop and tells what came of it.',
-            inputSchema: { type: 'object', properties: { option: integer('its number'), power: number('instead of the power of the option', { minimum: 1, maximum: 100 }), spin: SPIN, why: WHY, next: NEXT }, required: ['option'] },
+            inputSchema: { type: 'object', properties: { option: integer('its number'), power: number('instead of the power of the option', { minimum: 1, maximum: 100 }), spin: SPIN, safety: shot.safety, why: WHY, next: NEXT }, required: ['option'] },
         },
         {
             name: 'shoot',

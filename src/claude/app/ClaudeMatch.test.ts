@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import type { Offers } from '../../../scripts/claudeOffers.mjs';
 import type { ApiEvent, ApiEventWithSeq, ApiState } from '../../api/types';
 import { ClaudeMatch } from './ClaudeMatch';
+import { GamePlayer } from './GamePlayer';
 import { describeTurn, optionsOf } from './turnText';
 import type { ClaudeHost, SessionOptions } from '../../desktop/host';
 
@@ -136,6 +137,33 @@ describe('Claude run by the game', () => {
         expect(failed).toBeUndefined();
         expect(text).toContain('your shot, potted 9');
         expect(text).toContain('Not your turn');
+    });
+
+    // WPA 1.7: a ball potted on a called safety stays down and the opponent comes to the table
+    it('plays an option on a safety when the player asks for it (SNKR-166)', async () => {
+        const game = setUp();
+        await game.turn();
+        game.commands.length = 0;
+        void game.sessions[0].options.onTool('play', { option: 1, safety: true, why: 'nothing after it' });
+        await vi.advanceTimersByTimeAsync(5);
+        expect(game.commands.map(({ cmd }) => cmd)).toEqual(['callSafety', 'say', 'shoot']);
+    });
+
+    it('plays the option that leaves nothing on a safety by itself, unless told otherwise or played in another way (SNKR-166)', () => {
+        const player = (args: object) => {
+            const commands: string[] = [];
+            const turn = new GamePlayer({
+                player: 1, model: 'haiku', host: { start: () => Promise.reject(new Error('no session')) }, onTrouble: () => undefined,
+                findOffers: () => Promise.resolve(OFFERS),
+                game: ((cmd: string) => {
+                    commands.push(cmd);
+                    return Promise.resolve(cmd === 'getState' ? { ok: true, state: table() } : { ok: false, error: 'enough' });
+                }) as never,
+            });
+            return (turn as unknown as { playOption(pot: object, args: object): Promise<unknown> }).playOption({ ...POT, onSafety: true }, args)
+                .then(() => commands.filter(cmd => cmd.startsWith('call')));
+        };
+        return Promise.all([player({}), player({ safety: false }), player({ power: 30 })]).then(calls => expect(calls).toEqual([['callSafety'], ['call'], ['call']]));
     });
 
     it('reminds a player that ends its answer without a shot, then plays the best option for it', async () => {

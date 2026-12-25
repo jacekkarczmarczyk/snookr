@@ -243,6 +243,25 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         });
     });
 
+    // WPA 1.7: a ball potted on a called safety stays down and the opponent comes to the table
+    it('plays the sure pot on a safety when it leaves no next ball and the opponent snookered (SNKR-166)', () => {
+        const D = 2 * R + 0.05;
+        // the 3 by the corner, the 8 behind the cue ball hides the cluster of the opponent with the own 5 in the middle
+        const cluster = [9, 10, 11, 12, 13].map((number, k) => [number, 33.4 + D * 1.05 * Math.cos(0.75 + k * 0.4 * Math.PI), 37.6 + D * 1.05 * Math.sin(0.75 + k * 0.4 * Math.PI)]);
+        const choiceOf = (balls, { rules = 'wpa', safety = true } = {}) => {
+            const table = state([[0, 11.6, 11.6], [3, 8, 8], ...balls], { game: { name: '8ball', rules }, notes: [[{ kind: 'group', group: 'low' }], [{ kind: 'group', group: 'high' }]] });
+            const callOptions = safety ? { pocket: true, safety: true } : null;
+            return offersOf({ ...table, players: [{ level: 'club' }, { level: null }], turn: { ...table.turn, callOptions } }, 0).choice;
+        };
+        const hidden = [[8, 13.3, 13.3], [5, 33.4, 37.6], ...cluster];
+        expect(choiceOf(hidden)).toMatchObject({ number: 3, pocket: 3, onSafety: true });
+        // no safety is called in the other rules
+        expect(choiceOf(hidden, { rules: 'wepf', safety: false }).onSafety).toBeUndefined();
+        // a next ball by the other corner; a ball of the opponent in sight
+        expect(choiceOf([...hidden, [6, 8, 94]]).onSafety).toBeUndefined();
+        expect(choiceOf([...hidden, [14, 40, 10]]).onSafety).toBeUndefined();
+    }, 30000);
+
     it('prefers a likely straight pot to a route, a route to a hopeless pot, and nothing to a poor chance', () => {
         const pot = { ball: 1, pocket: 3 };
         const straight = chance => ({ kind: 'pot', ball: 1, pocket: 3, chance });

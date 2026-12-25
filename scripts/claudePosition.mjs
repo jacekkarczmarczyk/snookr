@@ -73,6 +73,43 @@ function easeFrom(place, lanes, scene, level, onward) {
     return best;
 }
 
+/** Less than this of an easy pot (easeFrom) is no next ball (SNKR-166) */
+const NOTHING = 0.15;
+
+/**
+ * Whether the pot is better played on a called safety (SNKR-166; 8-ball, WPA 1.7: the ball stays down, no foul, the turn
+ * passes): the cue ball stops where the player has no pot of its next ball, and the opponent sees none of its own.
+ */
+export function endsHidden(state, player, pot) {
+    const group = (state.notes[player] ?? []).find(note => note.kind === 'group')?.group;
+    if (state.game.name !== '8ball' || !state.turn.callOptions?.safety || state.turn.phase !== 'aiming' || !group || pot.number === 8 || (pot.kind ?? 'pot') !== 'pot') {
+        return false;
+    }
+    const scene = sceneOf(state);
+    const { cue } = scene;
+    const ball = scene.balls.find(({ id }) => id === pot.ball);
+    const { level: own = null, claude } = state.players?.[player] ?? {};
+    const level = { ...LEVELS[claude?.sees ?? own] ?? LEVELS.pro, ...claude?.errors, after: 4 };
+    const { potted, scratch, rest } = follow(scene, cue, Math.atan2(pot.aim.y - cue.y, pot.aim.x - cue.x) / DEG, pot.power, level, pot.spin);
+    if (scratch || !rest || potted.length !== 1 || potted[0].ball !== ball) {
+        return false;
+    }
+    const after = { ...scene, balls: scene.balls.filter(other => other !== ball) };
+    const ease = balls => easeFrom(rest, balls.flatMap(other => lanesOf(state, other, after.balls)), after, level, false).ease;
+    const others = after.balls.filter(other => other !== cue);
+    const theirs = others.filter(({ number }) => number !== 8 && (number < 8) !== (group === 'low'));
+    const rivals = theirs.length ? theirs : others.filter(({ number }) => number === 8);
+    // the middle of the ball and both its edges behind other balls
+    const isHidden = target => {
+        const way = Math.hypot(target.x - rest.x, target.y - rest.y);
+        return [-1, 0, 1].every(side => {
+            const point = { x: target.x - side * target.radius * (target.y - rest.y) / way, y: target.y + side * target.radius * (target.x - rest.x) / way };
+            return others.some(other => other !== target && segmentDistance(other, rest, point) < 2 * other.radius);
+        });
+    };
+    return ease(nextOf(state, player, ball, scene)) < NOTHING && rivals.every(isHidden);
+}
+
 const round = (value, digits) => Math.round(value * 10 ** digits) / 10 ** digits;
 
 /**

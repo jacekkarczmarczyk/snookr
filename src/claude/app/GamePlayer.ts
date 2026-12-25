@@ -284,8 +284,10 @@ export class GamePlayer {
 
     private playOption(pot: OfferedPot, args: Args): Promise<ToolAnswer> {
         const power = numberOf(args.power) ?? pot.power;
+        // the safety goes with the option as it stands: another power leaves the cue ball somewhere else
+        const safety = typeof args.safety === 'boolean' ? args.safety : !!pot.onSafety && args.power === undefined && args.spin === undefined;
         const shot = { aimAt: pot.aim, power, spin: spinOf(args.spin ?? pot.spin), showFor: SHOW_OPTION, difficulty: pot.difficulty ?? Math.max(0.5, 1 - (pot.chance ?? 0)) };
-        return this.play(shot, { place: pot.place, ball: pot.ball, pocket: pot.pocket, rails: pot.rails, plan: planStep(pot), ...this.wordsOf(args, pot) });
+        return this.play(shot, { place: pot.place, ball: pot.ball, pocket: pot.pocket, rails: pot.rails, safety, plan: planStep(pot), ...this.wordsOf(args, pot) });
     }
 
     private playHit(args: Args = {}): Promise<ToolAnswer> {

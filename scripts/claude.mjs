@@ -233,7 +233,7 @@ const PLACE_TIME = 2600;
 
 /** The choice in short: it is on one of the lists */
 function named(choice) {
-    return choice && { kind: choice.kind ?? 'pot', number: choice.number, pocket: choice.pocket, ...(choice.via === undefined ? {} : { via: choice.via }), chance: choice.chance, ...(choice.wins ? { wins: true } : {}) };
+    return choice && { kind: choice.kind ?? 'pot', number: choice.number, pocket: choice.pocket, ...(choice.via === undefined ? {} : { via: choice.via }), chance: choice.chance, ...(choice.wins ? { wins: true } : {}), ...(choice.onSafety ? { onSafety: true } : {}) };
 }
 
 /** Plays a pot or a route: the cue ball placed, the call, the plan said, the shot */
@@ -245,7 +245,9 @@ async function playPot(state, pot, places = 0) {
         }
         await cmd('placeCueBall', pot.place);
     }
-    if (state.turn.callOptions?.pocket) {
+    if (pot.onSafety) {
+        await cmd('callSafety');
+    } else if (state.turn.callOptions?.pocket) {
         await cmd('call', { ball: pot.ball, pocket: pot.pocket, ...(state.turn.callOptions.rails ? { rails: pot.rails } : {}) });
     }
     const { planStep } = await import('./claudeRoutes.mjs');

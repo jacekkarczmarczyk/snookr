@@ -21,6 +21,8 @@ export interface OfferedPot {
     difficulty?: number;
     /** Another way than straight: combo, carom, kiss, bank, kick and their mixes; hanger: the ball stays by the pocket */
     kind?: string;
+    /** 8-ball: better on a called safety, the pot leaves no next ball and the opponent snookered */
+    onSafety?: boolean;
     /** Of a hanger: the number of the ball of the opponent that goes in */
     gone?: number;
     /** The ball hit first: its number, its id */

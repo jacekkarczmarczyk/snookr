@@ -135,6 +135,13 @@ karta gry jest pewnie ukryta albo zminimalizowana i przeglądarka ją usypia: po
    - Bilard z deklaracją (np. 10-ball): bila wbita do innej łuzy niż zadeklarowana albo bez deklaracji to nie
      wbicie — rywal dostaje pytanie, czy gra sam, czy oddaje ci stół. Odstawną deklaruj przez `safety`, jeśli wolno;
      jeśli nie wolno, zadeklaruj bilę „na” do łuzy, do której i tak nie wpadnie.
+   - **Wbicie na „Safety”** (8-ball z deklaracją, WPA; SNKR-166): `safety`, a potem wbicie swojej bili przez `shoot`. Bila zostaje
+     w łuzie, faulu nie ma, bandy po kontakcie nie trzeba, ale stół przejmuje rywal; na otwartym stole nie przydziela grup.
+     Warto, gdy wbicie jest pewne, nie masz po nim następnej bili, a biała staje schowana przed bilami rywala (sprawdź
+     `simulate`). Nie warto, gdy jest z czego grać dalej (deklaruj zwykłe wbicie), gdy ta bila zasłania rywalowi łuzę albo
+     bile, i gdy rywal po uderzeniu widzi łatwą bilę. Nigdy z ósemką: ósemka wbita na „Safety” przegrywa frejm.
+     `onSafety` przy `choice` mówi, że tak właśnie jest (brak następnej bili, rywal nie widzi swoich); `--play 1` sam wtedy
+     deklaruje `safety`.
 6. **Uderzenie:** `node scripts/claude.mjs shoot --aim X,Y --power 45 --spin F,S --show 1500 --player P`
    - `--aim` to punkt, w który leci biała (zwykle bila-duch); `--power` to liczba 0–100 (% najmocniejszego uderzenia,
      **bez znaku %**);

@@ -63,6 +63,7 @@ function describeOption(pot: OfferedPot, number: number, best: boolean): string 
         ...(pot.next === undefined ? [] : [`leaves the cue ball for the ${pot.next}`]),
         ...(pot.chance === undefined ? [] : [`chance ${pot.chance}`]),
         ...(pot.wins ? ['WINS THE FRAME'] : []),
+        ...(pot.onSafety ? ['played on a safety: it leaves you no next ball and the opponent snookered (safety false: a called pot, you stay at the table)'] : []),
         ...(best ? ['<- recommended'] : []),
     ].join(', ');
 }
