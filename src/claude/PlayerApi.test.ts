@@ -773,7 +773,7 @@ describe('the API of the player: the commands', () => {
         displaySettings.mustCall = true;
         try {
             expect(api.getState().turn.callRequired).toBe(true);
-            expect(await shoot()).toEqual({ ok: false, error: 'the players must declare here: the ball, the pocket first (call), also when you play safe' });
+            expect(await shoot()).toEqual({ ok: false, error: 'the players must declare here: the ball and the pocket first (call), also when you play safe' });
             gameState.callOptions = { pocket: false, safety: false };
             expect(await shoot()).toEqual({ ok: false, error: 'the players must declare here: nominate the ball first (call)' });
             expect(fired).toHaveLength(0);

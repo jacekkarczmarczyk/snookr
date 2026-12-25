@@ -17,8 +17,8 @@ export interface MatchTexts {
     callHintRails: string;
     callHintPocket: string;
     callHintBall: string;
-    /** No shot before the declaration (SNKR-155) */
-    callFirst: string;
+    /** The button of the declaration when nothing is played before it (SNKR-155) */
+    callFirst(ask: string): string;
     /** The menu of the sound: the game on or off, the murmur, the crowd and the commentator each with its volume */
     sound: { title: string; all: string; murmur: string; crowd: string; commentator: string; voice: string };
     /** The settings of the game: how Claude shows what it thinks about, its plan on the table (SNKR-164), what is seen while a commentator draws (SNKR-158) */
@@ -71,7 +71,7 @@ export const pl: MatchTexts = {
     callHintRails: 'Kliknij bilę, bandy po kolei, potem łuzę',
     callHintPocket: 'Kliknij bilę, potem łuzę',
     callHintBall: 'Kliknij bilę',
-    callFirst: 'Najpierw zapowiedź',
+    callFirst: ask => `Najpierw ${ask.toLowerCase()}`,
     sound: { title: 'Dźwięk', all: 'Dźwięk gry', murmur: 'Szum sali', crowd: 'Publiczność (oklaski, jęki)', commentator: 'Komentator', voice: 'Głos' },
     settings: {
         title: 'Ustawienia',
@@ -128,7 +128,7 @@ export const en: MatchTexts = {
     callHintRails: 'Click the ball, the rails in order, then the pocket',
     callHintPocket: 'Click the ball, then the pocket',
     callHintBall: 'Click the ball',
-    callFirst: 'Call first',
+    callFirst: ask => `${ask} first`,
     sound: { title: 'Sound', all: 'Game sound', murmur: 'Murmur of the hall', crowd: 'Crowd (applause, groans)', commentator: 'Commentator', voice: 'Voice' },
     settings: {
         title: 'Settings',

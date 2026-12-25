@@ -574,7 +574,7 @@ export class PlayerApi {
         if (!callOptions.pocket) {
             return fail('the players must declare here: nominate the ball first (call)');
         }
-        return fail(`the players must declare here: the ball, the pocket${callOptions.rails ? ' and the rails' : ''} first (call)${callOptions.safety ? ', or a safety' : ', also when you play safe'}`);
+        return fail(`the players must declare here: the ball${callOptions.rails ? ', the pocket and the rails' : ' and the pocket'} first (call)${callOptions.safety ? ', or a safety' : ', also when you play safe'}`);
     }
 
     private async playShot(shot: ApiShot, player: number | undefined): Promise<ApiResult<{ executed: ApiExecutedShot }>> {

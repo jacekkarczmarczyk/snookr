@@ -62,7 +62,7 @@ describe('the declarations on the board', () => {
 
     it('tells a human why the shot is not played yet when it must be declared (SNKR-155)', () => {
         const { ui } = texts();
-        const told = (seats: [Seat, Seat], state: Partial<GameState> = {}) => board(seats, 0, state).wrapper.text().includes(ui.callFirst);
+        const told = (seats: [Seat, Seat], state: Partial<GameState> = {}) => !!board(seats, 0, state).button(ui.callFirst(ui.callShot));
 
         expect(told([HUMAN, CLAUDE])).toBe(false);
         displaySettings.mustCall = true;
@@ -70,6 +70,8 @@ describe('the declarations on the board', () => {
         expect(told([CLAUDE, HUMAN])).toBe(false);
         expect(told([HUMAN, CLAUDE], { call: { safety: true } })).toBe(false);
         expect(told([HUMAN, CLAUDE], { callOptions: null })).toBe(false);
+        // snooker: the colour is nominated
+        expect(board([HUMAN, CLAUDE], 0, { callOptions: { pocket: false, safety: false } }).button(ui.callFirst(ui.nominateBall))).toBeDefined();
     });
 
     // SNKR-169

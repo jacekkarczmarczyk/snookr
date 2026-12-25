@@ -133,28 +133,27 @@ export const ScoreBoard = defineComponent({
             const { callOptions, calling } = props.gameState;
             if (player === currentPlayer && callOptions && currentGameState.shooting) {
                 const safety = !!call?.safety;
-                if (human && isCallMissing(props.gameState)) {
-                    // the shot is not played yet: a click on the table declares (SNKR-155)
-                    items.push(<span class={NOTE_CLASSES.warning}>{ui.callFirst}</span>);
-                }
+                // the shot is not played yet: a click on the table declares (SNKR-155)
+                const missing = human && isCallMissing(props.gameState);
                 // the ball, the rails and the pocket are marked on the table
                 const rails = call?.rails?.length ? ui.calledRails(call.rails.length) : '';
                 let label: string;
                 let hint: string;
                 if (callOptions.pocketChoice) {
                     // one-pocket: without a choice the breaker gets the pocket on the other side than the cue ball
-                    label = call?.pocket !== undefined ? ui.pocketChosen : ui.choosePocket;
+                    label = call?.pocket !== undefined ? ui.pocketChosen : missing ? ui.callFirst(ui.choosePocket) : ui.choosePocket;
                     hint = ui.choosePocketHint;
                 } else {
+                    const ask = callOptions.pocket ? ui.callShot : ui.nominateBall;
                     label = call?.ball
                         ? `${ui.called(ballName(call.ball))}${rails}${call.pocket !== undefined ? ui.calledPocket : ''}`
-                        : (callOptions.pocket ? ui.callShot : ui.nominateBall);
+                        : missing ? ui.callFirst(ask) : ask;
                     hint = callOptions.rails ? ui.callHintRails : callOptions.pocket ? ui.callHintPocket : ui.callHintBall;
                 }
                 items.push(
                     <button
                         type="button"
-                        class={['snookr-ui-board__declare', { 'is-active': calling }]}
+                        class={['snookr-ui-board__declare', { 'is-active': calling, [NOTE_CLASSES.warning]: missing }]}
                         aria-pressed={calling}
                         disabled={!human}
                         title={human ? hint : undefined}
