@@ -211,7 +211,7 @@ export class GamePlayer {
             return null;
         }
         this.offers = null;
-        if (state.turn.phase !== 'question' && state.table?.pool && !state.notes[player].some(note => note.kind === 'break')) {
+        if (state.turn.phase !== 'question' && !state.notes[player].some(note => note.kind === 'break')) {
             this.offers = await findOffers(state, player);
             if (this.offers?.considered.length) {
                 // the cue goes over them while the player thinks (SNKR-140)
@@ -270,7 +270,7 @@ export class GamePlayer {
     }
 
     private wordsOf(args: Args, pot?: OfferedPot): { why: string; next: unknown } {
-        const why = typeof args.why === 'string' && args.why.trim() ? args.why.trim() : pot ? `${pot.number ?? pot.ball} to ${pot.pocketName}` : 'a safety';
+        const why = typeof args.why === 'string' && args.why.trim() ? args.why.trim() : pot ? `${pot.name ?? pot.number ?? pot.ball} to ${pot.pocketName}` : 'a safety';
         return { why, next: args.next };
     }
 

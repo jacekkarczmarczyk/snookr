@@ -201,7 +201,7 @@ interface Option {
  * How many usual errors of the player fit into the pocket. The error of the hand grows with the way of the cue ball and
  * the cut, for a weak player still more with the cut (it spoils the power too); off a cushion the eye errs as well.
  */
-function ratioOf({ room, ballWay, cueWay, cut, radius, cushion = false }: { room: number; ballWay: number; cueWay: number; cut: number; radius: number; cushion?: boolean }, errors: Errors): number {
+export function ratioOf({ room, ballWay, cueWay, cut, radius, cushion = false }: { room: number; ballWay: number; cueWay: number; cut: number; radius: number; cushion?: boolean }, errors: Errors): number {
     const hand = Math.max(0.02, 1.2 * errors.aim + 0.65 * errors.power) * (1 + 3 * errors.power * (cut / 45) ** 2);
     const ball = hand * Math.max(cueWay, 2) / (2 * radius * Math.max(0.05, Math.cos(cut * Math.PI / 180)));
     return degrees(Math.atan(room / Math.max(ballWay, 1))) / Math.hypot(ball, cushion ? errors.eye : 0);

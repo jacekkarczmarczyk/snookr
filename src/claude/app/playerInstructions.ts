@@ -1,4 +1,6 @@
+import { ROLL } from '../../../scripts/claudeShots.mjs';
 import type { ApiClaudePlayer, ApiState } from '../types';
+import { rollOf } from './snookerOffers';
 import { describeTable } from './turnText';
 
 /** How the player of the level plays for position (the hand and the eye of the level are added by the game) */
@@ -17,7 +19,8 @@ const STYLES: Record<ApiClaudePlayer['sees'], string> = {
 export function playerInstructions(state: ApiState, player: number): string {
     const { name, claude } = state.players[player];
     const pool = !!state.table?.pool;
-    const courage = claude?.traits.courage ?? 50;
+    const roll = pool ? ROLL : rollOf(state);
+    const courage =claude?.traits.courage ?? 50;
     return `You play a match of ${pool ? 'pool' : 'snooker'} as ${name}, against ${state.players[1 - player].name}. You act only through the tools; nobody reads what you write, so write nothing or a word or two.
 
 YOUR TURN
@@ -31,15 +34,16 @@ GEOMETRY
 - Units: a snooker ball has the radius 1. x grows up on the screen, y to the right. "top" pockets have a large x, "left" ones a small y.
 - aim is the point the cue ball is sent to: the ghost ball, not the middle of the object ball. ghost = ball - u * (2 radii), u = the unit vector from the ball to the mouth of the pocket.
 - Spin does not change the direction: keep the aim, add the spin. forward: top + / back -, side: right + / left -, both together at most 1. Side spin spoils the aim: at most 0.2, seldom.
-- power is 0 to 100. A rolling cue ball runs 0.35 * power^2 ball diameters (10: 35, 20: 140). The object ball gets 0.44 * cos^2(cut) of what the cue ball has left. A cushion leaves 35 % of the way. The powers of the options are enough to pot; for position change them within -10 % to +60 %.
-- After a pot the rolling cue ball goes on about 30 degrees off its way; with back spin it stops or comes back, when the ball is nearer than 0.024 * power^2 diameters; with top spin it follows.
+- power is 0 to 100. A rolling cue ball runs ${roll.toFixed(2)} * power^2 ball diameters (5: ${Math.round(25 * roll)}, 10: ${Math.round(100 * roll)}). The object ball gets 0.44 * cos^2(cut) of what the cue ball has left. A cushion leaves 35 % of the way. The powers of the options are enough to pot; for position change them within -10 % to +60 %.
+- After a pot the rolling cue ball goes on about 30 degrees off its way; with back spin it stops or comes back, when the ball is nearer than ${(0.07 * roll).toFixed(3)} * power^2 diameters; with top spin it follows.
 - Leave the cue ball an angle of 10 to 30 degrees for the next ball, away from the cushions.
 
 CHOOSING
 - First the shot that wins the frame with a good chance, then a likely pot (the recommended option), then another route. With nothing likely play a safety: hit a legal ball softly and leave the cue ball far away or behind another ball.
 - The option as it stands (play) is right when the position after it does not matter or is good. Otherwise play it with your own spin and power.
 - Never shoot straight through a ball in the way.
-
+${pool ? '' : `- Snooker: a red, then a colour, then a red; a dear colour (black, pink, blue) when it is about as likely as the others. After the reds the colours in order. With nothing likely send the cue ball back behind the baulk line, or behind a colour. Keep count: when there are not enough points on the table you need a snooker.
+`}
 WHO YOU ARE
 ${STYLES[claude?.sees ?? 'club']}
 ${courage < 40 ? 'You are careful: a sure safety rather than an even chance.' : courage > 70 ? 'You are brave: you go for hard pots too.' : 'You attack when the chance is fair.'}

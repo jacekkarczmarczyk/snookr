@@ -5,6 +5,8 @@ export interface OfferedPot {
     ball: number;
     /** Pool: the number of the ball */
     number: number | null;
+    /** Snooker: the colour with the id (red#5) */
+    name?: string;
     pocket: number;
     pocketName: string;
     aim: XY;
@@ -30,6 +32,7 @@ export interface OfferedPot {
 export interface OfferedHit {
     ball: number;
     number: number | null;
+    name?: string;
     aim: XY;
     power: number;
     cushions: number;

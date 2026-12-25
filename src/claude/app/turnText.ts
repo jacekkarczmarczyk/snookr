@@ -53,7 +53,7 @@ export function describeShot(shot: ShotCompleted, state: ApiState, player: numbe
 function describeOption(pot: OfferedPot, number: number, best: boolean): string {
     const way = pot.kind ? `${pot.kind}${pot.via === undefined ? '' : ` off the ${pot.via}`}${pot.rails?.length ? ` rails ${pot.rails.join(',')}` : ''}` : `cut ${Math.round(pot.cut ?? 0)}°`;
     return [
-        `${number}. ${pot.number ?? `ball #${pot.ball}`} to ${pot.pocketName} (pocket ${pot.pocket}), ${way}`,
+        `${number}. ${pot.name ?? pot.number ?? `ball #${pot.ball}`} to ${pot.pocketName} (pocket ${pot.pocket}), ${way}`,
         ...(pot.place ? [`cue ball placed at ${at(pot.place)}`] : []),
         `aim ${pot.aim.x},${pot.aim.y} power ${pot.power}`,
         ...(pot.chance === undefined ? [] : [`chance ${pot.chance}`]),
@@ -104,7 +104,7 @@ export function describeTurn(state: ApiState, player: number, offers: Offers | n
         ...(opening ? ['THE OPENING BREAK: shoot full into the first ball of the rack, power 90-100, no side spin; place the cue ball in the zone first.'] : []),
         ...(!opening && options.length ? ['Options for play:', ...options.map((pot, index) => describeOption(pot, index + 1, index === best))] : []),
         ...(!opening && offers && best < 0 ? ['No likely pot: a safety is better.'] : []),
-        ...(!opening && offers?.hit ? [`0. a legal hit of the ${offers.hit.number ?? `#${offers.hit.ball}`}${offers.hit.cushions ? ` off ${offers.hit.cushions} cushion(s)` : ''}, no pot: aim ${offers.hit.aim.x},${offers.hit.aim.y} power ${offers.hit.power}`] : []),
+        ...(!opening && offers?.hit ? [`0. a legal hit of the ${offers.hit.name ?? offers.hit.number ?? `#${offers.hit.ball}`}${offers.hit.cushions ? ` off ${offers.hit.cushions} cushion(s)` : ''}, no pot: aim ${offers.hit.aim.x},${offers.hit.aim.y} power ${offers.hit.power}`] : []),
         ...(offers?.last ? ['The last ball and a likely pot: play it at once.'] : []),
         ...(level.simulations ? [`You may simulate ${level.simulations} shots before this shot.`] : []),
         ...(level.planDepth ? [`Plan ${level.planDepth} ball(s) ahead.`] : []),
