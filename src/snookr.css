@@ -1822,6 +1822,7 @@ html, body {
 }
 
 .snookr-ui-welcome__language {
+    align-self: flex-end;
     width: calc(9 * var(--u));
     height: calc(3.8 * var(--u));
 }
