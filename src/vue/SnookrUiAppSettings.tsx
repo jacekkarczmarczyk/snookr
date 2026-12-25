@@ -6,6 +6,7 @@ import { chooseReplayFolder, replaysFolder, showReplays } from '../claude/app/re
 import { checkUpdates, updates } from '../claude/app/updates';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
+import { SnookrUiDialogTitle } from './SnookrUiDialogTitle';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
 import { updateError } from './SnookrUiUpdate';
 
@@ -121,7 +122,7 @@ export const SnookrUiAppSettings = defineComponent({
                     onClick={(event: MouseEvent) => event.target === dialog.value && close()}
                 >
                     <SnookrUiBar class="snookr-ui-choice__panel snookr-ui-app-settings">
-                        <div class="snookr-ui-choice__title snookr-ui-gold">{words.title}</div>
+                        <SnookrUiDialogTitle title={words.title} onClose={close} />
                         <div class="snookr-ui-sound-menu__body">
                             <div class={['snookr-ui-app-settings__program', `snookr-ui-app-settings__program--${status}`]} aria-live="polite">
                                 <span class="snookr-ui-app-settings__dot" aria-hidden="true" />
@@ -169,9 +170,6 @@ export const SnookrUiAppSettings = defineComponent({
                                     </div>
                                 </div>
                             )}
-                        </div>
-                        <div class="snookr-ui-choice__options">
-                            <button type="button" class="snookr-ui-choice__option snookr-ui-sound-menu__close" onClick={close}>{ui.settings.close}</button>
                         </div>
                     </SnookrUiBar>
                 </dialog>

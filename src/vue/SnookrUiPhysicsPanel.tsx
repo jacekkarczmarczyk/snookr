@@ -9,6 +9,7 @@ import { CLAUDE_API } from '../claude/claudeView';
 import { getLocale, texts } from '../texts/i18n';
 import { physicsPanel } from './physicsPanel';
 import { SnookrUiBar } from './SnookrUiBar';
+import { SnookrUiCloseButton } from './SnookrUiDialogTitle';
 import './snookrPhysicsPanel.css';
 
 /**
@@ -87,9 +88,7 @@ export const SnookrUiPhysicsPanel = defineComponent({
                     <SnookrUiBar class="snookr-ui-physics-panel__bar">
                         <header class="snookr-ui-gold">
                             {physics.title}
-                            <button type="button" title={physics.close} aria-label={physics.close} onClick={close}>
-                                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19" /></svg>
-                            </button>
+                            <SnookrUiCloseButton onClose={close} />
                         </header>
                         <div class="snookr-ui-physics-panel__body">
                             {replayed() && <p class="snookr-ui-physics-panel__note">{physics.replay}</p>}

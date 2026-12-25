@@ -3,6 +3,7 @@ import type { Texts } from './Texts';
 export const en: Texts = {
     ui: {
         language: 'Language',
+        close: 'Close',
         disciplines: { snooker: 'Snooker', pool: 'Pool' },
         tagline: 'Snooker · Pool',
         playerName: 'Player name',
@@ -76,7 +77,7 @@ export const en: Texts = {
         callHintRails: 'Click the ball, the rails in order, then the pocket',
         callHintPocket: 'Click the ball, then the pocket',
         callHintBall: 'Click the ball',
-        sound: { title: 'Sound', all: 'Game sound', murmur: 'Murmur of the hall', crowd: 'Crowd (applause, groans)', commentator: 'Commentator', voice: 'Voice', close: 'Close' },
+        sound: { title: 'Sound', all: 'Game sound', murmur: 'Murmur of the hall', crowd: 'Crowd (applause, groans)', commentator: 'Commentator', voice: 'Voice' },
         settings: {
             title: 'Settings',
             thinking: 'Claude’s thinking',
@@ -86,14 +87,12 @@ export const en: Texts = {
             aimingHeld: 'Only while I hold the mouse button',
             commentary: 'On the table during the commentary',
             commentaryViews: { both: 'The commentator’s drawing in turns with Claude', commentator: 'Only the commentator’s drawing', thinking: 'Only Claude’s thinking and plan' },
-            close: 'Close',
         },
         physics: {
             title: 'Table physics',
             open: 'Table physics…',
             own: 'Your own settings.',
             values: 'Exact values',
-            close: 'Close',
             presets: {
                 balanced: { name: 'Balanced', about: 'The middle of the real ranges, the tempo a little faster than real.' },
                 tv: { name: 'Tournament', about: 'New, fast cloth and lively cushions. The balls roll long, the side spin lasts longer.' },

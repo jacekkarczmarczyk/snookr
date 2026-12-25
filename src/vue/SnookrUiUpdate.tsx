@@ -4,6 +4,7 @@ import { hideUpdate, installUpdate, updates } from '../claude/app/updates';
 import type { Release } from '../claude/app/updates';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
+import { SnookrUiCloseButton } from './SnookrUiDialogTitle';
 
 /** What went wrong with the update, in the words for the player */
 export function updateError(error: string): string {
@@ -48,21 +49,20 @@ export const SnookrUiUpdate = defineComponent({
             return (
                 <aside class="snookr-ui-update" aria-live="polite">
                     <SnookrUiBar class="snookr-ui-update__panel">
-                        <div class="snookr-ui-update__title snookr-ui-gold">{news ? words.news(news.version) : words.newer(shown.version)}</div>
+                        <div class="snookr-ui-update__title snookr-ui-gold">
+                            {news ? words.news(news.version) : words.newer(shown.version)}
+                            {news && <SnookrUiCloseButton onClose={() => updates.news = null} />}
+                        </div>
                         {!news && <p class="snookr-ui-app-settings__note">{installing ? words.installing : words.yours(updates.version)}</p>}
                         {(news || reading.value) && <SnookrUiReleaseNotes release={shown} />}
                         {error && <p class="snookr-ui-replays__error" role="alert">{updateError(error)}</p>}
-                        <div class="snookr-ui-app-settings__buttons">
-                            {news
-                                ? <button type="button" onClick={() => updates.news = null}>{texts().ui.settings.close}</button>
-                                : (
-                                    <>
-                                        <button type="button" disabled={installing} onClick={() => void installUpdate()}>{words.install}</button>
-                                        {!reading.value && release?.notes && <button type="button" onClick={() => reading.value = true}>{words.read}</button>}
-                                        <button type="button" disabled={installing} onClick={hideUpdate}>{words.hide}</button>
-                                    </>
-                                )}
-                        </div>
+                        {!news && (
+                            <div class="snookr-ui-app-settings__buttons">
+                                <button type="button" disabled={installing} onClick={() => void installUpdate()}>{words.install}</button>
+                                {!reading.value && release?.notes && <button type="button" onClick={() => reading.value = true}>{words.read}</button>}
+                                <button type="button" disabled={installing} onClick={hideUpdate}>{words.hide}</button>
+                            </div>
+                        )}
                     </SnookrUiBar>
                 </aside>
             );

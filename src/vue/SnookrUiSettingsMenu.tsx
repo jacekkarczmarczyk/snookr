@@ -5,6 +5,7 @@ import { getLocale, LOCALE_NAMES, LOCALES, setLocale, texts } from '../texts/i18
 import type { Locale } from '../texts/i18n';
 import { physicsPanel } from './physicsPanel';
 import { SnookrUiBar } from './SnookrUiBar';
+import { SnookrUiDialogTitle } from './SnookrUiDialogTitle';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
 import { SnookrUiThoughtPreview } from './SnookrUiThoughtPreview';
 
@@ -12,7 +13,7 @@ import { SnookrUiThoughtPreview } from './SnookrUiThoughtPreview';
  * The button of the settings of the game with their dialog over the table (SNKR-164): how Claude shows the shots it
  * thinks about, whether its plan is drawn, and the same looks for the shot a human aims (SNKR-170),
  * and what is seen while a commentator draws (SNKR-158); the language too; from here the panel
- * of the physics opens (SNKR-190). They count at once. Escape, the backdrop or the button close it.
+ * of the physics opens (SNKR-190). They count at once. Escape, the backdrop or the × close it.
  */
 export const SnookrUiSettingsMenu = defineComponent({
     name: 'SnookrUiSettingsMenu',
@@ -65,7 +66,7 @@ export const SnookrUiSettingsMenu = defineComponent({
                             onClick={(event: MouseEvent) => event.target === dialog.value && close()}
                         >
                             <SnookrUiBar class="snookr-ui-choice__panel">
-                                <div class="snookr-ui-choice__title snookr-ui-gold">{settings.title}</div>
+                                <SnookrUiDialogTitle title={settings.title} onClose={close} />
                                 <div class="snookr-ui-sound-menu__body">
                                     <label class="snookr-ui-sound-menu__voice">
                                         <span>{language}</span>
@@ -107,7 +108,6 @@ export const SnookrUiSettingsMenu = defineComponent({
                                     >
                                         {physics.open}
                                     </button>
-                                    <button type="button" class="snookr-ui-choice__option snookr-ui-sound-menu__close" onClick={close}>{settings.close}</button>
                                 </div>
                             </SnookrUiBar>
                         </dialog>

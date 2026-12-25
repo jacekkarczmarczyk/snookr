@@ -2,6 +2,7 @@ import { defineComponent, onMounted, ref, watch } from 'vue';
 import type { PropType } from 'vue';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
+import { SnookrUiDialogTitle } from './SnookrUiDialogTitle';
 import { SnookrUiClaudePrompt } from './SnookrUiClaudeConnect';
 import type { AwayClaude } from './SnookrUiClaudeConnect';
 import { SnookrUiTabs } from './SnookrUiTabs';
@@ -111,7 +112,7 @@ export const SnookrUiStartDialog = defineComponent({
                     }}
                 >
                     <SnookrUiBar class={['snookr-ui-choice__panel snookr-ui-start-dialog__panel', { 'snookr-ui-start-dialog__panel--wide': grouped }]}>
-                        <div class="snookr-ui-choice__title snookr-ui-gold">{title}</div>
+                        <SnookrUiDialogTitle title={title} onClose={props.onCancel} />
                         <div class="snookr-ui-start-dialog__body">
                             {connecting.value ? renderConnect() : renderChoices()}
                             <div class="snookr-ui-claude-connect-dialog__buttons">

@@ -17,6 +17,8 @@ export interface Texts {
 export interface UiTexts {
     /** Label of the language switch */
     language: string;
+    /** The × of the dialogs */
+    close: string;
     disciplines: Record<Discipline, string>;
     /** Under the logo */
     tagline: string;
@@ -63,12 +65,12 @@ export interface UiTexts {
     callHintPocket: string;
     callHintBall: string;
     /** The menu of the sound: the game on or off, the murmur, the crowd and the commentator each with its volume */
-    sound: { title: string; all: string; murmur: string; crowd: string; commentator: string; voice: string; close: string };
+    sound: { title: string; all: string; murmur: string; crowd: string; commentator: string; voice: string };
     /** The settings of the game: how Claude shows what it thinks about, its plan on the table (SNKR-164), what is seen while a commentator draws (SNKR-158) */
-    settings: { title: string; thinking: string; thinkingLooks: Record<'ghosts' | 'lines' | 'streaks' | 'direction' | 'off', string>; plan: string; aiming: string; aimingHeld: string; commentary: string; commentaryViews: Record<'both' | 'commentator' | 'thinking', string>; close: string };
+    settings: { title: string; thinking: string; thinkingLooks: Record<'ghosts' | 'lines' | 'streaks' | 'direction' | 'off', string>; plan: string; aiming: string; aimingHeld: string; commentary: string; commentaryViews: Record<'both' | 'commentator' | 'thinking', string> };
     /** The physics of the table (SNKR-190): the ready sets, the values with what they do, the test shots with what to look at */
     physics: {
-        title: string; open: string; own: string; values: string; close: string;
+        title: string; open: string; own: string; values: string;
         presets: Record<PhysicsPresetId, { name: string; about: string }>;
         knobs: Record<keyof PhysicsTuning, { label: string; hint: string }>;
         shots: string; tests: Record<TestShotId, { name: string; look: string }>;

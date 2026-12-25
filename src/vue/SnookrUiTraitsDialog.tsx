@@ -11,6 +11,7 @@ import type { ClaudeTraits } from '../claude/traits';
 import { TRIAL_NAMES, TraitTrials } from '../claude/traitTrials';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
+import { SnookrUiDialogTitle } from './SnookrUiDialogTitle';
 import { SnookrUiTabs } from './SnookrUiTabs';
 
 export type ClaudeSeat = Extract<Seat, { kind: 'claude' }>;
@@ -122,7 +123,7 @@ export const SnookrUiTraitsDialog = defineComponent({
                     }}
                 >
                     <SnookrUiBar class="snookr-ui-choice__panel snookr-ui-start-dialog__panel">
-                        <div class="snookr-ui-choice__title snookr-ui-gold">{claude.traits.title}</div>
+                        <SnookrUiDialogTitle title={claude.traits.title} onClose={props.onCancel} />
                         <div class="snookr-ui-start-dialog__body">
                             <SnookrUiTabs
                                 class="snookr-ui-start-dialog__tabs"

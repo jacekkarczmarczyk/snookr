@@ -6,12 +6,13 @@ import { claudeView, setVoice } from '../claude/claudeView';
 import { commentatorVoice, voiceLabel, voicesOf } from '../claude/commentatorVoice';
 import { getLocale, texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
+import { SnookrUiDialogTitle } from './SnookrUiDialogTitle';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
 
 /**
  * The button of the sound with its settings in a dialog over the table: the sound of the game on or off, and the
  * murmur of the hall (SNKR-131), the crowd (the applause, the groan) and the commentator, each on or off with its volume
- * (SNKR-83). Escape, the backdrop or the button close it.
+ * (SNKR-83). Escape, the backdrop or the × close it.
  */
 export const SnookrUiSoundMenu = defineComponent({
     name: 'SnookrUiSoundMenu',
@@ -82,7 +83,7 @@ export const SnookrUiSoundMenu = defineComponent({
                             onClick={(event: MouseEvent) => event.target === dialog.value && close()}
                         >
                             <SnookrUiBar class="snookr-ui-choice__panel">
-                                <div class="snookr-ui-choice__title snookr-ui-gold">{ui.sound.title}</div>
+                                <SnookrUiDialogTitle title={ui.sound.title} onClose={close} />
                                 <div class="snookr-ui-sound-menu__body">
                                     <div class="snookr-ui-sound-menu__row">
                                         <label>
@@ -107,9 +108,6 @@ export const SnookrUiSoundMenu = defineComponent({
                                             </label>
                                         )}
                                     </fieldset>
-                                </div>
-                                <div class="snookr-ui-choice__options">
-                                    <button type="button" class="snookr-ui-choice__option snookr-ui-sound-menu__close" onClick={close}>{ui.sound.close}</button>
                                 </div>
                             </SnookrUiBar>
                         </dialog>

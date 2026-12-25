@@ -3,6 +3,7 @@ import type { Texts } from './Texts';
 export const pl: Texts = {
     ui: {
         language: 'Język',
+        close: 'Zamknij',
         disciplines: { snooker: 'Snooker', pool: 'Bilard' },
         tagline: 'Snooker · Bilard',
         playerName: 'Imię gracza',
@@ -76,7 +77,7 @@ export const pl: Texts = {
         callHintRails: 'Kliknij bilę, bandy po kolei, potem łuzę',
         callHintPocket: 'Kliknij bilę, potem łuzę',
         callHintBall: 'Kliknij bilę',
-        sound: { title: 'Dźwięk', all: 'Dźwięk gry', murmur: 'Szum sali', crowd: 'Publiczność (oklaski, jęki)', commentator: 'Komentator', voice: 'Głos', close: 'Zamknij' },
+        sound: { title: 'Dźwięk', all: 'Dźwięk gry', murmur: 'Szum sali', crowd: 'Publiczność (oklaski, jęki)', commentator: 'Komentator', voice: 'Głos' },
         settings: {
             title: 'Ustawienia',
             thinking: 'Myślenie Claude’a',
@@ -86,14 +87,12 @@ export const pl: Texts = {
             aimingHeld: 'Tylko gdy trzymam przycisk myszy',
             commentary: 'Na stole podczas komentarza',
             commentaryViews: { both: 'Rysunek komentatora na zmianę z Claude’em', commentator: 'Tylko rysunek komentatora', thinking: 'Tylko myślenie i plan Claude’a' },
-            close: 'Zamknij',
         },
         physics: {
             title: 'Fizyka stołu',
             open: 'Fizyka stołu…',
             own: 'Własne ustawienia.',
             values: 'Dokładne wartości',
-            close: 'Zamknij',
             presets: {
                 balanced: { name: 'Wyważony', about: 'Wartości ze środka realnych zakresów, tempo trochę szybsze niż w realu.' },
                 tv: { name: 'Turniejowy', about: 'Nowe, szybkie sukno i żywe bandy. Bile toczą się długo, boczna trzyma się dłużej.' },

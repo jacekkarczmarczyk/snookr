@@ -7,6 +7,7 @@ import type { NewCommentary, ReplayFile, StoredReplay } from '../claude/app/repl
 import { CLAUDE_API } from '../claude/claudeView';
 import { getLocale, texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
+import { SnookrUiDialogTitle } from './SnookrUiDialogTitle';
 import { replayTrouble } from './SnookrUiReplay';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
 
@@ -177,13 +178,10 @@ export const SnookrUiReplays = defineComponent({
                             onClick={(event: MouseEvent) => event.target === dialog.value && close()}
                         >
                             <SnookrUiBar class="snookr-ui-choice__panel snookr-ui-replays">
-                                <div class="snookr-ui-choice__title snookr-ui-gold">{ui.replays.title}</div>
+                                <SnookrUiDialogTitle title={ui.replays.title} onClose={close} />
                                 {error.value && <p class="snookr-ui-replays__error" role="alert">{error.value}</p>}
                                 {matches.value?.length === 0 && <p class="snookr-ui-app-settings__note">{ui.replays.none}</p>}
                                 <ul class="snookr-ui-replays__list">{matches.value?.map(renderMatch)}</ul>
-                                <div class="snookr-ui-choice__options">
-                                    <button type="button" class="snookr-ui-choice__option snookr-ui-sound-menu__close" onClick={close}>{ui.settings.close}</button>
-                                </div>
                             </SnookrUiBar>
                         </dialog>
                     )}
