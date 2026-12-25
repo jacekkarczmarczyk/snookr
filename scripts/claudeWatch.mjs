@@ -14,6 +14,8 @@ export function concerns(event, player) {
             // neither what the player says itself nor the words of the commentator (player null)
             return event.message.player !== null && event.message.player !== player;
         case 'shotStarted':
+        case 'matchStarted':
+        case 'matchLeft':
             return false;
         case 'shotCompleted':
             // the shot of the other player comes with the turn (watchFilter)

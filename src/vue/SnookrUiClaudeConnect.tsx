@@ -119,15 +119,22 @@ export const SnookrUiClaudeConnect = defineComponent({
     setup(props) {
         const hidden = ref(false);
         const away = computed(() => awayClaudes(props.gameState, props.gameState.players.map(player => player.name)));
+        /** What is wrong with the Claude the game runs by itself (SNKR-182), each trouble once */
+        const troubles = computed(() => {
+            const trouble = props.gameState.claudeConnection?.own?.trouble;
+            return trouble ? [...new Set([...trouble.players, trouble.commentator].filter(each => each !== null))] : [];
+        });
         // a change of who is connected shows the card again
-        watch(() => away.value.map(each => each.player).join(), () => hidden.value = false);
+        watch(() => [...away.value.map(each => each.player), ...troubles.value].join(), () => hidden.value = false);
 
         return () => {
-            if (!away.value.length || props.gameState.winner !== null) {
+            const { claudeConnection, winner } = props.gameState;
+            const own = claudeConnection?.own;
+            if (!away.value.length && !troubles.value.length || winner !== null) {
                 return null;
             }
             const { claude } = texts().ui;
-            const title = claude.notConnected(away.value.map(each => each.name));
+            const title = claude.notConnected(away.value.length ? away.value.map(each => each.name) : [claude.commentator]);
             if (hidden.value) {
                 return (
                     <button type="button" class="snookr-ui-claude-connect snookr-ui-claude-connect--pill" onClick={() => hidden.value = false}>
@@ -144,8 +151,15 @@ export const SnookrUiClaudeConnect = defineComponent({
                             <span class="snookr-ui-gold">{title}</span>
                             <button type="button" class="snookr-ui-claude-connect__close" title={claude.hide} aria-label={claude.hide} onClick={() => hidden.value = true}>×</button>
                         </div>
-                        <SnookrUiClaudePrompt players={away.value} />
-                        <p class="snookr-ui-claude-connect__note">{claude.clocksWait}</p>
+                        {own
+                            ? (
+                                <div class="snookr-ui-claude-prompt">
+                                    {troubles.value.map(trouble => <p class="snookr-ui-claude-prompt__text" key={trouble}>{trouble}</p>)}
+                                    <button type="button" class="snookr-ui-choice__option" onClick={own.retry}>{claude.retry}</button>
+                                </div>
+                            )
+                            : <SnookrUiClaudePrompt players={away.value} />}
+                        {away.value.length > 0 && <p class="snookr-ui-claude-connect__note">{claude.clocksWait}</p>}
                     </SnookrUiBar>
                 </aside>
             );

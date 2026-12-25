@@ -22,10 +22,16 @@ export interface ConnectedPage {
     onInactive?: () => void;
     /** Told who waits for the events of the app (e.g. the players outside of the page), at the start and on a change */
     onClients?: (clients: string[]) => void;
+    /** Told why a client the connection runs by itself cannot act, in words for the people; null: it can again */
+    onTrouble?: (client: string, trouble: string | null) => void;
 }
 
 export interface PageConnection {
     connect(page: ConnectedPage): void;
+    /** The connection runs those who act by itself; else somebody has to start them */
+    readonly runsClaude?: boolean;
+    /** Those in trouble try once more */
+    retry?(): void;
 }
 
 /**

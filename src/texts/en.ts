@@ -189,6 +189,7 @@ export const en: Texts = {
             copy: 'Copy',
             copied: 'Copied',
             hide: 'Hide',
+            retry: 'Try again',
             clocksWait: 'The clock waits until Claude connects.',
             away: 'not connected',
             connectTitle: 'Connect Claude',

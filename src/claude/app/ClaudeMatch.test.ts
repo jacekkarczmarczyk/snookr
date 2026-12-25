@@ -1,0 +1,200 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Offers } from '../../../scripts/claudeOffers.mjs';
+import type { ApiEvent, ApiEventWithSeq, ApiState } from '../types';
+import { ClaudeMatch } from './ClaudeMatch';
+import type { ClaudeHost, SessionOptions } from './host';
+
+const POT = { ball: 1, number: 9, pocket: 0, pocketName: 'left-top', aim: { x: 20, y: 20 }, power: 12, cut: 10, chance: 0.9 };
+const OFFERS: Offers = { pots: [POT], routes: [], choice: POT, last: false, hit: null, considered: [{ aimAt: { x: 20, y: 20 }, power: 12 }] };
+
+function pocket(id: number, along: 'left' | 'middle' | 'right', across: 'top' | 'bottom') {
+    return { id, x: 1, y: 1, radius: 2, along, across };
+}
+
+/** 9-ball: Claude is the player 1 */
+function table(): ApiState {
+    const player = (name: string, level: 'club' | null) => ({ name, score: 0, break: 0, frames: 0, level, claude: null });
+    return {
+        game: { name: '9ball', rules: '', reds: 0, table: '9' },
+        table: {
+            width: 60, length: 110, pockets: [pocket(0, 'left', 'top'), pocket(1, 'right', 'top')], cushions: [], d: null, rails: null,
+            pool: { x0: 5, x1: 55, y0: 5, y1: 105, headStringY: 80, baulkY: null, breakBox: null, breakEnds: null, footSpot: { x: 30, y: 30 }, headSpot: { x: 30, y: 80 } },
+        },
+        balls: [
+            { id: 0, type: 'white', number: 0, x: 30, y: 30, radius: 1, potted: false, legalFirst: false },
+            { id: 1, type: 'pool', number: 9, x: 18, y: 18, radius: 1, potted: false, legalFirst: true },
+        ],
+        turn: { player: 1, phase: 'aiming', inHandZone: null, callOptions: { pocket: true, safety: true }, pushOutAllowed: false, call: null },
+        players: [player('Anna', null), player('Claude', 'club')],
+        raceTo: 3, winner: null, notes: [[], []], clocks: { shot: null, frame: null }, question: null, maxShotPower: 8.5,
+    };
+}
+
+/** A game that keeps what it is told to do, and a Claude that does nothing by itself */
+function setUp(commentary = false) {
+    const state = table();
+    const commands: { cmd: string; args: unknown; player?: number }[] = [];
+    const sessions: { options: SessionOptions; told: string[]; stopped: boolean }[] = [];
+    const troubles: [string, string | null][] = [];
+    let clients: string[] = [];
+    let listener: (event: Record<string, unknown>) => void = () => undefined;
+    let seq = 0;
+    let refuse: string | null = null;
+    const answers: Record<string, () => unknown> = {
+        getState: () => ({ ok: true, state }),
+        describe: () => ({ ok: true, balls: 'cue 1,1', options: [], places: {} }),
+        replayControl: () => ({ ok: true, replay: null }),
+        say: () => ({ ok: true, voice: { speaking: null, waiting: null } }),
+    };
+    const handler = (cmd: string) => (args: unknown, player?: number) => {
+        if (!['getState', 'describe', 'replayControl'].includes(cmd)) {
+            commands.push({ cmd, args, player });
+        }
+        return answers[cmd]?.() ?? { ok: true };
+    };
+    const host: ClaudeHost = {
+        start(options) {
+            if (refuse !== null) {
+                return Promise.reject(new Error(refuse));
+            }
+            const session = { options, told: [] as string[], stopped: false };
+            sessions.push(session);
+            return Promise.resolve({ send: message => void session.told.push(message), stop: () => void (session.stopped = true) });
+        },
+    };
+    const match = new ClaudeMatch(host, () => Promise.resolve(OFFERS), () => ({ playerModel: 'haiku', commentatorModel: 'sonnet', commentary, commentatorInstructions: 'speak' }));
+    match.connect({
+        handlers: Object.fromEntries(['getState', 'describe', 'replayControl', 'say', 'consider', 'call', 'callSafety', 'placeCueBall', 'shoot', 'choose'].map(cmd => [cmd, handler(cmd)])),
+        subscribe: each => listener = each,
+        onClients: each => clients = each,
+        onTrouble: (client, trouble) => troubles.push([client, trouble]),
+    });
+    const emit = async (event: ApiEvent): Promise<void> => {
+        listener({ ...event, seq: ++seq } as ApiEventWithSeq);
+        await vi.advanceTimersByTimeAsync(5);
+    };
+    return {
+        state, commands, sessions, troubles, match, emit, answers,
+        clients: () => clients,
+        refuse: (words: string | null) => refuse = words,
+        turn: () => emit({ type: 'turn', player: 1, phase: 'aiming', level: 'club', planDepth: 3, simulations: 10 }),
+        shot: () => emit({ type: 'shotCompleted', player: 1, executed: null, potted: [1], firstTouched: 1, points: [0, 0], foul: false, message: null, winner: null }),
+    };
+}
+
+describe('Claude run by the game', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it('starts a session for the player of Claude only and tells it the turn with the options', async () => {
+        const game = setUp();
+        await game.turn();
+        expect(game.sessions).toHaveLength(1);
+        const [{ options, told }] = game.sessions;
+        expect(options.model).toBe('haiku');
+        expect(options.tools.map(tool => tool.name)).toEqual(['play', 'shoot', 'simulate', 'choose', 'concede']);
+        expect(told).toHaveLength(1);
+        expect(told[0]).toContain('YOUR TURN');
+        expect(told[0]).toContain('1. 9 to left-top (pocket 0), cut 10°, aim 20,20 power 12, chance 0.9, <- recommended');
+        expect(game.commands.map(({ cmd }) => cmd)).toEqual(['consider']);
+    });
+
+    it('plays an option: the call, the plan, the shot; tells what came of it once the balls stop', async () => {
+        const game = setUp();
+        await game.turn();
+        game.commands.length = 0;
+        const answer = game.sessions[0].options.onTool('play', { option: 1, spin: { forward: 0.5, side: 0 }, why: 'the nine wins' });
+        await vi.advanceTimersByTimeAsync(5);
+        expect(game.commands).toEqual([
+            { cmd: 'call', args: { ball: 1, pocket: 0 }, player: 1 },
+            { cmd: 'say', args: { kind: 'plan', text: 'the nine wins', plan: [{ ball: 1, pocket: 0, kind: 'pot' }] }, player: 1 },
+            { cmd: 'shoot', args: expect.objectContaining({ aimAt: { x: 20, y: 20 }, power: 12, spin: { forward: 0.5, side: 0 } }), player: 1 },
+        ]);
+        await game.shot();
+        game.state.turn.player = 0;
+        await game.emit({ type: 'turn', player: 0, phase: 'aiming', level: null, planDepth: null, simulations: null });
+        const { text, failed } = await answer;
+        expect(failed).toBeUndefined();
+        expect(text).toContain('your shot, potted 9');
+        expect(text).toContain('Not your turn');
+    });
+
+    it('reminds a player that ends its answer without a shot, then plays the best option for it', async () => {
+        const game = setUp();
+        await game.turn();
+        const [{ options, told }] = game.sessions;
+        for (const reminders of [2, 3]) {
+            options.onAnswer({ text: 'I will play the nine.', error: null });
+            await vi.advanceTimersByTimeAsync(5);
+            expect(told).toHaveLength(reminders);
+        }
+        expect(game.commands.some(({ cmd }) => cmd === 'shoot')).toBe(false);
+        options.onAnswer({ text: 'Done.', error: null });
+        await vi.advanceTimersByTimeAsync(5);
+        expect(game.commands.filter(({ cmd }) => cmd === 'shoot')).toHaveLength(1);
+    });
+
+    it('waits with the shot while the players hold Claude back', async () => {
+        const game = setUp();
+        await game.turn();
+        let held = true;
+        game.answers.shoot = () => held ? { ok: false, error: 'Claude is held back: the turn is told again when it may play' } : { ok: true };
+        game.state.turn.phase = 'held';
+        void game.sessions[0].options.onTool('play', { option: 1 });
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(game.commands.filter(({ cmd }) => cmd === 'shoot')).toHaveLength(1);
+        held = false;
+        game.state.turn.phase = 'aiming';
+        await vi.advanceTimersByTimeAsync(500);
+        expect(game.commands.filter(({ cmd }) => cmd === 'shoot')).toHaveLength(2);
+    });
+
+    it('says why Claude cannot play and tries again when asked', async () => {
+        const game = setUp();
+        game.refuse('Claude Code is not installed');
+        await game.turn();
+        expect(game.troubles).toEqual([['1', 'Claude Code is not installed']]);
+        expect(game.clients()).toEqual(['0']);
+        game.refuse(null);
+        game.match.retry();
+        await vi.advanceTimersByTimeAsync(5);
+        expect(game.troubles.at(-1)).toEqual(['1', null]);
+        expect(game.clients()).toEqual(['0', '1']);
+        expect(game.sessions[0].told).toHaveLength(1);
+    });
+
+    it('stops the sessions when the match is left', async () => {
+        const game = setUp(true);
+        await game.turn();
+        expect(game.sessions).toHaveLength(2);
+        expect(game.clients()).toEqual(['0', '1', 'commentator']);
+        await game.emit({ type: 'matchLeft' });
+        expect(game.sessions.every(session => session.stopped)).toBe(true);
+        expect(game.clients()).toEqual(['0', '1']);
+    });
+
+    it('says the words of the commentator aloud, a dash is silence; the lines of the meantime come together', async () => {
+        const game = setUp(true);
+        await game.turn();
+        const commentator = game.sessions.find(({ options }) => options.model === 'sonnet')!;
+        expect(commentator.told).toHaveLength(1);
+        await game.shot();
+        await game.shot();
+        expect(commentator.told).toHaveLength(1);
+        commentator.options.onAnswer({ text: '[9] Dziewiątka czeka.', error: null });
+        await vi.advanceTimersByTimeAsync(5);
+        expect(game.commands.filter(({ cmd }) => cmd === 'say')).toEqual([{ cmd: 'say', args: { kind: 'commentary', text: '[9] Dziewiątka czeka.' }, player: undefined }]);
+        expect(commentator.told).toHaveLength(2);
+        expect(commentator.told[1].match(/potted 9/g)).toHaveLength(2);
+        commentator.options.onAnswer({ text: '-', error: null });
+        await vi.advanceTimersByTimeAsync(5);
+        expect(game.commands.filter(({ cmd }) => cmd === 'say')).toHaveLength(1);
+    });
+});

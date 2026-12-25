@@ -154,6 +154,8 @@ export interface UiTexts {
         copy: string;
         copied: string;
         hide: string;
+        /** The game runs Claude by itself and something is wrong with it: the button that tries again */
+        retry: string;
         /** The clocks wait for Claude */
         clocksWait: string;
         /** The chip of the level when no session plays for the player */

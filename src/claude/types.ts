@@ -265,6 +265,9 @@ export type ApiEvent =
     }
     | { type: 'said'; message: ApiMessage }
     | { type: 'frameOver'; winner: number; frames: [number, number] }
-    | { type: 'matchOver'; winner: number };
+    | { type: 'matchOver'; winner: number }
+    /** A new match is about to start; the players went back to the welcome screen (SNKR-182) */
+    | { type: 'matchStarted' }
+    | { type: 'matchLeft' };
 
 export type ApiEventWithSeq = ApiEvent & { seq: number };

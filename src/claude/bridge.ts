@@ -1,5 +1,12 @@
+import { isTauri } from '@tauri-apps/api/core';
 import type { BridgeHandler, PageConnection } from '../bridge/connection';
 import { devServerConnection } from '../bridge/devServer';
+import { getLocale } from '../texts/i18n';
+import { ClaudeMatch } from './app/ClaudeMatch';
+import { claudeSettings } from './app/claudeSettings';
+import { commentatorInstructions } from './app/commentatorInstructions';
+import { desktopHost } from './app/desktopHost';
+import { offersInWorker } from './app/findOffers';
 import { commentatorStatus, dropWaitingCommentary } from './commentatorVoice';
 import type { ReplayOptions } from './recordReplay';
 import type { SnookrPlayerApi } from './SnookrPlayerApi';
@@ -54,16 +61,29 @@ export function bridgeCommands(api: SnookrPlayerApi): Record<string, BridgeHandl
 }
 
 /**
- * How Claude is connected with this page (SNKR-181): through the dev server (vite/claudeBridge.ts, the name snookr);
- * null: not at all, the game is for people only.
+ * How Claude is connected with this page (SNKR-181): the desktop app runs it (SNKR-182), else through the dev server
+ * (vite/claudeBridge.ts, the name snookr); null: not at all, the game is for people only.
  */
 export function findConnection(): PageConnection | null {
+    if (isTauri()) {
+        return new ClaudeMatch(desktopHost(), offersInWorker(), () => ({ ...claudeSettings, commentatorInstructions: commentatorInstructions(getLocale()) }));
+    }
     return import.meta.hot ? devServerConnection(import.meta.hot, 'snookr') : null;
 }
 
 /** Connects the game: the commands from outside are run, the events of the game are told */
 export function connectGame(api: SnookrPlayerApi, connection: PageConnection): void {
+    const own = connection.runsClaude
+        ? { trouble: { players: [null, null] as [string | null, string | null], commentator: null as string | null }, retry: () => connection.retry?.() }
+        : undefined;
     connection.connect({
+        onTrouble: (client, trouble) => {
+            if (own && client === 'commentator') {
+                own.trouble.commentator = trouble;
+            } else if (own) {
+                own.trouble.players[Number(client)] = trouble;
+            }
+        },
         handlers: bridgeCommands(api),
         subscribe: listener => api.on(event => listener(event as unknown as Record<string, unknown>)),
         onInactive: () => console.warn('Snookr: another page of the game gets the commands of the bridge now'),
@@ -71,6 +91,8 @@ export function connectGame(api: SnookrPlayerApi, connection: PageConnection): v
         onClients: clients => api.setConnection({
             players: [clients.includes('0'), clients.includes('1')],
             commentator: clients.includes('commentator'),
+            // told anew after every trouble, so that the page sees it
+            ...(own ? { own: { ...own, trouble: { ...own.trouble, players: [...own.trouble.players] } } } : {}),
         }),
     });
 }

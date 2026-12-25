@@ -75,6 +75,8 @@ export interface PlayerApiHost {
     gameCompleted(winner: number): void;
     onShotCompleted(listener: (shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void): void;
     onFrameCompleted(listener: (winner: number) => void): void;
+    /** A match is about to start, the one before is over whatever its state; left out: not told */
+    onMatchStarted?(listener: () => void): void;
     /** The game as it is now and set up from a snapshot (SNKR-61, a tool for the tests); left out: not offered */
     snapshot?(): GameSnapshot | null;
     restore?(snapshot: GameSnapshot): string | null;
@@ -140,6 +142,8 @@ export class SnookrPlayerApi {
     /** The last turn and question told, so that a change of the reactive state is told once */
     private lastTurnKey = '';
     private lastQuestion: unknown = null;
+    /** A turn of the match has been told: leaving it is told too */
+    private inMatch = false;
     /** The levels of Claude playing for the players (null: no level, the shots exactly as given) */
     private readonly levels: [ClaudeLevelId | null, ClaudeLevelId | null] = reactive([null, null]);
     /** Their own traits (null: those of the level) */
@@ -195,6 +199,11 @@ export class SnookrPlayerApi {
             const [player0, player1] = host.getGameState().players;
             this.emit({ type: 'frameOver', winner, frames: [player0.framesWon ?? 0, player1.framesWon ?? 0] });
         });
+        host.onMatchStarted?.(() => {
+            this.lastTurnKey = '';
+            this.inMatch = false;
+            this.emit({ type: 'matchStarted' });
+        });
         const gameState = host.getGameState();
         // the levels of the match chosen on the welcome screen (or in the address)
         watch(
@@ -206,7 +215,8 @@ export class SnookrPlayerApi {
             { immediate: true },
         );
         watch(
-            () => [gameState.currentGameState.shooting, gameState.currentGameState.settingCueBall, gameState.currentGameState.playing, gameState.currentPlayer, gameState.choice, gameState.winner, gameState.claudeHeld] as const,
+            // the game itself too: it is known only after the table is set, and gone when the match is left (SNKR-182)
+            () => [gameState.game, gameState.currentGameState.shooting, gameState.currentGameState.settingCueBall, gameState.currentGameState.playing, gameState.currentPlayer, gameState.choice, gameState.winner, gameState.claudeHeld] as const,
             () => this.observe(),
         );
         watch(
@@ -365,6 +375,7 @@ export class SnookrPlayerApi {
         this.host.getGameState().claudeConnection = {
             players: [connection.players[0], connection.players[1]],
             commentator: connection.commentator,
+            ...(connection.own ? { own: connection.own } : {}),
         };
     }
 
@@ -1201,6 +1212,7 @@ export class SnookrPlayerApi {
             const key = `${gameState.currentPlayer}:${phase}`;
             if (key !== this.lastTurnKey) {
                 this.lastTurnKey = key;
+                this.inMatch = true;
                 const level = this.levelOf(gameState.currentPlayer);
                 this.emit({ type: 'turn', player: gameState.currentPlayer, phase, level: level?.id ?? null, planDepth: level?.planDepth ?? null, simulations: level?.simulations ?? null });
                 if (phase === 'aiming') {
@@ -1209,6 +1221,10 @@ export class SnookrPlayerApi {
             }
         } else {
             this.lastTurnKey = '';
+            if (phase === 'idle' && this.inMatch) {
+                this.inMatch = false;
+                this.emit({ type: 'matchLeft' });
+            }
         }
     }
 

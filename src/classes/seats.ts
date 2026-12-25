@@ -66,6 +66,11 @@ export interface ClaudeConnection {
     players: [boolean, boolean];
     /** A session commentates the match */
     commentator: boolean;
+    /** The game runs Claude by itself (the desktop app, SNKR-182): why somebody of it cannot act; left out: people start it */
+    own?: {
+        trouble: { players: [string | null, string | null]; commentator: string | null };
+        retry: () => void;
+    };
 }
 
 /**

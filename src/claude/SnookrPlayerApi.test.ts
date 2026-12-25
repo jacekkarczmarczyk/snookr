@@ -129,6 +129,23 @@ describe('the API of the player: Claude connected (SNKR-102)', () => {
     });
 });
 
+describe('the API of the player: a match begins and is left (SNKR-182)', () => {
+    it('tells the turn also when the game is known only after the table is set, and that the match is left', async () => {
+        const { events, gameState } = setup();
+        gameState.game = null;
+        await nextTick();
+        expect(events).toEqual([]);
+
+        gameState.game = 'regular';
+        await nextTick();
+        expect(events.map(({ type }) => type)).toEqual(['turn']);
+
+        gameState.game = null;
+        await nextTick();
+        expect(events.map(({ type }) => type)).toEqual(['turn', 'matchLeft']);
+    });
+});
+
 describe('the API of the player: a position set up for a test', () => {
     const ids = (game: ReturnType<typeof setup>['game']) => {
         const cueId = game.getBallSet().map(ball => ball).indexOf(game.getCueBall());
