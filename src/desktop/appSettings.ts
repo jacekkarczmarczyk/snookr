@@ -8,8 +8,6 @@ export interface AppSettings {
     player1Model: string;
     player2Model: string;
     commentatorModel: string;
-    /** The match is commentated */
-    commentary: boolean;
     /** The commentator is quiet when nothing happens (SNKR-125) */
     saveTokens: boolean;
     /** Where the replays are (SNKR-184); null: the folder of the game in the documents */
@@ -32,7 +30,7 @@ export interface SettingsStore {
 }
 
 const DEFAULTS: AppSettings = {
-    program: null, player1Model: 'sonnet', player2Model: 'sonnet', commentatorModel: 'sonnet', commentary: false, saveTokens: true,
+    program: null, player1Model: 'sonnet', player2Model: 'sonnet', commentatorModel: 'sonnet', saveTokens: true,
     replayFolder: null, saveReplays: false,
     updateCheck: true, updateChecked: 0, updateWaits: false, updateHidden: null,
 };
@@ -44,14 +42,13 @@ const model = (value: unknown, otherwise: string): string => typeof value === 's
 /** The settings saved, the defaults for what is missing or not valid */
 export function validSettings(saved: unknown): AppSettings {
     // playerModel: one for both players, before SNKR-193
-    const { program, playerModel, player1Model, player2Model, commentatorModel, commentary, saveTokens, replayFolder, saveReplays, updateCheck, updateChecked, updateWaits, updateHidden } = (saved ?? {}) as Partial<Record<keyof AppSettings | 'playerModel', unknown>>;
+    const { program, playerModel, player1Model, player2Model, commentatorModel, saveTokens, replayFolder, saveReplays, updateCheck, updateChecked, updateWaits, updateHidden } = (saved ?? {}) as Partial<Record<keyof AppSettings | 'playerModel', unknown>>;
     const both = model(playerModel, DEFAULTS.player1Model);
     return {
         program: isText(program) ? program : DEFAULTS.program,
         player1Model: model(player1Model, both),
         player2Model: model(player2Model, both),
         commentatorModel: model(commentatorModel, DEFAULTS.commentatorModel),
-        commentary: flag(commentary, DEFAULTS.commentary),
         saveTokens: flag(saveTokens, DEFAULTS.saveTokens),
         replayFolder: isText(replayFolder) ? replayFolder : DEFAULTS.replayFolder,
         saveReplays: flag(saveReplays, DEFAULTS.saveReplays),

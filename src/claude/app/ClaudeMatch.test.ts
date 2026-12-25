@@ -33,7 +33,7 @@ function table(): ApiState {
 }
 
 /** A game that keeps what it is told to do, and a Claude that does nothing by itself */
-function setUp(commentary = false, on = ref(true)) {
+function setUp(commentary = false, on = ref(commentary)) {
     const state = table();
     const saving = ref(true);
     const commands: { cmd: string; args: unknown; player?: number }[] = [];
@@ -65,7 +65,7 @@ function setUp(commentary = false, on = ref(true)) {
             return Promise.resolve({ send: message => void session.told.push(message), stop: () => void (session.stopped = true) });
         },
     };
-    const match = new ClaudeMatch(host, () => Promise.resolve(OFFERS), () => ({ player1Model: 'opus', player2Model: 'haiku', commentatorModel: 'sonnet', commentary, saveTokens: saving.value, commentatorInstructions: 'speak' }), () => on.value);
+    const match = new ClaudeMatch(host, () => Promise.resolve(OFFERS), () => ({ player1Model: 'opus', player2Model: 'haiku', commentatorModel: 'sonnet', saveTokens: saving.value, commentatorInstructions: 'speak' }), () => on.value);
     match.connect({
         handlers: Object.fromEntries(['getState', 'describe', 'replayControl', 'say', 'consider', 'call', 'callSafety', 'placeCueBall', 'shoot', 'choose'].map(cmd => [cmd, handler(cmd)])),
         subscribe: each => listener = each,
@@ -266,8 +266,10 @@ describe('Claude run by the game', () => {
         await game.turn();
         await game.shot();
         expect(game.sessions.map(({ options }) => options.model)).toEqual(['haiku']);
+        expect(game.clients()).toEqual(['0', '1']);
         on.value = true;
         await vi.advanceTimersByTimeAsync(5);
+        expect(game.clients()).toEqual(['0', '1', 'commentator']);
         expect(game.sessions.at(-1)!.options.model).toBe('sonnet');
         expect(game.sessions.at(-1)!.told[0]).toContain('none, this is the first one');
         expect(game.sessions.at(-1)!.told[0]).not.toContain('greet the audience');

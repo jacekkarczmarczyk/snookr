@@ -5,7 +5,6 @@ import type { BreakOrder, GameState } from '../match/gameState';
 import { HUMAN_ACCURACIES } from '../players/humanAccuracy';
 import { HUMAN, isClaudeSeat } from '../players/seats';
 import type { Seat } from '../players/seats';
-import { appSettings } from '../desktop/appSettings';
 import { CLAUDE_API } from '../claude/claudeView';
 import { CLAUDE_LEVEL_IDS } from '../players/levels';
 import { getLocale, LOCALES, setLocale, texts } from '../texts/i18n';
@@ -205,11 +204,6 @@ export const WelcomeScreen = defineComponent({
                 choices.push({ key: 'clock', group: 'rules', label: ui.start.clock, tabs: clockOptions(gameId, current.rules), value: current.clock ? '1' : '0', onSelect: clock => setOptions(gameId, { clock: clock === '1' }) });
             }
             choices.push({ key: 'breaks', group: 'rules', label: ui.start.breaks, tabs: BREAK_ORDERS.map(value => ({ value, label: ui.breaks[value] })), value: current.breaks, onSelect: breaks => setOptions(gameId, { breaks: breaks as BreakOrder }) });
-            if (props.gameState.claudeConnection?.own) {
-                // the game starts the commentator by itself (SNKR-182), also of a match of people
-                const { commentator, withCommentary, withoutCommentary } = ui.claude;
-                choices.push({ key: 'commentary', group: 'rules', label: commentator, tabs: [{ value: '0', label: withoutCommentary }, { value: '1', label: withCommentary }], value: appSettings.commentary ? '1' : '0', onSelect: value => appSettings.commentary = value === '1' });
-            }
             // the table: its size, its look and its cloth
             if (hasTableOption(gameId)) {
                 choices.push({ key: 'table', group: 'table', label: ui.start.table, tabs: tableOptions(gameId), value: current.table, onSelect: table => setOptions(gameId, { table }) });

@@ -1,3 +1,4 @@
+import { isTauri } from '@tauri-apps/api/core';
 import { reactive, watch } from 'vue';
 
 /**
@@ -16,7 +17,8 @@ export interface SoundSettings {
 
 export const SOUND_STORAGE_KEY = 'snookr.sound';
 
-const DEFAULTS: SoundSettings = { murmur: true, murmurVolume: 1, crowd: true, crowdVolume: 1, commentator: true, commentatorVolume: 1 };
+/** In the app the commentator is a session of Claude the game starts by itself, so it waits to be turned on */
+const DEFAULTS: SoundSettings = { murmur: true, murmurVolume: 1, crowd: true, crowdVolume: 1, commentator: !isTauri(), commentatorVolume: 1 };
 
 /**
  * The settings remembered, the defaults for what is missing or not valid.

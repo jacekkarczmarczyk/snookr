@@ -12,7 +12,6 @@ export interface MatchSettings {
     player1Model: string;
     player2Model: string;
     commentatorModel: string;
-    commentary: boolean;
     /** The commentator is quiet when nothing happens; it counts at once, also during the match */
     saveTokens: boolean;
     /** What the commentator is told */
@@ -37,7 +36,7 @@ export class ClaudeMatch implements PageConnection {
 
     /**
      * @param settings as they are now; the models count from the start of a match
-     * @param isCommentatorOn reactive: it may be turned off and on during the match
+     * @param isCommentatorOn reactive: whether the match is commentated, turned on and off in the game
      */
     constructor(private readonly host: ClaudeHost, private readonly findOffers: FindOffers, private readonly settings: () => MatchSettings, private readonly isCommentatorOn: () => boolean) {}
 
@@ -47,7 +46,10 @@ export class ClaudeMatch implements PageConnection {
         page.subscribe?.(event => {
             this.queue = this.queue.then(() => this.tell(event as unknown as ApiEventWithSeq)).catch((error: unknown) => console.warn('Snookr:', error));
         });
-        watch(this.isCommentatorOn, on => this.commentator?.turn(on), { flush: 'sync' });
+        watch(this.isCommentatorOn, on => {
+            this.commentator?.turn(on);
+            this.tellClients();
+        }, { flush: 'sync' });
         window.addEventListener('pagehide', () => this.stop());
     }
 
@@ -117,21 +119,19 @@ export class ClaudeMatch implements PageConnection {
     }
 
     private startCommentator(): void {
-        const { commentary, commentatorModel, commentatorInstructions } = this.settings();
-        if (commentary) {
-            this.commentator = new GameCommentator({
-                game: this.game,
-                host: this.host,
-                model: commentatorModel,
-                instructions: commentatorInstructions,
-                on: this.isCommentatorOn(),
-                isSaving: () => this.settings().saveTokens,
-                onTrouble: trouble => {
-                    this.commentator = null;
-                    this.trouble('commentator', trouble);
-                },
-            });
-        }
+        const { commentatorModel, commentatorInstructions } = this.settings();
+        this.commentator = new GameCommentator({
+            game: this.game,
+            host: this.host,
+            model: commentatorModel,
+            instructions: commentatorInstructions,
+            on: this.isCommentatorOn(),
+            isSaving: () => this.settings().saveTokens,
+            onTrouble: trouble => {
+                this.commentator = null;
+                this.trouble('commentator', trouble);
+            },
+        });
         this.tellClients();
     }
 
@@ -159,7 +159,7 @@ export class ClaudeMatch implements PageConnection {
 
     /** A player of Claude comes when it is needed: it is away only in trouble */
     private tellClients(): void {
-        this.page?.onClients?.([...['0', '1'].filter(client => !this.troubled.has(client)), ...(this.commentator ? ['commentator'] : [])]);
+        this.page?.onClients?.([...['0', '1'].filter(client => !this.troubled.has(client)), ...(this.commentator && this.isCommentatorOn() ? ['commentator'] : [])]);
     }
 
     private readonly game: GameCall = async <T extends object>(cmd: string, args?: unknown, player?: number) => {
