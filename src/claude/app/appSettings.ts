@@ -4,8 +4,9 @@ import { reactive, watch } from 'vue';
 export interface AppSettings {
     /** Where Claude Code is; null: the app finds it by itself */
     program: string | null;
-    /** The model of the players and of the commentator, as Claude Code knows them (an alias or a full name) */
-    playerModel: string;
+    /** The model of each player and of the commentator, as Claude Code knows them (an alias or a full name) */
+    player1Model: string;
+    player2Model: string;
     commentatorModel: string;
     /** The match is commentated */
     commentary: boolean;
@@ -31,22 +32,25 @@ export interface SettingsStore {
 }
 
 const DEFAULTS: AppSettings = {
-    program: null, playerModel: 'sonnet', commentatorModel: 'sonnet', commentary: false,
+    program: null, player1Model: 'sonnet', player2Model: 'sonnet', commentatorModel: 'sonnet', commentary: false,
     replayFolder: null, saveReplays: false,
     updateCheck: true, updateChecked: 0, updateWaits: false, updateHidden: null, lastVersion: null,
 };
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 const flag = (value: unknown, otherwise: boolean): boolean => typeof value === 'boolean' ? value : otherwise;
-const isModel = (value: unknown): value is string => typeof value === 'string' && /^[\w.[\]-]+$/.test(value);
+const model = (value: unknown, otherwise: string): string => typeof value === 'string' && /^[\w.[\]-]+$/.test(value) ? value : otherwise;
 
 /** The settings saved, the defaults for what is missing or not valid */
 export function validSettings(saved: unknown): AppSettings {
-    const { program, playerModel, commentatorModel, commentary, replayFolder, saveReplays, updateCheck, updateChecked, updateWaits, updateHidden, lastVersion } = (saved ?? {}) as Partial<Record<keyof AppSettings, unknown>>;
+    // playerModel: one for both players, before SNKR-193
+    const { program, playerModel, player1Model, player2Model, commentatorModel, commentary, replayFolder, saveReplays, updateCheck, updateChecked, updateWaits, updateHidden, lastVersion } = (saved ?? {}) as Partial<Record<keyof AppSettings | 'playerModel', unknown>>;
+    const both = model(playerModel, DEFAULTS.player1Model);
     return {
         program: isText(program) ? program : DEFAULTS.program,
-        playerModel: isModel(playerModel) ? playerModel : DEFAULTS.playerModel,
-        commentatorModel: isModel(commentatorModel) ? commentatorModel : DEFAULTS.commentatorModel,
+        player1Model: model(player1Model, both),
+        player2Model: model(player2Model, both),
+        commentatorModel: model(commentatorModel, DEFAULTS.commentatorModel),
         commentary: flag(commentary, DEFAULTS.commentary),
         replayFolder: isText(replayFolder) ? replayFolder : DEFAULTS.replayFolder,
         saveReplays: flag(saveReplays, DEFAULTS.saveReplays),

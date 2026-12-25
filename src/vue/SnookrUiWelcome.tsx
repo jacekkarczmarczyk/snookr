@@ -358,9 +358,11 @@ export const SnookrUiWelcome = defineComponent({
                                 value={getLocale()}
                                 onSelect={value => setLocale(value as Locale)}
                             />
-                            <SnookrUiReplays />
-                            {props.gameState.claudeConnection?.own && <SnookrUiAppSettingsButton />}
-                            <SnookrUiFullScreenButton />
+                            <div class="snookr-ui-welcome__buttons">
+                                <SnookrUiReplays />
+                                {props.gameState.claudeConnection?.own && <SnookrUiAppSettingsButton />}
+                                <SnookrUiFullScreenButton />
+                            </div>
                         </div>
                     </div>
                     <aside class="snookr-ui-welcome__side">

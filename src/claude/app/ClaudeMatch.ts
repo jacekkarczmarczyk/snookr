@@ -8,7 +8,8 @@ import type { GameCall } from './GamePlayer';
 import type { ClaudeHost } from './host';
 
 export interface MatchSettings {
-    playerModel: string;
+    player1Model: string;
+    player2Model: string;
     commentatorModel: string;
     commentary: boolean;
     /** What the commentator is told */
@@ -91,7 +92,7 @@ export class ClaudeMatch implements PageConnection {
         if (!answer.ok || answer.state.winner !== null) {
             return;
         }
-        const { playerModel } = this.settings();
+        const { player1Model, player2Model } = this.settings();
         answer.state.players.forEach(({ level }, player) => {
             if (level !== null && !this.players.has(player)) {
                 this.players.set(player, new GamePlayer({
@@ -99,7 +100,7 @@ export class ClaudeMatch implements PageConnection {
                     game: this.game,
                     host: this.host,
                     findOffers: this.findOffers,
-                    model: playerModel,
+                    model: player === 0 ? player1Model : player2Model,
                     onTrouble: trouble => this.trouble(String(player), trouble),
                 }));
             }

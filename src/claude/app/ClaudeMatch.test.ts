@@ -63,7 +63,7 @@ function setUp(commentary = false) {
             return Promise.resolve({ send: message => void session.told.push(message), stop: () => void (session.stopped = true) });
         },
     };
-    const match = new ClaudeMatch(host, () => Promise.resolve(OFFERS), () => ({ playerModel: 'haiku', commentatorModel: 'sonnet', commentary, commentatorInstructions: 'speak' }));
+    const match = new ClaudeMatch(host, () => Promise.resolve(OFFERS), () => ({ player1Model: 'opus', player2Model: 'haiku', commentatorModel: 'sonnet', commentary, commentatorInstructions: 'speak' }));
     match.connect({
         handlers: Object.fromEntries(['getState', 'describe', 'replayControl', 'say', 'consider', 'call', 'callSafety', 'placeCueBall', 'shoot', 'choose'].map(cmd => [cmd, handler(cmd)])),
         subscribe: each => listener = each,

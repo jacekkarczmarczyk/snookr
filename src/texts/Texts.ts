@@ -66,7 +66,7 @@ export interface UiTexts {
     settings: { title: string; thinking: string; thinkingLooks: Record<'ghosts' | 'lines' | 'streaks' | 'direction' | 'off', string>; plan: string; aiming: string; aimingHeld: string; commentary: string; commentaryViews: Record<'both' | 'commentator' | 'thinking', string>; close: string };
     /** The settings of the desktop app (SNKR-183) */
     appSettings: {
-        title: string; checking: string; chooseProgram: string; findProgram: string; check: string; playerModel: string; olderModels: string; modelsNote: string;
+        title: string; checking: string; chooseProgram: string; findProgram: string; check: string; playerModel(player: number): string; olderModels: string; modelsNote: string;
         replays: string; chooseFolder: string; usualFolder: string; showFolder: string; saveReplays: string;
         problems: { notInstalled: string; noFile(path: string): string; notClaude(path: string): string };
     };

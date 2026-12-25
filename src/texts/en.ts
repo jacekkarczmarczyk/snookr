@@ -94,7 +94,7 @@ export const en: Texts = {
             chooseProgram: 'Choose the file…',
             findProgram: 'Find it yourself',
             check: 'Check again',
-            playerModel: 'Claude the player',
+            playerModel: player => `Claude, player ${player}`,
             olderModels: 'Older',
             modelsNote: 'The models count from the next match. A match uses the limit of your Claude account: the bigger the model, the faster.',
             replays: 'Replays',

@@ -29,8 +29,8 @@ export const SnookrUiAppSettingsButton = defineComponent({
 });
 
 /**
- * The settings of the desktop app (SNKR-183): where Claude Code is, with what is wrong with it, and the models of the
- * players and of the commentator, the ones the account of the player has. They count at once, the models from the next match.
+ * The settings of the desktop app (SNKR-183): where Claude Code is, with what is wrong with it, and the models of each
+ * player and of the commentator, the ones the account of the player has. They count at once, the models from the next match.
  */
 export const SnookrUiAppSettings = defineComponent({
     name: 'SnookrUiAppSettings',
@@ -89,7 +89,7 @@ export const SnookrUiAppSettings = defineComponent({
             return !possible ? words.never : error ? updateError(error) : release ? words.newer(release.version) : state === 'checking' ? words.checking : state === 'current' ? words.current : '';
         };
 
-        const renderModels = (label: string, which: 'playerModel' | 'commentatorModel') => {
+        const renderModels = (label: string, which: 'player1Model' | 'player2Model' | 'commentatorModel') => {
             const { olderModels } = texts().ui.appSettings;
             const chosen = appSettings[which];
             const option = ({ value, name }: Pick<ClaudeModel, 'value' | 'name'>) => <option key={value} value={value}>{name}</option>;
@@ -135,7 +135,8 @@ export const SnookrUiAppSettings = defineComponent({
                                 {appSettings.program !== null && <button type="button" onClick={() => appSettings.program = null}>{words.findProgram}</button>}
                                 <button type="button" onClick={() => void check()}>{words.check}</button>
                             </div>
-                            {renderModels(words.playerModel, 'playerModel')}
+                            {renderModels(words.playerModel(1), 'player1Model')}
+                            {renderModels(words.playerModel(2), 'player2Model')}
                             {renderModels(claude.commentator, 'commentatorModel')}
                             <p class="snookr-ui-app-settings__note">{words.modelsNote}</p>
                             <div class="snookr-ui-app-settings__part">
