@@ -1,10 +1,25 @@
+import type { ApiTurnToSpeak } from '../api/types';
 import type { Locale } from '../texts/i18n';
+import type { Commentator } from './commentators';
 
-/** The male voices of the commentator, the best first (names of the voices of Windows, Chrome, macOS) */
-const MALE_VOICES: Record<Locale, RegExp[]> = {
-    pl: [/Adam/i, /Krzysztof/i, /Marek/i, /Jacek/i],
-    en: [/UK English Male/i, /George/i, /Ryan/i, /Daniel/i, /Guy/i, /David/i, /Mark/i, /Alex/i],
+/** The voices that suit the commentators, the best first (names of the voices of Windows, Chrome, macOS) */
+const VOICES: Record<Commentator['voice'], Record<Locale, RegExp[]>> = {
+    male: {
+        pl: [/Adam/i, /Krzysztof/i, /Marek/i, /Jacek/i],
+        en: [/UK English Male/i, /George/i, /Ryan/i, /Daniel/i, /Guy/i, /David/i, /Mark/i, /Alex/i],
+    },
+    female: {
+        pl: [/Paulina/i, /Zofia/i, /Zosia/i, /Agnieszka/i, /Ewa/i],
+        en: [/UK English Female/i, /Hazel/i, /Sonia/i, /Libby/i, /Kate/i, /Serena/i, /Susan/i, /Zira/i, /Samantha/i],
+    },
 };
+
+/** The voice wanted for a commentator: its language, a man's or a woman's, the name of the one chosen (null: none) */
+export interface VoiceWish {
+    language: Locale;
+    voice: Commentator['voice'];
+    chosen: string | null;
+}
 
 /**
  * A short name of a voice for the choice: "Microsoft George - English (United Kingdom)" is George, "Google UK English
@@ -19,28 +34,31 @@ export function voiceLabel(name: string): string {
     return short || name;
 }
 
-/** The voices the browser has in the language of the page */
+/** The voices the browser has in the language */
 export function voicesOf<V extends { lang: string }>(voices: readonly V[], locale: Locale): V[] {
     return voices.filter(voice => voice.lang.toLowerCase().startsWith(locale));
 }
 
 /**
- * The voice of the commentator (SNKR-83): the one chosen when the browser has it in the language of the page, else a
- * male one of the language, else any voice of the language, null when the browser has none.
+ * The voice of the commentator (SNKR-83): the one chosen when the browser has it in the language, else one that suits it,
+ * else any voice of the language, null when the browser has none.
+ *
+ * @param taken the voice of the other commentator: another one if there is any (SNKR-173)
  */
-export function commentatorVoice<V extends { name: string; lang: string }>(voices: readonly V[], locale: Locale, chosen: string | null = null): V | null {
-    const ofLanguage = voicesOf(voices, locale);
-    const picked = chosen === null ? undefined : ofLanguage.find(voice => voice.name === chosen);
+export function commentatorVoice<V extends { name: string; lang: string }>(voices: readonly V[], { language, voice, chosen }: VoiceWish, taken: V | null = null): V | null {
+    const ofLanguage = voicesOf(voices, language);
+    const picked = chosen === null ? undefined : ofLanguage.find(({ name }) => name === chosen);
     if (picked) {
         return picked;
     }
-    for (const name of MALE_VOICES[locale]) {
-        const voice = ofLanguage.find(each => name.test(each.name));
-        if (voice) {
-            return voice;
+    const free = ofLanguage.filter(each => each !== taken);
+    for (const name of VOICES[voice][language]) {
+        const suits = free.find(each => name.test(each.name));
+        if (suits) {
+            return suits;
         }
     }
-    return ofLanguage[0] ?? null;
+    return free[0] ?? ofLanguage[0] ?? null;
 }
 
 /** Told how the words go, for what is drawn while they are said (SNKR-158) */
@@ -53,8 +71,9 @@ export interface WordsHeard {
 
 interface Words {
     text: string;
-    locale: Locale;
-    chosen: string | null;
+    /** Who speaks from where, one after another */
+    turns: readonly ApiTurnToSpeak[];
+    voices: readonly VoiceWish[];
     volume: number;
     heard?: WordsHeard;
 }
@@ -103,10 +122,22 @@ export function dropWaitingCommentary(): string | null {
  */
 let current: SpeechSynthesisUtterance | null = null;
 
-function say(words: Words, retry = true): void {
-    const utterance = new SpeechSynthesisUtterance(words.text);
-    utterance.lang = words.locale === 'pl' ? 'pl-PL' : 'en-GB';
-    utterance.voice = commentatorVoice(speechSynthesis.getVoices(), words.locale, words.chosen);
+/** The second commentator has the voice of the first when the browser has no other: a little lower or higher */
+const PITCH: Record<Commentator['voice'], number> = { male: 0.8, female: 1.3 };
+
+/** Says the words of one of the turns, then those of the next */
+function say(words: Words, turn = 0, retry = true): void {
+    const { at, who } = words.turns[turn];
+    const utterance = new SpeechSynthesisUtterance(words.text.slice(at, words.turns[turn + 1]?.at).trimEnd());
+    const wish = words.voices[who] ?? words.voices[0];
+    const voices = speechSynthesis.getVoices();
+    const first = commentatorVoice(voices, words.voices[0]);
+    const own = wish === words.voices[0] ? first : commentatorVoice(voices, wish, first);
+    utterance.lang = wish.language === 'pl' ? 'pl-PL' : 'en-GB';
+    utterance.voice = own;
+    if (wish !== words.voices[0] && own === first) {
+        utterance.pitch = PITCH[wish.voice];
+    }
     utterance.volume = words.volume;
     let started = false;
     let reckoned: ReturnType<typeof setInterval> | undefined;
@@ -116,6 +147,10 @@ function say(words: Words, retry = true): void {
             return;
         }
         current = null;
+        if (words.turns[turn + 1]) {
+            say(words, turn + 1);
+            return;
+        }
         speaking = null;
         words.heard?.ended();
         const then = waiting;
@@ -130,15 +165,15 @@ function say(words: Words, retry = true): void {
         if (!heard) {
             return;
         }
-        heard.at(0);
+        heard.at(at);
         // the voices of Google do not tell the words they come to: by the time, till one tells
         const since = Date.now();
-        reckoned = setInterval(() => current === utterance ? heard.at((Date.now() - since) / 1000 * CHARACTERS_A_SECOND) : clearInterval(reckoned), HEARD_STEP);
+        reckoned = setInterval(() => current === utterance ? heard.at(at + (Date.now() - since) / 1000 * CHARACTERS_A_SECOND) : clearInterval(reckoned), HEARD_STEP);
     };
     utterance.onboundary = ({ charIndex }) => {
         clearInterval(reckoned);
         if (current === utterance) {
-            words.heard?.at(charIndex);
+            words.heard?.at(at + charIndex);
         }
     };
     // Chrome now and then ends the words at once without a sound (no start): they are said once more
@@ -146,14 +181,14 @@ function say(words: Words, retry = true): void {
         if (!started && retry && current === utterance && !waiting) {
             current = null;
             // not when the commentator was silenced in the meantime
-            setTimeout(() => current === null && speaking?.words === words && say(words, false), RETRY_DELAY);
+            setTimeout(() => current === null && speaking?.words === words && say(words, turn, false), RETRY_DELAY);
             return;
         }
         next();
     };
     utterance.onerror = next;
     current = utterance;
-    speaking = { words, since: Date.now() };
+    speaking = { words, since: turn > 0 && speaking ? speaking.since : Date.now() };
     speechSynthesis.speak(utterance);
 }
 
@@ -161,18 +196,19 @@ function say(words: Words, retry = true): void {
 const RETRY_DELAY = 300;
 
 /**
- * Reads the words of the commentator aloud in the language of the page. The sentence being said is never cut:
- * the new words wait for it, and of the words that wait only the newest are said. Nothing where the browser cannot
- * speak.
+ * Reads the words of the commentators aloud. The sentence being said is never cut: the new words wait for it, and of the
+ * words that wait only the newest are said. Nothing where the browser cannot speak.
  *
+ * @param voices of the commentators, the first one and the second one
+ * @param turns who speaks from where (empty: the first one all)
  * @param volume 0 – 1
  * @param heard told when the words are said; never for those that were late
  */
-export function speakCommentary(text: string, locale: Locale, chosen: string | null = null, volume = 1, heard?: WordsHeard): void {
+export function speakCommentary(text: string, voices: readonly VoiceWish[], turns: readonly ApiTurnToSpeak[] = [], volume = 1, heard?: WordsHeard): void {
     if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
         return;
     }
-    const words = { text, locale, chosen, volume, heard };
+    const words = { text, voices, turns: turns.length ? turns : [{ at: 0, who: 0 }], volume, heard };
     if (speaking) {
         waiting = words;
     } else {

@@ -36,6 +36,7 @@ function table(): ApiState {
 function setUp(commentary = false, on = ref(commentary)) {
     const state = table();
     const saving = ref(true);
+    const told = ref('speak');
     const commands: { cmd: string; args: unknown; player?: number }[] = [];
     const sessions: { options: SessionOptions; told: string[]; stopped: boolean }[] = [];
     const troubles: [string, string | null][] = [];
@@ -65,7 +66,7 @@ function setUp(commentary = false, on = ref(commentary)) {
             return Promise.resolve({ send: message => void session.told.push(message), stop: () => void (session.stopped = true) });
         },
     };
-    const match = new ClaudeMatch(host, () => Promise.resolve(OFFERS), () => ({ player1Model: 'opus', player2Model: 'haiku', commentatorModel: 'sonnet', saveTokens: saving.value, commentatorInstructions: 'speak' }), () => on.value);
+    const match = new ClaudeMatch(host, () => Promise.resolve(OFFERS), () => ({ player1Model: 'opus', player2Model: 'haiku', commentatorModel: 'sonnet', saveTokens: saving.value, commentatorInstructions: told.value }), () => on.value);
     match.connect({
         handlers: Object.fromEntries(['getState', 'describe', 'replayControl', 'say', 'consider', 'call', 'callSafety', 'placeCueBall', 'shoot', 'choose'].map(cmd => [cmd, handler(cmd)])),
         subscribe: each => listener = each,
@@ -77,7 +78,7 @@ function setUp(commentary = false, on = ref(commentary)) {
         await vi.advanceTimersByTimeAsync(5);
     };
     return {
-        state, commands, sessions, troubles, match, emit, answers, saving,
+        state, commands, sessions, troubles, match, emit, answers, saving, told,
         clients: () => clients,
         refuse: (words: string | null) => refuse = words,
         turn: () => emit({ type: 'turn', player: 1, phase: 'aiming', level: 'club', planDepth: 3, simulations: 10 }),
@@ -312,6 +313,21 @@ describe('Claude run by the game', () => {
         expect(game.sessions.at(-1)!.options.model).toBe('sonnet');
         expect(game.sessions.at(-1)!.told[0]).toContain('none, this is the first one');
         expect(game.sessions.at(-1)!.told[0]).not.toContain('greet the audience');
+    });
+
+    it('goes on with a new session that knows the match when others are to commentate (SNKR-173)', async () => {
+        const game = setUp(true);
+        await game.turn();
+        const commentators = () => game.sessions.filter(({ options }) => options.model === 'sonnet');
+        commentators()[0].options.onAnswer({ text: 'Dzień dobry.', error: null });
+        await vi.advanceTimersByTimeAsync(5);
+        game.told.value = 'speak, the two of you';
+        await game.shot();
+        expect(commentators()).toHaveLength(2);
+        expect(commentators()[0].stopped).toBe(true);
+        expect(commentators()[1].options.instructions).toBe('speak, the two of you');
+        expect(commentators()[1].told[0]).toContain('no greeting');
+        expect(commentators()[1].told[0]).toContain('potted 9');
     });
 
     it('lets the same commentator say goodbye after the last frame', async () => {

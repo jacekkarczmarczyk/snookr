@@ -8,6 +8,7 @@ import { ClaudeMessages } from '../claude/ClaudeMessages';
 import { CLAUDE_API } from '../claude/claudeView';
 import * as voice from '../commentary/commentatorVoice';
 import type { PlayerApi } from '../claude/PlayerApi';
+import { commentatorChoices } from '../commentary/commentatorSettings';
 import { CommentatorVoice } from './CommentatorVoice';
 
 function setup() {
@@ -46,6 +47,25 @@ describe('the commentator of the match', () => {
         expect(speak).toHaveBeenCalledTimes(1);
         expect(wrapper.text()).toBe('');
         wrapper.unmount();
+    });
+
+    it('speaks in the language and the voice of the commentators whose words they are (SNKR-172, SNKR-173)', async () => {
+        const { wrapper, messages } = setup();
+        const voicesOf = async (by?: string[]) => {
+            messages.add({ kind: 'commentary', text: 'So.', by }, null, 1000);
+            await nextTick();
+            return speak.mock.calls.at(-1)![1].map(({ language, voice: kind, chosen }) => [language, kind, chosen]);
+        };
+        try {
+            commentatorChoices.first = { id: 'twaddle', voice: 'George' };
+            expect(await voicesOf(['twaddle', 'baulk'])).toEqual([['en', 'male', 'George'], ['en', 'female', null]]);
+            // a record of somebody else, and one that does not know
+            expect(await voicesOf(['kredowska'])).toEqual([['pl', 'female', null]]);
+            expect(new Set((await voicesOf([])).map(([language]) => language)).size).toBe(1);
+        } finally {
+            commentatorChoices.first = { id: null, voice: null };
+            wrapper.unmount();
+        }
     });
 
     it('is turned off and on in the menu of the sound', async () => {

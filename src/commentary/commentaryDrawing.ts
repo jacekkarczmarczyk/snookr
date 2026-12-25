@@ -1,7 +1,7 @@
 import type { PenShape } from '../drawing/penPainter';
 import { stepLines } from '../shots/shotLines';
 import type { LineScene } from '../shots/shotLines';
-import type { ApiBall, ApiDrawing, ApiPocket, XY } from '../api/types';
+import type { ApiBall, ApiDrawing, ApiPocket, ApiTurnToSpeak, XY } from '../api/types';
 
 /*
  * What the commentator draws while speaking (SNKR-158): tags in the words, each just before the word it is drawn at, a few
@@ -14,9 +14,13 @@ import type { ApiBall, ApiDrawing, ApiPocket, XY } from '../api/types';
  *   [x 16,94]        a cross, exactly here: up, right from the lower left corner of the cloth
  *   [~ 24,84 13 8 0] an area, somewhere here: its middle, half its height, half its width, turned by the degrees
  *   [wipe]           what is drawn goes out
+ *
+ * When the commentators are two (SNKR-173), each begins what it says with "1:" or "2:"; that is not read either.
  */
 
 const TAG = /\[([^[\]]*)\]\s*/g;
+/** Who speaks: at the beginning of a line or after a sentence, before a word */
+const SPEAKER = /(^|\n|[.!?…"”]\s)\s*([12]):\s+(?=[\p{L}["„“])/gu;
 /** The rail (ApiTable.rails) that stands for the whole side */
 const SIDE_RAILS: Record<string, number> = { x0: 1, y0: 2, x1: 3, y1: 5 };
 
@@ -70,7 +74,13 @@ function withoutPlaces(text: string): { text: string; places: string[]; reds: st
 
 /** The words without the tags */
 export function withoutTags(text: string): string {
-    return readTags(withoutPlaces(text).text).text;
+    return readTags(withoutPlaces(speakersAsTags(text)).text).text;
+}
+
+/** Who speaks as a tag like the others, [@1] or [@2], and the words in one line */
+function speakersAsTags(text: string): string {
+    const tagged = text.replace(SPEAKER, '$1[@$2]');
+    return tagged === text ? text : tagged.replace(/\s*\n\s*/g, ' ');
 }
 
 function readTags(text: string): { text: string; tags: { at: number; tag: string }[] } {
@@ -90,20 +100,32 @@ function readTags(text: string): { text: string; tags: { at: number; tag: string
 }
 
 /**
- * The words and what is drawn at which character of them. A tag that is not understood and a place in numbers among the
+ * The words, what is drawn at which character of them, and who speaks from where (turns, only when they are two). A tag that is not understood and a place in numbers among the
  * words are left out and told in the problems: the words are said all the same, there is no time to give them again.
  *
  * @param names the names of the balls by their ids (ballName)
  */
-export function readCommentary(text: string, scene: LineScene, names: readonly string[]): { text: string; drawings: ApiDrawing[]; problems: string[] } {
-    const { text: said, places, reds } = withoutPlaces(text);
+export function readCommentary(text: string, scene: LineScene, names: readonly string[]): { text: string; drawings: ApiDrawing[]; turns: ApiTurnToSpeak[]; problems: string[] } {
+    const { text: said, places, reds } = withoutPlaces(speakersAsTags(text));
     const { text: words, tags } = readTags(said);
     const drawings: ApiDrawing[] = [];
+    const turns: ApiTurnToSpeak[] = [];
     const problems = [
         ...places.map(place => `"${place}" was not read aloud: say the place in words, the numbers go only into a tag`),
         ...reds.map(red => `"${red}" was not read aloud: say where the red is, its name goes only into a tag`),
     ];
     tags.forEach(({ at, tag }) => {
+        if (tag.startsWith('@')) {
+            if (!turns.length && at > 0) {
+                turns.push({ at: 0, who: 0 });
+            }
+            turns.push({ at, who: Number(tag.slice(1)) - 1 });
+            return;
+        }
+        if (turns.at(-1)?.who === 1) {
+            problems.push(`[${tag}]: only 1 draws`);
+            return;
+        }
         const drawing: ApiDrawing = { at, shapes: [] };
         tag.split(';').map(each => each.trim()).filter(Boolean).forEach(each => {
             if (each === 'wipe') {
@@ -121,7 +143,7 @@ export function readCommentary(text: string, scene: LineScene, names: readonly s
             drawings.push(drawing);
         }
     });
-    return { text: words, drawings, problems };
+    return { text: words, drawings, turns, problems };
 }
 
 /** The shape of the tag, or what is wrong with it */

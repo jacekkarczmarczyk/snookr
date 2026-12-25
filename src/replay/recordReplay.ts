@@ -25,9 +25,15 @@ export interface ReplayCue {
     text: string;
 }
 
+/** The commentary written for the replay, and the ids of its commentators (left out: not known) */
+export interface CommentaryOfReplay {
+    cues: ReplayCue[];
+    by?: string[];
+}
+
 /** A record with the commentary for its replay */
 export interface ReplayRecord extends GameRecord {
-    replayCommentary?: { cues: ReplayCue[] };
+    replayCommentary?: CommentaryOfReplay;
 }
 
 export interface ReplayOptions {
@@ -87,8 +93,10 @@ export function readReplayFile(data: unknown): ReplayRecord | string {
     if (!record.entries.some(entry => entry?.shot && entry.before)) {
         return 'the record has no shot';
     }
-    const cues = (outer as { replayCommentary?: { cues?: unknown } }).replayCommentary?.cues;
-    return !record.replayCommentary && Array.isArray(cues) ? { ...record, replayCommentary: { cues: cues as ReplayCue[] } } : record;
+    const { cues, by } = (outer as { replayCommentary?: { cues?: unknown; by?: unknown } }).replayCommentary ?? {};
+    return !record.replayCommentary && Array.isArray(cues)
+        ? { ...record, replayCommentary: { cues: cues as ReplayCue[], ...(Array.isArray(by) ? { by: by as string[] } : {}) } }
+        : record;
 }
 
 /** The position before the first shot of the record: the game to open for the replay */
@@ -229,8 +237,8 @@ export class RecordReplay {
         if (shot.executed?.aimAt) {
             host.showAim(Point.create(shot.executed.aimAt.x, shot.executed.aimAt.y), 2);
         }
-        const live = this.state.commentary === 'live' ? (entry.said ?? []).filter(line => line.kind === 'commentary').map(line => line.text) : [];
-        await Promise.all([this.clock.sleep(pause), this.speak([...live, ...this.cuesOf(entry.n, 'before').map(cue => cue.text)])]);
+        const live = this.state.commentary === 'live' ? (entry.said ?? []).filter(line => line.kind === 'commentary').map(({ text, by = [] }) => ({ text, by })) : [];
+        await Promise.all([this.clock.sleep(pause), this.speak([...live, ...this.cuesOf(entry.n, 'before')])]);
         // paused while the player aimed: the shot waits
         await this.unpaused();
         if (this.stopped) {
@@ -268,22 +276,23 @@ export class RecordReplay {
             waiting.filter(cue => cue.at === 'time' && (cue.t ?? 0) <= t).forEach(due);
         }
         await this.clock.sleep(Math.min(pause, 800));
-        await this.speak(this.cuesOf(entry.n, 'rest').map(cue => cue.text));
+        await this.speak(this.cuesOf(entry.n, 'rest'));
         return null;
     }
 
-    private commentary(text: string): void {
-        this.say({ kind: 'commentary', text });
+    /** @param by whose words; not known in the old records */
+    private commentary(text: string, by = this.record.replayCommentary?.by ?? []): void {
+        this.say({ kind: 'commentary', text, by });
     }
 
     /** The words said one after another, done when the last is about said; while paused no more words */
-    private async speak(lines: string[]): Promise<void> {
-        for (const text of lines) {
+    private async speak(lines: { text: string; by?: string[] }[]): Promise<void> {
+        for (const { text, by } of lines) {
             await this.unpaused();
             if (this.stopped) {
                 return;
             }
-            this.commentary(text);
+            this.commentary(text, by);
             await this.clock.sleep(withoutTags(text).length * (this.options.msPerLetter ?? 65));
         }
     }

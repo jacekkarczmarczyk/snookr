@@ -32,7 +32,10 @@ export function checkSay(say: Omit<ApiSay, 'plan'> & { plan?: ApiPlanStepAsked[]
     if (say.ttl !== undefined && (typeof say.ttl !== 'number' || !(say.ttl > 0) || say.ttl > MAX_TTL)) {
         return { error: `ttl: 1 – ${MAX_TTL} ms` };
     }
-    const checked: ApiSay = { kind: say.kind, text: say.text, ...(say.ttl === undefined ? {} : { ttl: say.ttl }) };
+    if (say.by !== undefined && !(say.kind === 'commentary' && Array.isArray(say.by) && say.by.length <= 2 && say.by.every(id => typeof id === 'string'))) {
+        return { error: 'by: the ids of at most two commentators, only with the kind commentary' };
+    }
+    const checked: ApiSay = { kind: say.kind, text: say.text, ...(say.ttl === undefined ? {} : { ttl: say.ttl }), ...(say.by ? { by: [...say.by] } : {}) };
     if (say.kind !== 'plan') {
         return say.plan === undefined && say.cuePath === undefined ? checked : { error: 'plan and cuePath only with the kind plan' };
     }

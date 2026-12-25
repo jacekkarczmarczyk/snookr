@@ -20,7 +20,23 @@ export interface MatchTexts {
     /** The button of the declaration when nothing is played before it (SNKR-155) */
     callFirst(ask: string): string;
     /** The menu of the sound: the game on or off, the murmur, the crowd and the commentator each with its volume */
-    sound: { title: string; all: string; murmur: string; crowd: string; commentator: string; voice: string };
+    sound: { title: string; all: string; murmur: string; crowd: string; commentator: string };
+    /** Who commentates (SNKR-173) */
+    commentators: {
+        title: string;
+        /** Between the two names */
+        and: string;
+        howMany: string;
+        one: string;
+        two: string;
+        first: string;
+        second: string;
+        languages: Record<'pl' | 'en', string>;
+        voice: string;
+        /** The voice that suits the commentator, when none is chosen; its name */
+        suited: (name: string) => string;
+        draws: string;
+    };
     /** The settings of the game: how Claude shows what it thinks about, its plan on the table (SNKR-164), what is seen while a commentator draws (SNKR-158) */
     settings: { title: string; thinking: string; thinkingLooks: Record<'ghosts' | 'lines' | 'streaks' | 'direction' | 'off', string>; plan: string; aiming: string; aimingHeld: string; mustCall: string; commentary: string; commentaryViews: Record<'both' | 'commentator' | 'thinking', string> };
     concedeFrame: string;
@@ -72,7 +88,11 @@ export const pl: MatchTexts = {
     callHintPocket: 'Kliknij bilę, potem łuzę',
     callHintBall: 'Kliknij bilę',
     callFirst: ask => `Najpierw ${ask.toLowerCase()}`,
-    sound: { title: 'Dźwięk', all: 'Dźwięk gry', murmur: 'Szum sali', crowd: 'Publiczność (oklaski, jęki)', commentator: 'Komentator', voice: 'Głos' },
+    sound: { title: 'Dźwięk', all: 'Dźwięk gry', murmur: 'Szum sali', crowd: 'Publiczność (oklaski, jęki)', commentator: 'Komentator' },
+    commentators: {
+        title: 'Komentatorzy', and: ' i ', howMany: 'Przy mikrofonie', one: 'Jedna osoba', two: 'Dwie osoby, rozmawiają', first: 'Pierwszy głos', second: 'Drugi głos',
+        languages: { pl: 'Po polsku', en: 'Po angielsku' }, voice: 'Lektor', suited: name => `Dobrany (${name})`, draws: 'Pierwszy głos rysuje po stole',
+    },
     settings: {
         title: 'Ustawienia',
         thinking: 'Myślenie Claude’a',
@@ -129,7 +149,11 @@ export const en: MatchTexts = {
     callHintPocket: 'Click the ball, then the pocket',
     callHintBall: 'Click the ball',
     callFirst: ask => `${ask} first`,
-    sound: { title: 'Sound', all: 'Game sound', murmur: 'Murmur of the hall', crowd: 'Crowd (applause, groans)', commentator: 'Commentator', voice: 'Voice' },
+    sound: { title: 'Sound', all: 'Game sound', murmur: 'Murmur of the hall', crowd: 'Crowd (applause, groans)', commentator: 'Commentator' },
+    commentators: {
+        title: 'Commentators', and: ' and ', howMany: 'At the microphone', one: 'One person', two: 'Two, in conversation', first: 'First', second: 'Second',
+        languages: { pl: 'In Polish', en: 'In English' }, voice: 'Voice', suited: name => `The one that suits (${name})`, draws: 'The first one draws on the table',
+    },
     settings: {
         title: 'Settings',
         thinking: 'Claude’s thinking',

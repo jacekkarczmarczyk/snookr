@@ -12,7 +12,8 @@ export interface CommentatorSetup {
     host: ClaudeHost;
     model: string;
     effort?: string;
-    instructions: string;
+    /** As they are now: when others commentate from now on, a new session goes on with them (SNKR-173) */
+    instructions(): string;
     /** Whether it is turned on when the match begins, see turn */
     on: boolean;
     /** Whether it saves tokens now: quiet when nothing happens (SNKR-125) */
@@ -33,6 +34,8 @@ const SILENT = /^[\s"'„”.…-]*$/;
  */
 export class GameCommentator {
     private session: Promise<ClaudeSession> | null = null;
+    /** What the session was told when it began */
+    private told = '';
     private busy = false;
     private stopped = false;
     private on: boolean;
@@ -182,11 +185,17 @@ export class GameCommentator {
             return;
         }
         this.busy = true;
+        const instructions = this.setup.instructions();
+        if (this.session && instructions !== this.told) {
+            this.endSession();
+            this.late = true;
+        }
+        this.told = instructions;
         const message = [this.session ? '' : this.recap(), this.remark, ...this.lines.splice(0)].filter(Boolean).join('\n');
         this.remark = '';
         this.lastOfFrame = this.frameOver;
         this.frameOver = false;
-        const { host, model, effort, instructions } = this.setup;
+        const { host, model, effort } = this.setup;
         const session: Promise<ClaudeSession> = this.session ?? host.start({
             model,
             effort,

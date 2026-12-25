@@ -92,16 +92,16 @@ export const ReplaysDialog = defineComponent({
                 close();
                 let result: { ok: boolean; error?: string };
                 if (isNew(kind)) {
-                    let cues = again ? undefined : commentaries?.[kind]?.cues;
-                    if (!cues) {
-                        cues = await prepareCommentary(api!, desktopHost(), record, kind) ?? undefined;
-                        if (!cues) {
+                    let written = again ? undefined : commentaries?.[kind];
+                    if (!written) {
+                        written = await prepareCommentary(api!, desktopHost(), record, kind) ?? undefined;
+                        if (!written) {
                             return;
                         }
                         // the replay goes on also when the file cannot be written
-                        lastError = await saveReplay({ record, commentaries: { ...commentaries, [kind]: { cues } } }, match.file ?? undefined).then(() => null, String);
+                        lastError = await saveReplay({ record, commentaries: { ...commentaries, [kind]: written } }, match.file ?? undefined).then(() => null, String);
                     }
-                    result = await api!.openReplay({ record: { ...record, replayCommentary: { cues } } }, { commentary: 'replay' });
+                    result = await api!.openReplay({ record: { ...record, replayCommentary: written } }, { commentary: 'replay' });
                 } else {
                     result = await api!.openReplay({ record }, { commentary: kind });
                 }

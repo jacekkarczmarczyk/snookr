@@ -11,6 +11,7 @@ import { claudeWaits, isClaudeSeat, seatParam } from '../players/seats';
 import { ClaudeMessages } from './ClaudeMessages';
 import type { ClaudeMessagesState } from './ClaudeMessages';
 import { ballName, readCommentary } from '../commentary/commentaryDrawing';
+import { castNow } from '../commentary/commentatorSettings';
 import { CommentatorPen } from '../commentary/CommentatorPen';
 import { CueThoughts } from './CueThoughts';
 import type { CueThought } from './CueThoughts';
@@ -300,13 +301,16 @@ export class PlayerApi {
 
     /**
      * The table in words for the commentator (SNKR-158): the balls and, in the turn of Claude, what it may play; the match:
-     * its rules and how it is set up (SNKR-213); course: how the balls went in the last shot (SNKR-176)
+     * its rules and how it is set up (SNKR-213); course: how the balls went in the last shot (SNKR-176); commentators: who
+     * was chosen to commentate, by the names of their files in the skill, and whether they draw (SNKR-173)
      */
-    describe(): ApiResult<{ balls: string; options: string[]; places: Record<string, string>; course: string[]; match: DescribedMatch }> {
+    describe(): ApiResult<{ balls: string; options: string[]; places: Record<string, string>; course: string[]; match: DescribedMatch; commentators: { styles: string[]; draws: boolean } }> {
         const state = this.getState();
         const { breaks, clock } = this.host.getGameState();
+        const { who, draws } = castNow();
+        const commentators = { styles: who.map(({ commentator }) => commentator.id), draws };
         return state.table && state.game
-            ? { ok: true, balls: describeBalls(state), options: describeOptions(state), places: placesOf(state), course: this.course, match: describeMatch({ ...state.game, game: state.game.name, raceTo: state.raceTo, breaks, clock }) }
+            ? { ok: true, commentators, balls: describeBalls(state), options: describeOptions(state), places: placesOf(state), course: this.course, match: describeMatch({ ...state.game, game: state.game.name, raceTo: state.raceTo, breaks, clock }) }
             : fail('no match is played');
     }
 
@@ -822,12 +826,13 @@ export class PlayerApi {
         if (read && !read.text.trim()) {
             return fail('no words: only what is drawn');
         }
+        const by = commentary ? checked.by ?? castNow().who.map(({ commentator }) => commentator.id) : undefined;
         const why = read && read.drawings.length ? this.whyNotDrawn() : null;
         const notes = [...read?.problems ?? [], ...(why ? [why] : [])];
-        const message = this.messages.add(read ? { ...checked, text: read.text } : checked, speaker, now, why ? [] : read?.drawings);
+        const message = this.messages.add({ ...checked, ...(read ? { text: read.text } : {}), ...(by ? { by } : {}) }, speaker, now, why ? [] : read?.drawings, read?.turns);
         this.emit({ type: 'said', message });
         // with the tags: a replay draws them again
-        this.recorder?.said({ player: speaker, kind: message.kind, text: checked.text, ...(message.plan ? { plan: message.plan } : {}) });
+        this.recorder?.said({ player: speaker, kind: message.kind, text: checked.text, ...(message.plan ? { plan: message.plan } : {}), ...(by ? { by } : {}) });
         return { ok: true, message, ...(notes.length ? { notes } : {}) };
     }
 
@@ -839,6 +844,9 @@ export class PlayerApi {
         const { replay, seats, currentPlayer, currentGameState } = this.host.getGameState();
         if (currentGameState.playing || !currentGameState.shooting) {
             return 'nothing is drawn while the balls roll';
+        }
+        if (!replay && !castNow().draws) {
+            return 'the drawing is turned off';
         }
         return replay || isClaudeSeat(seats[currentPlayer]) ? null : 'nothing is drawn in the turn of a human';
     }

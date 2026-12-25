@@ -81,6 +81,8 @@
             border-radius: 8px;
             background: linear-gradient(#2a2a30, #0c0c0e);
             box-shadow: 0 16px 40px rgb(0 0 0 / .7);
+            scrollbar-color: #c9a43a transparent;
+            scrollbar-width: thin;
             opacity: 0;
             translate: 0 -6px;
             transition: opacity .15s, translate .15s, overlay .15s allow-discrete, display .15s allow-discrete;
@@ -138,6 +140,37 @@
 
 .snookr-ui-sound-menu__close {
     justify-content: center;
+}
+
+/* SoundMenu: the names of the commentators open their dialog */
+.snookr-ui-sound-menu__commentators {
+    justify-content: center;
+    font: 600 15px var(--snookr-font);
+    color: #fff;
+    cursor: pointer;
+}
+
+/* CommentatorsDialog: the labels one under another, each person apart */
+.snookr-ui-commentators {
+    & .snookr-ui-sound-menu__voice > span {
+        flex: 0 0 120px;
+    }
+
+    & .snookr-ui-sound-menu__voice select {
+        min-width: 0;
+    }
+
+    & .snookr-ui-sound-menu__group {
+        min-width: 0;
+        gap: 10px;
+        padding-top: 16px;
+        border-top: 1px solid rgb(201 164 58 / .3);
+    }
+
+    & optgroup {
+        color: #c9a43a;
+        font: 600 13px var(--snookr-font);
+    }
 }
 
 .snookr-ui-sound-menu__group {

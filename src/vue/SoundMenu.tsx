@@ -1,18 +1,18 @@
-import { defineComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { defineComponent, nextTick, ref } from 'vue';
 import type { PropType } from 'vue';
 import type { GameState } from '../match/gameState';
 import { soundSettings } from '../sound/soundSettings';
-import { claudeView, setVoice } from '../claude/claudeView';
-import { commentatorVoice, voiceLabel, voicesOf } from '../commentary/commentatorVoice';
-import { getLocale, texts } from '../texts/i18n';
+import { castNow } from '../commentary/commentatorSettings';
+import { texts } from '../texts/i18n';
 import { Bar } from './Bar';
+import { CommentatorsDialog } from './CommentatorsDialog';
 import { DialogTitle } from './DialogTitle';
 import { RoundButton } from './RoundButton';
 
 /**
  * The button of the sound with its settings in a dialog over the table: the sound of the game on or off, and the
  * murmur of the hall (SNKR-131), the crowd (the applause, the groan) and the commentator, each on or off with its volume
- * (SNKR-83). Escape, the backdrop or the × close it.
+ * (SNKR-83); who commentates is chosen in a dialog of its own (SNKR-173). Escape, the backdrop or the × close it.
  */
 export const SoundMenu = defineComponent({
     name: 'SoundMenu',
@@ -22,17 +22,8 @@ export const SoundMenu = defineComponent({
     setup(props) {
         const open = ref(false);
         const dialog = ref<HTMLDialogElement | null>(null);
-        /** The voices of the browser in the language of the page (read when the dialog opens and again when they come: they come late) */
-        const voices = ref<{ name: string; lang: string }[]>([]);
-        const readVoices = (): void => {
-            voices.value = typeof speechSynthesis === 'undefined' ? [] : voicesOf(speechSynthesis.getVoices(), getLocale()).map(({ name, lang }) => ({ name, lang }));
-        };
-        if (typeof speechSynthesis !== 'undefined') {
-            onMounted(() => speechSynthesis.addEventListener('voiceschanged', readVoices));
-            onBeforeUnmount(() => speechSynthesis.removeEventListener('voiceschanged', readVoices));
-        }
+        const choosing = ref(false);
         const show = async (): Promise<void> => {
-            readVoices();
             open.value = true;
             await nextTick();
             dialog.value?.showModal();
@@ -95,23 +86,21 @@ export const SoundMenu = defineComponent({
                                         {row(ui.sound.murmur, 'murmur', 'murmurVolume')}
                                         {row(ui.sound.crowd, 'crowd', 'crowdVolume')}
                                         {row(ui.sound.commentator, 'commentator', 'commentatorVolume')}
-                                        {voices.value.length > 0 && (
-                                            <label class="snookr-ui-sound-menu__voice">
-                                                <span>{ui.sound.voice}</span>
-                                                <select
-                                                    value={commentatorVoice(voices.value, getLocale(), claudeView.voice)?.name}
-                                                    disabled={!soundSettings.commentator}
-                                                    onChange={(event: Event) => setVoice((event.target as HTMLSelectElement).value)}
-                                                >
-                                                    {voices.value.map(voice => <option key={voice.name} value={voice.name}>{voiceLabel(voice.name)}</option>)}
-                                                </select>
-                                            </label>
-                                        )}
+                                        <button
+                                            type="button"
+                                            class="snookr-ui-choice__option snookr-ui-sound-menu__commentators"
+                                            disabled={!soundSettings.commentator}
+                                            title={ui.commentators.title}
+                                            onClick={() => choosing.value = true}
+                                        >
+                                            {castNow().who.map(({ commentator }) => commentator.name).join(ui.commentators.and)}
+                                        </button>
                                     </fieldset>
                                 </div>
                             </Bar>
                         </dialog>
                     )}
+                    {choosing.value && <CommentatorsDialog onClose={() => choosing.value = false} />}
                 </div>
             );
         };

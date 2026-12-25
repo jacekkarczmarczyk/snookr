@@ -44,13 +44,19 @@ describe('the commentary for a replay (SNKR-185)', () => {
             { n: 2, at: 'rest', text: 'Pięknie' },
             { n: 3, at: 'contact', text: 'Trafił.' },
         ]);
+        // two of them, one answering in a line of its own (SNKR-173)
+        expect(readCues('1 rest: 1: Proszę bardzo.\n2: Mówiłam.\n2 before: 2: Czarna.', SHOTS)).toEqual([
+            { n: 1, at: 'rest', text: '1: Proszę bardzo. 2: Mówiłam.' },
+            { n: 2, at: 'before', text: '2: Czarna.' },
+        ]);
     });
 
     it('writes all the shots part by part and says how far it is', async () => {
         const { host, session, told } = commentator();
         const progress: number[] = [];
-        const cues = await writeCommentary({ record: RECORD, shots: SHOTS, kind: 'knowing', host, model: 'sonnet', onProgress: shots => progress.push(shots) });
+        const { cues, by } = await writeCommentary({ record: RECORD, shots: SHOTS, kind: 'knowing', host, model: 'sonnet', onProgress: shots => progress.push(shots) });
         expect(cues.map(({ n }) => n)).toEqual(SHOTS.map(({ n }) => n));
+        expect(by).toHaveLength(1);
         expect(progress).toEqual([10, 12]);
         expect(told[0]).toContain('RESULT: Ann 4 – 1 Bob');
         expect(told[0]).toContain('#12 short 12');

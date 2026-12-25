@@ -9,7 +9,12 @@ export interface DescribedTable {
     course?: string[];
     /** The rules of the game (the name of the file in the skill of the commentator) and how the match is set up */
     match?: { rules: string; setup: string };
+    /** Who was chosen to commentate (the names of the files in the skill) and whether they draw */
+    commentators?: { styles: string[]; draws: boolean };
 }
+
+/** Who the session of the commentator is, for the first line it gets */
+export function commentatorsLine(commentators: NonNullable<DescribedTable['commentators']>): string;
 
 type EventOf<T extends ApiEventWithSeq['type']> = Extract<ApiEventWithSeq, { type: T }>;
 

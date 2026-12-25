@@ -59,7 +59,7 @@
 //
 // Every command takes --player P (the player who gives it: 0 or 1) and --port N (or SNOOKR_PORT, 5173).
 
-import { overLine, shotLine, situation, tableLine } from './claudeCommentary.mjs';
+import { commentatorsLine, overLine, shotLine, situation, tableLine } from './claudeCommentary.mjs';
 import { concerns, isSettled, isTurnOf, silenceWatch, waitingEvent, watchFilter, withNumbers } from './claudeWatch.mjs';
 
 const HEADERS = { 'x-snookr-claude': '1', 'content-type': 'application/json' };
@@ -321,9 +321,9 @@ async function commentate() {
             tell(tableLine(word, state, table), isQuiet);
         }
     };
-    const { match } = await describe();
+    const { match, commentators } = await describe();
     if (match) {
-        console.log(`match: ${match.setup} | its rules: read rules/${match.rules}.md of the skill before you speak`);
+        console.log(`match: ${match.setup} | its rules: read rules/${match.rules}.md of the skill before you speak | ${commentatorsLine(commentators)}`);
     }
     await tellNow('now');
     let asking = false;

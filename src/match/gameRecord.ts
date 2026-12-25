@@ -118,6 +118,8 @@ export interface SaidLine {
     text: string;
     /** The plan drawn on the table, as the player gave it */
     plan?: unknown;
+    /** The commentary: the ids of its commentators (SNKR-172) */
+    by?: string[];
 }
 
 /** One shot of the record: the game before it, what was said, the shot, the result */

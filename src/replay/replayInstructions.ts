@@ -1,8 +1,8 @@
 import rules from '../../.claude/skills/snookr-commentate/commentary.md?raw';
-import gmoch from '../../.claude/skills/snookr-commentate/styles/gmoch.md?raw';
+import { castInstructions } from '../commentary/commentators';
+import type { Cast } from '../commentary/commentators';
 import { matchInstructions } from '../commentary/rulesOfGames';
 import type { DescribedMatch } from '../commentary/rulesOfGames';
-import type { Locale } from '../texts/i18n';
 import type { NewCommentary } from './replayFiles';
 
 const KINDS: Record<NewCommentary, string> = {
@@ -19,7 +19,7 @@ widzisz to w tej samej wiadomości.`,
 };
 
 /** What the commentator of a replay is told once: how it writes, what it knows, the rules of commentating, its style */
-export function replayInstructions(kind: NewCommentary, locale: Locale, match: DescribedMatch): string {
+export function replayInstructions(kind: NewCommentary, cast: Cast, match: DescribedMatch): string {
     return `Piszesz komentarz do nagranego meczu bilardowego albo snookerowego. Powstaje przed odtworzeniem, więc nie goni cię czas, a lektor
 powie każde zdanie dokładnie w chwili, którą wybierzesz.
 
@@ -42,14 +42,15 @@ Same linie w tej postaci, nic poza nimi, bez markdownu:
 - \`contact\` — biała trafia w pierwszą bilę; \`pot 6\` — wpada szóstka (nazwa bili jak w linii). Bile się toczą: najwyżej 6 słów i tylko
   gdy do zatrzymania zostaje na nie czas (ok. 2 słowa na sekundę).
 - \`rest\` — bile stanęły, następne uderzenie czeka na twoje słowa. Zwykle do 15 słów.
+- Gdy jest was dwoje, wymiana zdań to jedna wypowiedź w jednej linii: \`12 rest: 1: No i proszę. 2: Mówiłam.\`
 - Na uderzenie jedna albo dwie wypowiedzi. Co kilka łatwych uderzeń żadna: cisza też jest komentarzem. Pierwsze uderzenie zacznij od
   przywitania w \`before\`.
 
 Zasady niżej są napisane dla komentowania na żywo; gdy mówią co innego niż ten tekst, wygrywa ten tekst.
-${locale === 'en' ? '\n**Write in English**, whatever language the style names: the audience knows no Polish.\n' : ''}
+
 ${rules}
 
-${gmoch}
+${castInstructions(cast)}
 
 ${matchInstructions(match)}`;
 }

@@ -14,7 +14,7 @@ export interface MatchSettings {
     commentatorModel: string;
     /** The commentator is quiet when nothing happens; it counts at once, also during the match */
     saveTokens: boolean;
-    /** What the commentator is told */
+    /** What the commentator is told; other during the match when another one is chosen */
     commentatorInstructions: string;
 }
 
@@ -119,12 +119,12 @@ export class ClaudeMatch implements PageConnection {
     }
 
     private startCommentator(): void {
-        const { commentatorModel, commentatorInstructions } = this.settings();
+        const { commentatorModel } = this.settings();
         this.commentator = new GameCommentator({
             game: this.game,
             host: this.host,
             model: commentatorModel,
-            instructions: commentatorInstructions,
+            instructions: () => this.settings().commentatorInstructions,
             on: this.isCommentatorOn(),
             isSaving: () => this.settings().saveTokens,
             onTrouble: trouble => {

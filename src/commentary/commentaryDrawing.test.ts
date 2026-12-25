@@ -89,6 +89,21 @@ describe('what the commentator draws at its words (SNKR-158)', () => {
         }
     });
 
+    it('two take turns: who speaks is not read, and only the first one draws (SNKR-173)', () => {
+        const { text, turns, drawings, problems } = read('1: Look, [6>lb] the six.\n2: I see [3] it.\n1: Good.');
+        expect(text).toBe('Look, the six. I see it. Good.');
+        expect(turns.map(({ at, who }) => [who, text.slice(at, at + 4)])).toEqual([[0, 'Look'], [1, 'I se'], [0, 'Good']]);
+        expect(drawings).toHaveLength(1);
+        expect(problems).toEqual(['[3]: only 1 draws']);
+        // in one line, and begun without saying who
+        expect(read('No i proszę. 2: Mówiłam.')).toMatchObject({ text: 'No i proszę. Mówiłam.', turns: [{ at: 0, who: 0 }, { at: 13, who: 1 }] });
+        expect(withoutTags('1: One.\n2: Two.')).toBe('One. Two.');
+        // the score and a list are no speakers
+        for (const words of ['Prowadzi 2: 1 w meczu.', 'Frame 2: here we go.', 'Jest remis. 1:1 w meczu.']) {
+            expect(read(words)).toMatchObject({ text: words, turns: [] });
+        }
+    });
+
     it('names a ball by its number, a snooker one by the colour, a red with its id', () => {
         expect(ballName({ id: 4, type: 'pool', number: 9 })).toBe('9');
         expect(ballName({ id: 4, type: 'black', number: null })).toBe('black');

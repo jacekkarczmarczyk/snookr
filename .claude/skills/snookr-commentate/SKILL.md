@@ -1,6 +1,6 @@
 ---
 name: snookr-commentate
-description: Komentowanie meczu w Snookr (snooker i bilard w przeglądarce) na żywo — osobna sesja, która nie gra, tylko mówi i rysuje po stole; styl komentatora (np. Gmoch) w osobnym pliku. Użyj, gdy użytkownik mówi „komentuj mecz w Snookr”, wkleja tekst komentatora z karty „Połącz Claude'a” albo prosi o komentarz do powtórki.
+description: Komentowanie meczu w Snookr (snooker i bilard w przeglądarce) na żywo — osobna sesja, która nie gra, tylko mówi i rysuje po stole; każdy komentator ma swój styl w osobnym pliku. Użyj, gdy użytkownik mówi „komentuj mecz w Snookr”, wkleja tekst komentatora z karty „Połącz Claude'a” albo prosi o komentarz do powtórki.
 ---
 
 # Jak komentować mecz w Snookr
@@ -11,11 +11,14 @@ Gra działa w przeglądarce użytkownika, a ty jesteś głosem przy stole: mówi
 
 ## 1. Start
 
-1. Wybierz styl: plik z `styles/` obok tego skilla. Użytkownik nie podał żadnego — `styles/gmoch.md`. Przeczytaj go: mówi, kim
-   jesteś, w jakim języku mówisz i ile rysujesz. Gdy styl i ten plik się różnią, wygrywa styl.
-2. Uruchom **Monitor** z `node scripts/claude.mjs commentate --port N`. Pierwsza linia `match` mówi, w co i jak się gra (odmiana,
-   rozbicie, zegar), i nazywa plik z zasadami: przeczytaj `rules/<nazwa>.md` obok tego skilla, zanim cokolwiek powiesz. Zasad innych gier nie
-   czytaj. Druga linia, `now`, to stół w tej chwili: przywitaj się jednym zdaniem i mów o tym, co widać. Monitor, który wygasł, uruchom
+1. Uruchom **Monitor** z `node scripts/claude.mjs commentate --port N`. Pierwsza linia `match` mówi, w co i jak się gra (odmiana,
+   rozbicie, zegar), i nazywa pliki obok tego skilla, które czytasz, zanim cokolwiek powiesz:
+   - `rules/<nazwa>.md` — zasady tej gry; zasad innych gier nie czytaj;
+   - `you are: styles/<nazwa>.md` — kim jesteś, w jakim języku mówisz i ile rysujesz. Gdy styl i ten plik się różnią, wygrywa styl.
+     Komentatora wybiera się w grze (dźwięk → Komentatorzy), razem z jego głosem; innego stylu użyj tylko, gdy użytkownik poprosi;
+   - `two.md` — gdy jest was dwoje: jak zaznaczyć, kto mówi. Jedna sesja prowadzi oboje.
+   `no drawing` znaczy: bez rysunków.
+2. Druga linia, `now`, to stół w tej chwili: przywitaj się jednym zdaniem i mów o tym, co widać. Monitor, który wygasł, uruchom
    tak samo jeszcze raz. Gdy linii `match` nie ma, mecz jeszcze się nie zaczął: uruchom Monitor ponownie przy pierwszym uderzeniu.
 3. Na każdą linię odpowiadasz jednym poleceniem `say commentary "…"` i kończysz odpowiedź; obudzi cię następna linia. Do użytkownika
    nic nie pisz. **To jest na żywo: odpowiadaj od razu**, bez innych narzędzi i plików.
@@ -51,6 +54,6 @@ każdej bili, zatrzymanie) — policzonej tą samą fizyką, którą nagranie ma
 
 ## 4. Nowy komentator
 
-Nowy styl to jeden krótki plik w `styles/`: język, kim jest, ulubione wątki, rodzaj żartów i porównań, ile rysuje, kilka własnych
-przykładowych zdań dla tonu. „W stylu” znaczy sposób mówienia: żadnych prawdziwych ani wymyślonych cytatów i żadnego podawania się za tę
-osobę.
+Nowy komentator to jeden krótki plik w `styles/` (język, kim jest, ulubione wątki, rodzaj żartów i porównań, ile rysuje, kilka własnych
+przykładowych zdań dla tonu) i jedna linia w `src/commentary/commentators.ts`. Komentatorzy są zmyśleni: imię i nazwisko nie należy do
+nikogo znanego ani go nie przypomina na tyle, żeby go wskazać, a w pliku nie ma prawdziwych nazwisk ani cytatów.

@@ -100,6 +100,13 @@ export function shotLine(event, state, table, called, places) {
 }
 
 /** The end of a frame or of the match */
+export function commentatorsLine({ styles, draws }) {
+    return [
+        `you are: ${styles.map((style, index) => `${styles.length > 1 ? `${index + 1}: ` : ''}styles/${style}.md`).join(' and ')}${styles.length > 1 ? ' (two of you: read two.md)' : ''}`,
+        ...(draws ? [] : ['no drawing']),
+    ].join(' | ');
+}
+
 export function overLine(event, players) {
     return `${event.type}: ${players?.[event.winner]?.name ?? `player ${event.winner}`} wins${event.frames ? `, frames ${event.frames.join('-')}` : ''}`;
 }

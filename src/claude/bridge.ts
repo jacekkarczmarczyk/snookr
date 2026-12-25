@@ -1,10 +1,10 @@
 import { isTauri } from '@tauri-apps/api/core';
 import type { BridgeHandler, PageConnection } from '../bridge/connection';
 import { devServerConnection } from '../bridge/devServer';
-import { getLocale } from '../texts/i18n';
 import { ClaudeMatch } from './app/ClaudeMatch';
 import { appSettings } from '../desktop/appSettings';
 import { commentatorInstructions } from '../commentary/commentatorInstructions';
+import { castNow } from '../commentary/commentatorSettings';
 import { desktopHost } from '../desktop/desktopHost';
 import { offersInWorker } from './app/findOffers';
 import { commentatorStatus, dropWaitingCommentary } from '../commentary/commentatorVoice';
@@ -68,7 +68,7 @@ export function bridgeCommands(api: PlayerApi): Record<string, BridgeHandler> {
  */
 export function findConnection(isCommentatorOn: () => boolean): PageConnection | null {
     if (isTauri()) {
-        return new ClaudeMatch(desktopHost(), offersInWorker(), () => ({ ...appSettings, commentatorInstructions: commentatorInstructions(getLocale()) }), isCommentatorOn);
+        return new ClaudeMatch(desktopHost(), offersInWorker(), () => ({ ...appSettings, commentatorInstructions: commentatorInstructions(castNow()) }), isCommentatorOn);
     }
     return import.meta.hot ? devServerConnection(import.meta.hot, 'snookr') : null;
 }

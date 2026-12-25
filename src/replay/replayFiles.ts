@@ -3,7 +3,7 @@ import { reactive } from 'vue';
 import { recordInfo } from '../match/gameRecord';
 import type { GameRecord, GameRecorder, RecordInfo } from '../match/gameRecord';
 import { texts } from '../texts/i18n';
-import type { ReplayCue } from './recordReplay';
+import type { CommentaryOfReplay } from './recordReplay';
 import { appSettings } from '../desktop/appSettings';
 
 /**
@@ -12,7 +12,7 @@ import { appSettings } from '../desktop/appSettings';
  */
 export const NEW_COMMENTARIES = ['asLive', 'knowing', 'guessing'] as const;
 export type NewCommentary = typeof NEW_COMMENTARIES[number];
-export type WrittenCommentaries = Partial<Record<NewCommentary, { cues: ReplayCue[] }>>;
+export type WrittenCommentaries = Partial<Record<NewCommentary, CommentaryOfReplay>>;
 
 /** What is in a file */
 export interface StoredReplay {

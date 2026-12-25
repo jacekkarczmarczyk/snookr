@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { commentatorStatus, commentatorVoice, dropWaitingCommentary, silenceCommentary, speakCommentary, voiceLabel } from './commentatorVoice';
+import type { VoiceWish } from './commentatorVoice';
+
+const man = (language: VoiceWish['language'], chosen: string | null = null): VoiceWish => ({ language, voice: 'male', chosen });
+const woman = (language: VoiceWish['language'], chosen: string | null = null): VoiceWish => ({ language, voice: 'female', chosen });
 
 /** The voices of Chrome on Windows, as one of the users has them */
 const VOICES = [
@@ -14,15 +18,24 @@ const VOICES = [
 ];
 
 describe('the voice of the commentator', () => {
-    it('is a male one in the language of the page', () => {
-        expect(commentatorVoice(VOICES, 'pl')?.name).toBe('Microsoft Adam - Polish (Poland)');
-        expect(commentatorVoice(VOICES, 'en')?.name).toBe('Google UK English Male');
+    it('is a man’s or a woman’s in the language of the commentator', () => {
+        expect(commentatorVoice(VOICES, man('pl'))?.name).toBe('Microsoft Adam - Polish (Poland)');
+        expect(commentatorVoice(VOICES, man('en'))?.name).toBe('Google UK English Male');
+        expect(commentatorVoice(VOICES, woman('pl'))?.name).toBe('Microsoft Paulina - Polish (Poland)');
+        expect(commentatorVoice(VOICES, woman('en'))?.name).toBe('Google UK English Female');
+    });
+
+    it('is another one than that of the other commentator while there is any (SNKR-173)', () => {
+        const adam = commentatorVoice(VOICES, man('pl'));
+        expect(commentatorVoice(VOICES, man('pl'), adam)?.name).not.toBe(adam!.name);
+        const only = [{ name: 'Google polski', lang: 'pl-PL' }];
+        expect(commentatorVoice(only, woman('pl'), only[0])).toBe(only[0]);
     });
 
     it('is the one chosen when there is one of the language', () => {
-        expect(commentatorVoice(VOICES, 'en', 'Microsoft George - English (United Kingdom)')?.name).toBe('Microsoft George - English (United Kingdom)');
+        expect(commentatorVoice(VOICES, man('en', 'Microsoft George - English (United Kingdom)'))?.name).toBe('Microsoft George - English (United Kingdom)');
         // chosen on the English page, the Polish one speaks Polish
-        expect(commentatorVoice(VOICES, 'pl', 'Microsoft George - English (United Kingdom)')?.name).toBe('Microsoft Adam - Polish (Poland)');
+        expect(commentatorVoice(VOICES, man('pl', 'Microsoft George - English (United Kingdom)'))?.name).toBe('Microsoft Adam - Polish (Poland)');
     });
 
     it('has a short name for the choice', () => {
@@ -30,14 +43,14 @@ describe('the voice of the commentator', () => {
     });
 
     it('is any voice of the language without a male one, none without the language', () => {
-        expect(commentatorVoice([{ name: 'Google polski', lang: 'pl-PL' }], 'pl')?.name).toBe('Google polski');
-        expect(commentatorVoice([{ name: 'Google US English', lang: 'en-US' }], 'pl')).toBeNull();
+        expect(commentatorVoice([{ name: 'Google polski', lang: 'pl-PL' }], man('pl'))?.name).toBe('Google polski');
+        expect(commentatorVoice([{ name: 'Google US English', lang: 'en-US' }], man('pl'))).toBeNull();
     });
 });
 
 describe('the commentator speaking (SNKR-84)', () => {
     /** The speech of the browser: the utterances given, ended by the test */
-    interface Spoken { text: string; onstart: (() => void) | null; onend: (() => void) | null; onboundary: ((event: { charIndex: number }) => void) | null }
+    interface Spoken { text: string; pitch?: number; onstart: (() => void) | null; onend: (() => void) | null; onboundary: ((event: { charIndex: number }) => void) | null }
     const spoken: Spoken[] = [];
     vi.stubGlobal('SpeechSynthesisUtterance', class {
         onstart: (() => void) | null = null;
@@ -63,19 +76,19 @@ describe('the commentator speaking (SNKR-84)', () => {
         vi.useFakeTimers({ now: 10_000 });
         expect(commentatorStatus()).toEqual({ speaking: null, waiting: null });
         // 27 characters: 1.9 s at 14 a second
-        speakCommentary('What a pot into the middle!', 'en');
-        speakCommentary('The pink next.', 'en');
+        speakCommentary('What a pot into the middle!', [man('en')]);
+        speakCommentary('The pink next.', [man('en')]);
         vi.advanceTimersByTime(500);
         expect(commentatorStatus()).toEqual({ speaking: { text: 'What a pot into the middle!', seconds: 0.5, left: 1.4 }, waiting: 'The pink next.' });
     });
 
     it('says only the newest words waiting, and none taken away', () => {
-        speakCommentary('First.', 'en');
-        speakCommentary('Second, late already.', 'en');
-        speakCommentary('Third.', 'en');
+        speakCommentary('First.', [man('en')]);
+        speakCommentary('Second, late already.', [man('en')]);
+        speakCommentary('Third.', [man('en')]);
         finish(0);
         expect(spoken.map(utterance => utterance.text)).toEqual(['First.', 'Third.']);
-        speakCommentary('Fourth.', 'en');
+        speakCommentary('Fourth.', [man('en')]);
         expect(dropWaitingCommentary()).toBe('Fourth.');
         finish(1);
         expect(spoken.map(utterance => utterance.text)).toEqual(['First.', 'Third.']);
@@ -84,7 +97,7 @@ describe('the commentator speaking (SNKR-84)', () => {
 
     it('says the words once more when the browser ends them at once without a sound, then goes on', () => {
         vi.useFakeTimers();
-        speakCommentary('Dropped by Chrome.', 'en');
+        speakCommentary('Dropped by Chrome.', [man('en')]);
         // the end without a start
         spoken[0].onend?.();
         expect(commentatorStatus().speaking?.text).toBe('Dropped by Chrome.');
@@ -99,7 +112,7 @@ describe('the commentator speaking (SNKR-84)', () => {
 
     it('does not say the dropped words again after it was silenced', () => {
         vi.useFakeTimers();
-        speakCommentary('Dropped by Chrome.', 'en');
+        speakCommentary('Dropped by Chrome.', [man('en')]);
         spoken[0].onend?.();
         silenceCommentary();
         vi.advanceTimersByTime(300);
@@ -110,7 +123,7 @@ describe('the commentator speaking (SNKR-84)', () => {
         vi.useFakeTimers();
         const heard: (number | 'ended')[] = [];
         const listener = { at: (character: number) => heard.push(Math.round(character)), ended: () => heard.push('ended') };
-        speakCommentary('What a pot into the middle!', 'en', null, 1, listener);
+        speakCommentary('What a pot into the middle!', [man('en')], [], 1, listener);
         expect(heard).toEqual([]);
         spoken[0].onstart?.();
         vi.advanceTimersByTime(1000);
@@ -124,7 +137,7 @@ describe('the commentator speaking (SNKR-84)', () => {
         expect(heard.at(-1)).toBe('ended');
 
         // silenced: not over, the rest would be drawn (SNKR-210)
-        speakCommentary('The pink next.', 'en', null, 1, listener);
+        speakCommentary('The pink next.', [man('en')], [], 1, listener);
         spoken[1].onstart?.();
         silenceCommentary();
         spoken[1].onend?.();
@@ -132,9 +145,28 @@ describe('the commentator speaking (SNKR-84)', () => {
         expect(heard.slice(-2)).toEqual(['ended', 0]);
     });
 
+    it('two speak in turns, as one sentence that is never cut (SNKR-173)', () => {
+        const heard: (number | 'ended')[] = [];
+        const listener = { at: (character: number) => heard.push(character), ended: () => heard.push('ended') };
+        speakCommentary('The six goes. Not today. We shall see.', [man('en'), woman('en')], [{ at: 0, who: 0 }, { at: 14, who: 1 }, { at: 25, who: 0 }], 1, listener);
+        speakCommentary('Later.', [man('en')]);
+        spoken[0].onstart?.();
+        spoken[0].onend?.();
+        expect(commentatorStatus()).toMatchObject({ speaking: { text: 'The six goes. Not today. We shall see.' }, waiting: 'Later.' });
+        spoken[1].onstart?.();
+        spoken[1].onboundary?.({ charIndex: 4 });
+        spoken[1].onend?.();
+        finish(2);
+        expect(spoken.map(({ text }) => text)).toEqual(['The six goes.', 'Not today.', 'We shall see.', 'Later.']);
+        // the places in all the words, and the end once
+        expect(heard).toEqual([0, 14, 18, 25, 'ended']);
+        // no voices in the browser of the test: the second one speaks higher
+        expect(spoken.map(({ pitch }) => pitch)).toEqual([undefined, 1.3, undefined, undefined]);
+    });
+
     it('goes on with the end of the words it is told late (the newer words do not wait for ever)', () => {
-        speakCommentary('First.', 'en');
-        speakCommentary('Second.', 'en');
+        speakCommentary('First.', [man('en')]);
+        speakCommentary('Second.', [man('en')]);
         // the end of first comes, the second is said; a stray end of the first changes nothing
         finish(0);
         spoken[0].onend?.();

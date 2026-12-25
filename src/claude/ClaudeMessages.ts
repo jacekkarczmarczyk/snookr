@@ -1,5 +1,5 @@
 import { reactive } from 'vue';
-import type { ApiDrawing, ApiMessage, ApiSay } from '../api/types';
+import type { ApiDrawing, ApiMessage, ApiSay, ApiTurnToSpeak } from '../api/types';
 
 /** How many messages the log keeps */
 export const MESSAGE_LOG = 200;
@@ -26,8 +26,9 @@ export class ClaudeMessages {
     /**
      * @param say checked already (see PlayerApi.say)
      * @param drawings of the commentator
+     * @param turns of the commentators when they are two
      */
-    add(say: ApiSay, player: number | null, now: number, drawings: ApiDrawing[] = []): ApiMessage {
+    add(say: ApiSay, player: number | null, now: number, drawings: ApiDrawing[] = [], turns: ApiTurnToSpeak[] = []): ApiMessage {
         const message: ApiMessage = {
             id: ++this.next,
             kind: say.kind,
@@ -37,7 +38,9 @@ export class ClaudeMessages {
             expiresAt: say.ttl === undefined ? null : now + say.ttl,
             ...(say.plan ? { plan: say.plan } : {}),
             ...(say.cuePath ? { cuePath: say.cuePath } : {}),
+            ...(say.by ? { by: say.by } : {}),
             ...(drawings.length ? { drawings } : {}),
+            ...(turns.length ? { turns } : {}),
         };
         this.state.log.push(message);
         if (this.state.log.length > MESSAGE_LOG) {

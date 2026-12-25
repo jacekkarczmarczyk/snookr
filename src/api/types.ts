@@ -207,6 +207,18 @@ export interface ApiSay {
     cuePath?: XY[];
     /** How long the plan or the comment is shown (ms); left out: until the next one or the other player */
     ttl?: number;
+    /**
+     * Only with the commentary: the ids of the commentators whose words these are (SNKR-172), the one who draws first;
+     * left out: those of the match now, empty: not known (an old record)
+     */
+    by?: string[];
+}
+
+/** One of the commentators speaks from the character of the words on (SNKR-173) */
+export interface ApiTurnToSpeak {
+    at: number;
+    /** 0: the first of them, 1: the second */
+    who: number;
 }
 
 /** What the commentator draws on the table when its voice comes to the character of the words (SNKR-158) */
@@ -221,6 +233,8 @@ export interface ApiMessage extends Omit<ApiSay, 'ttl'> {
     id: number;
     /** Only of the commentator */
     drawings?: ApiDrawing[];
+    /** Only when the commentators are two: who speaks from where */
+    turns?: ApiTurnToSpeak[];
     /** null: the commentator */
     player: number | null;
     /** Date.now() of the message and of its end (null: no end) */

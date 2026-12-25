@@ -6,6 +6,7 @@ import type { GameRecorder, GameSnapshot } from '../match/gameRecord';
 import type { GameState } from '../match/gameState';
 import type { HeldCueBall, PlanOnTable, ThoughtOnTable } from '../table/GameRenderer';
 import { displaySettings } from '../match/displaySettings';
+import { commentatorChoices } from '../commentary/commentatorSettings';
 import type { PenMark } from '../drawing';
 import { PHYSICS_VERSION } from '../physics/flatPhysics';
 import { TableBall } from '../physics/TableBall';
@@ -953,6 +954,24 @@ describe('the API of the player: what Claude says', () => {
         expect(pens.at(-1)).toHaveLength(1);
         api.commentarySilenced();
         expect(pens.at(-1)).toEqual([]);
+    });
+
+    it('knows whose words the commentary is, now and in a replay, and draws only when it is asked to (SNKR-172, SNKR-173)', () => {
+        const { api, gameState } = setup();
+        gameState.seats = [{ kind: 'claude', level: 'pro' }, HUMAN];
+        try {
+            commentatorChoices.first.id = 'bajarski';
+            commentatorChoices.two = true;
+            api.say({ kind: 'commentary', text: '1: Here [r1] the red. 2: I see.' });
+            expect(api.commentary()).toMatchObject({ text: 'Here the red. I see.', by: ['bajarski', expect.any(String)], turns: [{ at: 0, who: 0 }, { at: 14, who: 1 }] });
+            expect(api.commentary()!.drawings).toHaveLength(1);
+            expect(api.say({ kind: 'commentary', text: 'So.', by: ['hush'] })).toMatchObject({ message: { by: ['hush'] } });
+            expect(api.say({ kind: 'comment', text: 'So.', by: ['hush'] })).toMatchObject({ ok: false });
+            commentatorChoices.draws = false;
+            expect(api.say({ kind: 'commentary', text: 'Here [r1] the red' })).toMatchObject({ ok: true, notes: ['the drawing is turned off'] });
+        } finally {
+            Object.assign(commentatorChoices, { two: false, first: { id: null, voice: null }, draws: true });
+        }
     });
 
     it('draws nothing in the turn of a human nor while the balls roll: the words are said and the reason told', () => {

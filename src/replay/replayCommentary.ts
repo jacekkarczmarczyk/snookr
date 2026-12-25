@@ -1,11 +1,11 @@
 import { reactive, watch } from 'vue';
 import type { GameRecord } from '../match/gameRecord';
 import { recordInfo } from '../match/gameRecord';
-import { getLocale } from '../texts/i18n';
+import { castNow } from '../commentary/commentatorSettings';
 import { describeMatch } from '../match/matchFacts';
 import type { ScriptShot } from './matchScript';
 import type { ReplayState } from '../match/gameState';
-import type { ReplayCue, ReplayOptions } from './recordReplay';
+import type { CommentaryOfReplay, ReplayCue, ReplayOptions } from './recordReplay';
 import type { ApiResult } from '../api/types';
 import { appSettings } from '../desktop/appSettings';
 import type { ClaudeHost } from '../desktop/host';
@@ -20,9 +20,12 @@ export const writing = reactive({ now: null as { shots: number; of: number; sinc
 
 const LINE = /^\W*(\d+)\s+(before|strike|contact|pot|rest)\b\s*([^:\s]*)\s*:\s*(.+)$/;
 
+/** A line that goes on with the words of the one before: the other commentator answers (SNKR-173) */
+const ANSWERED = /\n\s*(?=[12]:\s)/g;
+
 /** The words of the commentator as cues of the replay, those about other shots than given left out */
 export function readCues(answer: string, shots: readonly ScriptShot[]): ReplayCue[] {
-    return answer.split('\n').flatMap((line): ReplayCue[] => {
+    return answer.replace(ANSWERED, ' ').split('\n').flatMap((line): ReplayCue[] => {
         const [, number, at, name, words] = LINE.exec(line.trim()) ?? [];
         const shot = shots.find(({ n }) => n === Number(number));
         const text = words?.trim();
@@ -57,12 +60,13 @@ export interface WritingSetup {
 }
 
 /** The commentary of the whole match, written before the replay by a session of its own */
-export async function writeCommentary({ record, shots, kind, host, model, onProgress, signal }: WritingSetup): Promise<ReplayCue[]> {
+export async function writeCommentary({ record, shots, kind, host, model, onProgress, signal }: WritingSetup): Promise<CommentaryOfReplay> {
+    const cast = castNow();
     let answered: { resolve(text: string): void; reject(error: Error): void } | null = null;
     const fail = (error: string): void => answered?.reject(new Error(error));
     const session = await host.start({
         model,
-        instructions: replayInstructions(kind, getLocale(), describeMatch(record.entries[0].before)),
+        instructions: replayInstructions(kind, cast, describeMatch(record.entries[0].before)),
         tools: [],
         onTool: () => Promise.resolve({ text: 'there are no tools', failed: true }),
         onAnswer: ({ text, error }) => error ? fail(error) : answered?.resolve(text),
@@ -95,7 +99,7 @@ export async function writeCommentary({ record, shots, kind, host, model, onProg
         if (!cues.length) {
             throw new Error('the commentator wrote nothing that can be read');
         }
-        return cues;
+        return { cues, by: cast.who.map(({ commentator }) => commentator.id) };
     } finally {
         signal?.removeEventListener('abort', aborted);
         session.stop();
@@ -114,7 +118,7 @@ export interface ReplayApi {
  * Opens the match, has its commentary written while the table waits at the first shot, and gives the words back; null
  * when the player ended the replay meanwhile.
  */
-export async function prepareCommentary(api: ReplayApi, host: ClaudeHost, record: GameRecord, kind: NewCommentary): Promise<ReplayCue[] | null> {
+export async function prepareCommentary(api: ReplayApi, host: ClaudeHost, record: GameRecord, kind: NewCommentary): Promise<CommentaryOfReplay | null> {
     const opened = await api.openReplay({ record }, { commentary: 'none', paused: true });
     if (!opened.ok) {
         throw new Error(opened.error);

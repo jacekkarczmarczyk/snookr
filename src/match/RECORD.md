@@ -51,7 +51,7 @@ Linii i punktów na suknie tu nie ma: nie zmieniają drogi bil. Rysuje je gra, w
   wyszło).
 - `result`: wbite bile, pierwsza trafiona, punkty, komunikat reguł, zwycięzca. Do statystyk i komentarza; powtórka
   liczy uderzenie od nowa.
-- `said`: co gracze i komentator powiedzieli.
+- `said`: co gracze i komentator powiedzieli; `by`: kto komentował (od SNKR-172, nieobowiązkowe).
 - `tuning`: ustawienia fizyki stołu (`PhysicsTuning`), od tego uderzenia. Bez tego pola obowiązują poprzednie.
 
 Ostatni wpis bez `shot` to stół, przy którym mecz przerwano.
