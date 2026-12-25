@@ -37,7 +37,7 @@ function createHost(): ClaudeHost {
     // the sessions of the page before this one (loaded anew) have nobody to talk to
     const cleared = invoke('claude_stop_all').catch(() => undefined);
     return {
-        async start({ model, effort, instructions, tools, onTool, onAnswer, onExit }: SessionOptions): Promise<ClaudeSession> {
+        async start({ model, effort, shortCache = false, instructions, tools, onTool, onAnswer, onExit }: SessionOptions): Promise<ClaudeSession> {
             await cleared;
             let stopped = false;
             const events = new Channel<SessionEvent>();
@@ -60,7 +60,7 @@ function createHost(): ClaudeHost {
                     onExit(event.complaint || `Claude Code: ${event.code ?? '?'}`);
                 }
             };
-            const session = await invoke<number>('claude_start', { options: { model, effort: effort ?? null, program: appSettings.program, instructions, tools }, events })
+            const session = await invoke<number>('claude_start', { options: { model, effort: effort ?? null, shortCache, program: appSettings.program, instructions, tools }, events })
                 .catch((problem: unknown) => Promise.reject(new Error(problemWords(problem))));
             return {
                 send(message) {

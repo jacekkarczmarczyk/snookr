@@ -67,6 +67,8 @@ pub struct SessionOptions {
     program: Option<String>,
     model: Option<String>,
     effort: Option<String>,
+    /// The cache is kept for 5 minutes, not for an hour as Claude Code does on a subscription
+    short_cache: bool,
     instructions: String,
     /// As MCP has them: name, description, inputSchema
     tools: Vec<Value>,
@@ -271,6 +273,10 @@ fn start_process(program: &Path, options: &SessionOptions, folder: &Path, token:
     }
     if let Some(effort) = &options.effort {
         command.args(["--effort", effort]);
+    }
+    if options.short_cache {
+        // Claude Code 2.1.242 or later; the older ones leave it as it is
+        command.env("CLAUDE_CODE_PROMPT_CACHE_TTL", "5m");
     }
     command.env("MCP_TOOL_TIMEOUT", TOOL_TIME.as_millis().to_string()).current_dir(folder).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     quiet(&mut command).spawn().map_err(|error| format!("{}: {error}", program.display()))

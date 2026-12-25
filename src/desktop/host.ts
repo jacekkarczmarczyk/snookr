@@ -19,6 +19,8 @@ export interface SessionOptions {
     model: string;
     /** How hard it thinks; left out: as the model does by itself */
     effort?: string;
+    /** Told something every few minutes at least: its cache is kept for 5 minutes, which costs less to write than an hour */
+    shortCache?: boolean;
     instructions: string;
     tools: readonly GameTool[];
     onTool(name: string, args: Record<string, unknown>): Promise<ToolAnswer>;

@@ -187,6 +187,7 @@ export class GameCommentator {
         const session: Promise<ClaudeSession> = this.session ?? host.start({
             model,
             effort,
+            shortCache: true,
             instructions,
             tools: [],
             onTool: () => Promise.resolve({ text: 'there are no tools', failed: true }),
