@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { connectBridge, runCommand } from './connectBridge';
-import type { BridgeHot } from './connectBridge';
+import { runCommand } from './connection';
+import { devServerConnection } from './devServer';
+import type { BridgeHot } from './devServer';
 
 /** The WebSocket of the dev server: what the page sent, and the messages of the server given to the page */
 function fakeHot() {
@@ -11,15 +12,15 @@ function fakeHot() {
         on: (event, listener) => listeners.set(event, listener),
     };
     const fromServer = (event: string, data?: unknown) => listeners.get(event)?.(data);
-    return { hot, sent, fromServer };
+    return { connection: devServerConnection(hot, 'app'), sent, fromServer };
 }
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
-describe('the page side of the bridge (SNKR-63)', () => {
+describe('the connection through the dev server (SNKR-63, SNKR-181)', () => {
     it('says hello under the name of the app, runs a command with its handler and answers with the id', async () => {
-        const { hot, sent, fromServer } = fakeHot();
-        connectBridge(hot, { name: 'app', handlers: { add: (args, player) => ({ ok: true, sum: (args as { a: number; b: number }).a + (args as { a: number; b: number }).b, player }) } });
+        const { connection, sent, fromServer } = fakeHot();
+        connection.connect({ handlers: { add: (args, player) => ({ ok: true, sum: (args as { a: number; b: number }).a + (args as { a: number; b: number }).b, player }) } });
 
         expect(sent).toEqual([{ event: 'app:hello', data: {} }]);
         fromServer('app:cmd', { id: 7, cmd: 'add', args: { a: 2, b: 3 }, player: 1 });
@@ -28,9 +29,9 @@ describe('the page side of the bridge (SNKR-63)', () => {
     });
 
     it('sends the events of the app, and a failing handler answers with the error', async () => {
-        const { hot, sent, fromServer } = fakeHot();
+        const { connection, sent, fromServer } = fakeHot();
         let tell: (event: Record<string, unknown>) => void = () => undefined;
-        connectBridge(hot, { name: 'app', handlers: { broken: () => { throw new Error('no'); } }, subscribe: listener => tell = listener });
+        connection.connect({ handlers: { broken: () => { throw new Error('no'); } }, subscribe: listener => tell = listener });
 
         tell({ type: 'turn' });
         expect(sent.at(-1)).toEqual({ event: 'app:event', data: { type: 'turn' } });
@@ -47,16 +48,21 @@ describe('the page side of the bridge (SNKR-63)', () => {
     });
 
     it('tells who waits for the events, as the dev server says (SNKR-102)', () => {
-        const { hot, fromServer } = fakeHot();
+        const { connection, fromServer } = fakeHot();
         const told: string[][] = [];
-        connectBridge(hot, { name: 'app', handlers: {}, onClients: clients => told.push(clients) });
+        connection.connect({ handlers: {}, onClients: clients => told.push(clients) });
 
         fromServer('app:clients', { clients: ['1', 'commentator'] });
         fromServer('app:clients', {});
         expect(told).toEqual([['1', 'commentator'], []]);
     });
 
-    it('does nothing without the dev server', () => {
-        expect(() => connectBridge(undefined, { name: 'app', handlers: {} })).not.toThrow();
+    it('tells the page that another one gets the commands now', () => {
+        const { connection, fromServer } = fakeHot();
+        let inactive = 0;
+        connection.connect({ handlers: {}, onInactive: () => inactive++ });
+
+        fromServer('app:inactive');
+        expect(inactive).toBe(1);
     });
 });

@@ -1,12 +1,11 @@
-import { connectBridge as connectPage } from '../bridge/connectBridge';
-import type { BridgeHandler } from '../bridge/connectBridge';
+import type { BridgeHandler, PageConnection } from '../bridge/connection';
+import { devServerConnection } from '../bridge/devServer';
 import { commentatorStatus, dropWaitingCommentary } from './commentatorVoice';
 import type { ReplayOptions } from './recordReplay';
 import type { SnookrPlayerApi } from './SnookrPlayerApi';
 
 /**
- * The commands of the bridge of the dev server (vite/claudeBridge.ts, the name snookr) as the calls of the API; the
- * arguments come from outside: the API checks them.
+ * The commands given from outside of the page as the calls of the API; the API checks the arguments.
  */
 export function bridgeCommands(api: SnookrPlayerApi): Record<string, BridgeHandler> {
     const data = (args: unknown) => (args ?? {}) as never;
@@ -55,12 +54,16 @@ export function bridgeCommands(api: SnookrPlayerApi): Record<string, BridgeHandl
 }
 
 /**
- * The page side of the bridge of the dev server: runs the commands that come through the WebSocket of the dev server
- * and sends the events of the game back.
+ * How Claude is connected with this page (SNKR-181): through the dev server (vite/claudeBridge.ts, the name snookr);
+ * null: not at all, the game is for people only.
  */
-export function connectBridge(api: SnookrPlayerApi): void {
-    connectPage(import.meta.hot, {
-        name: 'snookr',
+export function findConnection(): PageConnection | null {
+    return import.meta.hot ? devServerConnection(import.meta.hot, 'snookr') : null;
+}
+
+/** Connects the game: the commands from outside are run, the events of the game are told */
+export function connectGame(api: SnookrPlayerApi, connection: PageConnection): void {
+    connection.connect({
         handlers: bridgeCommands(api),
         subscribe: listener => api.on(event => listener(event as unknown as Record<string, unknown>)),
         onInactive: () => console.warn('Snookr: another page of the game gets the commands of the bridge now'),

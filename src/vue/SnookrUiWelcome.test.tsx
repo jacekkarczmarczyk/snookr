@@ -5,6 +5,7 @@ import { nextTick, reactive } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { HUMAN } from '../classes/seats';
 import type { Seat } from '../classes/seats';
+import { CLAUDE_API } from '../claude/claudeView';
 import { LEVEL_TRAITS } from '../claude/traits';
 import { texts } from '../texts/i18n';
 import { GAME_OPTIONS_STORAGE_KEY, saveGameOptions } from './gameOptions';
@@ -20,7 +21,8 @@ vi.mock('../classes/SnookrGameLoader', () => ({
     },
 }));
 
-function setup() {
+/** @param claude whether Claude can be connected with the page */
+function setup(claude = true) {
     const gameState = reactive({
         raceTo: 4,
         reds: 15,
@@ -32,7 +34,7 @@ function setup() {
     }) as unknown as GameState;
     const onStart = vi.fn(() => Promise.resolve());
     // the preview draws a table on a canvas
-    const wrapper = mount(SnookrUiWelcome, { props: { gameState, onStart }, global: { stubs: { SnookrUiWelcomePreview: true } } });
+    const wrapper = mount(SnookrUiWelcome, { props: { gameState, onStart }, global: { stubs: { SnookrUiWelcomePreview: true }, provide: claude ? { [CLAUDE_API as symbol]: {} } : {} } });
     // a click on the game opens its dialog, its Play starts the match (SNKR-75)
     const open = () => wrapper.find('.snookr-ui-game-list__row.is-selected').trigger('click');
     const play = async () => {
@@ -60,6 +62,15 @@ describe('the welcome screen opens with the last match started (SNKR-114)', () =
         await play();
 
         expect(onStart).toHaveBeenCalledWith('pool', '9ball', ['Jacek', texts().ui.claude.name(null)], 5, 15, '7', 'kitchen', true, [HUMAN, CLUB], 'winner');
+    });
+
+    it('where Claude cannot be connected with the page only people play (SNKR-181)', async () => {
+        saveLastGame('9ball', ['Jacek', 'Judd'], 5, 15, '7', 'kitchen', true, [HUMAN, CLUB], 'winner');
+        const { wrapper, onStart, play } = setup(false);
+        expect(wrapper.find('.snookr-ui-welcome__seat').exists()).toBe(false);
+        await play();
+
+        expect(onStart).toHaveBeenCalledWith('pool', '9ball', ['Jacek', 'Judd'], 5, 15, '7', 'kitchen', true, [HUMAN, HUMAN], 'winner');
     });
 
     it('one option changed, the others as in the last match', async () => {

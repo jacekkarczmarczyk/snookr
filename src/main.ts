@@ -2,7 +2,7 @@ import { createApp } from 'vue';
 import { GameRecorder } from './classes/gameRecord';
 import { HUMAN } from './classes/seats';
 import { SnookrController } from './classes/SnookrController';
-import { connectBridge } from './claude/bridge';
+import { connectGame, findConnection } from './claude/bridge';
 import { CLAUDE_API } from './claude/claudeView';
 import { SnookrPlayerApi } from './claude/SnookrPlayerApi';
 import { createSnookrRouter } from './router';
@@ -14,8 +14,9 @@ import './snookr.css';
 const controller = new SnookrController();
 const router = createSnookrRouter(controller);
 
-if (import.meta.env.DEV) {
-    // the game for a player outside of the page (Claude), from the console or through the dev server
+const connection = findConnection();
+if (connection) {
+    // the game for a player outside of the page (Claude), from the console or through the connection
     // the games are recorded for the tests (SNKR-61): what happened, shot by shot, kept in localStorage
     window.snookr = new SnookrPlayerApi(controller, new GameRecorder(controller, localStorage));
     // a record played again opens its game, the players humans: nobody plays during the replay
@@ -25,7 +26,7 @@ if (import.meta.env.DEV) {
             await router.push(gameLocation(discipline, position.game, position.reds, position.table, position.rules, undefined, [HUMAN, HUMAN]));
         }
     });
-    connectBridge(window.snookr);
+    connectGame(window.snookr, connection);
 }
 
 const app = createApp(SnookrUiApp).use(router);

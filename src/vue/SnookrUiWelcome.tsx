@@ -1,10 +1,11 @@
-import { defineComponent, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { defineComponent, inject, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import type { PropType } from 'vue';
 import { BREAK_ORDERS } from '../classes/SnookrController';
 import type { BreakOrder, GameState } from '../classes/SnookrController';
 import { HUMAN_ACCURACIES } from '../classes/humanAccuracy';
 import { HUMAN, isClaudeSeat } from '../classes/seats';
 import type { Seat } from '../classes/seats';
+import { CLAUDE_API } from '../claude/claudeView';
 import { CLAUDE_LEVEL_IDS } from '../claude/levels';
 import { getLocale, LOCALES, setLocale, texts } from '../texts/i18n';
 import type { Locale } from '../texts/i18n';
@@ -38,9 +39,6 @@ const PLAYER_NAME_MAX_LENGTH = 18;
  */
 const HOVER_DELAY = 120;
 
-/** Claude can play only in the dev build: its API and the bridge (src/claude) are there only */
-const CLAUDE_AVAILABLE = import.meta.env.DEV;
-
 /** The levels of the hand of a human on the list (SNKR-36): exact first, the default */
 const HUMAN_LEVELS = ['exact', ...HUMAN_ACCURACIES] as const;
 
@@ -67,6 +65,8 @@ export const SnookrUiWelcome = defineComponent({
         onStart: { type: Function as PropType<StartMatchHandler>, required: true },
     },
     setup(props) {
+        /** Claude can play only where it can be connected with the page (main.ts provides its API then) */
+        const claudeAvailable = inject(CLAUDE_API, null) !== null;
         // the last match started: its game and options (SNKR-114)
         const last = loadLastGame();
         const ofLast = <T,>(value: T | null | undefined): Partial<Record<Discipline, T>> => last && value !== null && value !== undefined ? { [last.discipline]: value } : {};
@@ -79,9 +79,9 @@ export const SnookrUiWelcome = defineComponent({
         const setOptions = (gameId: string, change: Partial<GameOptions>): void => {
             options[gameId] = { ...optionsOf(gameId), ...change };
         };
-        // Claude plays only in the dev build (its API, src/claude); the hand of a human everywhere (SNKR-36)
+        // the hand of a human everywhere (SNKR-36)
         const lastSeats: [Seat, Seat] = last ? last.seats : [props.gameState.seats[0], props.gameState.seats[1]];
-        const seats = reactive<[Seat, Seat]>(CLAUDE_AVAILABLE ? lastSeats : [lastSeats[0].kind === 'human' ? lastSeats[0] : HUMAN, lastSeats[1].kind === 'human' ? lastSeats[1] : HUMAN]);
+        const seats = reactive<[Seat, Seat]>(claudeAvailable ? lastSeats : [lastSeats[0].kind === 'human' ? lastSeats[0] : HUMAN, lastSeats[1].kind === 'human' ? lastSeats[1] : HUMAN]);
         const names = reactive<[string, string]>(last
             ? [last.names[0] ?? defaultPlayerName(0, seats), last.names[1] ?? defaultPlayerName(1, seats)]
             : [props.gameState.players[0].name, props.gameState.players[1].name]);
@@ -158,7 +158,7 @@ export const SnookrUiWelcome = defineComponent({
         const playerNames = (): [string, string] => [names[0].trim() || defaultName(0), names[1].trim() || defaultName(1)];
 
         /** The players of Claude no session of Claude Code plays for yet (SNKR-102) */
-        const away = (): AwayClaude[] => CLAUDE_AVAILABLE ? awayClaudes({ seats, claudeConnection: props.gameState.claudeConnection }, playerNames()) : [];
+        const away = (): AwayClaude[] => claudeAvailable ? awayClaudes({ seats, claudeConnection: props.gameState.claudeConnection }, playerNames()) : [];
         /** The dialog after Play is open (SNKR-75) */
         const dialogOpen = ref(false);
 
@@ -273,7 +273,7 @@ export const SnookrUiWelcome = defineComponent({
             const { ui } = texts();
             const arrow = <span class="snookr-ui-welcome__arrow">{index === 0 ? '▶' : ''}</span>;
             // a human or Claude: next to the arrow (mock SNKR-42, variant B)
-            const toggle = CLAUDE_AVAILABLE && (
+            const toggle = claudeAvailable && (
                 <button
                     type="button"
                     class={['snookr-ui-welcome__seat', { 'snookr-ui-welcome__seat--claude': isClaudeSeat(seat) }]}

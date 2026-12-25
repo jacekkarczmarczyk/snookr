@@ -2,7 +2,7 @@ import { reactive } from 'vue';
 import type { InjectionKey } from 'vue';
 import type { SnookrPlayerApi } from './SnookrPlayerApi';
 
-/** The API of the player (only in the dev build), for the interface */
+/** The API of the player, for the interface; not provided when Claude cannot be connected with the page (findConnection) */
 export const CLAUDE_API: InjectionKey<SnookrPlayerApi> = Symbol('claudeApi');
 
 export const VOICE_STORAGE_KEY = 'snookr.commentatorVoice';

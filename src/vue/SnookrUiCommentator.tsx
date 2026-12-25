@@ -8,7 +8,7 @@ import { getLocale } from '../texts/i18n';
 
 /**
  * The voice of the commentator of the match (SNKR-83), and its drawing on the table at the words (SNKR-158); on, off
- * and its volume in the menu of the sound (SnookrUiSoundMenu). Only in the dev build (main.ts provides the API).
+ * and its volume in the menu of the sound (SnookrUiSoundMenu). Silent without the API (main.ts provides it).
  */
 export const SnookrUiCommentator = defineComponent({
     name: 'SnookrUiCommentator',

@@ -41,7 +41,7 @@ import type {
 
 declare global {
     interface Window {
-        /** The API of the game in the development build (see main.ts) */
+        /** The API of the game when Claude can be connected with the page (see main.ts) */
         snookr?: SnookrPlayerApi;
     }
 }

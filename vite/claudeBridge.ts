@@ -24,7 +24,7 @@ const MAX_WAIT = 300;
 
 export interface ClaudeBridgeOptions extends BridgeCoreOptions {
     /**
-     * The name of the app: the channels of the WebSocket (`${name}:cmd` …, the page side: src/bridge/connectBridge.ts
+     * The name of the app: the channels of the WebSocket (`${name}:cmd` …, the page side: src/bridge/devServer.ts
      * with the same name), the header every request carries (`x-${name}-claude: 1`) and the name of the plugin
      */
     name: string;
