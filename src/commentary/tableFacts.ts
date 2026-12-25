@@ -39,6 +39,9 @@ const TIGHT = 0.7;
 const MAX_CUT = 86;
 /** The next ball is easy from so many radiuses behind it, on the line from its pocket */
 const EASY_FROM = 13;
+/** Where a cushion is in the way of that place, the next ones to look at: so many degrees aside; the wide ones only for a ball that hangs */
+const EASY_ASIDE = [0, 15, -15, 30, -30];
+const EASY_ASIDE_HANGING = [...EASY_ASIDE, 45, -45, 60, -60];
 const COLOURS = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
 /** The rails by their sides, a long one by its half (shotLines.ts) */
 const SIDES: readonly [rail: number, side: string][] = [[1, 'x0'], [2, 'y0'], [3, 'x1'], [5, 'y1']];
@@ -240,6 +243,7 @@ export function describeOptions(state: ApiState): string[] {
     const combos = cue ? combosOf(table, wanted, cue, errors) : [];
     const list = (name: string, those: readonly string[]): string[] => those.length ? [`${name}: ${those.join('; ')}`] : [];
     const coloursNext = !state.table.pool && cue !== null && wanted.some(({ type }) => type === 'red');
+    const easy = easyFrom(table, coloursNext ? [] : cue ? table.next(wanted) : wanted);
     return [
         ...pots.slice(0, 5).map(({ line }) => `pot ${line}`),
         ...(cue && !pots.length ? ['no straight pot found'] : []),
@@ -248,14 +252,14 @@ export function describeOptions(state: ApiState): string[] {
         ...(cue && !pots.length ? list('off a cushion it hits', kicksOf(table, wanted, cue, errors)) : []),
         // in snooker the pack is full of blocked ways, and the colours stand on their spots shot after shot: only noise there
         ...list('blocked', state.table.pool || wanted.length < 4 ? blockedOf(table, wanted) : []),
-        ...list(cue ? 'the next one is easy with the cue ball at' : 'easy with the cue ball at', easyFrom(table, coloursNext ? [] : cue ? table.next(wanted) : wanted)),
+        ...list(cue ? 'the next one is easy with the cue ball at' : 'easy with the cue ball at', easy),
         ...hiding(),
     ];
 
     function hiding(): string[] {
         const rivals = rivalsOf(table, wanted);
-        // with a sure pot nobody thinks of a safety; in 8-ball the places are few and tell where not to be too
-        if (!rivals || !table.group(player) && pots[0]?.ratio >= GRADES[0][0]) {
+        // with a sure pot nobody thinks of a safety, nor with the cue ball in hand and an easy ball; in 8-ball the places are few and tell where not to be too
+        if (!rivals || !table.group(player) && (cue ? pots[0]?.ratio >= GRADES[0][0] : easy.length > 0)) {
             return [];
         }
         return list(`hidden from ${rivals.name} (for a safety)`, hidingPlaces(table, rivals.balls));
@@ -464,19 +468,27 @@ function blockedOf(table: Table, wanted: readonly ApiBall[]): string[] {
     })).slice(0, 6);
 }
 
-/** From where each of the balls is easy: on the line from its pocket */
+/** From where each of the balls is easy: on the line from its pocket, or a little aside when a cushion is there */
 function easyFrom(table: Table, those: readonly ApiBall[]): string[] {
     const { bounds } = table.scene;
     return those.flatMap(ball => pocketsOf(table).flatMap(pocket => {
         const way = table.way(ball, pocket);
-        if (!way || roomOf(ball, ball, pocket) < TIGHT || !table.isFree(way, [ball])) {
+        if (!way) {
             return [];
         }
-        const length = far(ball, way[1]) || 1;
+        const hangs = far(ball, way[1]) < HANGING * 2 * ball.radius;
+        if (roomOf(ball, ball, pocket) < (hangs ? LEAST_ROOM : TIGHT) || !table.isFree(way, [ball])) {
+            return [];
+        }
+        const back = Math.atan2(ball.y - way[1].y, ball.x - way[1].x);
         const from = EASY_FROM * ball.radius;
-        const place = { x: ball.x - (way[1].x - ball.x) / length * from, y: ball.y - (way[1].y - ball.y) / length * from };
-        const inside = place.x > bounds.x0 + 2 && place.x < bounds.x1 - 2 && place.y > bounds.y0 + 2 && place.y < bounds.y1 - 2;
-        return inside && table.isFree([place, table.ghost(ball, way[1])], [ball]) ? [`${table.placed(place)} for ${ballName(ball)}>${pocketName(pocket)}`] : [];
+        const place = (hangs ? EASY_ASIDE_HANGING : EASY_ASIDE)
+            .map(aside => back + aside * Math.PI / 180)
+            .map(turned => ({ x: ball.x + Math.cos(turned) * from, y: ball.y + Math.sin(turned) * from }))
+            .find(({ x, y }) => x > bounds.x0 + 2 && x < bounds.x1 - 2 && y > bounds.y0 + 2 && y < bounds.y1 - 2);
+        return place && table.isFree([place, table.ghost(ball, way[1])], [ball])
+            ? [`${table.placed(place)} for ${ballName(ball)}>${pocketName(pocket)}${hangs ? ' (it hangs at the pocket)' : ''}`]
+            : [];
     })).slice(0, 9);
 }
 

@@ -35,6 +35,7 @@ opis zasad (rozbicie, early ten, zegar), wygrywają ustawienia. Zasad nie recytu
   trafienie od bandy albo dwóch, gdy nie widać bili, z oceną samego trafienia;
 - `blocked: 4>lt by 11` — co stoi na drodze;
 - `the next one is easy with the cue ball at: 16,94 (by the lower right corner) for 7>rt` — skąd następna będzie łatwa;
+  `easy with the cue ball at` — to samo przy białej z ręki: postawić ją tam i wbić;
 - `hidden from the rival` / `from the 2 as it stands` / `from the reds` — skąd rywal nie widzi żadnej bili, w którą musi trafić: miejsca na
   odstawną. Liczone dla bil tak, jak stoją teraz: bila trafiona przy odstawnej się przesunie.
 

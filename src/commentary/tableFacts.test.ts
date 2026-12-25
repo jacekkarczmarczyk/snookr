@@ -112,6 +112,21 @@ describe('the table told to the commentator (SNKR-158)', () => {
         expect(line('9>lt', { x: 16.7, y: 56.75 }, nine)).toBe('pot 9>lt makeable (at an angle; hard in it: the cue ball is far from it)');
     });
 
+    it('tells with the cue ball in hand from where a ball is easy, also one that hangs by the cushion, and then no hiding (the same match, 7)', () => {
+        const inHand = (two: [number, number, number], ...balls: [number, number, number][]): string[] => {
+            const base = poolState('7')({ x: 20, y: 50 }, [two, ...balls]);
+            return describeOptions({ ...base, turn: { ...base.turn, phase: 'inHand' } });
+        };
+        const others: [number, number, number][] = [[4, 39.76, 16.2], [5, 27.12, 44.85], [6, 11.21, 74.56], [7, 8.95, 16.42], [8, 6.22, 23.05], [9, 27.61, 19.8]];
+        const hanging = inHand([2, 5.07, 77.03], ...others);
+        expect(hanging.join('\n')).toMatch(/easy with the cue ball at: \d+,\d+ \([^)]*\) for 2>rb \(it hangs at the pocket\)/);
+        expect(hanging.join('\n')).not.toMatch(/hidden from/);
+        // no pocket is free: a safety
+        const shut = inHand([2, 24, 45], [3, 26.3, 45], [4, 21.7, 45], [5, 24, 47.3], [6, 24, 42.7], [7, 26, 47.6], [8, 22, 42.4], [9, 26, 42.4], [10, 22, 47.6]);
+        expect(shut.join('\n')).not.toMatch(/easy with the cue ball at/);
+        expect(shut.join('\n')).toMatch(/hidden from the 2/);
+    });
+
     it('tells a blocked ball and one that is not in sight', () => {
         const blocked = state([[0, 30, 30], [3, 15, 15], [11, 22, 22], [8, 40, 90]], 'pro');
         expect(describeBalls(blocked)).toContain('SNOOKERED on 3');
