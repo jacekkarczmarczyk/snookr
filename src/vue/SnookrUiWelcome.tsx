@@ -28,6 +28,7 @@ import { SnookrUiStartDialog } from './SnookrUiStartDialog';
 import type { StartChoice } from './SnookrUiStartDialog';
 import { SnookrUiTabs } from './SnookrUiTabs';
 import { claudeLevelName, SnookrUiTraitsDialog } from './SnookrUiTraitsDialog';
+import { SnookrUiUpdate } from './SnookrUiUpdate';
 import { SnookrUiWelcomePreview } from './SnookrUiWelcomePreview';
 
 export type StartMatchHandler = (discipline: Discipline, gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: [Seat, Seat], breaks: BreakOrder) => Promise<void>;
@@ -397,6 +398,7 @@ export const SnookrUiWelcome = defineComponent({
                         )}
                     </aside>
                     {traitsOf.value !== null && renderTraits(traitsOf.value)}
+                    <SnookrUiUpdate />
                     <main class="snookr-ui-welcome__preview">
                         <SnookrUiWelcomePreview game={preview.id} reds={optionsOf(preview.id).reds} rules={optionsOf(preview.id).rules} />
                         <div class="snookr-ui-welcome__preview-text">

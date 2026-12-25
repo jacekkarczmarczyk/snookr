@@ -7,6 +7,7 @@ mod claude;
 mod job;
 mod replays;
 mod settings;
+mod update;
 mod window;
 
 use std::sync::Arc;
@@ -31,6 +32,10 @@ fn main() {
             settings::settings_read,
             settings::settings_write,
             settings::program_choose,
+            update::app_info,
+            update::update_latest,
+            update::update_notes,
+            update::update_install,
             window::window_full_screen,
         ])
         .run(tauri::generate_context!())

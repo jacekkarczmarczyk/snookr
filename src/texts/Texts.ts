@@ -175,6 +175,11 @@ export interface UiTexts {
     };
 
     /** A record played again (SNKR-61, the dev build): Ctrl+O opens the file */
+    /** The updates of the app (SNKR-186) */
+    updates: {
+        newer(version: string): string; yours(version: string): string; install: string; installing: string; read: string; hide: string; news(version: string): string;
+        check: string; checkNow: string; checking: string; current: string; never: string; checksum: string; failed(error: string): string;
+    };
     /** The list of the replays (SNKR-184) */
     replays: { title: string; none: string; shots(count: number): string; commentary: string; newCommentaries: Record<'asLive' | 'knowing' | 'guessing', string>; anew: string; save: string; play: string };
     replay: {

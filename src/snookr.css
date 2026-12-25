@@ -281,6 +281,50 @@ html, body {
     line-height: 1.4;
 }
 
+/* SnookrUiUpdate: a newer version of the app, what is new */
+.snookr-ui-update {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 5;
+    width: min(420px, 90vw);
+}
+
+.snookr-ui-update__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 20px;
+}
+
+.snookr-ui-update__title {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.snookr-ui-update__notes {
+    max-height: 40vh;
+    overflow-y: auto;
+    color: #d8d8de;
+    font-size: 15px;
+    scrollbar-color: #c9a43a transparent;
+
+    & h3 {
+        margin: 10px 0 6px;
+        color: #f2c94c;
+        font-size: 15px;
+    }
+
+    & p {
+        margin: 0 0 5px;
+
+        &.is-item {
+            display: list-item;
+            margin-inline-start: 18px;
+        }
+    }
+}
+
 /* SnookrUiReplays: the matches to play again */
 .snookr-ui-replays {
     width: min(620px, 92vw);

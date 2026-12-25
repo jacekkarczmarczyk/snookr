@@ -3,9 +3,11 @@ import { chooseProgram, claudeModels, findClaude, problemWords } from '../claude
 import type { ClaudeModel, InstalledClaude } from '../claude/app/claudeProgram';
 import { appSettings } from '../claude/app/appSettings';
 import { chooseReplayFolder, replaysFolder, showReplays } from '../claude/app/replayFiles';
+import { checkUpdates, updates } from '../claude/app/updates';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
+import { updateError } from './SnookrUiUpdate';
 
 /** The dialog is over the page: opened on the welcome screen and from the card of a trouble of Claude */
 export const appSettingsDialog = reactive({ open: false });
@@ -81,6 +83,12 @@ export const SnookrUiAppSettings = defineComponent({
             appSettings.program = await chooseProgram() ?? appSettings.program;
         };
 
+        const updateStatus = (): string => {
+            const words = texts().ui.updates;
+            const { possible, error, state, release } = updates;
+            return !possible ? words.never : error ? updateError(error) : release ? words.newer(release.version) : state === 'checking' ? words.checking : state === 'current' ? words.current : '';
+        };
+
         const renderModels = (label: string, which: 'playerModel' | 'commentatorModel') => {
             const { olderModels } = texts().ui.appSettings;
             const chosen = appSettings[which];
@@ -100,7 +108,8 @@ export const SnookrUiAppSettings = defineComponent({
         };
 
         return () => {
-            const { appSettings: words, claude } = texts().ui;
+            const { ui } = texts();
+            const { appSettings: words, claude } = ui;
             const status = problem.value !== null ? 'wrong' : installed.value ? 'right' : 'waits';
             return (
                 <dialog
@@ -144,9 +153,24 @@ export const SnookrUiAppSettings = defineComponent({
                                     {words.saveReplays}
                                 </label>
                             </div>
+                            <div class="snookr-ui-app-settings__part">
+                                <div>Snookr {updates.version}</div>
+                                <small>{updateStatus()}</small>
+                            </div>
+                            {updates.possible && (
+                                <div class="snookr-ui-sound-menu__row">
+                                    <label>
+                                        <input type="checkbox" checked={appSettings.updateCheck} onChange={(event: Event) => appSettings.updateCheck = (event.target as HTMLInputElement).checked} />
+                                        {ui.updates.check}
+                                    </label>
+                                    <div class="snookr-ui-app-settings__buttons">
+                                        <button type="button" disabled={updates.state === 'checking'} onClick={() => void checkUpdates(true)}>{ui.updates.checkNow}</button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                         <div class="snookr-ui-choice__options">
-                            <button type="button" class="snookr-ui-choice__option snookr-ui-sound-menu__close" onClick={close}>{texts().ui.settings.close}</button>
+                            <button type="button" class="snookr-ui-choice__option snookr-ui-sound-menu__close" onClick={close}>{ui.settings.close}</button>
                         </div>
                     </SnookrUiBar>
                 </dialog>

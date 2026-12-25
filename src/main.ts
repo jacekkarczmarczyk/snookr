@@ -6,6 +6,7 @@ import { SnookrController } from './classes/SnookrController';
 import { settingsFile } from './claude/app/claudeProgram';
 import { keepSettings } from './claude/app/appSettings';
 import { saveMatches } from './claude/app/replayFiles';
+import { startUpdates } from './claude/app/updates';
 import { connectGame, findConnection } from './claude/bridge';
 import { CLAUDE_API } from './claude/claudeView';
 import { SnookrPlayerApi } from './claude/SnookrPlayerApi';
@@ -19,6 +20,8 @@ import './snookr.css';
 initFullScreen();
 if (isTauri()) {
     await keepSettings(settingsFile);
+    // the game does not wait for the network
+    startUpdates().catch((error: unknown) => console.warn('Snookr: the updates:', error));
 }
 const controller = new SnookrController();
 const router = createSnookrRouter(controller);

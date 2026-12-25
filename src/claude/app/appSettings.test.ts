@@ -3,7 +3,10 @@ import { expect, it } from 'vitest';
 import { appSettings, keepSettings, validSettings } from './appSettings';
 import type { AppSettings } from './appSettings';
 
-const DEFAULTS: AppSettings = { program: null, playerModel: 'sonnet', commentatorModel: 'sonnet', commentary: false, replayFolder: null, saveReplays: false };
+const DEFAULTS: AppSettings = {
+    program: null, playerModel: 'sonnet', commentatorModel: 'sonnet', commentary: false, replayFolder: null, saveReplays: false,
+    updateCheck: true, updateChecked: 0, updateWaits: false, updateHidden: null, lastVersion: null,
+};
 
 it('takes the settings saved and the defaults for the rest (SNKR-183)', () => {
     expect(validSettings(null)).toEqual(DEFAULTS);

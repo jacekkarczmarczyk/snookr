@@ -1,0 +1,28 @@
+# git-cliff: the notes of a release from Conventional Commits, by their type; the app shows them after an update
+# (SnookrUiUpdate knows headings and lists). Only the first line of a commit, without the task ids.
+
+[changelog]
+header = ""
+body = """
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {{ commit.message | split(pat="\n") | first | trim | upper_first }}\
+{% endfor %}
+{% endfor %}
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+commit_preprocessors = [
+  { pattern = ' ?\(SNKR-\d+(, SNKR-\d+)*\)', replace = "" },
+]
+commit_parsers = [
+  { message = "^chore: release", skip = true },
+  { message = "^(ci|docs|test|refactor|chore)", skip = true },
+  { message = "^feat", group = "<!-- 0 -->New" },
+  { message = "^fix", group = "<!-- 1 -->Fixed" },
+  { message = ".*", group = "<!-- 2 -->Other" },
+]

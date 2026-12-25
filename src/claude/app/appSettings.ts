@@ -1,6 +1,6 @@
 import { reactive, watch } from 'vue';
 
-/** The settings of the desktop app (SNKR-183): how it runs Claude, where the replays go. Kept in a file by the app. */
+/** The settings of the desktop app (SNKR-183): how it runs Claude, where the replays go, the updates. Kept in a file by the app. */
 export interface AppSettings {
     /** Where Claude Code is; null: the app finds it by itself */
     program: string | null;
@@ -13,6 +13,15 @@ export interface AppSettings {
     replayFolder: string | null;
     /** Every match is saved by itself */
     saveReplays: boolean;
+    /** The updates (SNKR-186): looked for once a day */
+    updateCheck: boolean;
+    /** When it was looked for the last time (ms), and whether there was a newer version */
+    updateChecked: number;
+    updateWaits: boolean;
+    /** The version the player does not want to hear of */
+    updateHidden: string | null;
+    /** The version of the last run */
+    lastVersion: string | null;
 }
 
 /** Where the settings are kept */
@@ -21,21 +30,31 @@ export interface SettingsStore {
     write(settings: AppSettings): Promise<unknown>;
 }
 
-const DEFAULTS: AppSettings = { program: null, playerModel: 'sonnet', commentatorModel: 'sonnet', commentary: false, replayFolder: null, saveReplays: false };
+const DEFAULTS: AppSettings = {
+    program: null, playerModel: 'sonnet', commentatorModel: 'sonnet', commentary: false,
+    replayFolder: null, saveReplays: false,
+    updateCheck: true, updateChecked: 0, updateWaits: false, updateHidden: null, lastVersion: null,
+};
 
-const isPath = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+const flag = (value: unknown, otherwise: boolean): boolean => typeof value === 'boolean' ? value : otherwise;
 const isModel = (value: unknown): value is string => typeof value === 'string' && /^[\w.[\]-]+$/.test(value);
 
 /** The settings saved, the defaults for what is missing or not valid */
 export function validSettings(saved: unknown): AppSettings {
-    const { program, playerModel, commentatorModel, commentary, replayFolder, saveReplays } = (saved ?? {}) as Partial<Record<keyof AppSettings, unknown>>;
+    const { program, playerModel, commentatorModel, commentary, replayFolder, saveReplays, updateCheck, updateChecked, updateWaits, updateHidden, lastVersion } = (saved ?? {}) as Partial<Record<keyof AppSettings, unknown>>;
     return {
-        program: isPath(program) ? program : DEFAULTS.program,
+        program: isText(program) ? program : DEFAULTS.program,
         playerModel: isModel(playerModel) ? playerModel : DEFAULTS.playerModel,
         commentatorModel: isModel(commentatorModel) ? commentatorModel : DEFAULTS.commentatorModel,
-        commentary: typeof commentary === 'boolean' ? commentary : DEFAULTS.commentary,
-        replayFolder: isPath(replayFolder) ? replayFolder : DEFAULTS.replayFolder,
-        saveReplays: typeof saveReplays === 'boolean' ? saveReplays : DEFAULTS.saveReplays,
+        commentary: flag(commentary, DEFAULTS.commentary),
+        replayFolder: isText(replayFolder) ? replayFolder : DEFAULTS.replayFolder,
+        saveReplays: flag(saveReplays, DEFAULTS.saveReplays),
+        updateCheck: flag(updateCheck, DEFAULTS.updateCheck),
+        updateChecked: typeof updateChecked === 'number' ? updateChecked : DEFAULTS.updateChecked,
+        updateWaits: flag(updateWaits, DEFAULTS.updateWaits),
+        updateHidden: isText(updateHidden) ? updateHidden : DEFAULTS.updateHidden,
+        lastVersion: isText(lastVersion) ? lastVersion : DEFAULTS.lastVersion,
     };
 }
 

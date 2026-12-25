@@ -218,6 +218,22 @@ export const pl: Texts = {
             playNow: 'Graj bez czekania',
         },
 
+        updates: {
+            newer: version => `Jest nowa wersja: ${version}`,
+            yours: version => `Masz wersję ${version}. Gra zamknie się na chwilę i wróci już nowa.`,
+            install: 'Zainstaluj',
+            installing: 'Pobieram i sprawdzam nową wersję…',
+            read: 'Co nowego?',
+            hide: 'Pomiń tę wersję',
+            news: version => `Co nowego w wersji ${version}`,
+            check: 'Szukaj nowych wersji raz na dobę',
+            checkNow: 'Sprawdź teraz',
+            checking: 'Sprawdzam…',
+            current: 'To najnowsza wersja.',
+            never: 'Wersja deweloperska: nie aktualizuje się sama.',
+            checksum: 'Pobrany plik różni się od wydanego, więc go nie uruchomiłem. Spróbuj jeszcze raz.',
+            failed: error => `Nie udało się: ${error}`,
+        },
         replays: { title: 'Powtórki', none: 'Nie ma jeszcze żadnego meczu do obejrzenia.', shots: count => `uderzenia: ${count}`, commentary: 'Komentarz', newCommentaries: { asLive: 'nowy, jak na żywo', knowing: 'nowy: powtórka, zna wynik', guessing: 'nowy: powtórka, nie zna wyniku' }, anew: 'Napisz go od nowa', save: 'Zapisz do pliku', play: 'Odtwórz' },
         replay: {
             title: (shot, shots) => `Powtórka · uderzenie ${shot}/${shots}`,

@@ -218,6 +218,22 @@ export const en: Texts = {
             playNow: 'Play without waiting',
         },
 
+        updates: {
+            newer: version => `There is a new version: ${version}`,
+            yours: version => `You have version ${version}. The game closes for a moment and comes back new.`,
+            install: 'Install',
+            installing: 'Downloading and checking the new version…',
+            read: 'What is new?',
+            hide: 'Skip this version',
+            news: version => `What is new in version ${version}`,
+            check: 'Look for new versions once a day',
+            checkNow: 'Check now',
+            checking: 'Checking…',
+            current: 'This is the latest version.',
+            never: 'The version for development: it does not update itself.',
+            checksum: 'The file downloaded is not the one released, so it was not started. Try once more.',
+            failed: error => `It did not work: ${error}`,
+        },
         replays: { title: 'Replays', none: 'There is no match to watch yet.', shots: count => `shots: ${count}`, commentary: 'Commentary', newCommentaries: { asLive: 'new, as if live', knowing: 'new: a replay, knows the result', guessing: 'new: a replay, does not know the result' }, anew: 'Write it anew', save: 'Save to a file', play: 'Play' },
         replay: {
             title: (shot, shots) => `Replay · shot ${shot}/${shots}`,
