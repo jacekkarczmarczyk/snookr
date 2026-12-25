@@ -28,6 +28,8 @@ export interface ShotWays {
 interface Hit {
     t: number;
     balls: [number, number];
+    /** Where the hit is in the tracks of the two: the end of its step may be in them too, with the same t */
+    places: [number, number];
 }
 
 /** A place of every ball every so many physics steps */
@@ -57,7 +59,7 @@ export function shotWays(game: SnookrGame, shot: SimulatedShot, length: number):
             tracks[ball].push(kind === FLAT_POT ? { ...before[ball], t } : { x: x1, y: y1, t });
             if (kind === FLAT_BALLS) {
                 tracks[other].push({ x: x2, y: y2, t });
-                hits.push({ t, balls: [ball, other] });
+                hits.push({ t, balls: [ball, other], places: [tracks[ball].length - 1, tracks[other].length - 1] });
             } else if (kind === FLAT_POT && ball !== cueBall) {
                 pots.push({ t, ball });
             }
@@ -73,10 +75,10 @@ export function shotWays(game: SnookrGame, shot: SimulatedShot, length: number):
     const { contact, links } = chainOf(hits, cueBall, pot && pot.ball);
     const pace = paceOf([cueBall, ...links.filter(({ aside }) => !aside).map(({ id }) => id)].map(id => tracks[id]), pot?.t ?? stopped, pot ? Infinity : LONGEST * length);
     const end = pace[pace.length - 1].t;
-    const cue = tracks[cueBall].filter(({ t }) => t <= (contact ?? end));
+    const place = contact && contact.places[contact.balls.indexOf(cueBall)];
     return {
-        cue,
-        after: contact === null ? [] : tracks[cueBall].slice(cue.length - 1),
+        cue: place === null ? tracks[cueBall].filter(({ t }) => t <= end) : tracks[cueBall].slice(0, place + 1),
+        after: place === null ? [] : tracks[cueBall].slice(place),
         balls: links.map(({ id, aside, until }) => ({ id, aside, until: Math.min(until ?? end, end), way: tracks[id].filter(({ t }) => t <= end) })),
         pace,
     };
@@ -88,7 +90,7 @@ export function rollTime({ pace }: ShotWays, length: number): number {
 }
 
 /** The balls from the first one the cue ball sends off to the one potted, and when the cue ball does it */
-function chainOf(hits: readonly Hit[], cueBall: number, potted: number | null): { contact: number | null; links: { id: number; aside: boolean; until: number | null }[] } {
+function chainOf(hits: readonly Hit[], cueBall: number, potted: number | null): { contact: Hit | null; links: { id: number; aside: boolean; until: number | null }[] } {
     // the first hit of a ball at rest sends it off
     const firstHit = (id: number) => hits.find(({ balls }) => balls.includes(id));
     const otherOf = ({ balls }: Hit, id: number): number => balls[0] === id ? balls[1] : balls[0];
@@ -103,13 +105,13 @@ function chainOf(hits: readonly Hit[], cueBall: number, potted: number | null): 
         const hit = firstHit(next.id);
         // balls that touched before the shot may send each other: only the ball hit first is told
         if (!hit || links.some(({ id }) => id === next.id)) {
-            return { contact: start.t, links: [first] };
+            return { contact: start, links: [first] };
         }
         links.unshift(next);
         const sender = otherOf(hit, next.id);
         if (sender === cueBall) {
             // the cue ball hit another ball before: a carom
-            return { contact: hit.t, links: next.id === first.id ? links : [{ ...first, aside: true }, ...links] };
+            return { contact: hit, links: next.id === first.id ? links : [{ ...first, aside: true }, ...links] };
         }
         next = { id: sender, aside: false, until: hit.t };
     }

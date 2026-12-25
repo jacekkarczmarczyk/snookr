@@ -41,6 +41,15 @@ describe('the ways of the balls in a shot (SNKR-164)', () => {
         expect(table.getCueBall().getPosition()).toEqual(Point.create(40, 40));
     });
 
+    it('the cue ball turns exactly where it hits the ball, whatever the step of the physics (SNKR-167)', () => {
+        // half a ball aside: after the hit the cue ball leaves the line at once
+        for (let far = 30; far < 42; far++) {
+            const { cue, after } = shotWays(game([far, far], [20, 20]), { aimAt: { x: 21.5, y: 20.5 }, power: 40 }, LENGTH);
+            expect(distance(cue.at(-1)!, { x: 20, y: 20 })).toBeCloseTo(2, 6);
+            expect(after[0]).toEqual(cue.at(-1));
+        }
+    });
+
     it('a combination: the balls in the order they are hit, the first one till it hits the next', () => {
         const { cue, balls, pace } = shotWays(game([50, 50], [30, 30], [15, 15]), { aimAt: CORNER, power: 35 }, LENGTH);
         expect(balls.map(({ id, aside }) => [id, aside])).toEqual([[1, false], [2, false]]);

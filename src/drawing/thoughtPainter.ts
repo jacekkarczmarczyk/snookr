@@ -3,7 +3,7 @@ import type { Moment, XY } from './geometry';
 
 /**
  * How a shot a player only thinks about is drawn (SNKR-164): faint balls that roll as the shot would; thin lines drawn as
- * the balls go; streaks as wide as the balls; a line to the ball with the direction it takes.
+ * the balls go; streaks as wide as the balls; a line to the ball with the directions the balls take from there.
  */
 export const THOUGHT_LOOKS = ['ghosts', 'lines', 'streaks', 'direction'] as const;
 export type ThoughtLook = typeof THOUGHT_LOOKS[number];
@@ -39,8 +39,11 @@ const START = 350;
 
 const WHITE = '#f4f8ff';
 const YELLOW = '#ffd84a';
-const BLUE = '#a9dcff';
 const DASH = [6, 7];
+
+/** The radiuses of a ball: the short strokes that tell only where a ball goes; the streak of the cue ball after the contact */
+const SHORT = 9;
+const TAIL = 20;
 
 /** So much lighter the streak of a dark ball, to be seen on the cloth of its own colour too */
 const STREAK_LIGHTER: Record<string, number> = { '#1b4fb8': 0.45, '#55308f': 0.4, '#0b7a3e': 0.35, '#6e3b1c': 0.3, '#151515': 0 };
@@ -79,9 +82,15 @@ function waysOnScreen({ radius, cue, after, balls }: ThoughtMarks, view: ScreenV
     const sent = balls.filter(({ aside }) => !aside);
     return {
         cue: trim(cue, sent.length ? r : 0),
-        balls: sent.map(({ way, until }, index) => trim(way.filter(({ t }) => t <= until), index < sent.length - 1 ? r : 0)),
+        balls: sent.map(({ way, until }, index) => trim(upTo(way, until), index < sent.length - 1 ? r : 0)),
         after: trim(after, 0),
     };
+}
+
+/** The way to the time; the end of a step of the physics may follow the hit with the same t */
+function upTo(way: Moment[], until: number): Moment[] {
+    const end = way.findIndex(({ t }) => t >= until);
+    return end < 0 ? way : way.slice(0, end + 1);
 }
 
 interface Stroke {
@@ -117,15 +126,17 @@ function trace(context: CanvasRenderingContext2D, way: readonly XY[]): void {
     way.forEach(({ x, y }, index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
 }
 
-/** The cue ball to the ball, and a short stroke where the last ball goes */
+/** The cue ball to the ball, and short strokes: where the last ball goes, and fainter where the cue ball does */
 function paintDirection(context: CanvasRenderingContext2D, marks: ThoughtMarks, shown: number, view: ScreenView): void {
     const ways = waysOnScreen(marks, view);
     const alpha = softly(shown);
-    const short = 9 * view.size(marks.radius);
-    stroke(context, ways.cue, { color: WHITE, width: 1.2, alpha: 0.35 * alpha, dash: DASH });
+    const short = SHORT * view.size(marks.radius);
+    const direction = (way: XY[], look: Stroke): void => stroke(context, cutWay(way, 0, short), { ...look, fade: Math.min(short, wayLength(way)) });
+    stroke(context, ways.cue, { color: WHITE, width: 1.2, alpha: 0.4 * alpha, dash: DASH });
     ways.balls.forEach((way, index) => index < ways.balls.length - 1
-        ? stroke(context, way, { color: BLUE, width: 1.2, alpha: 0.4 * alpha, dash: DASH })
-        : stroke(context, cutWay(way, 0, short), { color: BLUE, width: 2.2, alpha: 0.65 * alpha, fade: Math.min(short, wayLength(way)) }));
+        ? stroke(context, way, { color: YELLOW, width: 1.6, alpha: 0.6 * alpha })
+        : direction(way, { color: YELLOW, width: 2.2, alpha: 0.85 * alpha }));
+    direction(ways.after, { color: WHITE, width: 1.2, alpha: 0.28 * alpha, dash: DASH });
 }
 
 /** The lines are drawn as the balls go: the cue ball white, the others yellow; they are gone before the cue goes on */
@@ -181,38 +192,33 @@ function paintGhosts(context: CanvasRenderingContext2D, { cue, after, balls, pac
 
 let streakCanvas: HTMLCanvasElement | null = null;
 
-/** Streaks as wide as the balls: a faint one of the cue ball to the ball, those of the balls in their colours, fading */
-function paintStreaks(context: CanvasRenderingContext2D, { cue, balls, over, radius }: ThoughtMarks, shown: number, view: ScreenView): void {
+/**
+ * Streaks as wide as the balls: a faint one of the cue ball to the ball, those of the balls in their colours, fading;
+ * after the contact a narrower and still fainter one of the cue ball, to be told from the first when it comes back on it
+ */
+function paintStreaks(context: CanvasRenderingContext2D, { cue, after, balls, over, radius }: ThoughtMarks, shown: number, view: ScreenView): void {
+    const r = view.size(radius);
     const holes = over.map(view.point);
-    const streak = (way: Moment[], color: string, alpha: number, fading: boolean): void => {
+    const streak = (alpha: number, paint: (layer: CanvasRenderingContext2D) => void): void => {
         context.globalAlpha = alpha * softly(shown);
-        context.drawImage(streakLayer(context.canvas, way.map(view.point), color, fading, view.size(radius), holes), 0, 0);
+        context.drawImage(streakLayer(context.canvas, r, holes, paint), 0, 0);
     };
-    balls.forEach(({ way, color }) => streak(way, lighter(color), color === '#151515' ? 0.45 : 0.55, true));
-    streak(cue, WHITE, 0.1, false);
+    balls.forEach(({ way, color }) => streak(color === '#151515' ? 0.45 : 0.55, layer => paintBand(layer, way.map(view.point), lighter(color), 2 * r, true)));
+    streak(0.1, layer => paintBand(layer, cue.map(view.point), WHITE, 2 * r, false));
+    if (after.length) {
+        streak(0.075, layer => paintTail(layer, cutWay(after.map(view.point), 0, TAIL * r), WHITE, 0.6 * r));
+    }
 }
 
-/** The streak on a layer of its own, so that it does not get stronger where it crosses itself */
-function streakLayer({ width, height }: HTMLCanvasElement, way: readonly XY[], color: string, fading: boolean, r: number, holes: readonly XY[]): HTMLCanvasElement {
+/** A streak on a layer of its own, so that it does not get stronger where it crosses itself; not over the balls */
+function streakLayer({ width, height }: HTMLCanvasElement, r: number, holes: readonly XY[], paint: (layer: CanvasRenderingContext2D) => void): HTMLCanvasElement {
     streakCanvas ??= document.createElement('canvas');
     // clears it too
     streakCanvas.width = width;
     streakCanvas.height = height;
     const layer = streakCanvas.getContext('2d')!;
-    layer.strokeStyle = color;
-    layer.lineWidth = 2 * r;
-    layer.lineCap = 'round';
-    layer.lineJoin = 'round';
-    // fading: many streaks from the start, each a little longer, so that there are no seams
-    const steps = fading ? 51 : 1;
     layer.globalCompositeOperation = 'lighter';
-    layer.globalAlpha = 1 / steps;
-    const all = wayLength(way);
-    for (let step = 1; step <= steps; step++) {
-        layer.beginPath();
-        trace(layer, cutWay(way, 0, all * step / steps));
-        layer.stroke();
-    }
+    paint(layer);
     layer.globalCompositeOperation = 'destination-out';
     layer.globalAlpha = 1;
     holes.forEach(({ x, y }) => {
@@ -221,6 +227,54 @@ function streakLayer({ width, height }: HTMLCanvasElement, way: readonly XY[], c
         layer.fill();
     });
     return streakCanvas;
+}
+
+/** The whole way as wide, fading to its end or not */
+function paintBand(layer: CanvasRenderingContext2D, way: readonly XY[], color: string, width: number, fading: boolean): void {
+    layer.strokeStyle = color;
+    layer.lineWidth = width;
+    layer.lineCap = 'round';
+    layer.lineJoin = 'round';
+    // fading: many streaks from the start, each a little longer, so that there are no seams
+    const steps = fading ? 51 : 1;
+    layer.globalAlpha = 1 / steps;
+    const all = wayLength(way);
+    for (let step = 1; step <= steps; step++) {
+        layer.beginPath();
+        trace(layer, cutWay(way, 0, all * step / steps));
+        layer.stroke();
+    }
+}
+
+/** Fading and narrowing from half the width to nothing at the end of the way */
+function paintTail(layer: CanvasRenderingContext2D, way: readonly XY[], color: string, half: number): void {
+    const all = wayLength(way);
+    const pieces = Math.max(8, Math.ceil(all / 6));
+    const spots = Array.from({ length: pieces }, (_, index) => cutWay(way, all * index / pieces, all * (index + 1) / pieces));
+    // as the fading band: from the start, each a little longer
+    const steps = 24;
+    layer.fillStyle = color;
+    layer.globalAlpha = 1 / steps;
+    for (let step = 1; step <= steps; step++) {
+        layer.beginPath();
+        spots.slice(0, Math.round(pieces * step / steps)).forEach((spot, index) => {
+            const [a, b] = [half * (1 - index / pieces), half * (1 - (index + 1) / pieces)];
+            spot.slice(1).forEach((to, each) => {
+                const from = spot[each];
+                const long = distance(from, to) || 1;
+                const side = { x: (from.y - to.y) / long, y: (to.x - from.x) / long };
+                // both turn the same way, so that they fill one shape
+                layer.moveTo(from.x - side.x * a, from.y - side.y * a);
+                layer.lineTo(to.x - side.x * b, to.y - side.y * b);
+                layer.lineTo(to.x + side.x * b, to.y + side.y * b);
+                layer.lineTo(from.x + side.x * a, from.y + side.y * a);
+                layer.closePath();
+                layer.moveTo(to.x + b, to.y);
+                layer.arc(to.x, to.y, b, 0, 2 * Math.PI);
+            });
+        });
+        layer.fill();
+    }
 }
 
 function lighter(color: string): string {
