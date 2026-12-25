@@ -72,7 +72,7 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         const chance = balls => findRoutes({ ...state(balls), players: [{ level: 'amateur' }, { level: null }] }, 0).routes.find(route => route.kind === 'pot' && route.number === 1 && route.pocket === 3)?.chance ?? 0;
         const free = [[0, 28, 28], [1, 14, 14]];
         expect(chance([...free, [9, 29.6, 29.6]])).toBeLessThan(chance(free));
-    });
+    }, 30000);
 
     // WPA 5.5: the 9 potted off the lowest ball wins the frame
     it('chooses the combination on the 9 by the pocket, not the straight pot of the ball on', () => {

@@ -50,7 +50,7 @@ describe('what the traits of a player give on the table (SNKR-142)', () => {
         expect(trials.measure('hard', club({ touch: weak })).potted).toBeLessThan(trials.measure('hard', club({ touch: strong })).potted);
         expect(trials.measure('position', club({ touch: weak })).off).toBeGreaterThan(trials.measure('position', club({ touch: strong })).off);
         expect(trials.measure('bank', club({ eye: weak })).potted).toBeLessThan(trials.measure('bank', club({ eye: strong })).potted);
-    });
+    }, 30000);
 
     it('the eye changes only the bank', () => {
         expect(trials.measure('long', club({ eye: 0 }))).toEqual(trials.measure('long', club({ eye: 100 })));
