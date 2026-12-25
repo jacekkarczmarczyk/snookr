@@ -2,6 +2,10 @@
 
 Źródło: Official Rules of Snooker (WPBSA), sekcje 2 i 3; numery w nawiasach. To opracowanie, nie tekst przepisów. Gra pilnuje zasad sama.
 
+**Jak nazywać bile:** kolorem. W danych i w znacznikach są po angielsku: `yellow` żółta, `green` zielona, `brown` brązowa, `blue` niebieska,
+`pink` różowa, `black` czarna. Czerwone nie mają numerów: `r5` to tylko nazwa do rysunku (`[r5>lt]`), na głos mów „czerwona przy górnej
+bandzie”, „ta z brzegu trójkąta”, nigdy „piątka”.
+
 - **Kolejność:** czerwona, potem dowolny kolor, znów czerwona i tak do ostatniej czerwonej z jej kolorem. Potem kolory po kolei: żółta,
   zielona, brązowa, niebieska, różowa, czarna. Czerwone zostają w łuzie, kolory wracają na punkty, dopóki są czerwone.
 - **Punkty:** czerwona 1, żółta 2, zielona 3, brązowa 4, niebieska 5, różowa 6, czarna 7. Najwyższy brejk przy 15 czerwonych to 147, przy
@@ -21,9 +25,8 @@
   to, czy rywal zobaczy łatwą czerwoną.
 - Nie ma zapowiadania łuz, bandy po kontakcie ani trzech fauli z rzędu: to zasady bilarda. Kolor po czerwonej gracz tylko nominuje.
 
-**Jak o tym mówić:** czerwone nie mają numerów: `r5` w danych to tylko nazwa do rysunku, na głos mów „czerwona przy górnej bandzie”, „ta z
-brzegu trójkąta”. Gracz *buduje brejk*, *rozbija trójkąt*, *gra odstawną*, *odstawia białą pod bandę bazy*, *wychodzi ze snookera*. Dolna
-część stołu z D to baza (baulk).
+**Jak o tym mówić:** gracz *buduje brejk*, *rozbija trójkąt*, *gra odstawną*, *odstawia białą pod bandę bazy*, *wychodzi ze snookera*. Część
+stołu z D to baza (baulk).
 
 **Sześć czerwonych** (S3 R19): po pięciu missach z rzędu rywal gra białą z dowolnego miejsca; nie wolno schować białej za nominowanym kolorem.
 

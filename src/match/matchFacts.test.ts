@@ -18,6 +18,11 @@ describe('the match told to the commentator (SNKR-213)', () => {
                 expect(name === 'snooker' || name === 'shootout').toBe(!(id in POOL_GAMES));
             });
         });
+        // how the balls are named aloud: by the colour where they have no numbers
+        const naming = (game: string, rules: string) => /\*\*Jak nazywać bile:\*\* (kolorem|numerem)/.exec(rulesText(rulesOf(game, rules)))?.[1];
+        [...GAMES.snooker, ...GAMES.pool].forEach(({ id }) => (POOL_GAMES[id] ?? [null]).forEach(variant => {
+            expect(naming(id, variant?.id ?? ''), `${id}.${variant?.id ?? ''}`).toBe(variant?.skin === 'numbered' ? 'numerem' : 'kolorem');
+        }));
         expect(rulesText(rulesOf('8ball', 'english'))).toContain('dwie wizyty');
         expect(rulesText(rulesOf('8ball', 'wpa'))).not.toContain('dwie wizyty');
         expect(rulesText(rulesOf('shootout', ''))).toContain('10 minut');

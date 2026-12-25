@@ -30,9 +30,41 @@ export function pocketName({ along, across }: Pick<ApiPocket, 'along' | 'across'
     return along[0] + across[0];
 }
 
+/**
+ * A place in numbers among the words (up,right as in the facts of the table), with the preposition before it; a tag, a
+ * list of numbers (2,3,4) and a decimal number with its unit (2,5 metra) are no such place.
+ */
+const TAG_OR_PLACE = /\[[^[\]]*\]|(?:(?<![\p{L}\d])(?:z|ze|przy|na|w|do|od|pod|koło|obok|from|at|near|on|to)\s+)?(?<![\p{L}\d.,:–-])\d{1,3},\s?\d{1,3}(?!\d|[.,:]\d|\s?%|\s(?:i|and)\s\d|\s(?:pół|procent|metr|centymetr|milimetr|cm|mm|m\b|sekund|minut|punkt|raz|obrot|średnic|stop|percent|met(?:er|re)|centimet|second|minute|point|times|feet|foot|inch))/giu;
+
+/** The words with no places in numbers: nobody can see where 18,23 is (SNKR-207); the places left out */
+function withoutPlaces(text: string): { text: string; places: string[] } {
+    const places: string[] = [];
+    const left = text.replace(TAG_OR_PLACE, found => {
+        if (found.startsWith('[')) {
+            return found;
+        }
+        places.push(found);
+        return '';
+    });
+    if (!places.length) {
+        return { text, places };
+    }
+    return {
+        text: left
+            .replace(/\(\s*\)/g, '')
+            .replace(/,(?:\s*,)+/g, ',')
+            .replace(/ {2,}/g, ' ')
+            .replace(/ +([.,;:!?…])/g, '$1')
+            // the sentence begins with its next word
+            .replace(/(^|[.!?…]\s+)[\s,]*(\p{Ll})/gu, (_, before: string, letter: string) => before + letter.toUpperCase())
+            .trimStart(),
+        places,
+    };
+}
+
 /** The words without the tags */
 export function withoutTags(text: string): string {
-    return readTags(text).text;
+    return readTags(withoutPlaces(text).text).text;
 }
 
 function readTags(text: string): { text: string; tags: { at: number; tag: string }[] } {
@@ -51,15 +83,16 @@ function readTags(text: string): { text: string; tags: { at: number; tag: string
 }
 
 /**
- * The words and what is drawn at which character of them. A tag that is not understood is left out and told in the
- * problems: the words are said all the same, there is no time to give them again.
+ * The words and what is drawn at which character of them. A tag that is not understood and a place in numbers among the
+ * words are left out and told in the problems: the words are said all the same, there is no time to give them again.
  *
  * @param names the names of the balls by their ids (ballName)
  */
 export function readCommentary(text: string, scene: LineScene, names: readonly string[]): { text: string; drawings: ApiDrawing[]; problems: string[] } {
-    const { text: words, tags } = readTags(text);
+    const { text: said, places } = withoutPlaces(text);
+    const { text: words, tags } = readTags(said);
     const drawings: ApiDrawing[] = [];
-    const problems: string[] = [];
+    const problems = places.map(place => `"${place}" was not read aloud: say the place in words, the numbers go only into a tag`);
     tags.forEach(({ at, tag }) => {
         const drawing: ApiDrawing = { at, shapes: [] };
         tag.split(';').map(each => each.trim()).filter(Boolean).forEach(each => {

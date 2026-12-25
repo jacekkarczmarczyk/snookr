@@ -274,7 +274,7 @@ export class GameCommentator {
 /** What the commentator should know of its last words: not drawn, or late */
 function remarkOf(notes: readonly string[] | undefined, voice: CommentatorStatus): string {
     const parts = [
-        ...(notes?.length ? [`not drawn: ${notes.join('; ')}`] : []),
+        ...(notes?.length ? [`not drawn or not said: ${notes.join('; ')}`] : []),
         ...(voice.speaking && voice.speaking.left > 4 ? [`your words before were still being said for ${Math.round(voice.speaking.left)} s: speak shorter`] : []),
         ...(voice.waiting ? ['words of yours were replaced and nobody heard them'] : []),
     ];

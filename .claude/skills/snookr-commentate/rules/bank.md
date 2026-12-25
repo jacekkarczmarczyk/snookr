@@ -2,6 +2,9 @@
 
 Źródło: WPA Rules of Play, sekcja 13; numery w nawiasach. To opracowanie, nie tekst przepisów. Gra pilnuje zasad sama.
 
+**Jak nazywać bile:** numerem, słowem („piątka”, „dwunastka”), ale tylko żeby wskazać, o którą chodzi: numer nic tu nie znaczy, więc równie dobre
+jest „ta przy bandzie”, „ta z brzegu trójkąta”.
+
 - **Cel:** wbić ustaloną liczbę bil **od bandy** (dubli): do 5 przy dziewięciu bilach, do 8 przy piętnastu; mówią o tym ustawienia meczu. Każda
   bila jest dobra, numery nie mają znaczenia.
 - **Liczy się tylko czysty dubel** (13.5): biała trafia najpierw w zapowiedzianą bilę, ta odbija się od zapowiedzianych band i wpada do zapowiedzianej

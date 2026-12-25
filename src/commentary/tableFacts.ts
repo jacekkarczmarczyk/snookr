@@ -15,8 +15,28 @@ type Errors = ApiClaudePlayer['errors'];
 /** How sure a pot is for the player: how many of its usual errors fit into the pocket */
 const GRADES: readonly [number, string][] = [[2.5, 'SURE'], [1.3, 'makeable'], [0.7, 'HARD'], [0, 'a gamble']];
 
+/**
+ * The jaws send in a ball that touches them, so the pocket takes more than its clear room: so many radiuses of the ball
+ * more, or this part of the radius of the jaw, the big round jaws of snooker by far the most (SNKR-205, from simulated
+ * pots; without it nearly every pot in snooker was a gamble)
+ */
+const JAWS_GIVE = 0.3;
+const ROUND_JAWS_GIVE = 0.25;
+/** The least room for a ball to go in (radiuses of the ball) */
+const LEAST_ROOM = 0.1;
+/** A ball hangs at the pocket up to so many of its diameters from it: no cut is thin there */
+const HANGING = 4;
+/** From these angles a cut is thin, very thin, extremely thin (degrees) */
+const THIN = 40;
+const VERY_THIN = 60;
+const EXTREMELY_THIN = 80;
+/** A way is long from this part of the table on */
+const LONG_WAY = 0.35;
+/** A pocket with less room than so many radiuses of the ball is tight */
+const TIGHT = 0.7;
+
 /** The thinnest cut told (degrees) */
-const MAX_CUT = 76;
+const MAX_CUT = 86;
 /** The next ball is easy from so many radiuses behind it, on the line from its pocket */
 const EASY_FROM = 13;
 const COLOURS = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
@@ -59,6 +79,29 @@ class Table {
     at({ x, y }: XY): string {
         const { bounds } = this.scene;
         return `${Math.round(x - bounds.x0)},${Math.round(y - bounds.y0)}`;
+    }
+
+    /** The place in numbers, for the tags, and in words, to be said (SNKR-207) */
+    placed(place: XY): string {
+        return `${this.at(place)} (${this.wordsOf(place)})`;
+    }
+
+    private wordsOf({ x, y }: XY): string {
+        const { x0, x1, y0, y1 } = this.scene.bounds;
+        const [up, right] = [(x - x0) / (x1 - x0), (y - y0) / (y1 - y0)];
+        const nearest = Math.min(x - x0, x1 - x, y - y0, y1 - y);
+        const [row, column] = [up < 0.35 ? 'lower' : up > 0.65 ? 'upper' : '', right < 0.4 ? 'left' : right > 0.6 ? 'right' : ''];
+        if (row && (right < 0.14 || right > 0.86)) {
+            return `by the ${row} ${column} corner`;
+        }
+        if (nearest < 6 * this.radius) {
+            const side = nearest === x - x0 ? 'lower' : nearest === x1 - x ? 'upper' : column;
+            return `by the ${side} cushion${side === column ? '' : column ? `, ${column} half` : ', in its middle'}`;
+        }
+        if (!column) {
+            return row ? `in the middle, on the ${row} side` : 'in the middle of the table';
+        }
+        return `${right < 0.2 || right > 0.8 ? `at the ${column} end` : `in the ${column} half`}${row ? `, on the ${row} side` : ''}`;
     }
 
     /** No ball stands in the way */
@@ -141,7 +184,7 @@ export function describeBalls(state: ApiState): string {
     const high = balls.filter(ball => groupOf(ball) === 'high');
     const byGroups = state.table.pool && ['8ball', 'heyball'].includes(state.game?.name ?? '');
     return [
-        cue && state.turn.phase !== 'inHand' ? `cue ${table.at(cue)}` : 'cue ball in hand',
+        cue && state.turn.phase !== 'inHand' ? `cue ${table.placed(cue)}` : 'cue ball in hand',
         byGroups ? [`low ${list(low) || 'none'}`, `high ${list(high) || 'none'}`, list(balls.filter(ball => ball.number === 8))].filter(Boolean).join('; ') : `balls ${list(balls)}`,
         cue && state.turn.phase === 'aiming' ? describeSight(table, cue) : '',
     ].filter(Boolean).join(' | ');
@@ -213,9 +256,12 @@ function gradeOf(ratio: number): string {
 
 const bestFirst = (options: Option[]): Option[] => options.sort((a, b) => b.ratio - a.ratio);
 
-/** The room the ball has at the jaws of the pocket when it comes from there */
-function roomOf(ball: ApiBall, from: XY, pocket: ApiPocket): number {
-    return pocket.mouth ? pocketAim(from, pocket.mouth, ball.radius).clearance : pocket.radius - ball.radius;
+/** The room the ball has at the jaws of the pocket when it comes from there (radiuses of the ball) */
+function roomOf(ball: ApiBall, from: XY, { mouth, radius }: ApiPocket): number {
+    const room = mouth
+        ? pocketAim(from, mouth, ball.radius).clearance + Math.max(JAWS_GIVE * ball.radius, ROUND_JAWS_GIVE * mouth.radius)
+        : radius - ball.radius;
+    return room / ball.radius;
 }
 
 /** Bank pool counts only banks, one-pocket only the pocket of the player */
@@ -231,7 +277,7 @@ function potsOf(table: Table, wanted: readonly ApiBall[], cue: ApiBall, errors: 
     return bestFirst(wanted.flatMap(ball => pocketsOf(table).flatMap(pocket => {
         const way = table.way(ball, pocket);
         const room = roomOf(ball, ball, pocket);
-        if (!way || room < 0.05 || !table.isFree(way, [ball])) {
+        if (!way || room < LEAST_ROOM || !table.isFree(way, [ball])) {
             return [];
         }
         const ghost = table.ghost(ball, way[1]);
@@ -239,10 +285,33 @@ function potsOf(table: Table, wanted: readonly ApiBall[], cue: ApiBall, errors: 
         if (cut > MAX_CUT || !table.isFree([cue, ghost], [ball])) {
             return [];
         }
-        const ratio = ratioOf({ room, ballWay: far(ball, way[1]), cueWay: far(cue, ghost), cut, radius: ball.radius }, errors);
-        const thin = cut > 60 ? 'very thin, ' : cut > 40 ? 'thin, ' : cut < 8 ? 'straight, ' : '';
-        return [{ ratio, line: `${ballName(ball)}>${pocketName(pocket)} ${gradeOf(ratio)} (${thin}cut ${Math.round(cut)}°, cue ball ${Math.round(far(cue, ghost))} away, pocket ${Math.round(far(ball, way[1]))}); the cue ball by itself ${goesOn(table, cue, ghost, ball, cut)}` }];
+        const [ballWay, cueWay] = [far(ball, way[1]), far(cue, ghost)];
+        const ratio = ratioOf({ room: room * ball.radius, ballWay, cueWay, cut, radius: ball.radius }, errors);
+        return [{ ratio, line: `${ballName(ball)}>${pocketName(pocket)} ${gradeOf(ratio)} (${potWords(table, { room, ballWay, cueWay, cut, radius: ball.radius }, ratio)}); the cue ball by itself ${goesOn(table, cue, ghost, ball, cut)}` }];
     })));
+}
+
+/**
+ * What the pot is like, and what makes it hard when it is not a sure one (SNKR-205): without the reason the commentator
+ * called every hard pot a hard cut. No degrees and no distances: it read them aloud.
+ */
+function potWords(table: Table, { room, ballWay, cueWay, cut, radius }: { room: number; ballWay: number; cueWay: number; cut: number; radius: number }, ratio: number): string {
+    const { bounds } = table.scene;
+    const length = bounds.y1 - bounds.y0;
+    const hangs = ballWay < HANGING * 2 * radius;
+    const thin = cut >= THIN && !hangs;
+    const angle = cut < 8 ? 'straight' : cut < 20 ? 'almost straight' : !thin ? 'at an angle' : cut < VERY_THIN ? 'a thin cut' : cut < EXTREMELY_THIN ? 'a very thin cut' : 'an extremely thin cut';
+    const words = [angle, ...(hangs ? ['the ball hangs at the pocket'] : [])];
+    if (ratio >= GRADES[0][0]) {
+        return words.join(', ');
+    }
+    const reasons = [
+        ...(thin ? ['the cut'] : []),
+        ...(cueWay > LONG_WAY * length ? ['the cue ball is far from it'] : []),
+        ...(ballWay > LONG_WAY * length ? ['the pocket is far'] : []),
+        ...(!hangs && room < TIGHT ? ['the pocket is tight from there'] : []),
+    ];
+    return `${words.join(', ')}; hard in it: ${reasons.join(', ') || (hangs ? 'only the hand of this player' : 'the way is not short for this player')}`;
 }
 
 /** Where the cue ball goes on after the pot: rolling about 30° off its way, stunned square to the way of the ball */
@@ -257,7 +326,7 @@ function goesOn(table: Table, cue: XY, ghost: XY, ball: XY, cut: number): string
         const toX = Math.max(0, d.x > 0 ? (bounds.x1 - radius - ghost.x) / d.x : (bounds.x0 + radius - ghost.x) / d.x);
         const toY = Math.max(0, d.y > 0 ? (bounds.y1 - radius - ghost.y) / d.y : (bounds.y0 + radius - ghost.y) / d.y);
         const way = Math.min(toX, toY);
-        return table.at({ x: ghost.x + d.x * way, y: ghost.y + d.y * way });
+        return table.placed({ x: ghost.x + d.x * way, y: ghost.y + d.y * way });
     };
     const rolling = cut < 15 ? 2 * cut : cut < 30 ? 30 + (cut - 15) / 3 : cut < 45 ? 35 - (cut - 30) / 3 : Math.max(8, 30 - (cut - 45) * 0.6);
     return cut < 8 ? 'follows the ball or stops' : `rolls towards ${on(rolling)}, stunned towards ${on(90 - cut)}`;
@@ -272,10 +341,10 @@ function banksOf(table: Table, wanted: readonly ApiBall[], cue: ApiBall, errors:
         const room = roomOf(ball, way[1], pocket);
         const ghost = table.ghost(ball, way[1]);
         const cut = turnAt(cue, ghost, ball);
-        if (room < 0.05 || cut > 50 || !table.isFree([cue, ghost], [ball])) {
+        if (room < LEAST_ROOM || cut > 50 || !table.isFree([cue, ghost], [ball])) {
             return [];
         }
-        const ratio = ratioOf({ room, ballWay: far(ball, way[1]) + far(way[1], way[2]), cueWay: far(cue, ghost), cut, radius: ball.radius, cushion: true }, errors);
+        const ratio = ratioOf({ room: room * ball.radius, ballWay: far(ball, way[1]) + far(way[1], way[2]), cueWay: far(cue, ghost), cut, radius: ball.radius, cushion: true }, errors);
         return [{ ratio, line: `${ballName(ball)}>${pocketName(pocket)}/${side} ${gradeOf(ratio)}` }];
     }))));
 }
@@ -291,7 +360,7 @@ function combosOf(table: Table, wanted: readonly ApiBall[], cue: ApiBall, errors
     return bestFirst(wanted.flatMap(via => targets.filter(ball => ball !== via && far(via, ball) < 25).flatMap(ball => pocketsOf(table).flatMap(pocket => {
         const [first, second] = stepLines({ ball: ball.id, pocket: pocket.id, kind: 'combo', via: [via.id] }, cue, table.scene);
         const room = roomOf(ball, ball, pocket);
-        if (!first || !second || room < 0.05 || !table.isFree(second, [ball]) || !table.isFree(first, [ball, via])) {
+        if (!first || !second || room < LEAST_ROOM || !table.isFree(second, [ball]) || !table.isFree(first, [ball, via])) {
             return [];
         }
         const turn = turnAt(via, first[1], ball);
@@ -302,7 +371,7 @@ function combosOf(table: Table, wanted: readonly ApiBall[], cue: ApiBall, errors
         }
         // the error of the first ball grows once more on its way to the other one
         const grown = Math.max(1, far(via, first[1]) / (2 * ball.radius * Math.cos(turn * Math.PI / 180)));
-        const ratio = ratioOf({ room, ballWay: far(ball, second[1]), cueWay: far(cue, ghost) * grown, cut, radius: ball.radius }, errors);
+        const ratio = ratioOf({ room: room * ball.radius, ballWay: far(ball, second[1]), cueWay: far(cue, ghost) * grown, cut, radius: ball.radius }, errors);
         return ratio < 0.4 ? [] : [{ ratio, line: `${ballName(via)}+${ballName(ball)}>${pocketName(pocket)} ${gradeOf(ratio)}` }];
     }))));
 }
@@ -323,7 +392,7 @@ function blockedOf(table: Table, wanted: readonly ApiBall[]): string[] {
     const { bounds } = table.scene;
     return wanted.flatMap(ball => pocketsOf(table).flatMap(pocket => {
         const way = table.way(ball, pocket);
-        if (!way || roomOf(ball, ball, pocket) < 0.05 || far(ball, way[1]) > (bounds.y1 - bounds.y0) / 2) {
+        if (!way || roomOf(ball, ball, pocket) < LEAST_ROOM || far(ball, way[1]) > (bounds.y1 - bounds.y0) / 2) {
             return [];
         }
         const by = table.balls.filter(other => other !== ball && !table.isFree(way, table.balls.filter(each => each !== other)));
@@ -336,14 +405,14 @@ function easyFrom(table: Table, those: readonly ApiBall[]): string[] {
     const { bounds } = table.scene;
     return those.flatMap(ball => pocketsOf(table).flatMap(pocket => {
         const way = table.way(ball, pocket);
-        if (!way || roomOf(ball, ball, pocket) < 0.3 || !table.isFree(way, [ball])) {
+        if (!way || roomOf(ball, ball, pocket) < TIGHT || !table.isFree(way, [ball])) {
             return [];
         }
         const length = far(ball, way[1]) || 1;
         const from = EASY_FROM * ball.radius;
         const place = { x: ball.x - (way[1].x - ball.x) / length * from, y: ball.y - (way[1].y - ball.y) / length * from };
         const inside = place.x > bounds.x0 + 2 && place.x < bounds.x1 - 2 && place.y > bounds.y0 + 2 && place.y < bounds.y1 - 2;
-        return inside && table.isFree([place, table.ghost(ball, way[1])], [ball]) ? [`${table.at(place)} (${ballName(ball)}>${pocketName(pocket)})`] : [];
+        return inside && table.isFree([place, table.ghost(ball, way[1])], [ball]) ? [`${table.placed(place)} for ${ballName(ball)}>${pocketName(pocket)}`] : [];
     })).slice(0, 9);
 }
 
@@ -375,5 +444,5 @@ function hidingPlaces(table: Table, wanted: readonly ApiBall[]): string[] {
             best.push(place);
         }
     });
-    return best.map(place => table.at(place));
+    return best.map(place => table.placed(place));
 }

@@ -3,7 +3,13 @@ import type { BoardNote } from '../rules';
 import { CLAUDE_LEVELS } from '../players/levels';
 import type { ClaudeLevelId } from '../players/levels';
 import { describeBalls, describeOptions, placesOf } from './tableFacts';
-import type { ApiPocket, ApiState } from '../api/types';
+import type { ApiPocket, ApiState, XY } from '../api/types';
+import { TableBoundaryPoint } from '../physics/TableBoundaryPoint';
+import { TablePot } from '../physics/TablePot';
+import { serializeTable } from '../shots/thoughtWays';
+import { Game } from '../table/Game';
+import { createPoolTable } from '../table/poolTable';
+import type { PoolTableSize } from '../table/poolTable';
 
 const mouth = (x1: number, y1: number, x2: number, y2: number) => ({ from: { x: x1, y: y1 }, to: { x: x2, y: y2 }, radius: 0.5 });
 const pockets: ApiPocket[] = [
@@ -30,21 +36,80 @@ function state(balls: [number, number, number][], level: ClaudeLevelId | null, g
     } as unknown as ApiState;
 }
 
-/** The cue ball straight behind the 3 on its way to the lower left pocket, the 11 out of the way */
+/** 9-ball on a real pool table, a club player at it: the cue ball and the balls as [number, x, y]; the lowest one is on */
+function poolState(size: PoolTableSize): (cue: XY, balls: [number, number, number][]) => ApiState {
+    const { width, length, boundaryPoints, pots, layout } = createPoolTable(size);
+    const game = new Game();
+    game.setTableSize(width, length);
+    game.setTableBoundaryPoints(boundaryPoints.map(({ position, d }) => new TableBoundaryPoint(position.x, position.y, d)));
+    game.setTablePots(pots.map(({ center, radius }) => new TablePot(center.x, center.y, radius)));
+    game.getTable().setPoolLayout(layout);
+    const table = serializeTable(game);
+    return (cue, balls) => ({
+        ...state([[0, cue.x, cue.y], ...balls], 'club', null),
+        game: { name: '9ball' },
+        table,
+        balls: [[0, cue.x, cue.y], ...balls].map(([number, x, y], id) => ({
+            id, number, type: number === 0 ? 'white' : 'pool', x, y, radius: number === 0 ? layout.cueBallRadius : layout.objectBallRadius, potted: false,
+            legalFirst: number === Math.min(...balls.map(([each]) => each)),
+        })),
+    } as unknown as ApiState);
+}
+
+/** The cue ball straight behind the 3on its way to the lower left pocket, the 11 out of the way */
 const STRAIGHT: [number, number, number][] = [[0, 30, 30], [3, 15, 15], [11, 10, 80]];
 
 describe('the table told to the commentator (SNKR-158)', () => {
     it('names the balls as in the tags, with their places up,right', () => {
         expect(placesOf(state(STRAIGHT, 'pro'))).toEqual({ 0: '30,30', 3: '15,15', 11: '10,80' });
-        expect(describeBalls(state(STRAIGHT, 'pro'))).toBe('cue 30,30 | low 3(15,15); high 11(10,80) | to hit 3, all in sight, the nearest half a table away');
+        expect(describeBalls(state(STRAIGHT, 'pro'))).toBe('cue 30,30 (in the left half) | low 3(15,15); high 11(10,80) | to hit 3, all in sight, the nearest half a table away');
+    });
+
+    it('tells the places in words too, to be said (SNKR-207)', () => {
+        const cueAt = (x: number, y: number) => /^cue [^(]*\(([^)]*)\)/.exec(describeBalls(state([[0, x, y], [3, 15, 15]], 'pro')))![1];
+        expect([[25, 50], [2, 50], [2, 80], [48, 25], [25, 3], [4, 95], [45, 5], [40, 48], [25, 85], [10, 72]].map(([x, y]) => cueAt(x, y))).toEqual([
+            'in the middle of the table', 'by the lower cushion, in its middle', 'by the lower cushion, right half', 'by the upper cushion, left half', 'by the left cushion',
+            'by the lower right corner', 'by the upper left corner', 'in the middle, on the upper side', 'at the right end', 'in the right half, on the lower side',
+        ]);
+        expect(describeOptions(state([...STRAIGHT, [4, 25, 80]], 'pro')).join('\n')).toMatch(/easy with the cue ball at: \d+,\d+ \([a-z, ]+\) for \d>[lmr][tb]/);
     });
 
     it('tells the pots by how hard they are for the player', () => {
-        expect(describeOptions(state(STRAIGHT, 'pro'))[0]).toMatch(/^pot 3>lb SURE \(straight, cut 0°/);
+        expect(describeOptions(state(STRAIGHT, 'pro'))[0]).toMatch(/^pot 3>lb SURE \(straight\); the cue ball by itself/);
         // a thin long cut: harder for the weaker one
         const thin: [number, number, number][] = [[0, 14, 60], [3, 15, 15], [11, 10, 90]];
         const grade = (level: ClaudeLevelId) => ['SURE', 'makeable', 'HARD', 'a gamble'].findIndex(each => describeOptions(state(thin, level))[0].includes(each));
         expect(grade('amateur')).toBeGreaterThan(grade('master'));
+    });
+
+    it('tells how thin a cut is, only from 40 degrees on', () => {
+        // the 3 straight across to the lower side pocket, the cue ball round it
+        const cut = (angle: number) => {
+            const [by, away] = [angle * Math.PI / 180, 12];
+            const ball = { x: 25, y: 50 };
+            const pot = describeOptions(state([[0, ball.x + 2 + away * Math.cos(by), ball.y + away * Math.sin(by)], [3, ball.x, ball.y], [11, 5, 95]], 'pro')).find(line => line.startsWith('pot 3>mb'));
+            return /\(([^;)]*)/.exec(pot!)![1];
+        };
+        expect([5, 15, 35, 45, 65, 82].map(cut)).toEqual(['straight', 'almost straight', 'at an angle', 'a thin cut', 'a very thin cut', 'an extremely thin cut']);
+    });
+
+    it('tells what makes a pot hard: not a cut where there is none (SNKR-205; the match 20261225-113812, 7 ft, club level)', () => {
+        const table = poolState('7');
+        /** The cue ball, the ball played, the others: as before the shots of the record */
+        const line = (pot: string, cue: XY, ...balls: [number, number, number][]): string =>
+            describeOptions(table(cue, balls)).find(each => each.startsWith(`pot ${pot} `))!.split(';').slice(0, 2).join(';');
+        const [seven, eight, nine]: [number, number, number][] = [[7, 8.95, 16.42], [8, 6.22, 23.05], [9, 27.61, 19.8]];
+        const six: [number, number, number] = [6, 11.58, 78.34];
+        // 14
+        expect(line('5>rb', { x: 35.65, y: 61.26 }, [5, 5.39, 75.13], six, seven, eight, nine)).toBe('pot 5>rb makeable (at an angle, the ball hangs at the pocket; hard in it: the cue ball is far from it)');
+        // 15
+        expect(line('6>rb', { x: 28.5, y: 69.96 }, six, seven, eight, nine)).toContain('pot 6>rb SURE (at an angle, the ball hangs at the pocket)');
+        // 18
+        expect(line('7>lb', { x: 7.25, y: 64.49 }, seven, eight, nine)).toBe('pot 7>lb makeable (at an angle; hard in it: the cue ball is far from it)');
+        // 21
+        expect(line('8>rb', { x: 8.95, y: 28.59 }, [8, 10.01, 49.71], nine)).toBe('pot 8>rb makeable (almost straight; hard in it: the pocket is far)');
+        // 22
+        expect(line('9>lt', { x: 16.7, y: 56.75 }, nine)).toBe('pot 9>lt makeable (at an angle; hard in it: the cue ball is far from it)');
     });
 
     it('tells a blocked ball and one that is not in sight', () => {

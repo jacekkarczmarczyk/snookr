@@ -3,6 +3,8 @@
 Źródło: WPA Rules of Play, sekcje 3 i 5, Playing Regulations 16; World Nineball Tour Event Rules (break box); numery w nawiasach. To
 opracowanie, nie tekst przepisów. Gra pilnuje zasad sama.
 
+**Jak nazywać bile:** numerem, zawsze słowem: „jedynka”, „szóstka”, „dziewiątka”. Grup nie ma, więc nie mów o pełnych ani połówkach.
+
 - **Cel:** wbić dziewiątkę prawidłowym uderzeniem. **Wygrywa ona zawsze, nie tylko na końcu** (5.5): z rozbicia, z kombinacji, od innej bili.
 - **Kolejność dotyczy trafienia, nie wbicia:** biała musi najpierw trafić w bilę o najniższym numerze (`to hit`), a wpaść może dowolna. Dlatego
   kombinacja i karambol na dziewiątkę to normalna, groźna droga do wygranej.

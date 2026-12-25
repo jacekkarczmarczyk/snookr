@@ -2,6 +2,8 @@
 
 Źródło: WPA Rules of Play, sekcje 1, 3 i 4; numery w nawiasach. To opracowanie, nie tekst przepisów. Gra pilnuje zasad sama.
 
+**Jak nazywać bile:** numerem, zawsze słowem: „trójka”, „dwunastka”, „ósemka”. Grupy to *pełne* (`low`, 1–7) i *połówki* (`high`, 9–15).
+
 - **Cel:** wbić swoją grupę — pełne 1–7 (`low`) albo połówki 9–15 (`high`) — a na koniec ósemkę. Kolejność w grupie dowolna.
 - **Grupy** (4.4): po rozbiciu stół jest otwarty, także gdy coś wpadło. Grupę daje pierwsza zapowiedziana i wbita bila. Na otwartym stole
   wolno trafić najpierw w dowolną bilę oprócz ósemki.

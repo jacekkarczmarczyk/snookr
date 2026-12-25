@@ -2,6 +2,8 @@
 
 Źródło: IHPA Heyball Rules of Play (Rev. 2024), numery w nawiasach. To opracowanie, nie tekst przepisów. Gra pilnuje zasad sama.
 
+**Jak nazywać bile:** numerem, zawsze słowem: „trójka”, „dwunastka”, „ósemka”. Grupy to *pełne* (`low`, 1–7) i *połówki* (`high`, 9–15).
+
 - **Cel:** wbić swoją grupę — pełne 1–7 (`low`) albo połówki 9–15 (`high`) — a na koniec ósemkę. Stół 9 stóp z zaokrąglonymi, ciasnymi łuzami jak
   w snookerze, ale bile bilardowe: wbicia, które na stole do 9-balla by weszły, tu zostają w szczękach.
 - **Niczego się nie zapowiada.**

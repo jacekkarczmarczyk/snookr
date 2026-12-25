@@ -2,6 +2,10 @@
 
 Źródło: Snooker Shootout Competition Rules (WPBSA), numery w nawiasach. To opracowanie, nie tekst przepisów. Gra pilnuje zasad sama.
 
+**Jak nazywać bile:** kolorem. W danych i w znacznikach są po angielsku: `yellow` żółta, `green` zielona, `brown` brązowa, `blue` niebieska,
+`pink` różowa, `black` czarna. Czerwone nie mają numerów: `r5` to tylko nazwa do rysunku (`[r5>lt]`), na głos mów „czerwona przy górnej
+bandzie”, „ta z brzegu trójkąta”, nigdy „piątka”.
+
 Bile, kolejność i punkty jak w snookerze: czerwona (1), potem dowolny kolor, na koniec kolory po kolei: żółta 2, zielona 3, brązowa 4,
 niebieska 5, różowa 6, czarna 7. Różnice:
 
@@ -14,4 +18,4 @@ niebieska 5, różowa 6, czarna 7. Różnice:
 - **Przy samej czarnej** pierwsze wbicie albo faul kończy frejma (R13).
 
 **Jak o tym mówić:** zegar jest trzecim zawodnikiem. Prowadzący może grać na czas i odstawiać, przegrywający musi wbijać i ryzykować. Mów,
-ile zostało do końca i co z tego wynika. Czerwone nie mają numerów: `r5` w danych to tylko nazwa do rysunku.
+ile zostało do końca i co z tego wynika.

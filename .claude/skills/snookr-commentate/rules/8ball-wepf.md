@@ -2,6 +2,8 @@
 
 Źródło: WEPF/IEPF International Eightball Rules, Rev 2c; numery w nawiasach. To opracowanie, nie tekst przepisów. Gra pilnuje zasad sama.
 
+**Jak nazywać bile:** numerem, zawsze słowem: „trójka”, „dwunastka”, „ósemka”. Grupy to *pełne* (`low`, 1–7) i *połówki* (`high`, 9–15).
+
 - **Cel:** wbić swoją grupę — bile 1–7 (`low`) albo 9–15 (`high`) — a na koniec ósemkę. Kolejność w grupie dowolna. Stół angielski: mały,
   o ciasnych łuzach.
 - **Niczego się nie zapowiada**: liczy się każda wbita bila ze swojej grupy, także przypadkowa.

@@ -2,8 +2,10 @@
 
 Źródło: Old EPA Rules (1991), numery w nawiasach. To opracowanie, nie tekst przepisów. Gra pilnuje zasad sama.
 
-- **Cel:** wbić swoją grupę, a na koniec czarną. Bile są **czerwone i żółte, bez numerów na bilach**: w danych 1–7 (`low`) to jeden kolor, 9–15
-  (`high`) drugi, 8 to czarna. Na głos nie mów „trójka”, tylko „ta przy bandzie”, „jego bila pod łuzą”. Stół mały, angielski.
+**Jak nazywać bile:** kolorem, bo na bilach nie ma numerów: 1–7 (`low`) to **czerwone**, 9–15 (`high`) **żółte**, 8 to **czarna**. Numer z danych jest
+tylko do rysunku (`[3>lt]`); na głos nie „trójka” ani „ósemka”, tylko „czerwona przy bandzie”, „jego żółta pod łuzą”, „czarna”.
+
+- **Cel:** wbić swoją grupę, a na koniec czarną. Stół mały, angielski.
 - **Niczego się nie zapowiada.**
 - **Rozbicie** (4) z bazy: coś musi wpaść albo dwie bile dojść do band; inaczej rywal rozbija od nowa i ma dwie wizyty. Czarna z
   rozbicia: bile ustawia się od nowa, rozbija ten sam gracz.

@@ -2,6 +2,8 @@
 
 Źródło: WPA Rules of Play, sekcje 3 i 6; numery w nawiasach. To opracowanie, nie tekst przepisów. Gra pilnuje zasad sama.
 
+**Jak nazywać bile:** numerem, zawsze słowem: „jedynka”, „szóstka”, „dziewiątka”. Grup nie ma, więc nie mów o pełnych ani połówkach.
+
 - **Cel:** wbić dziesiątkę. Według WPA wygrywa ona **tylko jako ostatnia bila na stole** (6.7); wbita wcześniej wraca na punkt (6.8), a
   gracz, który ją zapowiedział, gra dalej. W odmianie **early ten** zapowiedziana dziesiątka wygrywa w każdej chwili. Która odmiana jest grana, mówią
   ustawienia meczu. Z rozbicia dziesiątka nie wygrywa nigdy.

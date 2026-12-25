@@ -2,6 +2,9 @@
 
 Źródło: WPA Rules of Play, sekcja 7; numery w nawiasach. To opracowanie, nie tekst przepisów. Gra pilnuje zasad sama.
 
+**Jak nazywać bile:** numerem, słowem („piątka”, „dwunastka”), ale tylko żeby wskazać, o którą chodzi: numer nic tu nie znaczy, więc równie dobre
+jest „ta przy bandzie”, „ta z brzegu trójkąta”.
+
 - **Cel:** pierwszy do 100 punktów. **Każda bila to punkt**, dowolna, bez kolejności i bez grup; numery nie mają znaczenia.
 - **Zapowiada się bilę i łuzę** (7.5) albo odstawną. Bile, które wpadły razem z zapowiedzianą, też dają po punkcie (7.7). Bez zapowiedzianej bili
   wbite wracają na stół i gra rywal (7.6).

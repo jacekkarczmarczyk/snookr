@@ -54,6 +54,28 @@ describe('what the commentator draws at its words (SNKR-158)', () => {
         expect(problems[0]).toBe('[9]: no ball 9 on the table');
     });
 
+    it('no place in numbers is read aloud, the sentences stay whole (SNKR-207; the words of the match 20261225-113812)', () => {
+        const said = (words: string) => read(words).text;
+        expect(said('Z dobrego miejsca, 19,2, czwórka do lewego górnego to łatwe wbicie. [x 19,2]')).toBe('Z dobrego miejsca, czwórka do lewego górnego to łatwe wbicie.');
+        expect(said('Z 22,33 ósemka do środkowej górnej to łatwe wbicie. [x 22,33]')).toBe('Ósemka do środkowej górnej to łatwe wbicie.');
+        expect(said('Biała ustawiona na 24,63, więc ja bym tu nie szukał cudów')).toBe('Biała ustawiona, więc ja bym tu nie szukał cudów');
+        expect(said('Claude 2 ma białą przy 18,23 i trzy bile do wyjęcia.')).toBe('Claude 2 ma białą i trzy bile do wyjęcia.');
+        expect(said('Claude 1 ma białą przy 18,63 i nie ma prostego wbicia')).toBe('Claude 1 ma białą i nie ma prostego wbicia');
+        // the drawing stays at its word, and the commentator is told
+        const { text, drawings, problems } = read('Biała przy 18,23, a [6>lb] szóstka czeka.');
+        expect(text.slice(drawings[0].at)).toBe('szóstka czeka.');
+        expect(problems).toEqual(['"przy 18,23" was not read aloud: say the place in words, the numbers go only into a tag']);
+    });
+
+    it('the score and ordinary numbers are read (SNKR-207)', () => {
+        for (const words of [
+            'Prowadzi 2-1, a w partii 34:12.', 'Biała przeszła 2,5 metra i stanęła.', 'Zostały 4 bile: 2,3,7 i 9.', 'Bile 5,6 i 7 stoją razem.',
+            'Claude 1 wygrywa 3 do 1.', 'To już 27 punktów, 12 sekund do końca.', 'Szansa jak 1,5 % na loterii.', 'He leads 40 to 8, 2,5 metres of green.', 'Sto, a nawet 147.',
+        ]) {
+            expect(read(words)).toMatchObject({ text: words, problems: [] });
+        }
+    });
+
     it('names a ball by its number, a snooker one by the colour, a red with its id', () => {
         expect(ballName({ id: 4, type: 'pool', number: 9 })).toBe('9');
         expect(ballName({ id: 4, type: 'black', number: null })).toBe('black');
