@@ -105,6 +105,12 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         expect(kick.routes.some(route => route.kind === 'kick' && route.cushions >= 1)).toBe(true);
     });
 
+    it('gives the kiss off the cushion first the chance measured in the game, less than it counts (SNKR-123)', () => {
+        // the 1 off the long cushion into the 5 and into the corner; a player without errors
+        const { routes } = findRoutes(state([[0, 11.14, 43.312], [1, 7.463, 26.181], [5, 7.514, 12.861]]), 0, 'efren');
+        expect(routes.find(route => route.kind === 'kiss' && route.number === 1 && route.pocket === 3)).toMatchObject({ chance: 0.85 });
+    });
+
     it('gives the rails of the ball and of the cue ball, and the step of the plan to draw them (SNKR-151)', () => {
         const bank = findRoutes(state([[0, 28, 70], [1, 10, 45]]), 0).routes.find(route => route.kind === 'bank');
         expect(bank.rails.length).toBeGreaterThan(0);

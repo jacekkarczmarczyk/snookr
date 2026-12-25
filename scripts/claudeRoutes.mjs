@@ -504,6 +504,12 @@ function wins(state, ball, scene) {
 }
 
 /**
+ * How much of the chance counted here is left in the game for a ball that goes off a cushion into another one and in
+ * (SNKR-123): 129 set-ups, 40 shots each with the errors of the level: club 34 % of 40 %, pro 65 % of 77 %
+ */
+const RAIL_FIRST_KISS = 0.85;
+
+/**
  * The ways to pot a ball from where the cue ball is, the best first: kind (pot, combo, carom, kiss: the ball goes in
  * off another one, bank, kick and their mixes with a cushion), the ball and the pocket, via (the ball hit first), aim,
  * power, window (degrees of the direction that work) and chance (for the hand of the level). When there is no straight
@@ -588,7 +594,8 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
             const hand = handOf(most, run.power, random, awkward);
             made += read(middle + hand.turn, hand.power, hand.spin, hand.eye).some(route => (pot ? route.pot?.ball === target && route.pot.pocket === pot.pocket : route.shot.first === target)) ? 1 : 0;
         }
-        const chance = made / HANDS;
+        const railFirst = !!pot && pot.history.slice(1).some(step => step.by === target && step.cushions > 0);
+        const chance = made / HANDS * (railFirst ? RAIL_FIRST_KISS : 1);
         routes.push({
             kind,
             ball: target.id,
