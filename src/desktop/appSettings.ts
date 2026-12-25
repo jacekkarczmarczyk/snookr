@@ -21,8 +21,6 @@ export interface AppSettings {
     updateWaits: boolean;
     /** The version the player does not want to hear of */
     updateHidden: string | null;
-    /** The version of the last run */
-    lastVersion: string | null;
 }
 
 /** Where the settings are kept */
@@ -34,7 +32,7 @@ export interface SettingsStore {
 const DEFAULTS: AppSettings = {
     program: null, player1Model: 'sonnet', player2Model: 'sonnet', commentatorModel: 'sonnet', commentary: false,
     replayFolder: null, saveReplays: false,
-    updateCheck: true, updateChecked: 0, updateWaits: false, updateHidden: null, lastVersion: null,
+    updateCheck: true, updateChecked: 0, updateWaits: false, updateHidden: null,
 };
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
@@ -44,7 +42,7 @@ const model = (value: unknown, otherwise: string): string => typeof value === 's
 /** The settings saved, the defaults for what is missing or not valid */
 export function validSettings(saved: unknown): AppSettings {
     // playerModel: one for both players, before SNKR-193
-    const { program, playerModel, player1Model, player2Model, commentatorModel, commentary, replayFolder, saveReplays, updateCheck, updateChecked, updateWaits, updateHidden, lastVersion } = (saved ?? {}) as Partial<Record<keyof AppSettings | 'playerModel', unknown>>;
+    const { program, playerModel, player1Model, player2Model, commentatorModel, commentary, replayFolder, saveReplays, updateCheck, updateChecked, updateWaits, updateHidden } = (saved ?? {}) as Partial<Record<keyof AppSettings | 'playerModel', unknown>>;
     const both = model(playerModel, DEFAULTS.player1Model);
     return {
         program: isText(program) ? program : DEFAULTS.program,
@@ -58,7 +56,6 @@ export function validSettings(saved: unknown): AppSettings {
         updateChecked: typeof updateChecked === 'number' ? updateChecked : DEFAULTS.updateChecked,
         updateWaits: flag(updateWaits, DEFAULTS.updateWaits),
         updateHidden: isText(updateHidden) ? updateHidden : DEFAULTS.updateHidden,
-        lastVersion: isText(lastVersion) ? lastVersion : DEFAULTS.lastVersion,
     };
 }
 

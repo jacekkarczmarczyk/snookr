@@ -6,8 +6,6 @@ import { appSettings } from './appSettings';
 export interface Release {
     version: string;
     page: string;
-    /** What is new, in Markdown: headings and lists */
-    notes: string;
     newer: boolean;
 }
 
@@ -22,8 +20,6 @@ export const updates = reactive({
     state: 'idle' as 'idle' | 'checking' | 'current' | 'installing',
     /** A newer release to be shown */
     release: null as Release | null,
-    /** The release this version came with, shown once after the update */
-    news: null as Release | null,
     error: null as string | null,
 });
 
@@ -66,17 +62,12 @@ export function hideUpdate(): void {
     updates.release = null;
 }
 
-/** When the app starts: what is new after an update, and the check when it is time for it */
+/** When the app starts: the check when it is time for it */
 export async function startUpdates(): Promise<void> {
     const { version, updates: possible } = await invoke<{ version: string; updates: boolean }>('app_info');
     Object.assign(updates, { version, possible });
-    const { lastVersion } = appSettings;
-    appSettings.lastVersion = version;
     if (!possible) {
         return;
-    }
-    if (lastVersion !== null && lastVersion !== version) {
-        updates.news = await invoke<Release | null>('update_notes').catch(() => null);
     }
     // a newer one known already is shown on every start
     if (appSettings.updateCheck && (appSettings.updateWaits || Date.now() - appSettings.updateChecked > CHECK_TIME)) {

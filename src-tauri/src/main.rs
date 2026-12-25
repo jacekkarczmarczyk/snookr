@@ -34,7 +34,6 @@ fn main() {
             settings::program_choose,
             update::app_info,
             update::update_latest,
-            update::update_notes,
             update::update_install,
             window::window_full_screen,
         ])

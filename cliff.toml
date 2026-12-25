@@ -1,5 +1,5 @@
-# git-cliff: the notes of a release from Conventional Commits, by their type; the app shows them after an update
-# (UpdateNotice knows headings and lists). Only the first line of a commit, without the task ids.
+# git-cliff: the notes of a release on GitHub from Conventional Commits, by their type. Only the first line of a
+# commit, without the task ids.
 
 [changelog]
 header = ""

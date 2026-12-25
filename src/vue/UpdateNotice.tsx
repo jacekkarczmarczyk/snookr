@@ -1,10 +1,7 @@
-import { defineComponent, ref, watch } from 'vue';
-import type { PropType } from 'vue';
+import { defineComponent } from 'vue';
 import { hideUpdate, installUpdate, updates } from '../desktop/updates';
-import type { Release } from '../desktop/updates';
 import { texts } from '../texts/i18n';
 import { Bar } from './Bar';
-import { CloseButton } from './DialogTitle';
 
 /** What went wrong with the update, in the words for the player */
 export function updateError(error: string): string {
@@ -12,36 +9,13 @@ export function updateError(error: string): string {
     return error === 'checksum' ? words.checksum : words.failed(error);
 }
 
-/** The notes of a release: the headings and the lists its Markdown is made of (cliff.toml) */
-const ReleaseNotes = defineComponent({
-    name: 'ReleaseNotes',
-    props: {
-        release: { type: Object as PropType<Release>, required: true },
-    },
-    setup(props) {
-        return () => (
-            <div class="snookr-ui-update__notes">
-                {props.release.notes.split('\n').map(line => line.trim()).filter(Boolean).map((line, index) => line.startsWith('#')
-                    ? <h3 key={index}>{line.replace(/^#+\s*/, '')}</h3>
-                    : <p key={index} class={{ 'is-item': /^[-*] /.test(line) }}>{line.replace(/^[-*] /, '')}</p>)}
-            </div>
-        );
-    },
-});
-
-/**
- * On the welcome screen of the app (SNKR-186): the card of a newer version, to install, read about or hide, and once
- * after an update what is new in it.
- */
+/** On the welcome screen of the app (SNKR-186): the card of a newer version, to install or hide */
 export const UpdateNotice = defineComponent({
     name: 'UpdateNotice',
     setup() {
-        const reading = ref(false);
-        watch(() => updates.release, () => reading.value = false);
         return () => {
-            const { news, release, state, error } = updates;
-            const shown = news ?? release;
-            if (!shown) {
+            const { release, state, error } = updates;
+            if (!release) {
                 return null;
             }
             const words = texts().ui.updates;
@@ -49,20 +23,13 @@ export const UpdateNotice = defineComponent({
             return (
                 <aside class="snookr-ui-update" aria-live="polite">
                     <Bar class="snookr-ui-update__panel">
-                        <div class="snookr-ui-update__title snookr-ui-gold">
-                            {news ? words.news(news.version) : words.newer(shown.version)}
-                            {news && <CloseButton onClose={() => updates.news = null} />}
-                        </div>
-                        {!news && <p class="snookr-ui-app-settings__note">{installing ? words.installing : words.yours(updates.version)}</p>}
-                        {(news || reading.value) && <ReleaseNotes release={shown} />}
+                        <div class="snookr-ui-update__title snookr-ui-gold">{words.newer(release.version)}</div>
+                        <p class="snookr-ui-app-settings__note">{installing ? words.installing : words.yours(updates.version)}</p>
                         {error && <p class="snookr-ui-replays__error" role="alert">{updateError(error)}</p>}
-                        {!news && (
-                            <div class="snookr-ui-app-settings__buttons">
-                                <button type="button" disabled={installing} onClick={() => void installUpdate()}>{words.install}</button>
-                                {!reading.value && release?.notes && <button type="button" onClick={() => reading.value = true}>{words.read}</button>}
-                                <button type="button" disabled={installing} onClick={hideUpdate}>{words.hide}</button>
-                            </div>
-                        )}
+                        <div class="snookr-ui-app-settings__buttons">
+                            <button type="button" disabled={installing} onClick={() => void installUpdate()}>{words.install}</button>
+                            <button type="button" disabled={installing} onClick={hideUpdate}>{words.hide}</button>
+                        </div>
                     </Bar>
                 </aside>
             );

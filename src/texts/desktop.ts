@@ -8,7 +8,7 @@ export interface DesktopTexts {
     };
     /** The updates of the app (SNKR-186) */
     updates: {
-        newer(version: string): string; yours(version: string): string; install: string; installing: string; read: string; hide: string; news(version: string): string;
+        newer(version: string): string; yours(version: string): string; install: string; installing: string; hide: string;
         check: string; checkNow: string; checking: string; current: string; never: string; checksum: string; failed(error: string): string;
     };
 }
@@ -39,9 +39,7 @@ export const pl: DesktopTexts = {
         yours: version => `Masz wersję ${version}. Gra zamknie się na chwilę i wróci już nowa.`,
         install: 'Zainstaluj',
         installing: 'Pobieram i sprawdzam nową wersję…',
-        read: 'Co nowego?',
         hide: 'Pomiń tę wersję',
-        news: version => `Co nowego w wersji ${version}`,
         check: 'Szukaj nowych wersji raz na dobę',
         checkNow: 'Sprawdź teraz',
         checking: 'Sprawdzam…',
@@ -78,9 +76,7 @@ export const en: DesktopTexts = {
         yours: version => `You have version ${version}. The game closes for a moment and comes back new.`,
         install: 'Install',
         installing: 'Downloading and checking the new version…',
-        read: 'What is new?',
         hide: 'Skip this version',
-        news: version => `What is new in version ${version}`,
         check: 'Look for new versions once a day',
         checkNow: 'Check now',
         checking: 'Checking…',

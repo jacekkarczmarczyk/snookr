@@ -14,7 +14,6 @@ use ureq::{
 };
 
 const LATEST: &str = "https://api.github.com/repos/jacekkarczmarczyk/snookr/releases/latest";
-const BY_TAG: &str = "https://api.github.com/repos/jacekkarczmarczyk/snookr/releases/tags/v";
 const PAGES: &str = "https://github.com/jacekkarczmarczyk/snookr/releases/";
 const DOWNLOADS: &str = "https://github.com/jacekkarczmarczyk/snookr/releases/download/";
 const MAX_ANSWER: u64 = 1024 * 1024;
@@ -34,7 +33,6 @@ pub struct App {
 pub struct Release {
     version: String,
     page: String,
-    notes: String,
     /// It is newer than this one and has an installer
     newer: bool,
     #[serde(skip)]
@@ -59,14 +57,11 @@ pub fn app_info(app: AppHandle) -> App {
 /// The latest release; none when there is none yet
 #[tauri::command(async)]
 pub fn update_latest(app: AppHandle) -> Result<Option<Release>, String> {
-    release_at(LATEST, &version_of(&app))
-}
-
-/// The release of the version, for what is new in it; none when there is no such one
-#[tauri::command(async)]
-pub fn update_notes(app: AppHandle) -> Result<Option<Release>, String> {
-    let version = version_of(&app);
-    release_at(&format!("{BY_TAG}{version}"), &version)
+    let Some(body) = get(LATEST, "application/vnd.github+json", MAX_ANSWER)? else {
+        return Ok(None);
+    };
+    let release: Value = serde_json::from_slice(&body).map_err(|error| error.to_string())?;
+    read_release(&release, &version_of(&app)).map(Some)
 }
 
 /// Downloads the latest release, starts its installer and closes the app
@@ -88,14 +83,6 @@ pub fn update_install(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-fn release_at(url: &str, current: &str) -> Result<Option<Release>, String> {
-    let Some(body) = get(url, "application/vnd.github+json", MAX_ANSWER)? else {
-        return Ok(None);
-    };
-    let release: Value = serde_json::from_slice(&body).map_err(|error| error.to_string())?;
-    read_release(&release, current).map(Some)
-}
-
 fn read_release(release: &Value, current: &str) -> Result<Release, String> {
     let version = release["tag_name"].as_str().and_then(|tag| tag.strip_prefix('v')).filter(|version| parse(version).is_some()).ok_or("tag_name")?;
     let page = release["html_url"].as_str().filter(|url| url.starts_with(PAGES)).ok_or("html_url")?;
@@ -108,7 +95,6 @@ fn read_release(release: &Value, current: &str) -> Result<Release, String> {
     Ok(Release {
         version: version.to_owned(),
         page: page.to_owned(),
-        notes: release["body"].as_str().unwrap_or_default().trim().to_owned(),
         newer: installer.is_some() && parse(version) > parse(current),
         installer,
     })
@@ -145,7 +131,6 @@ mod tests {
         json!({
             "tag_name": tag,
             "html_url": format!("{PAGES}tag/{tag}"),
-            "body": " ### Features\n- one ",
             "assets": [{ "name": "notes.txt" }, { "name": "Snookr_0.2.0_x64-setup.exe", "browser_download_url": url, "digest": digest }],
         })
     }
@@ -156,7 +141,6 @@ mod tests {
         let digest = format!("sha256:{}", "AB".repeat(32));
         let read = read_release(&release("v0.2.0", &url, &digest), "0.1.9").unwrap();
         assert!(read.newer);
-        assert_eq!(read.notes, "### Features\n- one");
         assert_eq!(read.installer, Some(Installer { url: url.clone(), sha256: "ab".repeat(32) }));
         assert!(!read_release(&release("v0.2.0", &url, &digest), "0.2.0").unwrap().newer);
         assert!(!read_release(&release("v0.2.0", &url, &digest), "0.10.0").unwrap().newer);
