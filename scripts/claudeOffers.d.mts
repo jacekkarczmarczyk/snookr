@@ -11,8 +11,10 @@ export interface OfferedPot {
     pocketName: string;
     aim: XY;
     power: number;
-    /** With the cue ball in hand: where to put it */
+    /** With the cue ball in hand: where to put it, the spin (none: in the middle) and the ball the cue ball stops for */
     place?: XY;
+    spin?: { forward: number; side: number };
+    next?: number;
     /** A straight pot (degrees) */
     cut?: number;
     difficulty?: number;
@@ -45,7 +47,7 @@ export interface Offers {
     /** The choice wins the frame and there is nothing to think about */
     last: boolean;
     hit: OfferedHit | null;
-    considered: { aimAt: XY; power: number; cueBallAt?: XY }[];
+    considered: { aimAt: XY; power: number; spin?: { forward: number; side: number }; cueBallAt?: XY }[];
 }
 
 export function bestPlaces(pots: OfferedPot[]): OfferedPot[];

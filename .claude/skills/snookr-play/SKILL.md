@@ -156,7 +156,9 @@ Kolejność w turze: `state` → (`place`) → (`call` / `safety`) → `say plan
 
 **Szybkie uderzenia na stole bilardowym** (SNKR-104, sama geometria ze `state`, bez symulacji):
 - `node scripts/claude.mjs pots --player P [--top 5]` — czyste wbicia bili „na” (w 8-ballu twojej grupy), najlepsze
-  pierwsze: `ball`, `pocket`, `aim` (duch), `cut`, `power`, `difficulty`, przy białej z ręki `place`;
+  pierwsze: `ball`, `pocket`, `aim` (duch), `cut`, `power`, `difficulty`, przy białej z ręki `place`
+  razem z siłą i rotacją (`spin`) dobranymi tak, żeby biała stanęła pod następną bilę (`next`, SNKR-212), oraz `chance`.
+  Taką propozycję graj, jak stoi; zmieniaj ją tylko, gdy widzisz wyraźny powód;
 - `node scripts/claude.mjs routes --player P [--top 8]` — pozostałe drogi do łuzy (SNKR-108, SNKR-123): `kind` to
   `combo` (przez inną bilę), `carom` (biała od bili „na” w następną), `kiss` (bila wpada po otarciu o inną), `bank`
   (dubel), `kick` (biała od bandy), `kick-bank` i odmiany `-cushion`; `via` = bila trafiana jako pierwsza, `window` =
@@ -164,7 +166,7 @@ Kolejność w turze: `state` → (`place`) → (`call` / `safety`) → `say plan
   bez zużywania symulacji, ale bez rotacji i bez pozycji białej. Nie działa przy białej z ręki: najpierw `place`;
 - `node scripts/claude.mjs hit --player P` — legalne trafienie bez wbicia: wprost albo od band;
 - `--play 1` od razu gra: `pots` uderzenie z `choice`, `routes --play N` N-te z listy, `hit` trafienie (biała z ręki,
-  deklaracja, plan, uderzenie bez rotacji).
+  deklaracja, plan, uderzenie bez rotacji; przy białej z ręki z rotacją z propozycji).
 
 **Kolejność wyboru, zanim zagrasz odstawną albo `hit`.** `pots` i odpowiedź `shoot` podają `choice` według tej kolejności:
 1. uderzenie, które wygrywa frejm (`wins`), z szansą co najmniej 0,5 — także combo i karambol na 9 w 9-ballu;

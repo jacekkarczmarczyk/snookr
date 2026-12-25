@@ -250,7 +250,7 @@ async function playPot(state, pot, places = 0) {
     const { planStep } = await import('./claudeRoutes.mjs');
     const how = pot.kind ? `${pot.kind}${pot.via === undefined ? '' : ` off the ${pot.via}`}` : `${Math.round(pot.cut)}°`;
     await cmd('say', { kind: 'plan', text: `${pot.number ?? pot.ball} → ${pot.pocketName}, ${how}`, plan: [planStep(pot)] });
-    await shoot({ aimAt: pot.aim, power: pot.power, spin: { forward: 0, side: 0 }, showFor: 400, difficulty: pot.difficulty ?? Math.max(0.5, 1 - pot.chance) });
+    await shoot({ aimAt: pot.aim, power: pot.power, spin: pot.spin ?? { forward: 0, side: 0 }, showFor: 400, difficulty: pot.difficulty ?? Math.max(0.5, 1 - pot.chance) });
 }
 
 async function watch() {

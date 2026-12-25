@@ -46,7 +46,7 @@ const POCKET_RAILS = [[3, 4], [1, 6], [2, 3], [1, 2], [4, 5], [5, 6]];
 const FOOT_POCKETS = { left: 3, right: 2 };
 
 /** The table and the balls as the search uses them */
-function sceneOf(state) {
+export function sceneOf(state) {
     const { pool, pockets } = state.table;
     const balls = state.balls.filter(ball => !ball.potted);
     const cue = balls.find(ball => ball.type === 'white');
@@ -265,7 +265,8 @@ function meets(scene, from, dir, radius, gone, self) {
 
 /**
  * Follows the cue ball in the direction with the power: the first ball it touches, the balls potted and how, whether the
- * cue ball falls. Up to three contacts of balls; the times of the balls are not compared.
+ * cue ball falls, where it stops (rest; null: not known, or it touched another ball too). Up to three contacts of balls;
+ * the times of the balls are not compared.
  *
  * @param spin as the player gives it: the tip at most half the radius off the centre (src/physics/cueLaunch.ts)
  * @param eye how much each cushion on the way was misjudged (degrees at 45°): the ball leaves it turned by that from the plan
@@ -273,7 +274,7 @@ function meets(scene, from, dir, radius, gone, self) {
 export function follow(scene, from, angle, power, most, spin = { forward: 0, side: 0 }, eye = []) {
     let bounces = 0;
     const potted = [];
-    const result = { first: null, cushionsBefore: 0, railsBefore: [], potted, scratch: false, rail: false };
+    const result = { first: null, cushionsBefore: 0, railsBefore: [], potted, scratch: false, rail: false, rest: null };
     const gone = new Set();
     let contacts = 0;
     const roll = (ball, start, motion, history) => {
@@ -286,6 +287,9 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
         for (let step = 0; step < 60; step++) {
             const way = piece(m);
             if (!way) {
+                if (isCue && history.length < 2) {
+                    result.rest = at;
+                }
                 return;
             }
             if (!way.dir) {
@@ -296,6 +300,9 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
             const met = meets(scene, at, d, ball.radius, gone, ball);
             if (met.way > way.length) {
                 if (way.ends) {
+                    if (isCue && history.length < 2) {
+                        result.rest = { x: at.x + d.x * way.length, y: at.y + d.y * way.length };
+                    }
                     return;
                 }
                 at = { x: at.x + d.x * way.length, y: at.y + d.y * way.length };
@@ -332,7 +339,7 @@ export function follow(scene, from, angle, power, most, spin = { forward: 0, sid
                 }
                 cushions++;
                 rails.push(railAt(scene.pool, point, met.axis));
-                if (cushions > (isCue ? (result.first ? 2 : most.kick) : most.bank)) {
+                if (cushions > (isCue ? (result.first ? most.after ?? 2 : most.kick) : most.bank)) {
                     return;
                 }
                 const nx = met.axis === 'x' ? Math.sign(d.x) : 0;
@@ -450,7 +457,7 @@ function wantedOf(state, player, scene) {
 }
 
 /** Numbers 0 … 1, always the same ones: the same table gives the same chances */
-function randomOf(seed) {
+export function randomOf(seed) {
     let state = seed;
     return () => {
         state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -472,17 +479,17 @@ export function bridgeTrouble(cueBall, direction, radius, rails, balls) {
 }
 
 /**
- * The errors of the level, as executeShot of src/players/levels.ts makes those of the hand (without a spin asked) and
+ * The errors of the level, as executeShot of src/players/levels.ts makes those of the hand (without a side spin asked) and
  * src/claude/eyeError.ts those of the eye
  */
-function handOf(level, power, random, awkward) {
+export function handOf(level, power, random, awkward, asked = 0) {
     const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
     const raised = 1 + level.bridge * awkward;
     const sigma = level.aim * (1 + level.aimPerPower * power / 100) * raised;
     const sign = random() < 0.5 ? -1 : 1;
     const spoiled = random() < level.blunder ? sign : 0;
     const size = random();
-    const forward = normal() * level.spin * raised;
+    const forward = asked + normal() * level.spin * raised;
     const side = normal() * level.spin * raised;
     const length = Math.max(1, Math.hypot(forward, side));
     return {
@@ -496,7 +503,7 @@ function handOf(level, power, random, awkward) {
 const round = (value, digits = 2) => Math.round(value * 10 ** digits) / 10 ** digits;
 
 /** Whether the ball wins the frame: the 9 at any time (WPA 5.5), the 10 as the last ball (WPA 6.7) or by the rules "early" */
-function wins(state, ball, scene) {
+export function wins(state, ball, scene) {
     if (/^9ball/.test(state.game.name)) {
         return ball.number === 9;
     }

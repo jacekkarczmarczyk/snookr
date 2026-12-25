@@ -284,7 +284,7 @@ export class GamePlayer {
 
     private playOption(pot: OfferedPot, args: Args): Promise<ToolAnswer> {
         const power = numberOf(args.power) ?? pot.power;
-        const shot = { aimAt: pot.aim, power, spin: spinOf(args.spin), showFor: SHOW_OPTION, difficulty: pot.difficulty ?? Math.max(0.5, 1 - (pot.chance ?? 0)) };
+        const shot = { aimAt: pot.aim, power, spin: spinOf(args.spin ?? pot.spin), showFor: SHOW_OPTION, difficulty: pot.difficulty ?? Math.max(0.5, 1 - (pot.chance ?? 0)) };
         return this.play(shot, { place: pot.place, ball: pot.ball, pocket: pot.pocket, rails: pot.rails, plan: planStep(pot), ...this.wordsOf(args, pot) });
     }
 

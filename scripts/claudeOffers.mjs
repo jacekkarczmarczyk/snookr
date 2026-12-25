@@ -1,6 +1,7 @@
 // What Claude is offered to play on a pool table, from the state of the game only: for scripts/claude.mjs and for the
 // desktop app (src/claude/app).
 
+import { findPositions } from './claudePosition.mjs';
 import { choose, findRoutes, isLastPot } from './claudeRoutes.mjs';
 import { findHit, findPots } from './claudeShots.mjs';
 
@@ -33,8 +34,10 @@ export function offersOf(state, player) {
     const chosen = choose(straight, all, worth);
     let considered = [];
     if (state.turn.phase === 'inHand') {
-        chosen.choice = straight[0] ?? null;
-        considered = bestPlaces(straight).map(({ aim, power, place }) => ({ aimAt: aim, power, cueBallAt: place }));
+        // the place, the power and the spin for the next ball too (SNKR-212)
+        chosen.pots = findPositions(state, player) ?? straight;
+        chosen.choice = chosen.pots[0] ?? null;
+        considered = bestPlaces(chosen.pots).map(({ aim, power, spin, place }) => ({ aimAt: aim, power, ...(spin ? { spin } : {}), cueBallAt: place }));
     } else if (['bank', 'onepocket'].includes(state.game.name)) {
         // a straight pot that does not count there has no chance
         chosen.pots = chosen.pots.filter(pot => pot.chance !== undefined);

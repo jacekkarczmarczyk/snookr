@@ -25,7 +25,7 @@ function tableOf(state) {
 }
 
 /** The balls the player may pot now: legal first; in 8-ball and heyball the own group, the 8 when it is on */
-function targetsOf(state, player, balls) {
+export function targetsOf(state, player, balls) {
     const targets = balls.filter(ball => ball.legalFirst && ball.type !== 'white');
     const group = state.notes[player]?.find(note => note.kind === 'group')?.group;
     if (['8ball', 'heyball'].includes(state.game.name) && group) {
@@ -62,6 +62,25 @@ function pocketPoint(pocket, ball, R) {
         }
     }
     return best;
+}
+
+/** The open ways of the ball into the pockets: no other ball between it and the mouth (u: the direction, P: the point there) */
+export function lanesOf(state, ball, balls) {
+    const D = 2 * ball.radius;
+    const lanes = [];
+    for (const pocket of state.table.pockets) {
+        const point = pocketPoint(pocket, ball, ball.radius);
+        if (!point || point.room < LEAST_ROOM) {
+            continue;
+        }
+        const { P, room } = point;
+        const distance = Math.hypot(P.x - ball.x, P.y - ball.y);
+        const u = { x: (P.x - ball.x) / distance, y: (P.y - ball.y) / distance };
+        if (!balls.some(other => other !== ball && other.type !== 'white' && segmentDistance(other, ball, P) < D)) {
+            lanes.push({ ball, pocket, distance, room, u, ghost: { x: ball.x - u.x * D, y: ball.y - u.y * D } });
+        }
+    }
+    return lanes;
 }
 
 /** Where the cue ball in hand may go (a grid in the zone, off the other balls); the cue ball itself when not in hand */
@@ -111,7 +130,7 @@ export const CUSHION_KEPT = 0.35;
  * mean error of the model is ×1.01 with no margin), plus 15 % for the error of the hand. The cue ball's way to the
  * contact (cueDiameters) comes first, then the object's way to the mouth of the pocket (objectDiameters).
  */
-function potPower(cut, objectDiameters, cueDiameters) {
+export function potPower(cut, objectDiameters, cueDiameters) {
     const cos2 = Math.cos(cut * Math.PI / 180) ** 2;
     const least = Math.sqrt((objectDiameters / (TRANSFER * cos2) + cueDiameters) / ROLL);
     return Math.min(45, Math.max(3, 1.15 * least));
@@ -153,6 +172,17 @@ function railUnits(ball, u, pool, R) {
  * about 8 diameters, off the cushions).
  */
 export function findPots(state, player) {
+    const { pots, error } = findAllPots(state, player);
+    if (error) {
+        return { error };
+    }
+    // one entry a ball and pocket (in hand: the best place)
+    const seen = new Set();
+    return { pots: pots.filter(pot => !seen.has(`${pot.ball}-${pot.pocket}`) && seen.add(`${pot.ball}-${pot.pocket}`)) };
+}
+
+/** The clean pots from every place the cue ball may go to, the best first */
+export function findAllPots(state, player) {
     const table = tableOf(state);
     if (table.error) {
         return table;
@@ -162,18 +192,7 @@ export function findPots(state, player) {
     const places = placesOf(state, table);
     const pots = [];
     for (const ball of targetsOf(state, player, balls)) {
-        for (const pocket of state.table.pockets) {
-            const point = pocketPoint(pocket, ball, R);
-            if (!point || point.room < LEAST_ROOM) {
-                continue;
-            }
-            const { P } = point;
-            const distance = Math.hypot(P.x - ball.x, P.y - ball.y);
-            const u = { x: (P.x - ball.x) / distance, y: (P.y - ball.y) / distance };
-            if (balls.some(other => other !== ball && other !== cue && segmentDistance(other, ball, P) < D)) {
-                continue;
-            }
-            const ghost = { x: ball.x - u.x * D, y: ball.y - u.y * D };
+        for (const { pocket, distance, room, u, ghost } of lanesOf(state, ball, balls)) {
             for (const from of places) {
                 const vx = ghost.x - from.x;
                 const vy = ghost.y - from.y;
@@ -189,7 +208,7 @@ export function findPots(state, player) {
                 const objectDiameters = distance / D;
                 const cueDiameters = way / D;
                 const ease = inHand ? Math.abs(cut - 15) / 60 + Math.abs(cueDiameters - 8) / 25 : cut / 60;
-                const score = ease + objectDiameters / 30 + (inHand ? 0 : cueDiameters / 40) + (edge < 1.5 ? 0.3 : 0) + (pocket.along === 'middle' ? 0.1 : 0) - point.room * 0.1;
+                const score = ease + objectDiameters / 30 + (inHand ? 0 : cueDiameters / 40) + (edge < 1.5 ? 0.3 : 0) + (pocket.along === 'middle' ? 0.1 : 0) - room * 0.1;
                 pots.push({
                     ball: ball.id,
                     number: ball.number,
@@ -208,14 +227,10 @@ export function findPots(state, player) {
         }
     }
     pots.sort((a, b) => a.score - b.score);
-    // one entry a ball and pocket (in hand: the best place)
-    const seen = new Set();
-    return {
-        pots: pots.filter(pot => !seen.has(`${pot.ball}-${pot.pocket}`) && seen.add(`${pot.ball}-${pot.pocket}`)).map(pot => {
-            delete pot.score;
-            return pot;
-        }),
-    };
+    for (const pot of pots) {
+        delete pot.score;
+    }
+    return { pots };
 }
 
 /**

@@ -4,7 +4,8 @@ import { speedFromUnits, speedToUnits } from '../src/physics/realPhysics';
 import { bridgeTrouble as bridgeOfGame } from '../src/shots/cueBridge';
 import { CLAUDE_LEVELS, seededRandom } from '../src/players/levels';
 import { offersOf } from './claudeOffers.mjs';
-import { bridgeTrouble, choose, cushion, findRoutes, isLastPot, LEVELS, planStep } from './claudeRoutes.mjs';
+import { findPositions } from './claudePosition.mjs';
+import { bridgeTrouble, choose, cushion, findRoutes, follow, isLastPot, LEVELS, planStep, sceneOf } from './claudeRoutes.mjs';
 import { findPots } from './claudeShots.mjs';
 
 const R = 1.08857;
@@ -205,6 +206,62 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         const eight = (balls, group) => isLastPot(state(balls, { game: { name: '8ball' }, notes: [[{ kind: 'group', group }], []] }), 0, { number: 8, chance: 0.9 });
         expect(eight([[0, 20, 20], [8, 10, 10], [12, 30, 30]], 'low')).toBe(true);
         expect(eight([[0, 20, 20], [8, 10, 10], [12, 30, 30]], 'high')).toBe(false);
+    });
+
+    describe('with the cue ball in hand (SNKR-212)', () => {
+        const inHand = (balls, level, options) => {
+            const table = state(balls, options);
+            return { ...table, players: [{ level }, { level: null }], turn: { ...table.turn, phase: 'inHand', inHandZone: 'anywhere' } };
+        };
+        /** The straight pots of the 2 from where the cue ball stops after the pot of the 1 played without an error */
+        const after = (table, { place, aim, power, spin }) => {
+            const { rest, potted } = follow(sceneOf(table), place, Math.atan2(aim.y - place.y, aim.x - place.x) * 180 / Math.PI, power, { ...LEVELS.efren, after: 4 }, spin);
+            expect(potted.map(({ ball }) => ball.number)).toEqual([1]);
+            return findPots(state([[0, rest.x, rest.y], ...table.balls.slice(2).map(({ number, x, y }) => [number, x, y])]), 0).pots;
+        };
+        // the 1 near the corner, the 2 at the other end of the table
+        const FAR = [[0, 28, 60], [1, 9, 10], [2, 44, 86], [9, 28, 30]];
+
+        it.each(['club', 'pro'])('the %s player stops the cue ball for the next ball', level => {
+            const table = inHand(FAR, level);
+            const { choice, considered } = offersOf(table, 0);
+            expect(choice).toMatchObject({ number: 1, next: 2 });
+            expect(choice.chance).toBeGreaterThan(0.85);
+            const [next] = after(table, choice);
+            expect(next).toMatchObject({ number: 2 });
+            expect(next.cueDiameters).toBeLessThan(25);
+            expect(considered[0]).toMatchObject({ aimAt: choice.aim, power: choice.power, cueBallAt: choice.place });
+            // the place for the pot alone left it at the other end
+            const [before] = after(table, { ...findPots(table, 0).pots[0] });
+            expect(before?.cueDiameters ?? Infinity).toBeGreaterThan(next.cueDiameters);
+        });
+
+        it('the amateur plays the pot alone, in the middle of the cue ball', () => {
+            const { choice } = offersOf(inHand(FAR, 'amateur'), 0);
+            expect(choice).toMatchObject({ number: 1 });
+            expect(choice.spin).toBeUndefined();
+        });
+
+        it('has no next ball after the last one', () => {
+            const { choice, last } = offersOf(inHand([[0, 28, 60], [9, 12, 14]], 'pro'), 0);
+            expect(choice).toMatchObject({ number: 9, wins: true });
+            expect(choice.next).toBeUndefined();
+            expect(last).toBe(true);
+        });
+
+        // WPA 4.4: the own group, then the 8
+        it('in 8-ball goes on to the own group, then to the 8', () => {
+            const options = { game: { name: '8ball', rules: 'wpa' }, notes: [[{ kind: 'group', group: 'low' }], [{ kind: 'group', group: 'high' }]] };
+            const next = balls => findPositions(inHand(balls, 'pro', options), 0)[0];
+            expect(next([[0, 28, 60], [1, 9, 10], [3, 40, 80], [8, 28, 40], [12, 30, 20]]).next).toBeLessThan(8);
+            expect(next([[0, 28, 60], [1, 9, 10], [8, 28, 40], [12, 30, 20]])).toMatchObject({ number: 1, next: 8 });
+        });
+
+        // WPA 13.5, 12.4: a straight pot may not count there
+        it('leaves bank pool and one-pocket as they were', () => {
+            expect(findPositions(inHand(FAR, 'pro', { game: { name: 'bank', rules: 'short' } }), 0)).toBeNull();
+            expect(findPositions(inHand(FAR, 'pro', { game: { name: 'onepocket', rules: 'wpa' } }), 0)).toBeNull();
+        });
     });
 
     it('says it works on a pool table only', () => {

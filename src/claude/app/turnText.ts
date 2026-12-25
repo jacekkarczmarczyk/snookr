@@ -55,7 +55,8 @@ function describeOption(pot: OfferedPot, number: number, best: boolean): string 
     return [
         `${number}. ${pot.name ?? pot.number ?? `ball #${pot.ball}`} to ${pot.pocketName} (pocket ${pot.pocket}), ${way}`,
         ...(pot.place ? [`cue ball placed at ${at(pot.place)}`] : []),
-        `aim ${pot.aim.x},${pot.aim.y} power ${pot.power}`,
+        `aim ${pot.aim.x},${pot.aim.y} power ${pot.power}${pot.spin ? ` spin forward ${pot.spin.forward}` : ''}`,
+        ...(pot.next === undefined ? [] : [`leaves the cue ball for the ${pot.next}`]),
         ...(pot.chance === undefined ? [] : [`chance ${pot.chance}`]),
         ...(pot.wins ? ['WINS THE FRAME'] : []),
         ...(best ? ['<- recommended'] : []),
