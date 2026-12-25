@@ -5,7 +5,7 @@ import type { BreakOrder, GameState } from '../classes/SnookrController';
 import { HUMAN_ACCURACIES } from '../classes/humanAccuracy';
 import { HUMAN, isClaudeSeat } from '../classes/seats';
 import type { Seat } from '../classes/seats';
-import { claudeSettings } from '../claude/app/claudeSettings';
+import { appSettings } from '../claude/app/appSettings';
 import { CLAUDE_API } from '../claude/claudeView';
 import { CLAUDE_LEVEL_IDS } from '../claude/levels';
 import { getLocale, LOCALES, setLocale, texts } from '../texts/i18n';
@@ -23,6 +23,7 @@ import { SnookrUiFullScreenButton } from './SnookrUiFullScreenButton';
 import { SnookrUiGameList } from './SnookrUiGameList';
 import { loadLastGame, MAX_RACE_TO } from './lastGame';
 import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
+import { SnookrUiReplays } from './SnookrUiReplays';
 import { SnookrUiStartDialog } from './SnookrUiStartDialog';
 import type { StartChoice } from './SnookrUiStartDialog';
 import { SnookrUiTabs } from './SnookrUiTabs';
@@ -205,7 +206,7 @@ export const SnookrUiWelcome = defineComponent({
             if (props.gameState.claudeConnection?.own) {
                 // the game starts the commentator by itself (SNKR-182), also of a match of people
                 const { commentator, withCommentary, withoutCommentary } = ui.claude;
-                choices.push({ key: 'commentary', group: 'rules', label: commentator, tabs: [{ value: '0', label: withoutCommentary }, { value: '1', label: withCommentary }], value: claudeSettings.commentary ? '1' : '0', onSelect: value => claudeSettings.commentary = value === '1' });
+                choices.push({ key: 'commentary', group: 'rules', label: commentator, tabs: [{ value: '0', label: withoutCommentary }, { value: '1', label: withCommentary }], value: appSettings.commentary ? '1' : '0', onSelect: value => appSettings.commentary = value === '1' });
             }
             // the table: its size, its look and its cloth
             if (hasTableOption(gameId)) {
@@ -356,6 +357,7 @@ export const SnookrUiWelcome = defineComponent({
                                 value={getLocale()}
                                 onSelect={value => setLocale(value as Locale)}
                             />
+                            <SnookrUiReplays />
                             {props.gameState.claudeConnection?.own && <SnookrUiAppSettingsButton />}
                             <SnookrUiFullScreenButton />
                         </div>

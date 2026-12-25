@@ -3,7 +3,7 @@ import type { BridgeHandler, PageConnection } from '../bridge/connection';
 import { devServerConnection } from '../bridge/devServer';
 import { getLocale } from '../texts/i18n';
 import { ClaudeMatch } from './app/ClaudeMatch';
-import { claudeSettings } from './app/claudeSettings';
+import { appSettings } from './app/appSettings';
 import { commentatorInstructions } from './app/commentatorInstructions';
 import { desktopHost } from './app/desktopHost';
 import { offersInWorker } from './app/findOffers';
@@ -66,7 +66,7 @@ export function bridgeCommands(api: SnookrPlayerApi): Record<string, BridgeHandl
  */
 export function findConnection(): PageConnection | null {
     if (isTauri()) {
-        return new ClaudeMatch(desktopHost(), offersInWorker(), () => ({ ...claudeSettings, commentatorInstructions: commentatorInstructions(getLocale()) }));
+        return new ClaudeMatch(desktopHost(), offersInWorker(), () => ({ ...appSettings, commentatorInstructions: commentatorInstructions(getLocale()) }));
     }
     return import.meta.hot ? devServerConnection(import.meta.hot, 'snookr') : null;
 }

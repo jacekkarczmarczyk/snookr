@@ -97,6 +97,11 @@ export const en: Texts = {
             playerModel: 'Claude the player',
             olderModels: 'Older',
             modelsNote: 'The models count from the next match. A match uses the limit of your Claude account: the bigger the model, the faster.',
+            replays: 'Replays',
+            chooseFolder: 'Choose the folder…',
+            usualFolder: 'The usual folder',
+            showFolder: 'Show the folder',
+            saveReplays: 'Save every match',
             problems: {
                 notInstalled: 'Claude Code is not here. Install it and log in, or show where it is.',
                 noFile: path => `There is no file ${path}`,
@@ -213,6 +218,7 @@ export const en: Texts = {
             playNow: 'Play without waiting',
         },
 
+        replays: { title: 'Replays', none: 'There is no match to watch yet.', shots: count => `shots: ${count}`, commentary: 'Commentary', save: 'Save to a file', play: 'Play' },
         replay: {
             title: (shot, shots) => `Replay · shot ${shot}/${shots}`,
             pause: 'Pause',

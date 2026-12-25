@@ -67,6 +67,7 @@ export interface UiTexts {
     /** The settings of the desktop app (SNKR-183) */
     appSettings: {
         title: string; checking: string; chooseProgram: string; findProgram: string; check: string; playerModel: string; olderModels: string; modelsNote: string;
+        replays: string; chooseFolder: string; usualFolder: string; showFolder: string; saveReplays: string;
         problems: { notInstalled: string; noFile(path: string): string; notClaude(path: string): string };
     };
     /** Claude held back from its next move (SNKR-153): the button, the card over the table */
@@ -174,6 +175,8 @@ export interface UiTexts {
     };
 
     /** A record played again (SNKR-61, the dev build): Ctrl+O opens the file */
+    /** The list of the replays (SNKR-184) */
+    replays: { title: string; none: string; shots(count: number): string; commentary: string; save: string; play: string };
     replay: {
         title(shot: number, shots: number): string;
         pause: string;

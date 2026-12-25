@@ -97,6 +97,11 @@ export const pl: Texts = {
             playerModel: 'Gracz Claude',
             olderModels: 'Starsze',
             modelsNote: 'Modele liczą się od następnego meczu. Mecz zużywa limit Twojego konta Claude: im większy model, tym szybciej.',
+            replays: 'Powtórki',
+            chooseFolder: 'Wybierz folder…',
+            usualFolder: 'Domyślny folder',
+            showFolder: 'Pokaż folder',
+            saveReplays: 'Zapisuj każdy mecz',
             problems: {
                 notInstalled: 'Nie ma tu Claude Code. Zainstaluj go i zaloguj się w nim, albo wskaż, gdzie jest.',
                 noFile: path => `Nie ma pliku ${path}`,
@@ -213,6 +218,7 @@ export const pl: Texts = {
             playNow: 'Graj bez czekania',
         },
 
+        replays: { title: 'Powtórki', none: 'Nie ma jeszcze żadnego meczu do obejrzenia.', shots: count => `uderzenia: ${count}`, commentary: 'Komentarz', save: 'Zapisz do pliku', play: 'Odtwórz' },
         replay: {
             title: (shot, shots) => `Powtórka · uderzenie ${shot}/${shots}`,
             pause: 'Pauza',

@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { createApp, nextTick } from 'vue';
 import type { App } from 'vue';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { claudeSettings, validSettings } from '../claude/app/claudeSettings';
+import { appSettings, validSettings } from '../claude/app/appSettings';
 import { setLocale } from '../texts/i18n';
 import { SnookrUiAppSettings } from './SnookrUiAppSettings';
 
@@ -38,7 +38,7 @@ const button = (words: string) => [...document.querySelectorAll('button')].find(
 beforeEach(async () => {
     setLocale('en');
     vi.mocked(invoke).mockImplementation((command, args) => Promise.resolve().then(() => answers[command](args as never)));
-    Object.assign(claudeSettings, validSettings(null));
+    Object.assign(appSettings, validSettings(null));
     document.body.innerHTML = '<div id="app"></div>';
     app = createApp(SnookrUiAppSettings);
     app.mount('#app');
@@ -57,14 +57,14 @@ it('says where Claude Code is and lets the models of the account be chosen (SNKR
     player.dispatchEvent(new Event('change'));
     commentator.value = 'claude-opus-4-8';
     commentator.dispatchEvent(new Event('change'));
-    expect(claudeSettings).toMatchObject({ playerModel: 'haiku', commentatorModel: 'claude-opus-4-8' });
+    expect(appSettings).toMatchObject({ playerModel: 'haiku', commentatorModel: 'claude-opus-4-8' });
 });
 
 it('says what is wrong with the file shown, and finds Claude by itself again', async () => {
     button('Choose the file…')!.click();
     await settle();
     await settle();
-    expect(claudeSettings.program).toBe('C:\\wrong.exe');
+    expect(appSettings.program).toBe('C:\\wrong.exe');
     expect(document.body.textContent).toContain('There is no file C:\\wrong.exe');
     // the models chosen stay, there are only none to choose from
     expect([...document.querySelectorAll('select')].map(each => [each.disabled, each.value])).toEqual([[true, 'sonnet'], [true, 'sonnet']]);
@@ -72,6 +72,6 @@ it('says what is wrong with the file shown, and finds Claude by itself again', a
     button('Find it yourself')!.click();
     await settle();
     await settle();
-    expect(claudeSettings.program).toBeNull();
+    expect(appSettings.program).toBeNull();
     expect(document.body.textContent).toContain('Claude Code 2.1.352');
 });

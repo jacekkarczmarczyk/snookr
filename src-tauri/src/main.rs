@@ -5,6 +5,7 @@
 
 mod claude;
 mod job;
+mod replays;
 mod settings;
 mod window;
 
@@ -21,6 +22,12 @@ fn main() {
             claude::claude_answer,
             claude::claude_stop,
             claude::claude_stop_all,
+            replays::replays_folder,
+            replays::replays_list,
+            replays::replay_read,
+            replays::replay_write,
+            replays::folder_choose,
+            replays::replays_show,
             settings::settings_read,
             settings::settings_write,
             settings::program_choose,

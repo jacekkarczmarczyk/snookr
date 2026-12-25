@@ -1,7 +1,8 @@
 import { defineComponent, onMounted, reactive, ref, watch } from 'vue';
 import { chooseProgram, claudeModels, findClaude, problemWords } from '../claude/app/claudeProgram';
 import type { ClaudeModel, InstalledClaude } from '../claude/app/claudeProgram';
-import { claudeSettings } from '../claude/app/claudeSettings';
+import { appSettings } from '../claude/app/appSettings';
+import { chooseReplayFolder, replaysFolder, showReplays } from '../claude/app/replayFiles';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
@@ -44,7 +45,7 @@ export const SnookrUiAppSettings = defineComponent({
         let checks = 0;
         const check = async (): Promise<void> => {
             const now = ++checks;
-            const { program } = claudeSettings;
+            const { program } = appSettings;
             installed.value = null;
             problem.value = null;
             models.value = [];
@@ -61,25 +62,34 @@ export const SnookrUiAppSettings = defineComponent({
                 }
             }
         };
-        watch(() => claudeSettings.program, () => void check());
+        watch(() => appSettings.program, () => void check());
         onMounted(() => {
             dialog.value?.showModal();
             void check();
         });
 
+        const folder = ref('');
+        const readFolder = async (): Promise<void> => {
+            folder.value = await replaysFolder().catch(String);
+        };
+        watch(() => appSettings.replayFolder, () => void readFolder(), { immediate: true });
+        const chooseFolder = async (): Promise<void> => {
+            appSettings.replayFolder = await chooseReplayFolder() ?? appSettings.replayFolder;
+        };
+
         const choose = async (): Promise<void> => {
-            claudeSettings.program = await chooseProgram() ?? claudeSettings.program;
+            appSettings.program = await chooseProgram() ?? appSettings.program;
         };
 
         const renderModels = (label: string, which: 'playerModel' | 'commentatorModel') => {
             const { olderModels } = texts().ui.appSettings;
-            const chosen = claudeSettings[which];
+            const chosen = appSettings[which];
             const option = ({ value, name }: Pick<ClaudeModel, 'value' | 'name'>) => <option key={value} value={value}>{name}</option>;
             const older = models.value.filter(({ more }) => more);
             return (
                 <label class="snookr-ui-sound-menu__voice snookr-ui-app-settings__model">
                     <span>{label}</span>
-                    <select value={chosen} disabled={!models.value.length} onChange={(event: Event) => claudeSettings[which] = (event.target as HTMLSelectElement).value}>
+                    <select value={chosen} disabled={!models.value.length} onChange={(event: Event) => appSettings[which] = (event.target as HTMLSelectElement).value}>
                         {/* the one chosen before stays also when the account does not have it (or the list is not there yet) */}
                         {!models.value.some(({ value }) => value === chosen) && option({ value: chosen, name: chosen })}
                         {models.value.filter(({ more }) => !more).map(option)}
@@ -90,35 +100,50 @@ export const SnookrUiAppSettings = defineComponent({
         };
 
         return () => {
-            const { appSettings, claude } = texts().ui;
+            const { appSettings: words, claude } = texts().ui;
             const status = problem.value !== null ? 'wrong' : installed.value ? 'right' : 'waits';
             return (
                 <dialog
                     ref={dialog}
                     class="snookr-ui-choice"
-                    aria-label={appSettings.title}
+                    aria-label={words.title}
                     onClose={() => appSettingsDialog.open = false}
                     // a click on the backdrop (the dialog itself, outside of its panel) closes it
                     onClick={(event: MouseEvent) => event.target === dialog.value && close()}
                 >
                     <SnookrUiBar class="snookr-ui-choice__panel snookr-ui-app-settings">
-                        <div class="snookr-ui-choice__title snookr-ui-gold">{appSettings.title}</div>
+                        <div class="snookr-ui-choice__title snookr-ui-gold">{words.title}</div>
                         <div class="snookr-ui-sound-menu__body">
                             <div class={['snookr-ui-app-settings__program', `snookr-ui-app-settings__program--${status}`]} aria-live="polite">
                                 <span class="snookr-ui-app-settings__dot" aria-hidden="true" />
                                 <div>
-                                    <div>{problem.value ?? (installed.value ? `Claude Code ${installed.value.version}` : appSettings.checking)}</div>
+                                    <div>{problem.value ?? (installed.value ? `Claude Code ${installed.value.version}` : words.checking)}</div>
                                     <small>{installed.value?.path}</small>
                                 </div>
                             </div>
                             <div class="snookr-ui-app-settings__buttons">
-                                <button type="button" onClick={() => void choose()}>{appSettings.chooseProgram}</button>
-                                {claudeSettings.program !== null && <button type="button" onClick={() => claudeSettings.program = null}>{appSettings.findProgram}</button>}
-                                <button type="button" onClick={() => void check()}>{appSettings.check}</button>
+                                <button type="button" onClick={() => void choose()}>{words.chooseProgram}</button>
+                                {appSettings.program !== null && <button type="button" onClick={() => appSettings.program = null}>{words.findProgram}</button>}
+                                <button type="button" onClick={() => void check()}>{words.check}</button>
                             </div>
-                            {renderModels(appSettings.playerModel, 'playerModel')}
+                            {renderModels(words.playerModel, 'playerModel')}
                             {renderModels(claude.commentator, 'commentatorModel')}
-                            <p class="snookr-ui-app-settings__note">{appSettings.modelsNote}</p>
+                            <p class="snookr-ui-app-settings__note">{words.modelsNote}</p>
+                            <div class="snookr-ui-app-settings__part">
+                                <div>{words.replays}</div>
+                                <small>{folder.value}</small>
+                            </div>
+                            <div class="snookr-ui-app-settings__buttons">
+                                <button type="button" onClick={() => void chooseFolder()}>{words.chooseFolder}</button>
+                                {appSettings.replayFolder !== null && <button type="button" onClick={() => appSettings.replayFolder = null}>{words.usualFolder}</button>}
+                                <button type="button" onClick={() => void showReplays()}>{words.showFolder}</button>
+                            </div>
+                            <div class="snookr-ui-sound-menu__row">
+                                <label>
+                                    <input type="checkbox" checked={appSettings.saveReplays} onChange={(event: Event) => appSettings.saveReplays = (event.target as HTMLInputElement).checked} />
+                                    {words.saveReplays}
+                                </label>
+                            </div>
                         </div>
                         <div class="snookr-ui-choice__options">
                             <button type="button" class="snookr-ui-choice__option snookr-ui-sound-menu__close" onClick={close}>{texts().ui.settings.close}</button>

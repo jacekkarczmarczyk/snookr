@@ -4,7 +4,8 @@ import { GameRecorder } from './classes/gameRecord';
 import { HUMAN } from './classes/seats';
 import { SnookrController } from './classes/SnookrController';
 import { settingsFile } from './claude/app/claudeProgram';
-import { keepSettings } from './claude/app/claudeSettings';
+import { keepSettings } from './claude/app/appSettings';
+import { saveMatches } from './claude/app/replayFiles';
 import { connectGame, findConnection } from './claude/bridge';
 import { CLAUDE_API } from './claude/claudeView';
 import { SnookrPlayerApi } from './claude/SnookrPlayerApi';
@@ -26,7 +27,11 @@ const connection = findConnection();
 if (connection) {
     // the game for a player outside of the page (Claude), from the console or through the connection
     // the games are recorded for the tests (SNKR-61): what happened, shot by shot, kept in localStorage
-    window.snookr = new SnookrPlayerApi(controller, new GameRecorder(controller, localStorage));
+    const recorder = new GameRecorder(controller, localStorage);
+    if (isTauri()) {
+        saveMatches(recorder);
+    }
+    window.snookr = new SnookrPlayerApi(controller, recorder);
     // a record played again opens its game, the players humans: nobody plays during the replay
     window.snookr.setGameOpener(async position => {
         const discipline = disciplineOf(position.game);

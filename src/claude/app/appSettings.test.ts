@@ -1,9 +1,9 @@
 import { nextTick } from 'vue';
 import { expect, it } from 'vitest';
-import { claudeSettings, keepSettings, validSettings } from './claudeSettings';
-import type { ClaudeSettings } from './claudeSettings';
+import { appSettings, keepSettings, validSettings } from './appSettings';
+import type { AppSettings } from './appSettings';
 
-const DEFAULTS: ClaudeSettings = { program: null, playerModel: 'sonnet', commentatorModel: 'sonnet', commentary: false };
+const DEFAULTS: AppSettings = { program: null, playerModel: 'sonnet', commentatorModel: 'sonnet', commentary: false, replayFolder: null, saveReplays: false };
 
 it('takes the settings saved and the defaults for the rest (SNKR-183)', () => {
     expect(validSettings(null)).toEqual(DEFAULTS);
@@ -12,7 +12,7 @@ it('takes the settings saved and the defaults for the rest (SNKR-183)', () => {
 });
 
 it('saves every change in its order, also after a failed one', async () => {
-    const written: ClaudeSettings[] = [];
+    const written: AppSettings[] = [];
     let fails = true;
     await keepSettings({
         read: () => Promise.resolve({ playerModel: 'haiku' }),
@@ -25,9 +25,9 @@ it('saves every change in its order, also after a failed one', async () => {
             return Promise.resolve();
         },
     });
-    expect(claudeSettings.playerModel).toBe('haiku');
+    expect(appSettings.playerModel).toBe('haiku');
     for (const playerModel of ['opus', 'fable', 'sonnet']) {
-        claudeSettings.playerModel = playerModel;
+        appSettings.playerModel = playerModel;
         await nextTick();
     }
     await new Promise(resolve => setTimeout(resolve));

@@ -122,6 +122,16 @@ export interface RecordInfo {
     rules: string;
     names: [string, string];
     shots: number;
+    /** The frames won, as far as the record goes */
+    frames: [number, number];
+}
+
+export function recordInfo({ id, started, game, rules, names, entries }: GameRecord): RecordInfo {
+    const shots = entries.filter(({ shot }) => shot);
+    const last = shots.at(-1);
+    const [first, second] = last?.before.frames ?? [0, 0];
+    const winner = last?.result?.winner ?? null;
+    return { id, started, game, rules, names, shots: shots.length,frames: [first + (winner === 0 ? 1 : 0), second + (winner === 1 ? 1 : 0)] };
 }
 
 /** The game the recorder listens to (SnookrController) */
@@ -155,6 +165,7 @@ export class GameRecorder {
     private apiShot: Pick<FiredShot, 'asked' | 'executed'> | null = null;
     /** Nothing is recorded meanwhile (a record played again, SNKR-61); the record of the game goes on afterwards */
     paused = false;
+    private readonly savedListeners: ((record: GameRecord) => void)[] = [];
 
     constructor(game: RecordedGame, private readonly storage: RecordStorage, private readonly now: () => Date = () => new Date()) {
         game.onMatchStarted(() => this.current = null);
@@ -164,14 +175,12 @@ export class GameRecorder {
     }
 
     list(): RecordInfo[] {
-        return this.index().map(id => this.load(id)).filter((record): record is GameRecord => record !== null).map(record => ({
-            id: record.id,
-            started: record.started,
-            game: record.game,
-            rules: record.rules,
-            names: record.names,
-            shots: record.entries.filter(entry => entry.shot).length,
-        }));
+        return this.index().map(id => this.load(id)).filter((record): record is GameRecord => record !== null).map(recordInfo);
+    }
+
+    /** Tells the record of the match after every change of it (SNKR-184) */
+    onSaved(listener: (record: GameRecord) => void): void {
+        this.savedListeners.push(listener);
     }
 
     /** A player said something (the plan, a debug line, a comment): kept with the shot being prepared */
@@ -257,6 +266,7 @@ export class GameRecorder {
         if (!record.entries.some(entry => entry.shot)) {
             return;
         }
+        this.savedListeners.forEach(listener => listener(record));
         const index = [...this.index().filter(id => id !== record.id), record.id];
         for (;;) {
             // the oldest records go, beyond KEEP or when the storage is full

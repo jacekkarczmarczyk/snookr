@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { texts } from '../../texts/i18n';
-import type { SettingsStore } from './claudeSettings';
+import type { SettingsStore } from './appSettings';
 
 /** Why Claude Code cannot be run, as src-tauri/src/claude.rs tells it */
 type Problem = { kind: 'notInstalled' } | { kind: 'noFile' | 'notClaude'; path: string } | { kind: 'other'; words: string };
