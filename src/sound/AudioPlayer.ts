@@ -25,6 +25,8 @@ export class AudioPlayer {
 
     private muted = AudioPlayer.loadMuted();
     private backgroundLoop = 0;
+    /** For the sounds made by the game itself; from the first of them on */
+    private context: AudioContext | null = null;
 
     /** The reactions of the crowd: the applause, the groan (their own volume, SNKR-83) */
     private crowdClips(): AudioClip[] {
@@ -106,6 +108,43 @@ export class AudioPlayer {
 
     playDisappointment(): void {
         this.play(this.clips.disappointment, 0.1);
+    }
+
+    /**
+     * The shot clock (SNKR-227): a signal with 10 seconds left, lighter ones every second of the last five, a longer one
+     * for the last second.
+     */
+    playClockSignal(seconds: number): void {
+        if (this.muted || typeof AudioContext === 'undefined') {
+            return;
+        }
+        if (seconds > 5) {
+            this.beep(880, 0.18, 0.2);
+        } else if (seconds > 1) {
+            this.beep(880, 0.09, 0.09);
+        } else {
+            this.beep(1175, 0.7, 0.2);
+        }
+    }
+
+    /** @param length in seconds */
+    private beep(frequency: number, length: number, volume: number): void {
+        this.context ??= new AudioContext();
+        const { context } = this;
+        // it waits for the first click on the page
+        void context.resume();
+        const tone = context.createOscillator();
+        const loudness = context.createGain();
+        const start = context.currentTime;
+        tone.frequency.value = frequency;
+        // no click at the start and the end
+        loudness.gain.setValueAtTime(0, start);
+        loudness.gain.linearRampToValueAtTime(volume, start + 0.01);
+        loudness.gain.setValueAtTime(volume, start + length - 0.03);
+        loudness.gain.linearRampToValueAtTime(0, start + length);
+        tone.connect(loudness).connect(context.destination);
+        tone.start(start);
+        tone.stop(start + length);
     }
 
     playCueHitsBall(shotPower: number): void {

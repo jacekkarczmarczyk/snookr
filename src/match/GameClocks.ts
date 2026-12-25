@@ -2,6 +2,9 @@ import { claudeAway, claudeWaits } from '../players/seats';
 import type { GameState } from './gameState';
 import type { ShotClock } from '../rules';
 
+/** The seconds left on the shot clock when it gives a signal (SNKR-227) */
+const SIGNALS = [1, 2, 3, 4, 5, 10];
+
 /**
  * The shot clock and the clock of the frame (they are shown from the state of the game): when they run, and what
  * happens when the time is up.
@@ -16,7 +19,7 @@ export class GameClocks {
     /** The frame clock runs: from the opening stroke until the time is up */
     private frameClockRunning = false;
 
-    constructor(private readonly gameState: GameState, private readonly events: { frameTimeUp: () => void; shotTimeUp: () => void }) {
+    constructor(private readonly gameState: GameState, private readonly events: { frameTimeUp: () => void; shotTimeUp: () => void; shotTimeSignal: (seconds: number) => void }) {
     }
 
     setMatchClock(clock: ShotClock | null): void {
@@ -88,9 +91,16 @@ export class GameClocks {
             }
         }
         if (shotClock && currentGameState.shooting) {
-            shotClock.remaining = Math.max(0, shotClock.remaining - elapsed);
+            const before = shotClock.remaining;
+            shotClock.remaining = Math.max(0, before - elapsed);
             if (shotClock.remaining === 0) {
                 this.events.shotTimeUp();
+                return;
+            }
+            // several at once after a pause of the page: only the last one
+            const signal = SIGNALS.find(seconds => before > seconds && shotClock.remaining <= seconds);
+            if (signal !== undefined) {
+                this.events.shotTimeSignal(signal);
             }
         }
     }

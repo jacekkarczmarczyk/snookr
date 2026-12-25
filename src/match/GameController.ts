@@ -194,7 +194,7 @@ export class GameController {
         watch(() => this.gameState.trial ? 0 : crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
         watch(() => murmurLevel(this.gameState.game !== null && !this.gameState.trial), volume => this.audioPlayer.setMurmurVolume(volume), { immediate: true });
 
-        this.clocks = new GameClocks(this.gameState, { frameTimeUp: () => this.frameTimeUp(), shotTimeUp: () => this.timeRanOut() });
+        this.clocks = new GameClocks(this.gameState, { frameTimeUp: () => this.frameTimeUp(), shotTimeUp: () => this.timeRanOut(), shotTimeSignal: seconds => this.audioPlayer.playClockSignal(seconds) });
 
         this.initListeners();
     }
