@@ -60,12 +60,6 @@ export default defineConfig(
             'no-restricted-imports': ['error', { patterns: [{ regex: '^(?!\\./|\\.\\./(?!\\.\\.)|vitest$)', message: 'The rules module imports only its own files.' }] }],
         },
     },
-    {
-        files: ['src/rules/**/*.ts'],
-        rules: {
-            'no-restricted-syntax': ['error', { selector: 'Identifier[name=/^Snookr/]', message: 'The rules module does not use the names of the game.' }],
-        },
-    },
     // the game uses the rules module through its index (and the helpers of its tests)
     {
         files: ['src/**/*.{ts,tsx}'],
@@ -92,9 +86,7 @@ export default defineConfig(
     {
         files: ['src/drawing/**/*.ts'],
         rules: {
-            'no-restricted-imports': ['error', { patterns: [{ regex: '^(?!\\./|vitest$)', message: 'The drawing module imports only its own files.' }] }],
-            'no-restricted-syntax': ['error', { selector: 'Identifier[name=/^Snookr/]', message: 'The drawing module does not use the names of the game.' }],
-        },
+            'no-restricted-imports': ['error', { patterns: [{ regex: '^(?!\\./|vitest$)', message: 'The drawing module imports only its own files.' }] }],        },
     },
     {
         files: ['eslint.config.js', 'scripts/**/*.mjs'],

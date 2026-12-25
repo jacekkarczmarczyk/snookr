@@ -1,15 +1,9 @@
-import { markRaw, reactive, toRaw, watch } from 'vue';
+import { reactive, toRaw, watch } from 'vue';
 import { bus } from './bus';
 import { DEFAULT_REDS, DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../table/disciplines';
-import { railsOf } from '../shots/cueBridge';
-import { pocketMouths } from '../shots/pocketAim';
-import type { PocketMouth } from '../shots/pocketAim';
 import { AimPreview } from '../shots/AimPreview';
 import type { AimShown } from '../shots/AimPreview';
-import { LineArc } from '../math/LineArc';
 import { Point } from '../math/Point';
-import { isGoodSafety, isOffCushion, isTrickPot, NearMiss } from '../sound/crowdMoments';
-import { CrowdReaction } from '../sound/crowdReaction';
 import { AudioPlayer } from '../sound/AudioPlayer';
 import { displaySettings, thinkingHidden } from './displaySettings';
 import { commentatorLevel, crowdLevel, murmurLevel } from '../sound/soundSettings';
@@ -24,20 +18,20 @@ import { GameStateManager } from './GameStateManager';
 import { loadStepsPerSecond, PhysicsClock } from '../physics/physicsClock';
 import { SHOT_POWER_TO_SPEED } from '../physics/realPhysics';
 import { getPoolVariant } from '../table/poolGames';
-import { isPoolTableSize, railAt, railLines } from '../table/poolTable';
+import { isPoolTableSize } from '../table/poolTable';
 import { GameRenderer } from '../table/GameRenderer';
-import type { CallMarks, HeldCueBall, PlanOnTable, ThoughtOnTable } from '../table/GameRenderer';
+import type { HeldCueBall, PlanOnTable, ThoughtOnTable } from '../table/GameRenderer';
 import { ghostBlur, strokeMiss } from '../players/humanAccuracy';
-import { claudeAway, claudeWaits, HUMAN, isClaudeSeat, seatAccuracy } from '../players/seats';
+import { HUMAN, isClaudeSeat, seatAccuracy } from '../players/seats';
 import type { Seat } from '../players/seats';
 import { DEFAULT_RACE_TO, nextBreaker } from './gameState';
 import type { BreakOrder, FrameOver, GameState, GameQuestion } from './gameState';
 import { snapshotOrder } from './gameRecord';
 import type { FiredShot, GameSnapshot, ShotResult, SnapshotBall } from './gameRecord';
 import { isFoulMessage, MatchStats, scoresPoints } from './matchStats';
-import { BallSet, ShotRecorder, getPushedBall, getTouchingBalls, isSnookered, messageDecider } from '../rules';
+import { ShotRecorder, getPushedBall, getTouchingBalls, messageDecider } from '../rules';
 import type { Shot } from '../rules';
-import type { FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotClock, ShotJudgment, ShotOutcome } from '../rules';
+import type { FrameState, RulesContext, Ruleset, ShotCall, ShotChoice, ShotOutcome } from '../rules';
 import { TableController } from './TableController';
 import type { CurrentGameState, MouseShot } from './TableController';
 import { SpinPower } from './SpinPower';
@@ -45,6 +39,9 @@ import { Vector } from '../math/Vector';
 import { texts } from '../texts/i18n';
 import { describeChoices, describeMessage } from '../texts/rulesTexts';
 import type { RulesTextContext } from '../texts/rulesTexts';
+import { getCallMarks, pickCall } from './calling';
+import { GameClocks } from './GameClocks';
+import { TableCrowd } from './TableCrowd';
 
 /** Claude against Claude: how long a message with one option stays (ms) */
 const CLAUDE_MESSAGE_TIME = 3000;
@@ -62,11 +59,7 @@ export class GameController {
     private readonly tableRenderer = new GameRenderer();
     private readonly tableController = new TableController();
     private readonly audioPlayer = new AudioPlayer();
-    private readonly crowd = new CrowdReaction();
-    /** Watches the ball played for a pot missed by a fraction (SNKR-120); null: not on this shot */
-    private nearMiss: NearMiss | null = null;
-    /** The player shot out of a snooker; the crowd waits for a legal hit */
-    private snookered = false;
+    private readonly crowd = new TableCrowd(this.audioPlayer);
     /** The pace of the physics, read once (a change in localStorage counts after a reload) */
     private readonly physicsClock = new PhysicsClock(loadStepsPerSecond());
     private readonly gameState: GameState;
@@ -76,14 +69,7 @@ export class GameController {
     private choiceResolver: ((index: number) => void) | null = null;
     /** The undo question is open */
     private askingUndo = false;
-    /** The interval counting the shot clock down */
-    private clockTimer: number | null = null;
-    /** The shot clock the players chose for the pool match (the rules may have their own, see startShotClock) */
-    private matchClock: ShotClock | null = null;
-    /** Seconds of the frame played on the frame clock */
-    private frameElapsed = 0;
-    /** The frame clock runs: from the opening stroke until the time is up */
-    private frameClockRunning = false;
+    private readonly clocks: GameClocks;
     /** Told about every shot when the balls stop (the API for the players outside of the page) */
     private readonly shotCompletedListeners: ((shot: Shot, outcome: ShotOutcome<FrameState>, player: number) => void)[] = [];
     private readonly frameCompletedListeners: ((winner: number) => void)[] = [];
@@ -171,6 +157,8 @@ export class GameController {
         watch(() => this.gameState.trial ? 0 : crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
         watch(() => murmurLevel(this.gameState.game !== null && !this.gameState.trial), volume => this.audioPlayer.setMurmurVolume(volume), { immediate: true });
 
+        this.clocks = new GameClocks(this.gameState, { frameTimeUp: () => this.frameTimeUp(), shotTimeUp: () => this.timeRanOut() });
+
         this.initListeners();
     }
 
@@ -183,7 +171,7 @@ export class GameController {
         this.gameState.raceTo = raceTo;
         this.gameState.breaks = breaks;
         // the clock of the variant, before the first frame starts
-        this.matchClock = clock ? getPoolVariant(gameName, rules)?.shotClock ?? null : null;
+        this.clocks.setMatchClock(clock ? getPoolVariant(gameName, rules)?.shotClock ?? null : null);
         try {
             await this.resetTable(gameName, hasRedsOption(gameName) ? reds : undefined, hasTableOption(gameName) ? table : undefined, rules);
         } finally {
@@ -244,7 +232,7 @@ export class GameController {
             inHand: this.gameState.currentGameState.settingCueBall,
             balls: this.ballPlaces().map((place, index) => ({ ...place, number: numbers[index] })),
             extended: [extended[0], extended[1]],
-            frameElapsed: this.frameElapsed,
+            frameElapsed: this.clocks.getFrameElapsed(),
         };
     }
 
@@ -282,7 +270,7 @@ export class GameController {
         this.gameState.winner = null;
         this.gameState.frameOver = null;
         this.gameState.matchStats = null;
-        this.frameElapsed = snapshot.frameElapsed;
+        this.clocks.setFrameElapsed(snapshot.frameElapsed);
         if (this.gameState.shotClock) {
             this.gameState.shotClock.extended = [snapshot.extended[0], snapshot.extended[1]];
         }
@@ -373,7 +361,7 @@ export class GameController {
      * Ends the match (back to the welcome screen).
      */
     showWelcome(): void {
-        this.stopClocks();
+        this.clocks.stop();
         this.cancelChoice();
         this.dropTrial();
         this.snookr = null;
@@ -733,7 +721,7 @@ export class GameController {
             this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), { ...this.gameState.currentGameState, settingCueBall: byMouse }, blur, this.gameState.spinPower.getSideSpinPower(), held, aimed?.ghost && this.tableRenderer.getScreenPosition(aimed.ghost));
             const { call, calling } = this.gameState;
             if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
-                this.tableRenderer.paintCall(this.getCallMarks());
+                this.tableRenderer.paintCall(getCallMarks(this.getGame(), this.gameState));
             }
             const now = performance.now();
             const pen = playing ? [] : penLeft(this.pen, now);
@@ -772,72 +760,14 @@ export class GameController {
         this.gameState.callOptions = this.getRuleset().callOptions?.(state) ?? null;
     }
 
-    /**
-     * Calling: a click on an object ball calls it, a click on a pocket calls the pocket, a click on a rail (bank pool)
-     * adds it to the called rails (on the last one again: takes it back); with everything called the clicks aim again.
-     * When the rules ask for a pocket alone (the one-pocket breaker), a click on one of the pockets chooses it.
-     */
+    /** A click while calling: what is called with it, and whether anything is left to call */
     private pickCall(screenPosition: Point): void {
-        const options = this.gameState.callOptions;
-        if (!options) {
-            return;
+        const { callOptions, call } = this.gameState;
+        const picked = callOptions && pickCall(this.getGame(), this.stateManager.getStateOrFail(), callOptions, call, this.tableRenderer.getTablePosition(screenPosition));
+        if (picked) {
+            this.gameState.call = picked.call;
+            this.gameState.calling = !picked.complete;
         }
-        const game = this.getGame();
-        const position = this.tableRenderer.getTablePosition(screenPosition);
-        const pots = game.getTable().getTablePots().getPots();
-        const pocket = pots.findIndex(pot => pot.getCenter().getDistance(position) <= pot.getRadius() * 1.5);
-        if (options.pocketChoice) {
-            // one-pocket: the pocket alone
-            if (options.pocketChoice.includes(pocket)) {
-                this.gameState.call = { pocket };
-                this.gameState.calling = false;
-            }
-            return;
-        }
-        const state = this.stateManager.getStateOrFail();
-        // pool: any ball may be called (e.g. a combination); snooker: the nominated ball becomes the ball on
-        const callable = (each: TableBall): boolean => options.pocket || this.getRuleset().isBallOn(state, each);
-        const ball = game.getBallSet().unpotted().not(game.getCueBall())
-            .filter(each => callable(each) && each.getPosition().getDistance(position) <= each.getBallRadius() * 1.2).first();
-        const layout = game.getTable().getPoolLayout();
-        const rail = options.rails && layout ? railAt(layout, position, game.getCueBall().getBallRadius() * 3) : null;
-        // a ball called instead of a safety or a push out
-        const call: ShotCall<TableBall> = this.gameState.call?.safety || this.gameState.call?.pushOut ? {} : { ...this.gameState.call };
-        if (ball) {
-            call.ball = markRaw(ball);
-            // the rails of another ball are called again
-            call.rails = options.rails ? [] : undefined;
-        } else if (options.pocket && pocket >= 0) {
-            call.pocket = pocket;
-        } else if (rail !== null && call.ball) {
-            const rails = call.rails ?? [];
-            call.rails = rails[rails.length - 1] === rail ? rails.slice(0, -1) : [...rails, rail];
-        } else {
-            return;
-        }
-        this.gameState.call = call;
-        if (call.ball && (!options.pocket || call.pocket !== undefined) && (!options.rails || call.rails?.length)) {
-            this.gameState.calling = false;
-        }
-    }
-
-    /**
-     * What is called, and while calling: the pockets and the rails (bank pool) to pick from.
-     */
-    private getCallMarks(): CallMarks {
-        const table = this.getGame().getTable();
-        const layout = table.getPoolLayout();
-        const lines = layout ? railLines(layout) : {};
-        const { call, calling, callOptions } = this.gameState;
-        const allPockets = table.getTablePots().getPots().map((_, index) => index);
-        const pocketHints = callOptions?.pocketChoice ?? (callOptions?.pocket ? allPockets : []);
-        return {
-            ball: call?.ball ? toRaw(call.ball) : null,
-            pocket: call?.pocket ?? null,
-            pocketHints: calling ? pocketHints : [],
-            rails: (call?.rails ?? []).map(rail => lines[rail]).filter(line => !!line),
-            railHints: calling && callOptions?.rails ? Object.values(lines) : [],
-        };
     }
 
     private startNextShot(nextState: FrameState, settingCueBall: boolean): void {
@@ -861,68 +791,12 @@ export class GameController {
         return this.getGame().getBallSet().map(each => each).indexOf(ball);
     }
 
-    /**
-     * A new frame: the frame clock of the rules (it starts with the opening stroke), nobody has taken the extension
-     * of the shot clock yet.
-     */
     private resetClocks(): void {
-        this.stopClocks();
-        this.frameElapsed = 0;
-        this.frameClockRunning = false;
-        this.gameState.frameClock = this.getRuleset().frameSeconds ?? null;
-        this.gameState.shotClock = null;
+        this.clocks.reset(this.getRuleset().frameSeconds ?? null);
     }
 
-    /**
-     * The shot clock starts when the balls come to rest (WEPF 6j, Snooker Shootout R4): the clock of the rules, or
-     * the one the players chose for the match.
-     */
     private startShotClock(state: FrameState): void {
-        const clock = this.getRuleset().shotClock?.(state, this.frameElapsed) ?? this.matchClock;
-        const extended = this.gameState.shotClock?.extended ?? [false, false];
-        this.gameState.shotClock = clock ? { remaining: clock.seconds, extension: clock.extension, extended } : null;
-        if (this.clockTimer === null && (clock || this.gameState.frameClock !== null)) {
-            let last = performance.now();
-            this.clockTimer = window.setInterval(() => {
-                const now = performance.now();
-                this.tickClocks((now - last) / 1000);
-                last = now;
-            }, 100);
-        }
-    }
-
-    /**
-     * The clocks stop while a question is open; the shot clock runs only while the player may shoot, the frame clock
-     * also while the balls roll. When the frame time is up the stroke being played is completed (Snooker Shootout
-     * R11) and the frame ends once the balls are at rest. They wait while Claude to play is not connected (SNKR-102) or
-     * held back (SNKR-153) and while a record is played again.
-     */
-    private tickClocks(elapsed: number): void {
-        const { shotClock, frameClock, currentGameState, choice, replay, trial } = this.gameState;
-        if (choice || replay || trial || !this.snookr || claudeAway(this.gameState, this.gameState.currentPlayer) || claudeWaits(this.gameState)) {
-            return;
-        }
-        if (frameClock !== null && this.frameClockRunning) {
-            this.frameElapsed += elapsed;
-            this.gameState.frameClock = Math.max(0, frameClock - elapsed);
-            if (this.gameState.frameClock === 0 && currentGameState.shooting) {
-                this.frameTimeUp();
-                return;
-            }
-        }
-        if (shotClock && currentGameState.shooting) {
-            shotClock.remaining = Math.max(0, shotClock.remaining - elapsed);
-            if (shotClock.remaining === 0) {
-                this.timeRanOut();
-            }
-        }
-    }
-
-    private stopClocks(): void {
-        if (this.clockTimer !== null) {
-            window.clearInterval(this.clockTimer);
-            this.clockTimer = null;
-        }
+        this.clocks.startShotClock(this.getRuleset().shotClock?.(state, this.clocks.getFrameElapsed()) ?? null);
     }
 
     /**
@@ -931,8 +805,6 @@ export class GameController {
      */
     private frameTimeUp(): void {
         const ruleset = this.getRuleset();
-        this.gameState.frameClock = null;
-        this.frameClockRunning = false;
         if (!ruleset.timeUp) {
             return;
         }
@@ -949,17 +821,8 @@ export class GameController {
         }
     }
 
-    /**
-     * The player at the table adds the extension to the time left, once per frame (WEPF 6j).
-     */
     extendShotClock(): void {
-        const clock = this.gameState.shotClock;
-        const player = this.gameState.currentPlayer;
-        if (!clock || clock.extended[player] || !this.gameState.currentGameState.shooting || this.gameState.choice) {
-            return;
-        }
-        clock.remaining += clock.extension;
-        clock.extended[player] = true;
+        this.clocks.extendShotClock();
     }
 
     /**
@@ -1008,7 +871,6 @@ export class GameController {
 
     private physicsStep(shotData: ShotRecorder<TableBall>): void {
         const state = this.stateManager.getStateOrFail();
-        const judge = (): ShotJudgment => this.getRuleset().judge(state, shotData);
         const timeFrameData = this.getGame().getPhysics().recalculatePositions(this.getGame().getBallSet(), 1);
         this.tableRenderer.advanceFrame(this.getGame().getBallSet());
         const alreadyTouched = !!shotData.getFirstTouched();
@@ -1022,22 +884,7 @@ export class GameController {
         if (timeFrameData.getBallsPotted().count()) {
             this.audioPlayer.playBallHitsPocket();
         }
-        // the crowd at once, as the balls still roll: at every pot and at the first ball hit (SNKR-105)
-        if (timeFrameData.getBallsPotted().count() || (!alreadyTouched && timeFrameData.getFirstTouched())) {
-            const reaction = this.crowd.react(judge());
-            this.playCrowd(reaction, reaction === 'applause' && isTrickPot(shotData, this.getPocketCentres(), railsOf(this.getGame())));
-        }
-        const played = shotData.getFirstTouched();
-        // legal in pool only once a ball got to a cushion (WPA 3.3); a wrong ball has made the crowd groan already
-        if (played && this.snookered && (!this.getGame().getTable().getPoolLayout() || shotData.getLog().isRailAfterContact())) {
-            this.applaudEscape(shotData);
-        }
-        if (played && this.nearMiss) {
-            const cushions = timeFrameData.getEvents().flatMap(event => event.type === 'cushion' && toRaw(event.ball) === toRaw(played) ? [{ x: event.position.getX(), y: event.position.getY() }] : []);
-            if (this.nearMiss.step(played, cushions)) {
-                this.playCrowd(this.crowd.moment('nearMiss'));
-            }
-        }
+        this.crowd.step(this.getGame(), shotData, timeFrameData, alreadyTouched, () => this.getRuleset().judge(state, shotData));
 
         if (this.getGame().getBallSet().allStopped()) {
             this.shotCompleted(shotData);
@@ -1048,69 +895,17 @@ export class GameController {
         this.getGame().setCueBallPosition(position);
     }
 
-    private playCrowd(reaction: 'applause' | 'groan' | null, loud = false): void {
-        if (reaction === 'applause') {
-            this.audioPlayer.playApplause(loud);
-        } else if (reaction === 'groan') {
-            this.audioPlayer.playDisappointment();
-        }
-    }
-
-    /** The ball on hit off a cushion out of a snooker (SNKR-120) */
-    private applaudEscape(shotData: Shot<TableBall>): void {
-        this.snookered = false;
-        if (isOffCushion(shotData)) {
-            this.playCrowd(this.crowd.moment('snookerEscape'));
-        }
-    }
-
-    /** No ball on can be hit full in a straight line */
-    private isPlayerSnookered(state: FrameState): boolean {
-        const cueBall = this.getGame().getCueBall();
-        const balls = this.getGame().getBallSet().unpotted().map(ball => ball);
-        const ballsOn = balls.filter(ball => ball !== cueBall && this.getRuleset().isBallOn(state, ball));
-        return ballsOn.length > 0 && isSnookered(new BallSet(balls), new BallSet(ballsOn));
-    }
-
-    private getPocketCentres(): { x: number; y: number }[] {
-        return this.getGame().getTable().getTablePots().getPots().map(pot => ({ x: pot.getCenter().getX(), y: pot.getCenter().getY() }));
-    }
-
-    /** The mouths of the pockets of the table */
-    private getMouths(): PocketMouth[] {
-        const pockets = this.getPocketCentres();
-        const arcs = this.getGame().getTableBoundary().getBoundaryElements().flatMap(element => element instanceof LineArc
-            ? [{ center: { x: element.getCenter().getX(), y: element.getCenter().getY() }, radius: element.getRadius() }]
-            : []);
-        return pocketMouths(pockets, arcs).filter(mouth => mouth !== null);
-    }
-
-    /** The shot left the other player snookered, or without a pot after a called safety (SNKR-120) */
-    private isGoodSafety(shotData: Shot<TableBall>, outcome: ShotOutcome<FrameState, TableBall>, player: number): boolean {
-        const next = outcome.choices[0];
-        if (outcome.choices.length !== 1 || outcome.message || outcome.winner !== null || next.state.player === player || next.cueBallInHand || shotData.getBallsPotted().length) {
-            return false;
-        }
-        const cueBall = this.getGame().getCueBall();
-        const balls = this.getGame().getBallSet().unpotted().map(ball => ball);
-        const ballsOn = balls.filter(ball => ball !== cueBall && this.getRuleset().isBallOn(next.state, ball));
-        return isGoodSafety({ cueBall, balls, ballsOn, mouths: this.getMouths(), called: !!shotData.getCall()?.safety });
-    }
-
     shotFired({ speed: aimed, deviation }: MouseShot): void {
         const { trial } = this.gameState;
         if (trial) {
             this.gameState.trial = 'free';
         }
-        this.crowd.reset();
         const frameState = this.stateManager.getStateOrFail();
-        // not on the break, nor when no pot is played
         const { call } = this.gameState;
-        this.nearMiss = ('isBreak' in frameState && frameState.isBreak) || call?.safety || call?.pushOut ? null : new NearMiss(this.getMouths());
-        this.snookered = !call?.pushOut && this.isPlayerSnookered(frameState);
+        this.crowd.shotFired(this.getGame(), frameState, call);
         if (!trial) {
             // the frame clock starts with the opening stroke (Snooker Shootout R1)
-            this.frameClockRunning = this.gameState.frameClock !== null;
+            this.clocks.frameStarted();
             this.stateManager.pushState();
         }
 
@@ -1185,17 +980,7 @@ export class GameController {
         const player = this.stateManager.getPlayer();
         const state = this.stateManager.getStateOrFail();
         const outcome = this.getRuleset().evaluate(state, shotData, this.getRulesContext());
-        // no ball hit; playing away from a touching ball on counts as hitting it (snooker), a push out needs none (WPA 5.4)
-        if (!shotData.getFirstTouched() && !shotData.getCall()?.pushOut && !shotData.getTouchingBalls().some(ball => this.getRuleset().isBallOn(state, ball))) {
-            this.playCrowd(this.crowd.react('foul'));
-        }
-        // the rules without a cushion after the contact
-        if (this.snookered && shotData.getFirstTouched() && !isFoulMessage(outcome.message)) {
-            this.applaudEscape(shotData);
-        }
-        if (this.isGoodSafety(shotData, outcome, player)) {
-            this.playCrowd(this.crowd.moment('goodSafety'));
-        }
+        this.crowd.shotCompleted(this.getGame(), state, shotData, outcome);
 
         this.getGame().unpotBalls(outcome.ballsToRespot);
         this.stateManager.setResult(outcome.points);
@@ -1422,7 +1207,7 @@ export class GameController {
         const stats = this.matchStats.frameOver(winner);
         this.frameCompletedListeners.forEach(listener => listener(winner));
 
-        this.stopClocks();
+        this.clocks.stop();
         // nothing is played until the next frame
         this.gameState.currentGameState = {
             playing: false,
