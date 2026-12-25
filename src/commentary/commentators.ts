@@ -16,7 +16,7 @@ export interface Commentator {
 }
 
 export const COMMENTATORS: readonly Commentator[] = [
-    { id: 'gmyrek', name: 'Jacenty Gmyrek', language: 'pl', voice: 'male', about: { pl: 'trener przy tablicy, rysuje i teoretyzuje', en: 'a coach at the board, draws and theorises' } },
+    { id: 'gmyrek', name: 'Jacenty Gmyrek', language: 'pl', voice: 'male', about: { pl: 'stary trener, rysuje i teoretyzuje', en: 'an old coach, draws and theorises' } },
     { id: 'bajarski', name: 'Przemko Bajarski', language: 'pl', voice: 'male', about: { pl: 'erudyta, zderzacz hadronów i katedry', en: 'a man of learning, colliders and cathedrals' } },
     { id: 'szafraniec', name: 'Włodzisław Szafraniec', language: 'pl', voice: 'male', about: { pl: 'głos wielkich chwil, napięcie i patos', en: 'the voice of great moments, tension and pathos' } },
     { id: 'szumilas', name: 'Damian Szumilas', language: 'pl', voice: 'male', about: { pl: 'piłkarski, emocje i przejęzyczenia', en: 'from football, all emotion and slips of the tongue' } },
