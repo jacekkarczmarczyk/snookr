@@ -4,6 +4,7 @@ import type { TableBall } from '../physics/TableBall';
 import type { Game } from '../table/Game';
 import { railAt, railLines } from '../table/poolTable';
 import type { CallMarks } from '../table/GameRenderer';
+import { isClaudeSeat } from '../players/seats';
 import { displaySettings } from './displaySettings';
 import type { GameState } from './gameState';
 import type { CallOptions, FrameState, ShotCall } from '../rules';
@@ -68,16 +69,18 @@ export function pickCall(game: Game, state: FrameState, options: CallOptions, ca
 }
 
 /**
- * What is called, and while calling: the pockets and the rails (bank pool) to pick from.
+ * What is called, and while calling: the pockets and the rails (bank pool) to pick from. Once a human has called the
+ * pocket the ball is marked no more: its ring would lie under the ghost ball they aim with (SNKR-226).
  */
-export function getCallMarks(game: Game, { call, calling, callOptions }: Pick<GameState, 'call' | 'calling' | 'callOptions'>): CallMarks {
+export function getCallMarks(game: Game, { call, calling, callOptions, seats, currentPlayer }: Pick<GameState, 'call' | 'calling' | 'callOptions' | 'seats' | 'currentPlayer'>): CallMarks {
     const table = game.getTable();
     const layout = table.getPoolLayout();
     const lines = layout ? railLines(layout) : {};
     const allPockets = table.getTablePots().getPots().map((_, index) => index);
     const pocketHints = callOptions?.pocketChoice ?? (callOptions?.pocket ? allPockets : []);
+    const aims = !calling && call?.pocket !== undefined && !isClaudeSeat(seats[currentPlayer]);
     return {
-        ball: call?.ball ? toRaw(call.ball) : null,
+        ball: call?.ball && !aims ? toRaw(call.ball) : null,
         pocket: call?.pocket ?? null,
         pocketHints: calling ? pocketHints : [],
         rails: (call?.rails ?? []).map(rail => lines[rail]).filter(line => !!line),

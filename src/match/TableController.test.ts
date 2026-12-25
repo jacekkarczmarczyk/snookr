@@ -40,7 +40,7 @@ describe('the ghost ball', () => {
             paintCanvas: (...args: Parameters<GameRenderer['paintCanvas']>) => painted.push({ ghost: args[2], faint: args[8]! }),
             paintCue: (...args: Parameters<GameRenderer['paintCue']>) => aims.push(args[5]),
         });
-        const repaint = () => controller.repaint(renderer, {} as TableBallSet, cueBall, SHOOTING);
+        const repaint = (declares = false) => controller.repaint(renderer, {} as TableBallSet, cueBall, SHOOTING, 0, 0, null, null, declares);
         const [aim, ghost] = [Point.create(800, 300), Point.create(700, 300)];
 
         controller.aimAt(aim, renderer, cueBall, 0, ghost);
@@ -53,6 +53,10 @@ describe('the ghost ball', () => {
         expect(painted).toEqual([{ ghost, faint: true }, { ghost: null, faint: true }, { ghost: Point.create(600, 500), faint: false }]);
         // the cue points at the aim all the same
         expect(aims).toEqual([aim, aim, Point.create(600, 500)]);
+
+        // the mouse picks the ball and the pocket first (SNKR-226)
+        repaint(true);
+        expect(painted[3].ghost).toBeNull();
     });
 });
 

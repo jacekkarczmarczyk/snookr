@@ -19,6 +19,7 @@ const BALL_STROKE_OFFSET = 0;
 
 /** The called ball and pocket (TableRenderer.paintCall) */
 const CALL_COLOR = '#f2c14e';
+const CALLED_POCKET_COLOR = '#4be36a';
 const CALL_HINT_COLOR = 'rgba(242, 193, 78, 0.45)';
 
 export type SnookerBallColor = 'white' | 'red' | 'yellow' | 'green' | 'brown' | 'blue' | 'pink' | 'black';
@@ -841,7 +842,7 @@ export class TableRenderer {
     }
 
     /**
-     * The called ball and pocket: golden rings; the called rails (bank pool): golden lines with their order; the
+     * The called pocket: a green ring, the called ball: a golden one; the called rails (bank pool): golden lines with their order; the
      * pockets and the rails to pick from (while calling) are marked faintly.
      */
     paintCall({ ball, pocket, pocketHints, rails, railHints }: CallMarks): void {
@@ -862,7 +863,7 @@ export class TableRenderer {
 
         geometry.pockets.forEach((each, index) => {
             if (index === pocket) {
-                ring(each, each.radius, CALL_COLOR, 3);
+                ring(each, each.radius, CALLED_POCKET_COLOR, 3);
             } else if (pocketHints.includes(index)) {
                 ring(each, each.radius, CALL_HINT_COLOR, 1.5);
             }

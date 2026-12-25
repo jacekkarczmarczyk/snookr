@@ -53,14 +53,15 @@ export class TableController {
      * @param sideSpin −1 … 1: the cue moves aside with it (SNKR-138)
      * @param held where the cue ball in hand is seen while a player without the mouse carries it (SNKR-162)
      * @param contact the ghost ball there (screen coordinates), not under the mouse that aims (SNKR-170)
+     * @param declares the mouse picks the ball and the pocket: no ghost ball under it yet (SNKR-226)
      */
-    repaint(tableRenderer: GameRenderer, ballSet: TableBallSet, cueBall: TableBall, { shooting, settingCueBall }: CurrentGameState, ghostBlur = 0, sideSpin = 0, held: HeldCueBall | null = null, contact: Point | null = null): void {
+    repaint(tableRenderer: GameRenderer, ballSet: TableBallSet, cueBall: TableBall, { shooting, settingCueBall }: CurrentGameState, ghostBlur = 0, sideSpin = 0, held: HeldCueBall | null = null, contact: Point | null = null, declares = false): void {
         const screenCueBallOffset = this.getScreenCueBallOffset(settingCueBall);
         const ghostScreenPosition = this.getScreenGhostPosition(shooting);
 
         tableRenderer.invalidateCanvasSize();
         const aimed = this.aimedGhost !== undefined;
-        tableRenderer.paintCanvas(ballSet, cueBall, aimed ? this.aimedGhost! : contact ?? ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall(), ghostBlur, aimed || contact !== null, held);
+        tableRenderer.paintCanvas(ballSet, cueBall, aimed ? this.aimedGhost! : declares ? null : contact ?? ghostScreenPosition, shooting, settingCueBall, screenCueBallOffset, this.isPointerOnCueBall(), ghostBlur, aimed || contact !== null, held);
         if (this.cueScreenDistance) {
             tableRenderer.paintCue(cueBall, shooting, this.isDraggingCueBall(settingCueBall), settingCueBall, this.isPointerOnCueBall(), ghostScreenPosition, this.cueScreenDistance, sideSpin, held);
         }

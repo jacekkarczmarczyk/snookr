@@ -665,13 +665,19 @@ export class GameController {
     private showMouseAim(): AimShown | null {
         const { aiming, aimingHeld } = displaySettings;
         const { currentGameState, spinPower } = this.gameState;
-        const aim = aiming !== 'off' && !currentGameState.playing && this.isHumanAtTable() ? this.tableController.getMouseAim(currentGameState) : null;
+        const aim = aiming !== 'off' && !currentGameState.playing && this.isHumanAtTable() && !this.isDeclaring() ? this.tableController.getMouseAim(currentGameState) : null;
         if (aiming === 'off' || !aim || (aimingHeld && !aim.held) || !this.tableRenderer.isMounted()) {
             this.aimPreview.clear();
             return null;
         }
         const at = this.tableRenderer.getTablePosition(aim.at);
         return this.aimPreview.show(this.getGame(), { x: at.getX(), y: at.getY() }, { forward: spinPower.getForwardSpinPower(), side: spinPower.getSideSpinPower() }, aiming, performance.now());
+    }
+
+    /** The mouse of a human picks what to declare, it does not aim: they asked for it or have to (SNKR-155, SNKR-226) */
+    private isDeclaring(): boolean {
+        const { calling, currentGameState } = this.gameState;
+        return currentGameState.shooting && this.isHumanAtTable() && (calling || isCallMissing(this.gameState));
     }
 
     /** Repaints in the next frame, once however many times it is asked */
@@ -834,7 +840,7 @@ export class GameController {
             // the arrows on the cue ball in hand are for the mouse of a human
             const byMouse = settingCueBall && !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
             const aimed = this.showMouseAim();
-            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), { ...this.gameState.currentGameState, settingCueBall: byMouse }, blur, this.gameState.spinPower.getSideSpinPower(), held, aimed?.ghost && this.tableRenderer.getScreenPosition(aimed.ghost));
+            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), { ...this.gameState.currentGameState, settingCueBall: byMouse }, blur, this.gameState.spinPower.getSideSpinPower(), held, aimed?.ghost && this.tableRenderer.getScreenPosition(aimed.ghost), this.isDeclaring());
             const { call, calling } = this.gameState;
             if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
                 this.tableRenderer.paintCall(getCallMarks(this.getGame(), this.gameState));
