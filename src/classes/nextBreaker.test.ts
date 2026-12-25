@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gameLocation, normalizeBreaks } from '../vue/snookrGames';
-import { nextBreaker } from './SnookrController';
+import { nextBreaker } from './gameState';
 
 describe('who breaks the next frame (SNKR-75)', () => {
     it('alternate breaks: the other player than this time, whoever won', () => {

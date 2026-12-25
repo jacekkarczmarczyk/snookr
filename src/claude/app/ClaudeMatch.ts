@@ -4,7 +4,7 @@ import type { ApiEventWithSeq, ApiResult, ApiState } from '../types';
 import type { FindOffers } from './findOffers';
 import { GameCommentator } from './GameCommentator';
 import { GamePlayer } from './GamePlayer';
-import type { GameCall } from './GamePlayer';
+import type { GameCall } from '../types';
 import type { ClaudeHost } from './host';
 
 export interface MatchSettings {

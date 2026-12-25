@@ -3,8 +3,9 @@ import type { GameRecord } from '../../classes/gameRecord';
 import { recordInfo } from '../../classes/gameRecord';
 import { getLocale } from '../../texts/i18n';
 import type { ScriptShot } from '../matchScript';
-import type { ReplayCue } from '../recordReplay';
-import type { SnookrPlayerApi } from '../SnookrPlayerApi';
+import type { ReplayState } from '../../classes/gameState';
+import type { ReplayCue, ReplayOptions } from '../recordReplay';
+import type { ApiResult } from '../types';
 import { appSettings } from './appSettings';
 import type { ClaudeHost } from './host';
 import type { NewCommentary } from './replayFiles';
@@ -100,11 +101,19 @@ export async function writeCommentary({ record, shots, kind, host, model, onProg
     }
 }
 
+/** What the preparation needs of the API of the game (SnookrPlayerApi) */
+export interface ReplayApi {
+    openReplay(source: { record: GameRecord }, options: ReplayOptions): Promise<ApiResult<{ replay: ReplayState }>>;
+    replayState(): ReplayState | null;
+    matchScript(record: GameRecord): ApiResult<{ shots: ScriptShot[] }>;
+    replayControl(action: 'stop'): unknown;
+}
+
 /**
  * Opens the match, has its commentary written while the table waits at the first shot, and gives the words back; null
  * when the player ended the replay meanwhile.
  */
-export async function prepareCommentary(api: SnookrPlayerApi, host: ClaudeHost, record: GameRecord, kind: NewCommentary): Promise<ReplayCue[] | null> {
+export async function prepareCommentary(api: ReplayApi, host: ClaudeHost, record: GameRecord, kind: NewCommentary): Promise<ReplayCue[] | null> {
     const opened = await api.openReplay({ record }, { commentary: 'none', paused: true });
     if (!opened.ok) {
         throw new Error(opened.error);

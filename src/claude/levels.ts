@@ -1,4 +1,14 @@
-import type { ApiExecutedShot, XY } from './types';
+interface XY {
+    x: number;
+    y: number;
+}
+
+/** A shot as asked and as the hand plays it (ApiExecutedShot) */
+export interface PlayedShot {
+    aimAt: XY;
+    power: number;
+    spin: { forward: number; side: number };
+}
 
 /**
  * The levels of Claude as a player. The thinking of Claude happens outside of the game, so the level is kept by the
@@ -90,7 +100,7 @@ export function isClaudeLevelId(value: unknown): value is ClaudeLevelId {
  * @param random numbers 0 … 1 (seeded in the tests)
  * @param awkward how awkward the bridge is, 0 … 1 (bridgeTrouble)
  */
-export function executeShot(level: ClaudeLevel, cueBall: XY, shot: ApiExecutedShot, random: () => number, awkward = 0): ApiExecutedShot {
+export function executeShot(level: ClaudeLevel, cueBall: XY, shot: PlayedShot, random: () => number, awkward = 0): PlayedShot {
     if (!level.aimSigma && !level.powerSigma && !level.spinSigma && !level.blunderRate) {
         return { aimAt: { ...shot.aimAt }, power: shot.power, spin: { ...shot.spin } };
     }

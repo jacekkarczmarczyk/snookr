@@ -1,7 +1,7 @@
 import { defineComponent } from 'vue';
 import type { PropType } from 'vue';
 import { useRouter } from 'vue-router';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import { gameLocation } from './snookrGames';
 import type { LoadMatchHandler } from './SnookrUiGameView';
 import { SnookrUiWelcome } from './SnookrUiWelcome';

@@ -4,7 +4,8 @@ import type { SnookrController } from './classes/SnookrController';
 import { HUMAN, parseSeat } from './classes/seats';
 import { loadGameOptions, saveGameOptions } from './vue/gameOptions';
 import { saveLastGame } from './vue/lastGame';
-import { GAME_ALIASES, gameLocation, isPlayable, normalizeBreaks, normalizeClock, normalizeReds, normalizeRules, normalizeTable, tableAppearance } from './vue/snookrGames';
+import { GAME_ALIASES, isPlayable, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './classes/snookrGames';
+import { gameLocation, normalizeBreaks, tableAppearance } from './vue/snookrGames';
 import { SnookrUiGameView } from './vue/SnookrUiGameView';
 import { SnookrUiWelcomeView } from './vue/SnookrUiWelcomeView';
 

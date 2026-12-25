@@ -3,18 +3,12 @@ import { Point } from '../classes/Point';
 import { Vector } from '../classes/Vector';
 import { tuningOf } from '../classes/gameRecord';
 import type { GameRecord, RecordEntry } from '../classes/gameRecord';
+import type { ReplayCommentary, ReplayState } from '../classes/gameState';
 import { PHYSICS_VERSION } from '../classes/snookrFlatPhysics';
 import { DEFAULT_TUNING, tunePhysics } from '../classes/snookrRealPhysics';
 import { withoutTags } from './commentaryDrawing';
-import type { PlayerApiHost } from './SnookrPlayerApi';
+import type { PlayerApiHost } from '../classes/PlayerApiHost';
 import type { ApiPlanStep, ApiSay } from './types';
-
-/**
- * Which commentary a replay says: the one said in the game (live), the one written afterwards on the timeline of the
- * match (replay, SNKR-99) or none.
- */
-export const REPLAY_COMMENTARIES = ['live', 'replay', 'none'] as const;
-export type ReplayCommentary = typeof REPLAY_COMMENTARIES[number];
 
 /**
  * A sentence of the commentary written for the replay, said at its moment of the shot n: before (the player aims, the
@@ -32,17 +26,6 @@ export interface ReplayCue {
 /** A record with the commentary for its replay */
 export interface ReplayRecord extends GameRecord {
     replayCommentary?: { cues: ReplayCue[] };
-}
-
-/** What the page shows of a replay (GameState.replay) */
-export interface ReplayState {
-    /** The shot being played (its n in the record) and the shots of the record */
-    shot: number;
-    shots: number;
-    paused: boolean;
-    commentary: ReplayCommentary;
-    /** The record was made with another physics: the balls may go elsewhere than in the match */
-    otherPhysics: boolean;
 }
 
 export interface ReplayOptions {

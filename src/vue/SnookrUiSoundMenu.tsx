@@ -1,6 +1,6 @@
 import { defineComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { PropType } from 'vue';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import { soundSettings } from '../classes/soundSettings';
 import { claudeView, setVoice } from '../claude/claudeView';
 import { commentatorVoice, voiceLabel, voicesOf } from '../claude/commentatorVoice';

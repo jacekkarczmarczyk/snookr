@@ -3,7 +3,7 @@ import type { PhysicsPresetId, TestShotId } from '../classes/physicsPresets';
 import type { PoolTableSize } from '../classes/snookrPoolTable';
 import type { PhysicsTuning } from '../classes/snookrRealPhysics';
 import type { BallColor, BoardNote, ChoiceOption, CueBallZone, PoolGroup } from '../rules';
-import type { Discipline } from '../vue/snookrGames';
+import type { Discipline } from '../classes/snookrGames';
 
 /**
  * The texts of one language: the interface of the game and the words of the rules (rulesTexts.ts puts them

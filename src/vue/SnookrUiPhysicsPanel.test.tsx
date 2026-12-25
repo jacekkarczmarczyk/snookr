@@ -5,7 +5,7 @@ import { nextTick, reactive } from 'vue';
 import { PHYSICS_PRESETS } from '../classes/physicsPresets';
 import { HUMAN } from '../classes/seats';
 import type { Seat } from '../classes/seats';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import { DEFAULT_TUNING, getPhysicsTuning, tunePhysics } from '../classes/snookrRealPhysics';
 import { texts } from '../texts/i18n';
 import { physicsPanel } from './physicsPanel';

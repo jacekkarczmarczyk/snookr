@@ -7,7 +7,7 @@ import { DEFAULT_POOL_TABLE } from '../classes/snookrPoolTable';
 import { SnookrRenderer } from '../classes/SnookrRenderer';
 import { Vector } from '../classes/Vector';
 import { apexOf, paintPreviewMarks, previewApexBall, previewCueBall } from './previewMarks';
-import { DEFAULT_TABLE, hasRedsOption, hasTableOption } from './snookrGames';
+import { DEFAULT_TABLE, hasRedsOption, hasTableOption } from '../classes/snookrGames';
 
 /**
  * The table of the game in real proportions, drawn by the game renderer (table artwork, balls in the starting

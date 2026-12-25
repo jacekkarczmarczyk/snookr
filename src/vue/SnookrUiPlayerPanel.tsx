@@ -1,6 +1,6 @@
 import { defineComponent } from 'vue';
 import type { PropType } from 'vue';
-import type { PlayerState } from '../classes/SnookrController';
+import type { PlayerState } from '../classes/gameState';
 import { isClaudeSeat } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { texts } from '../texts/i18n';

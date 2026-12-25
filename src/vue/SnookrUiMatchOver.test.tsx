@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { emptyStats } from '../classes/matchStats';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import { texts } from '../texts/i18n';
 import { SnookrUiMatchOver } from './SnookrUiMatchOver';
 

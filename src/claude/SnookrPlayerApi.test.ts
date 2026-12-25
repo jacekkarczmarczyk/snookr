@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { Point } from '../classes/Point';
 import type { GameRecorder, GameSnapshot } from '../classes/gameRecord';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import type { HeldCueBall, PlanOnTable, ThoughtOnTable } from '../classes/SnookrRenderer';
 import { displaySettings } from '../classes/displaySettings';
 import type { PenMark } from '../drawing';
@@ -14,7 +14,7 @@ import type { Vector } from '../classes/Vector';
 import { ShotRecorder } from '../rules';
 import type { FrameState, Shot, ShotOutcome } from '../rules';
 import { SnookrPlayerApi } from './SnookrPlayerApi';
-import type { PlayerApiHost } from './SnookrPlayerApi';
+import type { PlayerApiHost } from '../classes/PlayerApiHost';
 import { snookerGame } from './testing';
 import type { ApiEventWithSeq } from './types';
 

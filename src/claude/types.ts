@@ -271,3 +271,6 @@ export type ApiEvent =
     | { type: 'matchLeft' };
 
 export type ApiEventWithSeq = ApiEvent & { seq: number };
+
+/** A command of the game (bridgeCommands of bridge.ts), its answer */
+export type GameCall = <T extends object>(cmd: string, args?: unknown, player?: number) => Promise<ApiResult<T>>;

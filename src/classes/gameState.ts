@@ -1,0 +1,154 @@
+import type { BoardNote, CallOptions, ShotCall } from '../rules';
+import type { FrameStats, PlayerStats } from './matchStats';
+import type { ClaudeConnection, Seat } from './seats';
+import type { SnookrBall } from './SnookrBall';
+import type { CurrentGameState } from './SnookrTableController';
+import type { SpinPower } from './SpinPower';
+
+/*
+ * The state of the game: what the controller tells the interface and the API of the player. They use this file, not the
+ * controller.
+ */
+
+/**
+ * Which commentary a replay says: the one said in the game (live), the one written afterwards on the timeline of the
+ * match (replay, SNKR-99) or none.
+ */
+export const REPLAY_COMMENTARIES = ['live', 'replay', 'none'] as const;
+export type ReplayCommentary = typeof REPLAY_COMMENTARIES[number];
+
+/** What the page shows of a replay (GameState.replay) */
+export interface ReplayState {
+    /** The shot being played (its n in the record) and the shots of the record */
+    shot: number;
+    shots: number;
+    paused: boolean;
+    commentary: ReplayCommentary;
+    /** The record was made with another physics: the balls may go elsewhere than in the match */
+    otherPhysics: boolean;
+}
+
+export interface PlayerState {
+    name: string;
+    score?: number;
+    breakValue?: number;
+    framesWon?: number;
+}
+
+/**
+ * Question shown in a dialog over the table, e.g. who plays next after a foul.
+ */
+export interface SnookrChoice {
+    title: string;
+    /** Shown under the title; lines separated with \n */
+    description: string;
+    options: string[];
+    /** The player who answers (e.g. the incoming player after a foul); null or left out: either player */
+    decider?: number | null;
+}
+
+export interface GameState {
+    /** Name of the game on the table (e.g. regular), null when no match is played */
+    game: string | null;
+    players: [PlayerState, PlayerState];
+    /** Who plays for each player: a human or Claude at a level */
+    seats: [Seat, Seat];
+    spinPower: SpinPower;
+    currentGameState: CurrentGameState;
+    /** Notes of the rules under the panels of the players (e.g. snooker, frame ball, snookers required) */
+    notes: [BoardNote[], BoardNote[]];
+    currentPlayer: number;
+    /** The match is won by the first player to win this number of frames */
+    raceTo: number;
+    /** Number of reds chosen for the match (used by the games with the choice, see hasRedsOption) */
+    reds: number;
+    /** Table chosen for the match, e.g. 12 or 9p (used by the games with the choice, see hasTableOption) */
+    table: string;
+    /** Variant of the rules chosen for the match, e.g. english for 8-ball ('' for the games without variants) */
+    rules: string;
+    /** The pool match is played with the shot clock of its variant */
+    clock: boolean;
+    /** Who breaks the next frame (SNKR-75): the players in turn, or the winner of the frame */
+    breaks: BreakOrder;
+    /** Index of the player who won the match, null while the match goes on */
+    winner: number | null;
+    /** The frame is over, the next one waits for the players (SNKR-90); null otherwise */
+    frameOver: FrameOver | null;
+    /** The statistics of the match once it is won (SNKR-91), null while it goes on */
+    matchStats: MatchResult | null;
+    /** Dialog waiting for the players' answer, null when there is none */
+    choice: SnookrChoice | null;
+    /** What the player declared for the next shot (e.g. a push out), null when nothing */
+    call: ShotCall<SnookrBall> | null;
+    /** The next shot may be declared a push out (WPA 5.4) */
+    pushOutAllowed: boolean;
+    /** What the player may call before the next shot (null: nothing) */
+    callOptions: CallOptions | null;
+    /** A click on the table picks the called ball or pocket instead of aiming */
+    calling: boolean;
+    /** The shot clock of the shot, null: none */
+    shotClock: ShotClockState | null;
+    /** Seconds left of the frame clock (Snooker Shootout), null: none, or the time is up */
+    frameClock: number | null;
+    muted: boolean;
+    /**
+     * Who of Claude outside of the page waits for the events now, as the bridge of the dev server says (SNKR-102);
+     * null: no bridge says it (the build, the tests), Claude counts as connected
+     */
+    claudeConnection: ClaudeConnection | null;
+    /**
+     * A record played again (SNKR-61): nobody plays meanwhile (the mouse, the keys of the spin and Ctrl+Z do nothing,
+     * the clocks stand); null: no replay
+     */
+    replay: ReplayState | null;
+    /** The players hold Claude back from its next move (SNKR-153), see claudeWaits */
+    claudeHeld: boolean;
+    /**
+     * The match stands while the players try the table (SNKR-190), see startTrial: free, a human may shoot; shown, the
+     * cue is shown at a test shot; null: the match goes on
+     */
+    trial: 'free' | 'shown' | null;
+}
+
+/** Who breaks the next frame (SNKR-75): alternate breaks, or winner breaks */
+export type BreakOrder = 'alternate' | 'winner';
+
+export const BREAK_ORDERS: readonly BreakOrder[] = ['alternate', 'winner'];
+
+/** Who breaks the next frame: the other player than this time, or the winner of the frame (SNKR-75) */
+export function nextBreaker(order: BreakOrder, breaker: number, winner: number): number {
+    return order === 'winner' ? winner : 1 - breaker;
+}
+
+/** The end of a frame shown before the next one (SNKR-90) */
+export interface FrameOver {
+    stats: FrameStats;
+    /** What the rules said about the end of the frame (e.g. the 8 potted on a foul), null: nothing */
+    reason: string | null;
+    /** Who breaks the next frame */
+    nextBreaker: number;
+    /** The game scores points: the statistics show the points and the breaks in points */
+    byPoints: boolean;
+}
+
+/** The statistics of a match that is won (SNKR-91) */
+export interface MatchResult {
+    players: [PlayerStats, PlayerStats];
+    frames: readonly FrameStats[];
+    /** How long the frames took together (ms) */
+    duration: number;
+    byPoints: boolean;
+    /** What the rules said about the end of the last frame, null: nothing */
+    reason: string | null;
+}
+
+export interface ShotClockState {
+    /** Seconds left for the shot */
+    remaining: number;
+    /** Seconds the extension adds */
+    extension: number;
+    /** The players who have taken their extension in this frame */
+    extended: [boolean, boolean];
+}
+
+export const DEFAULT_RACE_TO = 4;

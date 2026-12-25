@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { emptyStats } from '../classes/matchStats';
-import type { FrameOver, GameState } from '../classes/SnookrController';
+import type { FrameOver, GameState } from '../classes/gameState';
 import { texts } from '../texts/i18n';
 import { formatDuration } from './SnookrUiStats';
 import { SnookrUiFrameOver } from './SnookrUiFrameOver';

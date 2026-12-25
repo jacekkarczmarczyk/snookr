@@ -1,6 +1,6 @@
 import { defineComponent } from 'vue';
 import type { PropType, VNode } from 'vue';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import { claudeAway, isClaudeSeat, seatSpinDotBlur } from '../classes/seats';
 import { getPoolVariant } from '../classes/snookrPoolGames';
 import type { BoardNote } from '../rules';

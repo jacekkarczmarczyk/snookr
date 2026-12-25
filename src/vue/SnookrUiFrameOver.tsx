@@ -1,6 +1,6 @@
 import { defineComponent, onMounted, ref } from 'vue';
 import type { PropType } from 'vue';
-import type { FrameOver, GameState } from '../classes/SnookrController';
+import type { FrameOver, GameState } from '../classes/gameState';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiGoldButton } from './SnookrUiGoldButton';

@@ -1,7 +1,7 @@
 import { defineComponent, inject, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import type { PropType } from 'vue';
 import { isClaudeSeat } from '../classes/seats';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import { loadTuning, PHYSICS_PRESETS, placeTestShot, saveTuning, TEST_SHOTS, testShotPower, TUNING_KNOBS } from '../classes/physicsPresets';
 import type { TestShot } from '../classes/physicsPresets';
 import { DEFAULT_TUNING, isSameTuning, tunePhysics } from '../classes/snookrRealPhysics';

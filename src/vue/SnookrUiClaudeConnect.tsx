@@ -1,6 +1,6 @@
 import { computed, defineComponent, ref, watch } from 'vue';
 import type { PropType } from 'vue';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import { claudeAway, isClaudeSeat } from '../classes/seats';
 import { texts } from '../texts/i18n';
 import { appSettingsDialog } from './SnookrUiAppSettings';

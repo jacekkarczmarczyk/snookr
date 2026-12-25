@@ -1,7 +1,7 @@
 import { defineComponent, watch } from 'vue';
 import type { PropType } from 'vue';
 import { useRouter } from 'vue-router';
-import type { BreakOrder, GameState } from '../classes/SnookrController';
+import type { BreakOrder, GameState } from '../classes/gameState';
 import { isClaudeSeat, sameSeats, seatParam } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { defaultPlayerName } from './snookrGames';

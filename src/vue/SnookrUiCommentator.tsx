@@ -1,6 +1,6 @@
 import { defineComponent, inject, onBeforeUnmount, watch } from 'vue';
 import type { PropType } from 'vue';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import { commentatorLevel } from '../classes/soundSettings';
 import { CLAUDE_API, claudeView } from '../claude/claudeView';
 import { silenceCommentary, speakCommentary } from '../claude/commentatorVoice';

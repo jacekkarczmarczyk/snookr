@@ -3,8 +3,7 @@ import type { DescribedTable } from '../../../scripts/claudeCommentary.mjs';
 import { silenceWatch } from '../../../scripts/claudeWatch.mjs';
 import { withoutTags } from '../commentaryDrawing';
 import type { CommentatorStatus } from '../commentatorVoice';
-import type { ApiCall, ApiEventWithSeq, ApiState } from '../types';
-import type { GameCall } from './GamePlayer';
+import type { ApiCall, ApiEventWithSeq, ApiState, GameCall } from '../types';
 import type { ClaudeHost, ClaudeSession } from './host';
 
 export interface CommentatorSetup {

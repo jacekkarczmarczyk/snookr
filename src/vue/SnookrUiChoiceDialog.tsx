@@ -1,6 +1,6 @@
 import { defineComponent, onMounted, ref } from 'vue';
 import type { PropType } from 'vue';
-import type { SnookrChoice } from '../classes/SnookrController';
+import type { SnookrChoice } from '../classes/gameState';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 

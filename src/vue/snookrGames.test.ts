@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getPoolVariant, nineBallRules, POOL_GAMES } from '../classes/snookrPoolGames';
 import { LOCALES, setLocale, texts } from '../texts/i18n';
-import { clockOptions, GAMES, gameLocation, isPlayable, normalizeClock, normalizeRules, normalizeTable, rulesChoices, rulesOptions, tableOptions } from './snookrGames';
+import { GAMES, isPlayable, normalizeClock, normalizeRules, normalizeTable } from '../classes/snookrGames';
+import { clockOptions, gameLocation, rulesChoices, rulesOptions, tableOptions } from './snookrGames';
 
 beforeEach(() => setLocale('pl'));
 

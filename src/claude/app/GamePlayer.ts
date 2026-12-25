@@ -2,16 +2,13 @@ import type { OfferedPot, Offers } from '../../../scripts/claudeOffers.mjs';
 import { planStep } from '../../../scripts/claudeRoutes.mjs';
 import { isSettled, isTurnOf } from '../../../scripts/claudeWatch.mjs';
 import type { SimulatedShot, SimulationResult, BlockedShot } from '../simulateShot';
-import type { ApiEventWithSeq, ApiPlanStep, ApiResult, ApiShot, ApiState, XY } from '../types';
+import type { ApiEventWithSeq, ApiPlanStep, ApiResult, ApiShot, ApiState, GameCall, XY } from '../types';
 import type { FindOffers } from './findOffers';
 import type { ClaudeHost, ClaudeSession, ToolAnswer } from './host';
 import { playerInstructions } from './playerInstructions';
 import { playerTools } from './playerTools';
 import { describeShot, describeTurn, nameOf, optionsOf } from './turnText';
 import type { ShotCompleted } from './turnText';
-
-/** A command of the game (bridgeCommands of ../bridge.ts), its answer */
-export type GameCall = <T extends object>(cmd: string, args?: unknown, player?: number) => Promise<ApiResult<T>>;
 
 export interface PlayerSetup {
     player: number;

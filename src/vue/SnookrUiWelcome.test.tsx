@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import { HUMAN } from '../classes/seats';
 import type { Seat } from '../classes/seats';
 import { CLAUDE_API } from '../claude/claudeView';

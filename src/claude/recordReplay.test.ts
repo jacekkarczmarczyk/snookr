@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameRecord, GameSnapshot, RecordEntry } from '../classes/gameRecord';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import { Point } from '../classes/Point';
 import { SnookrBall } from '../classes/SnookrBall';
 import { PHYSICS_VERSION } from '../classes/snookrFlatPhysics';

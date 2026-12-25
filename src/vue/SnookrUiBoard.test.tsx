@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { reactive } from 'vue';
 import { HUMAN } from '../classes/seats';
 import type { Seat } from '../classes/seats';
-import type { GameState } from '../classes/SnookrController';
+import type { GameState } from '../classes/gameState';
 import { SpinPower } from '../classes/SpinPower';
 import { texts } from '../texts/i18n';
 import { SnookrUiBoard } from './SnookrUiBoard';
