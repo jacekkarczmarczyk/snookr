@@ -86,7 +86,7 @@ class Table {
         return `${this.at(place)} (${this.wordsOf(place)})`;
     }
 
-    private wordsOf({ x, y }: XY): string {
+    wordsOf({ x, y }: XY): string {
         const { x0, x1, y0, y1 } = this.scene.bounds;
         const [up, right] = [(x - x0) / (x1 - x0), (y - y0) / (y1 - y0)];
         const nearest = Math.min(x - x0, x1 - x, y - y0, y1 - y);
@@ -187,7 +187,23 @@ export function describeBalls(state: ApiState): string {
         cue && state.turn.phase !== 'inHand' ? `cue ${table.placed(cue)}` : 'cue ball in hand',
         byGroups ? [`low ${list(low) || 'none'}`, `high ${list(high) || 'none'}`, list(balls.filter(ball => ball.number === 8))].filter(Boolean).join('; ') : `balls ${list(balls)}`,
         cue && state.turn.phase === 'aiming' ? describeSight(table, cue) : '',
+        state.table.pool || state.game?.name === 'black' ? '' : describePoints(table),
     ].filter(Boolean).join(' | ');
+}
+
+/** Snooker: the break, the points left on the table and who leads by how many (SNKR-192); the free ball not counted */
+function describePoints(table: Table): string {
+    const { state: { players, turn }, balls } = table;
+    const reds = balls.filter(({ type }) => type === 'red').length;
+    // after a red any colour is on, the dearest one the black
+    const colourOn = table.wanted().filter(({ type }) => type !== 'red').length > 1;
+    const left = reds * 8 + (colourOn ? 7 : 0) + balls.reduce((sum, { type }) => sum + (COLOURS.includes(type) ? COLOURS.indexOf(type) + 2 : 0), 0);
+    const lead = players[0].score - players[1].score;
+    return [
+        ...(players[turn.player].break ? [`a break of ${players[turn.player].break} so far`] : []),
+        `${left} points left on the table${reds ? ` with ${reds} red${reds > 1 ? 's' : ''}` : ', the colours only'}`,
+        lead ? `${players[lead > 0 ? 0 : 1].name} leads by ${Math.abs(lead)}` : 'the scores level',
+    ].join(', ');
 }
 
 /** What the next player sees of the balls to hit (SNKR-112: a safety is told from the table) */
@@ -223,14 +239,16 @@ export function describeOptions(state: ApiState): string[] {
     const banks = cue ? banksOf(table, wanted, cue, errors) : [];
     const combos = cue ? combosOf(table, wanted, cue, errors) : [];
     const list = (name: string, those: readonly string[]): string[] => those.length ? [`${name}: ${those.join('; ')}`] : [];
+    const coloursNext = !state.table.pool && cue !== null && wanted.some(({ type }) => type === 'red');
     return [
         ...pots.slice(0, 5).map(({ line }) => `pot ${line}`),
         ...(cue && !pots.length ? ['no straight pot found'] : []),
         ...list('banks', banks.slice(0, 3).map(({ line }) => line)),
         ...list('combinations', combos.slice(0, 3).map(({ line }) => line)),
         ...(cue && !pots.length ? list('off a cushion it hits', kicksOf(table, wanted, cue, errors)) : []),
-        ...list('blocked', blockedOf(table, wanted)),
-        ...list(cue ? 'the next one is easy with the cue ball at' : 'easy with the cue ball at', easyFrom(table, cue ? table.next(wanted) : wanted)),
+        // in snooker the pack is full of blocked ways, and the colours stand on their spots shot after shot: only noise there
+        ...list('blocked', state.table.pool || wanted.length < 4 ? blockedOf(table, wanted) : []),
+        ...list(cue ? 'the next one is easy with the cue ball at' : 'easy with the cue ball at', easyFrom(table, coloursNext ? [] : cue ? table.next(wanted) : wanted)),
         ...hiding(),
     ];
 
@@ -296,7 +314,7 @@ function potsOf(table: Table, wanted: readonly ApiBall[], cue: ApiBall, errors: 
         }
         const [ballWay, cueWay] = [far(ball, way[1]), far(cue, ghost)];
         const ratio = ratioOf({ room: room * ball.radius, ballWay, cueWay, cut, radius: ball.radius }, errors);
-        return [{ ratio, line: `${ballName(ball)}>${pocketName(pocket)} ${gradeOf(ratio)} (${potWords(table, { room, ballWay, cueWay, cut, radius: ball.radius }, ratio)}); the cue ball by itself ${goesOn(table, cue, ghost, ball, cut)}` }];
+        return [{ ratio, line: `${ballName(ball)}>${pocketName(pocket)} ${gradeOf(ratio)} (${potWords(table, ball, { room, ballWay, cueWay, cut }, ratio)}); the cue ball by itself ${goesOn(table, cue, ghost, ball, cut)}` }];
     })));
 }
 
@@ -304,13 +322,15 @@ function potsOf(table: Table, wanted: readonly ApiBall[], cue: ApiBall, errors: 
  * What the pot is like, and what makes it hard when it is not a sure one (SNKR-205): without the reason the commentator
  * called every hard pot a hard cut. No degrees and no distances: it read them aloud.
  */
-function potWords(table: Table, { room, ballWay, cueWay, cut, radius }: { room: number; ballWay: number; cueWay: number; cut: number; radius: number }, ratio: number): string {
+function potWords(table: Table, ball: ApiBall, { room, ballWay, cueWay, cut }: { room: number; ballWay: number; cueWay: number; cut: number }, ratio: number): string {
     const { bounds } = table.scene;
+    const { radius } = ball;
     const length = bounds.y1 - bounds.y0;
     const hangs = ballWay < HANGING * 2 * radius;
     const thin = cut >= THIN && !hangs;
     const angle = cut < 8 ? 'straight' : cut < 20 ? 'almost straight' : !thin ? 'at an angle' : cut < VERY_THIN ? 'a thin cut' : cut < EXTREMELY_THIN ? 'a very thin cut' : 'an extremely thin cut';
-    const words = [angle, ...(hangs ? ['the ball hangs at the pocket'] : [])];
+    // the reds have no names to say, only places
+    const words = [...(ball.type === 'red' ? [`the red ${table.wordsOf(ball)}`] : []), angle, ...(hangs ? ['the ball hangs at the pocket'] : [])];
     if (ratio >= GRADES[0][0]) {
         return words.join(', ');
     }

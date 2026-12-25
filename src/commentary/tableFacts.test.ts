@@ -146,6 +146,25 @@ describe('the table told to the commentator (SNKR-158)', () => {
                 balls: balls.map(([type, x, y], id) => ({ id, number: null, type, x, y, radius: 1, potted: false, legalFirst: type === on })),
             };
         };
+        // the break, what is left and who leads (SNKR-192)
+        const points = (balls: [string, number, number][], on: string | null, score = [13, 5], run = 0) => {
+            const base = snooker(balls, on ?? '');
+            const told = describeBalls({
+                ...base, balls: base.balls.map(ball => on === null ? { ...ball, legalFirst: !['white', 'red'].includes(ball.type) } : ball),
+                players: base.players.map((player, index) => ({ ...player, name: ['Ann', 'Bob'][index], score: score[index], break: index === base.turn.player ? run : 0 })),
+            });
+            return told.split(' | ').at(-1);
+        };
+        const colours: [string, number, number][] = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'].map((type, index) => [type, 10 + index * 5, 90 - index * 14]);
+        const two: [string, number, number][] = [['white', 45, 60], ['red', 25, 4], ['red', 40, 9], ...colours];
+        expect(points(two, 'red')).toBe('43 points left on the table with 2 reds, Ann leads by 8');
+        expect(points(two, null, [5, 5], 8)).toBe('a break of 8 so far, 50 points left on the table with 2 reds, the scores level');
+        expect(points([['white', 45, 60], ...colours.slice(3)], 'blue', [5, 30])).toBe('18 points left on the table, the colours only, Bob leads by 25');
+        // the reds by their places; no colours on their spots shot after shot
+        const reds = describeOptions(snooker(two, 'red'));
+        expect(reds.join()).toMatch(/pot r\d>\w\w \w+ ?\w* \(the red (by|in|at) the /);
+        expect(reds.join()).not.toMatch(/the next one is easy/);
+
         const covered: [string, number, number][] = [['white', 45, 60], ['red', 25, 4], ['brown', 25, 9]];
         expect(hidden(describeOptions(snooker(covered, 'red')))).toMatch(/^hidden from the last red \(for a safety\): \d+,\d+ \(/);
         // the colours: the lowest of them

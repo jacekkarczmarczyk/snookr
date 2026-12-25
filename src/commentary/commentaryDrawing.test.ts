@@ -31,6 +31,9 @@ describe('what the commentator draws at its words (SNKR-158)', () => {
         expect(drawings[1].shapes).toEqual([{ kind: 'spot', at: { x: 15, y: 30 }, radius: 1 }]);
         expect(drawings[2]).toMatchObject({ shapes: [], wipe: true });
         expect(withoutTags('Look: [6>lb] the six')).toBe('Look: the six');
+        // a tag alone between two commas, or after a colon at the end
+        expect(withoutTags('Into the corner, [6>lb], a thin cut.')).toBe('Into the corner, a thin cut.');
+        expect(withoutTags('Nearly straight: [6>lb].')).toBe('Nearly straight.');
     });
 
     it('draws a ring, an area, a way off a cushion and a combination, a few at one word', () => {
@@ -65,6 +68,16 @@ describe('what the commentator draws at its words (SNKR-158)', () => {
         const { text, drawings, problems } = read('Biała przy 18,23, a [6>lb] szóstka czeka.');
         expect(text.slice(drawings[0].at)).toBe('szóstka czeka.');
         expect(problems).toEqual(['"przy 18,23" was not read aloud: say the place in words, the numbers go only into a tag']);
+    });
+
+    it('the names of the reds are for the tags only (SNKR-192; the words of trial commentaries)', () => {
+        const said = (words: string) => read(words).text;
+        expect(said('Czerwone r9 i r12 da się wbić od górnej bandy.')).toBe('Czerwone da się wbić od górnej bandy.');
+        expect(said('Pewna kombinacja, r10 i r8 do prawej dolnej łuzy.')).toBe('Pewna kombinacja, do prawej dolnej łuzy.');
+        expect(read('Czerwona r10 czeka.').problems).toEqual(['"r10" was not read aloud: say where the red is, its name goes only into a tag']);
+        // an ordinary word is none, and the tag stays one
+        expect(said('Rok 2026, rok r. i czerwona')).toBe('Rok 2026, rok r. i czerwona');
+        expect(read('[r4] Ta czerwona.').problems).toEqual(['[r4]: no ball r4 on the table']);
     });
 
     it('the score and ordinary numbers are read (SNKR-207)', () => {

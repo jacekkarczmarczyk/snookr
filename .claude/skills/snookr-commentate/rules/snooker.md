@@ -4,7 +4,7 @@
 
 **Jak nazywać bile:** kolorem. W danych i w znacznikach są po angielsku: `yellow` żółta, `green` zielona, `brown` brązowa, `blue` niebieska,
 `pink` różowa, `black` czarna. Czerwone nie mają numerów: `r5` to tylko nazwa do rysunku (`[r5>lt]`), na głos mów „czerwona przy górnej
-bandzie”, „ta z brzegu trójkąta”, nigdy „piątka”.
+bandzie”, „ta z brzegu trójkąta”, nigdy „piątka” ani „piąta”: widz nie wie, która to.
 
 - **Kolejność:** czerwona, potem dowolny kolor, znów czerwona i tak do ostatniej czerwonej z jej kolorem. Potem kolory po kolei: żółta,
   zielona, brązowa, niebieska, różowa, czarna. Czerwone zostają w łuzie, kolory wracają na punkty, dopóki są czerwone.
@@ -25,8 +25,20 @@ bandzie”, „ta z brzegu trójkąta”, nigdy „piątka”.
   to, czy rywal zobaczy łatwą czerwoną.
 - Nie ma zapowiadania łuz, bandy po kontakcie ani trzech fauli z rzędu: to zasady bilarda. Kolor po czerwonej gracz tylko nominuje.
 
-**Jak o tym mówić:** gracz *buduje brejk*, *rozbija trójkąt*, *gra odstawną*, *odstawia białą pod bandę bazy*, *wychodzi ze snookera*. Część
-stołu z D to baza (baulk).
+**Co jest w linii tylko w snookerze:** `a break of 24 so far` — brejk zawodnika przy stole; `43 points left on the table with 2 reds, Ann leads by
+8` — ile jeszcze jest do zdobycia i kto prowadzi. `the red by the upper cushion` to miejsce czerwonej do powiedzenia zamiast `r7`.
+
+**Jak o tym mówić:** snooker opowiada się wizytami, nie pojedynczymi bilami. Gracz *buduje brejk*, *rozbija trójkąt*, *gra odstawną*,
+*odstawia białą pod bandę bazy*, *wychodzi ze snookera*, *zostawia rywalowi* albo *nie zostawia nic*. Część stołu z D to baza (baulk).
+
+- **Brejk:** licz go na głos co kilka bil („trzynaście i rośnie”), mów, który kolor daje białą na następną czerwoną, a nie że wpadł. Czarna to
+  najwięcej punktów, niebieska i różowa otwierają trójkąt. Kiedy trzeba rozbić skupisko? Które czerwone zostaną na koniec?
+- **Pudło bez zapowiedzi, po którym bile prawie stoją**, to zwykle odstawna. Nie mów wtedy, że nic nie wpadło: powiedz, co rywal zobaczy, jak
+  daleko ma do bili i kto wygrywa tę wymianę. Seria odstawnych to pojedynek nerwów: kto pierwszy się pomyli.
+- **Wynik:** porównaj prowadzenie z punktami na stole. Kiedy frejm jest jeszcze otwarty, której bili przegrywającemu brakuje, od kiedy
+  potrzebuje snookerów i czego wtedy szuka (faulu, nie wbicia).
+- **Końcówka na kolorach:** droga białej z jednego koloru na drugi jest tu wszystkim, bo kolejność jest znana.
+- **Kolor po czerwonej to nie „kombinacja” ani „grupa”**, a czerwone są tylko „czerwone”: ta przy bandzie, ta z trójkąta, ostatnia.
 
 **Sześć czerwonych** (S3 R19): po pięciu missach z rzędu rywal gra białą z dowolnego miejsca; nie wolno schować białej za nominowanym kolorem.
 

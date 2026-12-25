@@ -36,20 +36,26 @@ export function pocketName({ along, across }: Pick<ApiPocket, 'along' | 'across'
  */
 const TAG_OR_PLACE = /\[[^[\]]*\]|(?:(?<![\p{L}\d])(?:z|ze|przy|na|w|do|od|pod|koło|obok|from|at|near|on|to)\s+)?(?<![\p{L}\d.,:–-])\d{1,3},\s?\d{1,3}(?!\d|[.,:]\d|\s?%|\s(?:i|and)\s\d|\s(?:pół|procent|metr|centymetr|milimetr|cm|mm|m\b|sekund|minut|punkt|raz|obrot|średnic|stop|percent|met(?:er|re)|centimet|second|minute|point|times|feet|foot|inch))/giu;
 
-/** The words with no places in numbers: nobody can see where 18,23 is (SNKR-207); the places left out */
-function withoutPlaces(text: string): { text: string; places: string[] } {
+/** The reds of snooker by the names of the tags (r10, r8 i r9): they have none to be said (SNKR-192) */
+const TAG_OR_RED = /\[[^[\]]*\]|(?<![\p{L}\d])r\d{1,2}(?![\p{L}\d])(?:(?:,| i| oraz| and| or| albo) r\d{1,2}(?![\p{L}\d]))*/giu;
+
+/** The words with no places in numbers: nobody can see where 18,23 is (SNKR-207), nor which red is r10; what was left out */
+function withoutPlaces(text: string): { text: string; places: string[]; reds: string[] } {
     const places: string[] = [];
-    const left = text.replace(TAG_OR_PLACE, found => {
+    const reds: string[] = [];
+    const leaveOut = (from: string, what: RegExp, out: string[]): string => from.replace(what, found => {
         if (found.startsWith('[')) {
             return found;
         }
-        places.push(found);
+        out.push(found);
         return '';
     });
-    if (!places.length) {
-        return { text, places };
+    const left = leaveOut(leaveOut(text, TAG_OR_PLACE, places), TAG_OR_RED, reds);
+    if (!places.length && !reds.length) {
+        return { text, places, reds };
     }
     return {
+        reds,
         text: left
             .replace(/\(\s*\)/g, '')
             .replace(/,(?:\s*,)+/g, ',')
@@ -75,7 +81,8 @@ function readTags(text: string): { text: string; tags: { at: number; tag: string
         words += text.slice(from, match.index);
         from = match.index + match[0].length;
         if (/^([.,;:!?…]|$)/.test(text.slice(from))) {
-            words = words.trimEnd();
+            // "to the corner, [6>rb], ..." is left with one comma
+            words = words.trimEnd().replace(/[,;:]$/, '');
         }
         tags.push({ at: words.length, tag: match[1] });
     }
@@ -89,10 +96,13 @@ function readTags(text: string): { text: string; tags: { at: number; tag: string
  * @param names the names of the balls by their ids (ballName)
  */
 export function readCommentary(text: string, scene: LineScene, names: readonly string[]): { text: string; drawings: ApiDrawing[]; problems: string[] } {
-    const { text: said, places } = withoutPlaces(text);
+    const { text: said, places, reds } = withoutPlaces(text);
     const { text: words, tags } = readTags(said);
     const drawings: ApiDrawing[] = [];
-    const problems = places.map(place => `"${place}" was not read aloud: say the place in words, the numbers go only into a tag`);
+    const problems = [
+        ...places.map(place => `"${place}" was not read aloud: say the place in words, the numbers go only into a tag`),
+        ...reds.map(red => `"${red}" was not read aloud: say where the red is, its name goes only into a tag`),
+    ];
     tags.forEach(({ at, tag }) => {
         const drawing: ApiDrawing = { at, shapes: [] };
         tag.split(';').map(each => each.trim()).filter(Boolean).forEach(each => {
