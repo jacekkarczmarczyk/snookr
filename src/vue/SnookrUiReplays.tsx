@@ -1,22 +1,33 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { defineComponent, inject, nextTick, ref } from 'vue';
-import type { RecordInfo } from '../classes/gameRecord';
-import { listReplays, readReplay, replaySaving, saveReplay } from '../claude/app/replayFiles';
+import { desktopHost } from '../claude/app/desktopHost';
+import { prepareCommentary } from '../claude/app/replayCommentary';
+import { listReplays, NEW_COMMENTARIES, readReplay, replaySaving, saveReplay } from '../claude/app/replayFiles';
+import type { NewCommentary, ReplayFile, StoredReplay } from '../claude/app/replayFiles';
 import { CLAUDE_API } from '../claude/claudeView';
-import type { ReplayCommentary } from '../claude/recordReplay';
 import { getLocale, texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
+import { replayTrouble } from './SnookrUiReplay';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
+
+/** The commentary of the match, one written for the replay (SNKR-185), or none */
+type Commentary = 'live' | NewCommentary | 'none';
+
+const isNew = (commentary: Commentary): commentary is NewCommentary => (NEW_COMMENTARIES as readonly string[]).includes(commentary);
+
+/** Why the last replay could not be played, shown when the list is opened again (the page has gone to the game) */
+let lastError: string | null = null;
 
 /** A match to play again: in a file, or only among the last ones the game remembers */
 interface Match {
-    info: RecordInfo;
+    info: ReplayFile['info'];
     file: string | null;
 }
 
 /**
  * The button of the replays with their dialog (SNKR-184): the matches in the files of the app and the last ones the game
- * remembers, which can be saved there too; the one chosen is played again with the commentary of the match or without.
+ * remembers, which can be saved there too; the one chosen is played again with the commentary of the match, one written
+ * for the replay by Claude (SNKR-185, kept in the file) or without.
  */
 export const SnookrUiReplays = defineComponent({
     name: 'SnookrUiReplays',
@@ -27,7 +38,9 @@ export const SnookrUiReplays = defineComponent({
         const dialog = ref<HTMLDialogElement | null>(null);
         const matches = ref<Match[] | null>(null);
         const chosen = ref<string | null>(null);
-        const commentary = ref<ReplayCommentary>('live');
+        const commentary = ref<Commentary>('live');
+        /** The commentary written before is written once more */
+        const anew = ref(false);
         const error = ref<string | null>(null);
 
         const read = async (): Promise<void> => {
@@ -41,7 +54,8 @@ export const SnookrUiReplays = defineComponent({
             matches.value = [...saved, ...rest].sort((a, b) => b.info.started.localeCompare(a.info.started));
         };
         const show = async (): Promise<void> => {
-            error.value = replaySaving.error;
+            error.value = replaySaving.error ?? lastError;
+            lastError = null;
             chosen.value = null;
             open.value = true;
             void read();
@@ -55,20 +69,47 @@ export const SnookrUiReplays = defineComponent({
 
         const save = async ({ info }: Match): Promise<void> => {
             const kept = api?.record(info.id);
-            error.value = kept?.ok ? await saveReplay(kept.record).then(() => null, String) : kept?.error ?? null;
+            error.value = kept?.ok ? await saveReplay({ record: kept.record }).then(() => null, String) : kept?.error ?? null;
             await read();
         };
-        const play = async ({ info, file }: Match): Promise<void> => {
+        const load = async ({ info, file }: Match): Promise<StoredReplay> => {
+            if (file !== null) {
+                return readReplay(file);
+            }
+            const kept = api!.record(info.id);
+            if (!kept.ok) {
+                throw new Error(kept.error);
+            }
+            return { record: kept.record };
+        };
+        const play = async (match: Match): Promise<void> => {
+            const kind = commentary.value;
+            const again = anew.value;
             try {
-                const source = file === null ? { id: info.id } : { record: await readReplay(file) };
-                const result = await api!.openReplay(source, { commentary: commentary.value });
-                if (!result.ok) {
-                    error.value = texts().ui.replay.failed(result.error);
+                const { record, commentaries } = await load(match);
+                close();
+                let result: { ok: boolean; error?: string };
+                if (isNew(kind)) {
+                    let cues = again ? undefined : commentaries?.[kind]?.cues;
+                    if (!cues) {
+                        cues = await prepareCommentary(api!, desktopHost(), record, kind) ?? undefined;
+                        if (!cues) {
+                            return;
+                        }
+                        // the replay goes on also when the file cannot be written
+                        lastError = await saveReplay({ record, commentaries: { ...commentaries, [kind]: { cues } } }, match.file ?? undefined).then(() => null, String);
+                    }
+                    result = await api!.openReplay({ record: { ...record, replayCommentary: { cues } } }, { commentary: 'replay' });
                 } else {
-                    close();
+                    result = await api!.openReplay({ record }, { commentary: kind });
+                }
+                if (!result.ok) {
+                    throw new Error(result.error);
                 }
             } catch (reason) {
-                error.value = texts().ui.replay.failed(String(reason));
+                const words = texts().ui.replay.failed(reason instanceof Error ? reason.message : String(reason));
+                replayTrouble.show(words);
+                error.value = words;
             }
         };
 
@@ -77,6 +118,8 @@ export const SnookrUiReplays = defineComponent({
             const { info, file } = match;
             const { id, names, frames, game, shots, started } = info;
             const active = chosen.value === id;
+            const written = info.commentaries ?? [];
+            const again = isNew(commentary.value) && written.includes(commentary.value);
             return (
                 <li key={id} class={['snookr-ui-replays__match', { 'is-active': active }]}>
                     <button type="button" class="snookr-ui-replays__row" aria-expanded={active} onClick={() => chosen.value = active ? null : id}>
@@ -91,10 +134,18 @@ export const SnookrUiReplays = defineComponent({
                         <div class="snookr-ui-replays__play">
                             <label class="snookr-ui-sound-menu__voice">
                                 <span>{ui.replays.commentary}</span>
-                                <select value={commentary.value} onChange={(event: Event) => commentary.value = (event.target as HTMLSelectElement).value as ReplayCommentary}>
-                                    {(['live', 'none'] as const).map(each => <option key={each} value={each}>{ui.replay.commentaries[each]}</option>)}
+                                <select value={commentary.value} onChange={(event: Event) => commentary.value = (event.target as HTMLSelectElement).value as Commentary}>
+                                    <option value="live">{ui.replay.commentaries.live}</option>
+                                    {files && NEW_COMMENTARIES.map(each => <option key={each} value={each}>{ui.replays.newCommentaries[each]}{written.includes(each) ? ` ✓` : ''}</option>)}
+                                    <option value="none">{ui.replay.commentaries.none}</option>
                                 </select>
                             </label>
+                            {again && (
+                                <label class="snookr-ui-replays__anew">
+                                    <input type="checkbox" checked={anew.value} onChange={(event: Event) => anew.value = (event.target as HTMLInputElement).checked} />
+                                    {ui.replays.anew}
+                                </label>
+                            )}
                             {files && file === null && <button type="button" class="snookr-ui-choice__option" onClick={() => void save(match)}>{ui.replays.save}</button>}
                             <button type="button" class="snookr-ui-choice__option" onClick={() => void play(match)}>▶ {ui.replays.play}</button>
                         </div>

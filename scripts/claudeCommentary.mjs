@@ -17,7 +17,7 @@ export function situation(state, table) {
 const nameOf = ball => (!ball ? 'none' : ball.type === 'white' ? 'the cue ball' : String(ball.number ?? (ball.type === 'red' ? `r${ball.id}` : ball.type)));
 
 /** What came of the shot, in words */
-function shotWords(event, state, called, moved) {
+export function shotWords(event, state, called, moved) {
     const potted = event.potted.map(id => state.balls[id]);
     const pocket = called?.pocket === undefined ? null : state.table.pockets[called.pocket];
     const inOff = potted.some(ball => ball?.type === 'white');

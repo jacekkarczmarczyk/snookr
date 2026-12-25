@@ -55,6 +55,8 @@ export interface ReplayOptions {
     commentary?: ReplayCommentary;
     /** How long a sentence is said, per letter (ms) */
     msPerLetter?: number;
+    /** Begins paused at the first shot */
+    paused?: boolean;
 }
 
 /** The time of the page; other in the tests */
@@ -127,7 +129,7 @@ export class RecordReplay {
         this.state = reactive({
             shot: this.entries[0]?.n ?? 0,
             shots: record.entries.filter(entry => entry.shot).length,
-            paused: false,
+            paused: options.paused ?? false,
             commentary,
             otherPhysics: record.physics !== undefined && record.physics !== PHYSICS_VERSION,
         });

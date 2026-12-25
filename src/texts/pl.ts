@@ -218,7 +218,7 @@ export const pl: Texts = {
             playNow: 'Graj bez czekania',
         },
 
-        replays: { title: 'Powtórki', none: 'Nie ma jeszcze żadnego meczu do obejrzenia.', shots: count => `uderzenia: ${count}`, commentary: 'Komentarz', save: 'Zapisz do pliku', play: 'Odtwórz' },
+        replays: { title: 'Powtórki', none: 'Nie ma jeszcze żadnego meczu do obejrzenia.', shots: count => `uderzenia: ${count}`, commentary: 'Komentarz', newCommentaries: { asLive: 'nowy, jak na żywo', knowing: 'nowy: powtórka, zna wynik', guessing: 'nowy: powtórka, nie zna wyniku' }, anew: 'Napisz go od nowa', save: 'Zapisz do pliku', play: 'Odtwórz' },
         replay: {
             title: (shot, shots) => `Powtórka · uderzenie ${shot}/${shots}`,
             pause: 'Pauza',
@@ -226,6 +226,8 @@ export const pl: Texts = {
             stop: 'Koniec',
             keys: 'Spacja: pauza · Esc: koniec',
             commentaries: { live: 'komentarz z meczu', replay: 'komentarz do powtórki', none: 'bez komentarza' },
+            writing: 'Komentator się przygotowuje',
+            written: (shots, of, left) => `uderzenia: ${shots}/${of}${left === null ? '' : ` · jeszcze ok. ${left < 60 ? `${Math.max(5, Math.ceil(left / 5) * 5)} s` : `${Math.round(left / 60)} min`}`}`,
             otherPhysics: 'Nagranie z inną fizyką: bile mogą iść inaczej niż w meczu.',
             failed: error => `Nie da się odtworzyć: ${error}`,
         },

@@ -25,6 +25,7 @@ import type { ClaudeLevel, ClaudeLevelId } from './levels';
 import { claudePlayer, headLevel, LEVEL_TRAITS } from './traits';
 import type { ClaudeTraits } from './traits';
 import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../classes/gameRecord';
+import { loadStepsPerSecond } from '../classes/snookrPhysicsClock';
 import { isFoulMessage } from '../classes/matchStats';
 import { firstPosition, readReplayFile, RecordReplay, REPLAY_COMMENTARIES } from './recordReplay';
 import type { ReplayHost, ReplayOptions, ReplayRecord, ReplayState } from './recordReplay';
@@ -32,6 +33,8 @@ import { firstContact, stepLines } from './shotLines';
 import { ghostOf, lineScene, serializeTable, THOUGHT_POWER, thoughtWays } from './thoughtWays';
 import type { ThoughtWays } from './thoughtWays';
 import { simulateShot } from './simulateShot';
+import { scriptShot } from './matchScript';
+import type { ScriptShot } from './matchScript';
 import { describeBalls, describeOptions, placesOf } from './tableFacts';
 import type { BlockedShot, SimulatedShot, SimulationResult } from './simulateShot';
 import type {
@@ -1030,6 +1033,30 @@ export class SnookrPlayerApi {
             }
             await new Promise(resolve => setTimeout(resolve, 100));
         }
+    }
+
+    /**
+     * The shots of the record in words, for the one who writes its commentary (SNKR-185); the record is open for its
+     * replay and waits at the first shot, where the table is again afterwards.
+     */
+    matchScript(record: GameRecord): ApiResult<{ shots: ScriptShot[] }> {
+        const { restore } = this.host;
+        if (!restore || !this.replaying?.state.paused) {
+            return fail('open the record for its replay first, paused');
+        }
+        const entries = record.entries.filter(({ shot }) => shot);
+        const shots: ScriptShot[] = [];
+        const pace = loadStepsPerSecond();
+        for (const [index, entry] of entries.entries()) {
+            const error = restore.call(this.host, entry.before);
+            const game = this.host.findGame();
+            if (error || !game) {
+                return fail(`shot ${entry.n}: ${error ?? 'no game'}`);
+            }
+            shots.push(scriptShot(game, this.getState(), entry, entries[index + 1], pace));
+        }
+        restore.call(this.host, firstPosition(record));
+        return { ok: true, shots };
     }
 
     /**

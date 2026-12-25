@@ -2,12 +2,27 @@ import { invoke } from '@tauri-apps/api/core';
 import { reactive } from 'vue';
 import { recordInfo } from '../../classes/gameRecord';
 import type { GameRecord, GameRecorder, RecordInfo } from '../../classes/gameRecord';
+import type { ReplayCue } from '../recordReplay';
 import { appSettings } from './appSettings';
+
+/**
+ * A commentary written for the replay (SNKR-185): as if live, by one who knows the match; as a replay by one who knows
+ * the result; as a replay by one who does not
+ */
+export const NEW_COMMENTARIES = ['asLive', 'knowing', 'guessing'] as const;
+export type NewCommentary = typeof NEW_COMMENTARIES[number];
+export type WrittenCommentaries = Partial<Record<NewCommentary, { cues: ReplayCue[] }>>;
+
+/** What is in a file */
+export interface StoredReplay {
+    record: GameRecord;
+    commentaries?: WrittenCommentaries;
+}
 
 /** A replay in the folder of the replays */
 export interface ReplayFile {
     file: string;
-    info: RecordInfo;
+    info: RecordInfo & { commentaries?: NewCommentary[] };
 }
 
 /** What went wrong with the last save by itself; null: nothing */
@@ -30,12 +45,12 @@ export async function listReplays(): Promise<ReplayFile[]> {
     return files.filter(({ info }) => typeof info?.started === 'string' && Array.isArray(info.names)).sort((a, b) => b.info.started.localeCompare(a.info.started));
 }
 
-/** What is in the file, as openReplay takes it */
-export const readReplay = async (file: string): Promise<unknown> => JSON.parse(await invoke<string>('replay_read', { folder: folder(), file }));
+export const readReplay = async (file: string): Promise<StoredReplay> => JSON.parse(await invoke<string>('replay_read', { folder: folder(), file })) as StoredReplay;
 
 /** Saves the match, in the place of what was saved of it before */
-export async function saveReplay(record: GameRecord): Promise<void> {
-    await invoke('replay_write', { folder: folder(), file: replayFileName(record), text: JSON.stringify({ info: recordInfo(record), record }) });
+export async function saveReplay({ record, commentaries = {} }: StoredReplay, file = replayFileName(record)): Promise<void> {
+    const info = { ...recordInfo(record), commentaries: Object.keys(commentaries) };
+    await invoke('replay_write', { folder: folder(), file, text: JSON.stringify({ info, record, commentaries }) });
 }
 
 export const replaysFolder = (): Promise<string> => invoke('replays_folder', { folder: folder() });
@@ -54,7 +69,7 @@ export function saveMatches(recorder: Pick<GameRecorder, 'onSaved'>): void {
             const now = waiting;
             waiting = null;
             if (now) {
-                replaySaving.error = await saveReplay(now).then(() => null, String);
+                replaySaving.error = await saveReplay({ record: now }).then(() => null, String);
             }
         };
         if (waiting && waiting !== record) {

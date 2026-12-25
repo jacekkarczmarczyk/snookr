@@ -218,7 +218,7 @@ export const en: Texts = {
             playNow: 'Play without waiting',
         },
 
-        replays: { title: 'Replays', none: 'There is no match to watch yet.', shots: count => `shots: ${count}`, commentary: 'Commentary', save: 'Save to a file', play: 'Play' },
+        replays: { title: 'Replays', none: 'There is no match to watch yet.', shots: count => `shots: ${count}`, commentary: 'Commentary', newCommentaries: { asLive: 'new, as if live', knowing: 'new: a replay, knows the result', guessing: 'new: a replay, does not know the result' }, anew: 'Write it anew', save: 'Save to a file', play: 'Play' },
         replay: {
             title: (shot, shots) => `Replay · shot ${shot}/${shots}`,
             pause: 'Pause',
@@ -226,6 +226,8 @@ export const en: Texts = {
             stop: 'End',
             keys: 'Space: pause · Esc: end',
             commentaries: { live: 'commentary of the match', replay: 'commentary for the replay', none: 'no commentary' },
+            writing: 'The commentator is getting ready',
+            written: (shots, of, left) => `shots: ${shots}/${of}${left === null ? '' : ` · about ${left < 60 ? `${Math.max(5, Math.ceil(left / 5) * 5)} s` : `${Math.round(left / 60)} min`} more`}`,
             otherPhysics: 'Recorded with another physics: the balls may go elsewhere than in the match.',
             failed: error => `Cannot replay: ${error}`,
         },

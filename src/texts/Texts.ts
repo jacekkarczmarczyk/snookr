@@ -176,7 +176,7 @@ export interface UiTexts {
 
     /** A record played again (SNKR-61, the dev build): Ctrl+O opens the file */
     /** The list of the replays (SNKR-184) */
-    replays: { title: string; none: string; shots(count: number): string; commentary: string; save: string; play: string };
+    replays: { title: string; none: string; shots(count: number): string; commentary: string; newCommentaries: Record<'asLive' | 'knowing' | 'guessing', string>; anew: string; save: string; play: string };
     replay: {
         title(shot: number, shots: number): string;
         pause: string;
@@ -184,6 +184,9 @@ export interface UiTexts {
         stop: string;
         keys: string;
         commentaries: Record<'live' | 'replay' | 'none', string>;
+        /** The commentary for the replay is being written: so many shots, about so long still (s; null: not known yet) */
+        writing: string;
+        written(shots: number, of: number, left: number | null): string;
         /** The record was made with another physics */
         otherPhysics: string;
         failed(error: string): string;

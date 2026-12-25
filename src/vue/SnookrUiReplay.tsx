@@ -1,10 +1,27 @@
-import { defineComponent, inject, onBeforeUnmount, onMounted, ref } from 'vue';
+import { defineComponent, inject, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { writing } from '../claude/app/replayCommentary';
 import { CLAUDE_API } from '../claude/claudeView';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 
 /** How long the message of a record that cannot be played stays (ms) */
 const ERROR_TIME = 8000;
+
+/** Why a record cannot be played, over the page for a while */
+let errorTimer: ReturnType<typeof setTimeout> | undefined;
+export const replayTrouble = reactive({
+    words: null as string | null,
+    show(words: string | null): void {
+        replayTrouble.words = words;
+        clearTimeout(errorTimer);
+        errorTimer = setTimeout(() => replayTrouble.words = null, ERROR_TIME);
+    },
+});
+
+/** How long the commentary will still be written, by its pace till now (s); null: not known yet */
+function timeLeft({ shots, of, since }: { shots: number; of: number; since: number }): number | null {
+    return shots ? (Date.now() - since) / 1000 / shots * (of - shots) : null;
+}
 
 /** A key typed into a field of a form, not to the replay */
 function typing(target: EventTarget | null): boolean {
@@ -21,14 +38,8 @@ export const SnookrUiReplay = defineComponent({
     setup() {
         const api = inject(CLAUDE_API, null);
         const input = ref<HTMLInputElement | null>(null);
-        const error = ref<string | null>(null);
-        let errorTimer: ReturnType<typeof setTimeout> | undefined;
 
-        const showError = (message: string): void => {
-            error.value = texts().ui.replay.failed(message);
-            clearTimeout(errorTimer);
-            errorTimer = setTimeout(() => error.value = null, ERROR_TIME);
-        };
+        const showError = (message: string): void => replayTrouble.show(texts().ui.replay.failed(message));
 
         const open = async (file: File): Promise<void> => {
             let data: unknown;
@@ -42,7 +53,7 @@ export const SnookrUiReplay = defineComponent({
             if (!result.ok) {
                 showError(result.error);
             } else {
-                error.value = null;
+                replayTrouble.words = null;
             }
         };
 
@@ -59,7 +70,8 @@ export const SnookrUiReplay = defineComponent({
             // not to the game (and not a click of the focused button)
             event.preventDefault();
             event.stopPropagation();
-            if (!event.repeat) {
+            // the table waits for the words of the commentator
+            if (!event.repeat && !(writing.now && event.code === 'Space')) {
                 api.replayControl(event.code === 'Space' ? 'toggle' : 'stop');
             }
         };
@@ -67,7 +79,6 @@ export const SnookrUiReplay = defineComponent({
         onMounted(() => window.addEventListener('keydown', keydown, true));
         onBeforeUnmount(() => {
             window.removeEventListener('keydown', keydown, true);
-            clearTimeout(errorTimer);
         });
 
         return () => {
@@ -93,10 +104,17 @@ export const SnookrUiReplay = defineComponent({
                             }
                         }}
                     />
-                    {(replay || error.value) && (
+                    {(replay || replayTrouble.words) && (
                         <aside class="snookr-ui-replay" aria-live="polite">
                             <SnookrUiBar class="snookr-ui-replay__panel">
-                                {replay && (
+                                {replay && writing.now && (
+                                    <div class="snookr-ui-replay__row">
+                                        <span class="snookr-ui-replay__title snookr-ui-gold">{words.writing}</span>
+                                        <span class="snookr-ui-replay__note">{words.written(writing.now.shots, writing.now.of, timeLeft(writing.now))}</span>
+                                        <button type="button" class="snookr-ui-replay__stop" onClick={() => api.replayControl('stop')}>■ {words.stop}</button>
+                                    </div>
+                                )}
+                                {replay && !writing.now && (
                                     <div class="snookr-ui-replay__row">
                                         <span class="snookr-ui-replay__title snookr-ui-gold">{words.title(replay.shot, replay.shots)}</span>
                                         <span class="snookr-ui-replay__note">{words.commentaries[replay.commentary]}</span>
@@ -106,9 +124,9 @@ export const SnookrUiReplay = defineComponent({
                                         <button type="button" class="snookr-ui-replay__stop" onClick={() => api.replayControl('stop')}>■ {words.stop}</button>
                                     </div>
                                 )}
-                                {replay && <p class="snookr-ui-replay__keys">{words.keys}</p>}
+                                {replay && !writing.now && <p class="snookr-ui-replay__keys">{words.keys}</p>}
                                 {replay?.otherPhysics && <p class="snookr-ui-replay__warning">{words.otherPhysics}</p>}
-                                {error.value && <p class="snookr-ui-replay__warning">{error.value}</p>}
+                                {replayTrouble.words && <p class="snookr-ui-replay__warning">{replayTrouble.words}</p>}
                             </SnookrUiBar>
                         </aside>
                     )}

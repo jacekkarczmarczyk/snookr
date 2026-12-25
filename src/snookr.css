@@ -349,6 +349,13 @@ html, body {
     display: block;
 }
 
+.snookr-ui-replays__anew {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    accent-color: #f2c94c;
+}
+
 .snookr-ui-replays__play {
     display: flex;
     flex-wrap: wrap;

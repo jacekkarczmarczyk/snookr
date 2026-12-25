@@ -26,8 +26,14 @@ function readResult(line: string): ResultLine | null {
     }
 }
 
-/** Claude Code of the player, run by the desktop app */
+let host: ClaudeHost | null = null;
+
+/** Claude Code of the player, run by the desktop app: one for the page */
 export function desktopHost(): ClaudeHost {
+    return host ??= createHost();
+}
+
+function createHost(): ClaudeHost {
     // the sessions of the page before this one (loaded anew) have nobody to talk to
     const cleared = invoke('claude_stop_all').catch(() => undefined);
     return {
