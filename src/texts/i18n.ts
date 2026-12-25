@@ -6,6 +6,7 @@ import * as match from './match';
 import * as physics from './physics';
 import * as replay from './replay';
 import * as rules from './rules';
+import * as training from './training';
 import * as welcome from './welcome';
 import type { Texts } from './Texts';
 
@@ -20,7 +21,7 @@ export type Locale = typeof LOCALES[number];
 export const LOCALE_NAMES: Record<Locale, string> = { pl: 'Polski', en: 'English' };
 
 const textsIn = (of: Locale): Texts => ({
-    ui: { ...common[of], ...welcome[of], ...match[of], ...physics[of], ...claude[of], ...desktop[of], ...replay[of] },
+    ui: { ...common[of], ...welcome[of], ...match[of], ...physics[of], ...claude[of], ...desktop[of], ...replay[of], ...training[of] },
     rules: rules[of],
 });
 const TEXTS: Record<Locale, Texts> = { pl: textsIn('pl'), en: textsIn('en') };

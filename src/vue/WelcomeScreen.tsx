@@ -68,6 +68,8 @@ export const WelcomeScreen = defineComponent({
     props: {
         gameState: { type: Object as PropType<GameState>, required: true },
         onStart: { type: Function as PropType<StartMatchHandler>, required: true },
+        /** The table of the game without a match (SNKR-225) */
+        onTrain: { type: Function as PropType<(discipline: Discipline, gameName: string, reds: number, table: string, rules: string) => void>, required: true },
     },
     setup(props) {
         /** Claude can play only where it can be connected with the page (main.ts provides its API then) */
@@ -183,6 +185,12 @@ export const WelcomeScreen = defineComponent({
             saveGameOptions(gameId, { look, cloth });
             starting.value = true;
             props.onStart(discipline.value, gameId, playerNames(), raceTo[discipline.value], reds, table, rules, clock, [seats[0], seats[1]], breaks).finally(() => starting.value = false);
+        };
+
+        const train = (gameId: string): void => {
+            const { reds, table, rules, look, cloth } = optionsOf(gameId);
+            saveGameOptions(gameId, { reds, table, rules, look, cloth });
+            props.onTrain(discipline.value, gameId, reds, table, rules);
         };
 
         /** The choices of the game in the dialog: only the ones it has */
@@ -387,6 +395,7 @@ export const WelcomeScreen = defineComponent({
                                 choices={choicesOf(selectedGame)}
                                 away={away()}
                                 onCancel={() => dialogOpen.value = false}
+                                onTrain={() => train(selectedGame)}
                                 onPlay={() => {
                                     dialogOpen.value = false;
                                     launch();

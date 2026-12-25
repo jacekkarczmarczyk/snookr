@@ -9,6 +9,7 @@ import { GameController } from './GameController';
 import type { PlanOnTable } from '../table/GameRenderer';
 import type { TableShape } from '../table/tableShape';
 import type { Seat } from '../players/seats';
+import { Point } from '../math/Point';
 import { Vector } from '../math/Vector';
 
 /** A class whose every method does nothing: no canvas, no sound, no mouse */
@@ -256,6 +257,156 @@ describe('the table is tried in the middle of a match (SNKR-190)', () => {
         shoot();
         controller.startTrial();
         expect(controller.getGameState().trial).toBeNull();
+    });
+});
+
+describe('the training (SNKR-225)', () => {
+    async function train(game = '8ball', reds = 15, table = '9') {
+        const { controller, shoot, roll } = await setup();
+        const told: unknown[] = [];
+        controller.onPosition(snapshot => told.push(snapshot));
+        controller.onShotFired(shot => told.push(shot));
+        controller.onShotCompleted(shot => told.push(shot));
+        await controller.startTraining(game, reds, table);
+        const balls = () => controller.getGame().getBallSet().map(ball => ball);
+        const places = () => balls().map(ball => ball.isPotted() ? null : [ball.getPosition().getX(), ball.getPosition().getY()]);
+        /** 0: the cue ball */
+        const id = (number: number): number => balls().findIndex(ball => number === 0 ? ball.getBallType() === 'white' : ball.getBallNumber() === number);
+        const lie = (number: number, x: number, y: number): void => expect(controller.training.put(id(number), Point.create(x, y))).toBe(true);
+        return { controller, told, balls, places, id, lie, shoot, roll, training: controller.training, state: () => controller.getGameState().training! };
+    }
+
+    it('begins with the cue ball alone; the balls are put on the table and taken off with the mouse', async () => {
+        const { controller, balls, id, training, state } = await train();
+        expect(controller.getGameState()).toMatchObject({ game: '8ball', trial: 'free', training: { arranging: true, canRestore: false } });
+        expect(balls().filter(ball => !ball.isPotted()).map(ball => ball.getBallType())).toEqual(['white']);
+        expect(state().off.map(({ look }) => look.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+
+        const eight = balls()[id(8)];
+        training.take(id(8));
+        training.drag(Point.create(-20, 50));
+        expect(eight.isPotted()).toBe(true);
+        training.drag(Point.create(20, 50));
+        expect(eight.isPotted()).toBe(false);
+        training.release();
+        expect(state().off).toHaveLength(14);
+
+        // taken by its edge it does not jump under the mouse
+        training.grab(Point.create(20.5, 50));
+        training.drag(Point.create(30.5, 40));
+        expect(eight.getPosition()).toMatchObject({ x: 30, y: 40 });
+        training.drag(Point.create(30, 120));
+        training.release();
+        expect(eight.isPotted()).toBe(true);
+        expect(state().off).toHaveLength(15);
+
+        // the cue ball stays between the cushions
+        const cueBall = controller.getGame().getCueBall();
+        training.grab(cueBall.getPosition());
+        training.drag(Point.create(-50, 50));
+        expect(cueBall.isPotted()).toBe(false);
+        expect(cueBall.getPosition().getX()).toBeCloseTo(controller.getGame().getTable().getPlayingSurface().x0 + cueBall.getBallRadius());
+    });
+
+    it('no ball lies on another one or in a pocket: it goes to the nearest place', async () => {
+        const { controller, balls, id, lie } = await train();
+        const radius = balls()[id(1)].getBallRadius();
+        lie(1, 28, 50);
+        lie(2, 28 + radius, 50);
+        expect(balls()[id(2)].getPosition().getDistance(balls()[id(1)].getPosition())).toBeCloseTo(2 * radius, 4);
+        controller.getGame().getTablePots().getPots().forEach(pot => {
+            lie(3, pot.getCenter().getX(), pot.getCenter().getY());
+            expect(balls()[id(3)].getPosition().getDistance(pot.getCenter())).toBeGreaterThanOrEqual(pot.getRadius());
+        });
+    });
+
+    it('the shots count for nothing, the balls stay where they stop, the layout comes back exactly and plays the same', async () => {
+        const { controller, told, places, lie, shoot, roll, training, state } = await train();
+        lie(0, 28, 60);
+        lie(1, 28.7, 40);
+        lie(5, 20, 20);
+        training.arrange(false);
+        const layout = places();
+        shoot();
+        roll();
+        const after = places();
+        expect(after).not.toEqual(layout);
+        expect(controller.getGameState()).toMatchObject({ trial: 'free', choice: null, currentGameState: { shooting: true } });
+        shoot();
+        roll();
+        training.restore();
+        expect(places()).toEqual(layout);
+        expect(state().canRestore).toBe(false);
+
+        shoot();
+        roll();
+        expect(places()).toEqual(after);
+        // also while the balls roll: they stop
+        training.restore();
+        shoot();
+        nextFrame();
+        nextFrame();
+        training.restore();
+        nextFrame();
+        expect(controller.getGameState().currentGameState).toEqual({ playing: false, shooting: true, settingCueBall: false });
+        expect(places()).toEqual(layout);
+        expect(told).toEqual([]);
+        // the panel of the physics closed
+        controller.endTrial();
+        expect(controller.getGameState()).toMatchObject({ trial: 'free' });
+    });
+
+    it('a ball moved after the shots makes a new layout with the next shot, until then the old one is there', async () => {
+        const { places, lie, shoot, roll, training } = await train();
+        lie(0, 28, 60);
+        lie(1, 28.7, 40);
+        const first = places();
+        shoot();
+        roll();
+        lie(5, 20, 70);
+        training.restore();
+        expect(places()).toEqual(first);
+
+        shoot();
+        roll();
+        lie(5, 20, 70);
+        const second = places();
+        shoot();
+        roll();
+        training.restore();
+        expect(places()).toEqual(second);
+
+        // the table cleared by mistake
+        training.clear();
+        expect(places().filter(Boolean)).toHaveLength(1);
+        training.restore();
+        expect(places()).toEqual(second);
+    });
+
+    it('the cue ball comes back from a pocket to where it was struck', async () => {
+        const { controller, lie, roll, training } = await train();
+        const cueBall = controller.getGame().getCueBall();
+        // a corner (the side pockets go first), the ball straight in front of it
+        const pocket = controller.getGame().getTablePots().getPots()[2].getCenter();
+        const from = Point.create(pocket.getX() + (pocket.getX() < 28 ? 8 : -8), pocket.getY() + (pocket.getY() < 50 ? 8 : -8));
+        lie(0, from.getX(), from.getY());
+        training.arrange(false);
+        const potted = vi.spyOn(cueBall, 'setPotted');
+        controller.shotFired({ speed: cueBall.getPosition().createVectorTo(pocket).normalize(1.5) });
+        roll();
+        expect(potted).toHaveBeenCalledWith(false);
+        expect(cueBall.getPosition()).toEqual(from);
+    });
+
+    it('is left for a match, with the rules again', async () => {
+        const { controller, told } = await train('regular', 6, '12');
+        expect(controller.getGameState().training!.off).toHaveLength(12);
+        await controller.startMatch('9ball', ['A', 'B'], 5, 15, '9', '', false, [CLAUDE, CLAUDE]);
+        expect(controller.getGameState()).toMatchObject({ trial: null, training: null });
+        expect(told).toHaveLength(1);
+        await controller.startTraining('9ball', 15, '9');
+        controller.showWelcome();
+        expect(controller.getGameState()).toMatchObject({ game: null, trial: null, training: null });
     });
 });
 

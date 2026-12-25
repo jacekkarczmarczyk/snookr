@@ -2,7 +2,7 @@ import { defineComponent } from 'vue';
 import type { PropType } from 'vue';
 import { useRouter } from 'vue-router';
 import type { GameState } from '../match/gameState';
-import { gameLocation } from './gameChoices';
+import { gameLocation, trainingLocation } from './gameChoices';
 import type { LoadMatchHandler } from './GameView';
 import { WelcomeScreen } from './WelcomeScreen';
 
@@ -30,6 +30,7 @@ export const WelcomeView = defineComponent({
                     await props.onStart(gameId, playerNames, raceTo, reds, table, rules, clock, seats, breaks);
                     await router.push(gameLocation(discipline, gameId, reds, table, rules, clock, seats, breaks));
                 }}
+                onTrain={(discipline, gameId, reds, table, rules) => void router.push(trainingLocation(discipline, gameId, reds, table, rules))}
             />
         );
     },

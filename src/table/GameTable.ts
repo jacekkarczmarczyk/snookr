@@ -85,6 +85,11 @@ export class GameTable {
         }
     }
 
+    /** The cloth between the noses of the cushions */
+    getPlayingSurface(): { x0: number; x1: number; y0: number; y1: number } {
+        return this.poolLayout ?? this.getCushionLines();
+    }
+
     /**
      * The noses of the cushions: the long straight elements of the boundary (the pocket jaws are short), the ones
      * across the table give the ends, the ones along it the sides.

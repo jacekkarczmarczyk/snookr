@@ -1,4 +1,4 @@
-import type { RouteLocationRaw } from 'vue-router';
+import type { RouteLocationNamedRaw } from 'vue-router';
 import type { BreakOrder } from '../match/gameState';
 import { DEFAULT_REDS, defaultTable, GAMES, hasRedsOption, hasTableOption, normalizeClock, normalizeRules } from '../table/disciplines';
 import type { Discipline } from '../table/disciplines';
@@ -97,7 +97,7 @@ export function normalizeBreaks(breaks: unknown): BreakOrder {
  * /game/pool/8ball?rules=english&clock=1 (see router.ts); the defaults are left out. Claude playing: p1=claude:pro;
  * the winner breaks: breaks=winner.
  */
-export function gameLocation(discipline: string, game: string, reds: number = DEFAULT_REDS, table?: string, rules = '', clock?: boolean, seats?: readonly [Seat, Seat], breaks: BreakOrder = 'alternate'): RouteLocationRaw {
+export function gameLocation(discipline: string, game: string, reds: number = DEFAULT_REDS, table?: string, rules = '', clock?: boolean, seats?: readonly [Seat, Seat], breaks: BreakOrder = 'alternate'): RouteLocationNamedRaw {
     const query: Record<string, string> = {};
     seats?.forEach((seat, index) => {
         const param = seatParam(seat);
@@ -122,4 +122,9 @@ export function gameLocation(discipline: string, game: string, reds: number = DE
         query.breaks = breaks;
     }
     return { name: 'game', params: { discipline, game }, query };
+}
+
+/** Address of the training on the table of the game (SNKR-225), e.g. /training/pool/8ball?table=7 */
+export function trainingLocation(discipline: string, game: string, reds: number, table: string, rules: string): RouteLocationNamedRaw {
+    return { ...gameLocation(discipline, game, reds, table, rules), name: 'training' };
 }

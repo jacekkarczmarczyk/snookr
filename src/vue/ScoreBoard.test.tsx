@@ -37,6 +37,7 @@ function board(seats: [Seat, Seat], currentPlayer: number, state: Partial<GameSt
         claudeHeld: false,
         claudeListens: false,
         trial: null,
+        training: null,
         canReplayShot: false,
         ...state,
     }) as unknown as GameState;

@@ -152,6 +152,13 @@ export class GameRenderer {
         this.canvasElement!.style.cursor = (settingCueBall && mouseOnCueBall) ? 'move' : 'default';
     }
 
+    /** The hand that arranges the balls: over one it may take, or with one; painted after paintCanvas */
+    showHand(hand: 'over' | 'holds' | null): void {
+        if (this.isMounted()) {
+            this.canvasElement!.style.cursor = hand === 'holds' ? 'grabbing' : hand === 'over' ? 'grab' : 'default';
+        }
+    }
+
     /**
      * @param sideSpin −1 (left) … 1 (right): the cue stands where its tip hits the cue ball (SNKR-138), the aim stays
      * @param held the cue stands at the cue ball seen there

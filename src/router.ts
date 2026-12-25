@@ -7,11 +7,12 @@ import { saveLastGame } from './vue/lastGame';
 import { GAME_ALIASES, isPlayable, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './table/disciplines';
 import { gameLocation, normalizeBreaks, tableAppearance } from './vue/gameChoices';
 import { GameView } from './vue/GameView';
+import { TrainingView } from './vue/TrainingView';
 import { WelcomeView } from './vue/WelcomeView';
 
 /**
- * The welcome screen (/) and the games (/game/:discipline/:game); a refresh opens the same game again (as a new
- * match). Addresses of games that cannot be played lead to the welcome screen.
+ * The welcome screen (/), the games (/game/:discipline/:game) and the training (/training/:discipline/:game); a refresh
+ * opens the same game again (as a new match). Addresses of games that cannot be played lead to the welcome screen.
  */
 export function createSnookrRouter(controller: GameController): Router {
     const gameState = controller.getGameState();
@@ -22,6 +23,11 @@ export function createSnookrRouter(controller: GameController): Router {
         // the look of the table as last chosen for the game (the start dialog, SNKR-30)
         controller.setTableAppearance(tableAppearance(game, table, loadGameOptions(game)));
         return controller.startMatch(game, names, raceTo, reds, table, rules, clock, seats, breaks);
+    };
+
+    const onTrain: GameController['startTraining'] = (game, reds, table, rules = '') => {
+        controller.setTableAppearance(tableAppearance(game, table, loadGameOptions(game)));
+        return controller.startTraining(game, reds, table, rules);
     };
 
     const router = createRouter({
@@ -59,16 +65,32 @@ export function createSnookrRouter(controller: GameController): Router {
                     onContinueMatch: controller.continueMatch.bind(controller),
                 }),
             },
+            {
+                path: '/training/:discipline/:game',
+                name: 'training',
+                component: TrainingView,
+                props: route => ({
+                    gameId: controller.getGameId(),
+                    gameState,
+                    training: controller.training,
+                    game: route.params.game,
+                    reds: normalizeReds(String(route.params.game), route.query.reds),
+                    table: normalizeTable(String(route.params.game), route.query.table, normalizeRules(String(route.params.game), route.query.rules)),
+                    rules: normalizeRules(String(route.params.game), route.query.rules),
+                    onTrain,
+                }),
+            },
             { path: '/:pathMatch(.*)*', redirect: { name: 'welcome' } },
         ],
     });
 
     router.beforeEach(to => {
         const renamed = GAME_ALIASES[String(to.params.game)];
-        if (to.name === 'game' && renamed) {
+        const isGame = to.name === 'game' || to.name === 'training';
+        if (isGame && renamed) {
             return { ...to, params: { ...to.params, game: renamed } };
         }
-        if (to.name === 'game' && !isPlayable(String(to.params.discipline), String(to.params.game))) {
+        if (isGame && !isPlayable(String(to.params.discipline), String(to.params.game))) {
             return { name: 'welcome' };
         }
 

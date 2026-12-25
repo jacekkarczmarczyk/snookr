@@ -15,5 +15,5 @@ export { penLeft, penMoves, penTime } from './penPainter';
 export type { PenMark, PenShape } from './penPainter';
 export { THOUGHT_LOOKS, thoughtTime } from './thoughtPainter';
 export type { ThoughtLook, ThoughtMarks } from './thoughtPainter';
-export { TableRenderer } from './TableRenderer';
+export { BALL_COLORS as SNOOKER_BALL_COLORS, TableRenderer } from './TableRenderer';
 export type { BallAppearance, CallMarks, Cue, DrawnBall, Ghost, MovingBall, PlanMarks, SnookerBallColor } from './TableRenderer';

@@ -124,7 +124,7 @@ const CARRIED_BIGGER = 0.07;
 /** The next steps of the plan are fainter than the one to play now (SNKR-151) */
 const PLAN_NEXT_ALPHA = 0.5;
 
-const BALL_COLORS: Record<SnookerBallColor, string> = {
+export const BALL_COLORS: Record<SnookerBallColor, string> = {
     white: '#f2eee3',
     red: '#c4122f',
     yellow: '#f2c00f',

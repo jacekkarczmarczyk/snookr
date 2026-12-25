@@ -1,4 +1,5 @@
-import type { BoardNote, CallOptions, ShotCall } from '../rules';
+import type { BallLook } from '../drawing';
+import type { BoardNote,CallOptions, ShotCall } from '../rules';
 import type { FrameStats, PlayerStats } from './matchStats';
 import type { ClaudeConnection, Seat } from '../players/seats';
 import type { TableBall } from '../physics/TableBall';
@@ -111,8 +112,19 @@ export interface GameState {
      * null: the match goes on
      */
     trial: 'free' | 'shown' | 'again' | null;
+    /** A table without a match (SNKR-225), all its shots are trials; null: a match, or no game at all */
+    training: TrainingState | null;
     /** There is a last shot to be played again */
     canReplayShot: boolean;
+}
+
+export interface TrainingState {
+    /** The mouse moves the balls; otherwise it plays and no ball is moved by accident */
+    arranging: boolean;
+    /** The balls beside the table: their ids and how they look */
+    off: { id: number; look: BallLook }[];
+    /** The layout set by hand is not what lies on the table: it can be brought back */
+    canRestore: boolean;
 }
 
 /** Who breaks the next frame (SNKR-75): alternate breaks, or winner breaks */

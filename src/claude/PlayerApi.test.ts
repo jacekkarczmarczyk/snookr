@@ -55,6 +55,7 @@ function setup() {
         claudeHeld: false,
         claudeListens: false,
         trial: null,
+        training: null,
         canReplayShot: false,
     }) as GameState;
     const frameState: FrameState = game.getRuleset().startFrame(0, game.getBallSet().map(ball => ball));

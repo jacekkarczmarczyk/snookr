@@ -36,6 +36,8 @@ export const StartDialog = defineComponent({
         away: { type: Array as PropType<AwayClaude[]>, required: true },
         onCancel: { type: Function as PropType<() => void>, required: true },
         onPlay: { type: Function as PropType<() => void>, required: true },
+        /** The same table for a training, without a match (SNKR-225) */
+        onTrain: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
         const dialog = ref<HTMLDialogElement | null>(null);
@@ -98,7 +100,7 @@ export const StartDialog = defineComponent({
         };
 
         return () => {
-            const { claude, start } = texts().ui;
+            const { claude, start, training } = texts().ui;
             const title = connecting.value ? claude.connectTitle : props.title;
             const grouped = !connecting.value && START_GROUPS.every(group => props.choices.some(choice => choice.group === group));
             return (
@@ -117,6 +119,7 @@ export const StartDialog = defineComponent({
                             {connecting.value ? renderConnect() : renderChoices()}
                             <div class="snookr-ui-claude-connect-dialog__buttons">
                                 <button type="button" class="snookr-ui-choice__option" onClick={back}>{connecting.value ? start.back : claude.cancel}</button>
+                                {!connecting.value && <button type="button" class="snookr-ui-choice__option snookr-ui-start-dialog__train" onClick={props.onTrain}>{training.title}</button>}
                                 <button type="button" class="snookr-ui-choice__option snookr-ui-start-dialog__play" onClick={connecting.value ? () => props.onPlay() : play}>
                                     {connecting.value ? claude.playNow : start.play}
                                 </button>

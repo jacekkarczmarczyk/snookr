@@ -39,6 +39,9 @@ export interface SnapshotBall {
     number?: number | null;
 }
 
+/** Where a ball at rest is */
+export type BallPlace = Pick<SnapshotBall, 'x' | 'y' | 'potted'>;
+
 /**
  * The order of the balls of the snapshot in the ball set of the game: for each ball of the snapshot the index of the
  * ball of the game with its number. The order of the pool balls in the set is that of the first rack, drawn on every

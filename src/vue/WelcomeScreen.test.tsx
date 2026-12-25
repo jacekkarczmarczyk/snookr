@@ -33,15 +33,16 @@ function setup(claude = true) {
         claudeConnection: null,
     }) as unknown as GameState;
     const onStart = vi.fn(() => Promise.resolve());
+    const onTrain = vi.fn();
     // the preview draws a table on a canvas
-    const wrapper = mount(WelcomeScreen, { props: { gameState, onStart }, global: { stubs: { WelcomePreview: true }, provide: claude ? { [CLAUDE_API as symbol]: {} } : {} } });
+    const wrapper = mount(WelcomeScreen, { props: { gameState, onStart, onTrain }, global: { stubs: { WelcomePreview: true }, provide: claude ? { [CLAUDE_API as symbol]: {} } : {} } });
     // a click on the game opens its dialog, its Play starts the match (SNKR-75)
     const open = () => wrapper.find('.snookr-ui-game-list__row.is-selected').trigger('click');
     const play = async () => {
         await open();
         await wrapper.find('.snookr-ui-start-dialog__play').trigger('click');
     };
-    return { wrapper, gameState, onStart, open, play };
+    return { wrapper, gameState, onStart, onTrain, open, play };
 }
 
 beforeAll(() => {
@@ -167,6 +168,16 @@ describe('the dialog after Play (SNKR-75)', () => {
         await wrapper.find('.snookr-ui-start-dialog__play').trigger('click');
 
         expect(onStart).toHaveBeenCalledWith('snooker', 'regular', ['A', 'B'], 3, 15, '12', '', false, [HUMAN, HUMAN], 'winner');
+    });
+
+    it('Training opens the table with the choices of the dialog, without a match (SNKR-225)', async () => {
+        saveLastGame('9ball', ['A', 'Claude'], 5, 15, '7', 'kitchen', false, [HUMAN, CLUB]);
+        const { wrapper, onStart, onTrain, open } = setup();
+        await open();
+        await wrapper.find('.snookr-ui-start-dialog__train').trigger('click');
+
+        expect(onTrain).toHaveBeenCalledWith('pool', '9ball', 15, '7', 'kitchen');
+        expect(onStart).not.toHaveBeenCalled();
     });
 
     // SNKR-122: the break box, the three-ball rule and the ball on the spot, each on its own; the table and the clock stay

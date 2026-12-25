@@ -4,6 +4,7 @@ import type { DesktopTexts } from './desktop';
 import type { MatchTexts } from './match';
 import type { PhysicsTexts } from './physics';
 import type { ReplayTexts } from './replay';
+import type { TrainingTexts } from './training';
 import type { WelcomeTexts } from './welcome';
 import type { RulesWords } from './rules';
 
@@ -16,4 +17,4 @@ export interface Texts {
     rules: RulesWords;
 }
 
-export type UiTexts = CommonTexts & WelcomeTexts & MatchTexts & PhysicsTexts & ClaudeTexts & DesktopTexts & ReplayTexts;
+export type UiTexts = CommonTexts & WelcomeTexts & MatchTexts & PhysicsTexts & ClaudeTexts & DesktopTexts & ReplayTexts & TrainingTexts;

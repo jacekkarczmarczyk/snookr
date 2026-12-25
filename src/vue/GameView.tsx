@@ -74,7 +74,7 @@ export const GameView = defineComponent({
         /** The last shot is played again: the end of the frame or of the match waits */
         const shotAgain = (): boolean => props.gameState.trial === 'again';
 
-        const isLoaded = (): boolean => props.gameState.game === props.game && props.gameState.reds === props.reds
+        const isLoaded = (): boolean => !props.gameState.training && props.gameState.game === props.game && props.gameState.reds === props.reds
             && props.gameState.table === props.table && props.gameState.rules === props.rules && props.gameState.clock === props.clock
             && sameSeats(props.gameState.seats, props.seats) && props.gameState.breaks === props.breaks;
 
