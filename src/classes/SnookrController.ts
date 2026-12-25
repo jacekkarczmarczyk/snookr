@@ -215,6 +215,8 @@ export class SnookrController {
     private pen: readonly PenMark[] = [];
     /** A repaint waits for the next frame */
     private repaintAsked = false;
+    /** The place of the table on the page changes its size; one that has left the page has none */
+    private readonly tableResize = new ResizeObserver(entries => entries.at(-1)!.contentRect.width > 0 && this.askRepaint());
     /** The shot a human aims shown as the thoughts of Claude (SNKR-170) */
     private readonly aimPreview = new AimPreview();
     /** Where the cue ball in hand is seen now, see showCueBall */
@@ -460,7 +462,7 @@ export class SnookrController {
                 return;
             }
             if (this.snookr && this.gameState.calling && event.target === this.tableRenderer.canvasElement) {
-                this.pickCall(Point.create(event.clientX, event.clientY));
+                this.pickCall(this.tableRenderer.getPointer(event));
             } else if (this.snookr && !this.gameState.currentGameState.playing) {
                 this.tableController.handleMouseDown(event, this.tableRenderer, this.snookr.getCueBall(), this.gameState.currentGameState);
             }
@@ -527,6 +529,9 @@ export class SnookrController {
                 // the table view is mounted after the game is loaded (it is shown when the match starts)
                 this.tableRenderer.mount(containerElement, canvasElement, backgroundImageElement, cueElement);
                 this.repaint();
+                // the table is as big as the window lets it, also when nothing moves on it (F11)
+                this.tableResize.disconnect();
+                this.tableResize.observe(containerElement);
             }
         });
     }

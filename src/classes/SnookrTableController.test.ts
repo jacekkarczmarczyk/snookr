@@ -8,11 +8,12 @@ import type { MouseShot } from './SnookrTableController';
 
 const SHOOTING = { playing: true, shooting: true, settingCueBall: false };
 
-/** The table fills the window from its corner, 10 px per table unit; the cue ball at (500, 300) px */
-function setUp() {
+/** 10 px per table unit; the cue ball at (500, 300) px of the table, whose corner is `left` px from that of the window */
+function setUp(left = 0) {
     const canvas = {};
     const renderer = {
         canvasElement: canvas,
+        getPointer: ({ clientX, clientY }: MouseEvent) => Point.create(clientX - left, clientY),
         getTablePosition: (point: Point) => Point.create(point.getX() / 10, point.getY() / 10),
         getScreenPosition: (point: Point) => Point.create(point.getX() * 10, point.getY() * 10),
         getScreenSize: (size: number) => size * 10,
@@ -73,6 +74,21 @@ describe('the aim of the mouse (SNKR-170)', () => {
         expect(controller.getMouseAim(SHOOTING)).toBeNull();
         controller.aimAt(Point.create(800, 300), renderer, cueBall);
         expect(controller.getMouseAim(SHOOTING)).toBeNull();
+    });
+});
+
+describe('the table in the middle of the window (SNKR-191)', () => {
+    it('is aimed at from its own corner, also while the cue is drawn', () => {
+        const { controller, shots, move, down } = setUp(80);
+        move(0, 780, 300);
+        expect(controller.getMouseAim(SHOOTING)).toEqual({ at: Point.create(700, 300), held: false });
+        down(10, 780, 300);
+        move(20, 780, 380);
+        move(60, 780, 280);
+        expect(shots).toHaveLength(1);
+        // straight to the right of the table (y) towards the point under the mouse
+        expect(shots[0].speed.getX()).toBeGreaterThan(0);
+        expect(shots[0].speed.getY()).toBeCloseTo(0);
     });
 });
 

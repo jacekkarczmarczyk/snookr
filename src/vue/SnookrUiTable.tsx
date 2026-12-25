@@ -25,9 +25,11 @@ export const SnookrUiTable = defineComponent({
 
         return () => (
             <div ref={root} class="snookr-ui-table">
-                <img ref={background} class="snookr-table-background" />
-                <canvas ref={canvas} class="snookr-table-canvas"></canvas>
-                <img ref={cue} style="display: none" class="snookr-table-cue" src={publicUrl('resources/cue.png')} />
+                <div class="snookr-ui-table__stage">
+                    <img ref={background} class="snookr-table-background" />
+                    <canvas ref={canvas} class="snookr-table-canvas"></canvas>
+                    <img ref={cue} style="display: none" class="snookr-table-cue" src={publicUrl('resources/cue.png')} />
+                </div>
             </div>
         );
     },

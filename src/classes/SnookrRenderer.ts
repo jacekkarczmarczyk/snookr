@@ -199,6 +199,12 @@ export class SnookrRenderer {
         this.renderer.paintThought({ ...marks, balls: balls.map(({ ball, ...way }) => ({ ...way, look: this.getLook(ball) })) }, time - since);
     }
 
+    /** Where the mouse is in the screen coordinates of the table: from the corner of its canvas, not of the window */
+    getPointer({ clientX, clientY }: Pick<MouseEvent, 'clientX' | 'clientY'>): Point {
+        const { left, top } = this.canvasElement!.getBoundingClientRect();
+        return Point.create(clientX - left, clientY - top);
+    }
+
     getScreenPosition(tablePosition: Point): Point {
         const { x, y } = this.renderer.getScreenPosition(toXY(tablePosition));
         return Point.create(x, y);

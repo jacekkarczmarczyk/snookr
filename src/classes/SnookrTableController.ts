@@ -148,7 +148,7 @@ export class SnookrTableController {
     }
 
     handleMouseMove(event: MouseEvent, tableRenderer: SnookrRenderer, cueBall: SnookrBall, { shooting, settingCueBall }: CurrentGameState): void {
-        this.ghostScreenPosition = Point.create(event.clientX, event.clientY);
+        this.ghostScreenPosition = tableRenderer.getPointer(event);
         this.aimedGhost = undefined;
         const cueBallTablePosition = cueBall.getPosition();
         const mouseTablePosition = tableRenderer.getTablePosition(this.ghostScreenPosition);
@@ -173,7 +173,7 @@ export class SnookrTableController {
         const initialCueScreenDistance = tableRenderer.getScreenSize(cueBall.getBallRadius());
         // the position in the window: layerX/Y are relative to the element under the mouse, so they jumped as the mouse left
         // the table and the cue struck by itself
-        dragData.dragOffset = dragData.startPosition.createVectorTo(Point.create(event.clientX, event.clientY));
+        dragData.dragOffset = dragData.startPosition.createVectorTo(tableRenderer.getPointer(event));
         dragData.samples = addCueSample(dragData.samples, { time: event.timeStamp, x: event.clientX, y: event.clientY });
 
         if (dragData.dragOffset.getY() + initialCueScreenDistance < 0) {
@@ -195,7 +195,7 @@ export class SnookrTableController {
             return;
         }
 
-        const tableNewPosition = tableRenderer.getTablePosition(Point.create(event.clientX, event.clientY)).translate(dragData.centerOffset);
+        const tableNewPosition = tableRenderer.getTablePosition(tableRenderer.getPointer(event)).translate(dragData.centerOffset);
         const screenNewPosition = tableRenderer.getScreenPosition(tableNewPosition);
         const tableOldPosition = cueBall.getPosition();
         const screenOldPosition = tableRenderer.getScreenPosition(tableOldPosition);
