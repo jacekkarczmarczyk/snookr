@@ -1,12 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <defs>
-    <radialGradient id="ball" cx="0.38" cy="0.34" r="0.7">
-      <stop offset="0" stop-color="#ff6a5c"/>
-      <stop offset="0.45" stop-color="#d61f1f"/>
-      <stop offset="1" stop-color="#6e0606"/>
-    </radialGradient>
-  </defs>
-  <circle cx="16" cy="16" r="15" fill="#0f5a2c"/>
-  <circle cx="16" cy="16" r="11.5" fill="url(#ball)"/>
-  <ellipse cx="12.4" cy="11.6" rx="3.4" ry="2.3" fill="#fff" fill-opacity="0.75" transform="rotate(-30 12.4 11.6)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+    <defs>
+        <clipPath id="ball"><circle cx="256" cy="256" r="244"/></clipPath>
+        <radialGradient id="shade" cx=".36" cy=".28" r=".8">
+            <stop offset=".45" stop-color="#000" stop-opacity="0"/>
+            <stop offset=".8" stop-color="#000" stop-opacity=".22"/>
+            <stop offset="1" stop-color="#000" stop-opacity=".58"/>
+        </radialGradient>
+        <radialGradient id="shine">
+            <stop offset="0" stop-color="#fff" stop-opacity=".95"/>
+            <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </radialGradient>
+    </defs>
+    <circle cx="256" cy="256" r="244" fill="#f2eee3"/>
+    <path clip-path="url(#ball)" d="M0 128Q256 84 512 128V384Q256 428 0 384Z" fill="#f2c00f"/>
+    <circle cx="256" cy="256" r="118" fill="#f8f5ec"/>
+    <g fill="none" stroke="#151515" stroke-width="34" stroke-linecap="round">
+        <circle cx="256" cy="226" r="42"/>
+        <path d="M298 226C300 282 282 316 232 328"/>
+    </g>
+    <circle cx="256" cy="256" r="244" fill="url(#shade)"/>
+    <ellipse cx="168" cy="92" rx="78" ry="44" transform="rotate(-32 168 92)" fill="url(#shine)"/>
 </svg>
