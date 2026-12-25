@@ -91,6 +91,8 @@ export function describeFoul(foul: Foul): string {
             return fouls.noCushion;
         case 'breakRails':
             return fouls.breakRails(foul.reached, foul.required);
+        case 'breakCrossings':
+            return fouls.breakCrossings(foul.reached, foul.required);
         case 'time':
             return fouls.time;
     }

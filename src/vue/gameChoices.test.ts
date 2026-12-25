@@ -32,18 +32,19 @@ describe('games and their addresses', () => {
         expect(getPoolVariant('bank', '')).toMatchObject({ id: 'short', defaultTable: '9' });
     });
 
-    it('8-ball has the WPA, International and English rules, WPA by default', () => {
-        expect(rulesOptions('8ball').map(option => option.value)).toEqual(['wpa', 'wepf', 'english']);
+    it('8-ball has the WPA, International, Blackball and English rules, WPA by default', () => {
+        expect(rulesOptions('8ball').map(option => option.value)).toEqual(['wpa', 'wepf', 'blackball', 'english']);
         expect(rulesOptions('regular')).toEqual([]);
         expect(normalizeRules('8ball', 'english')).toBe('english');
         expect(normalizeRules('8ball', 'nonsense')).toBe('wpa');
         expect(normalizeRules('regular', 'english')).toBe('');
     });
 
-    // WPA 2.1 tables for WPA, the 7 ft English table for WEPF and English (red and yellow balls only in English)
+    // WPA 2.1 tables for WPA, the 7 ft English table for WEPF, Blackball and English (red and yellow balls in the last two)
     it('each variant has its table, rack and balls', () => {
         expect(getPoolVariant('8ball', 'wpa')).toMatchObject({ defaultTable: '9', skin: 'numbered' });
         expect(getPoolVariant('8ball', 'wepf')).toMatchObject({ defaultTable: '7e', skin: 'numbered' });
+        expect(getPoolVariant('8ball', 'blackball')).toMatchObject({ defaultTable: '7e', skin: 'redYellow' });
         expect(getPoolVariant('8ball', 'english')).toMatchObject({ defaultTable: '7e', skin: 'redYellow' });
         // IHPA 3: heyball on its own table; General Principles 14: 45 seconds, an extension of 30
         expect(getPoolVariant('heyball', '')).toMatchObject({ id: 'easybreak', defaultTable: '9h', skin: 'numbered', breakEnds: true, shotClock: { seconds: 45, extension: 30 } });

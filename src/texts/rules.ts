@@ -29,6 +29,7 @@ export interface RulesWords {
         noRailAfterContact: string;
         noCushion: string;
         breakRails(reached: number, required: number): string;
+        breakCrossings(reached: number, required: number): string;
         time: string;
     };
 
@@ -122,6 +123,7 @@ export const pl: RulesWords = {
         noRailAfterContact: 'po trafieniu żadna bila nie dotknęła bandy',
         noCushion: 'żadna bila nie doszła do bandy ani do łuzy',
         breakRails: (reached, required) => `do band doszło ${reached} z ${required} wymaganych bil`,
+        breakCrossings: (reached, required) => `środek stołu przeszło ${reached} z ${required} wymaganych bil`,
         time: 'czas na uderzenie minął',
     },
 
@@ -235,6 +237,7 @@ export const en: RulesWords = {
         noRailAfterContact: 'no ball reached a rail after the contact',
         noCushion: 'no ball reached a cushion or a pocket',
         breakRails: (reached, required) => `${reached} of the ${required} required balls reached the rails`,
+        breakCrossings: (reached, required) => `${reached} of the ${required} required balls crossed the centre line`,
         time: 'the shot clock ran out',
     },
 

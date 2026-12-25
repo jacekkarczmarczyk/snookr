@@ -1,5 +1,6 @@
-import type { Ball } from '../ball';
+import type { Ball, Position } from '../ball';
 import { BallSet } from '../BallSet';
+import { hasDirectPath } from '../geometry';
 import type { BoardNote, Foul, RulesMessage } from '../messages';
 import type { CallOptions, CueBallZone, FrameState, NotesPhase, RulesContext, ShotChoice, ShotJudgment, ShotOutcome, Ruleset } from '../Ruleset';
 import type { Shot } from '../Shot';
@@ -9,38 +10,45 @@ import type { PoolEnvironment, PoolGroup } from './pool';
 
 /**
  * What differs between the 8-ball rules. Sources: WPA Rules of Play (2026) section 4 and the general rules,
- * WEPF/IEPF International Eightball Rules Rev 2c, Old EPA Rules (1991) for English pool, IHPA Heyball Rules of Play
- * (Rev. 2024) for Chinese 8-ball.
+ * WEPF/IEPF International Eightball Rules Rev 2c, Old EPA Rules (1991) for English pool, section 8 of the WPA Rules of Play
+ * (2026-10-21) for Blackball, IHPA Heyball Rules of Play (Rev. 2024) for Chinese 8-ball.
  */
 export interface EightBallOptions {
-    /** Rules of the break: WPA 4.3, WEPF 4f-4j, Old EPA 4, IHPA 6 */
-    break: 'wpa' | 'wepf' | 'english' | 'heyball';
+    /** Rules of the break: WPA 4.3, WEPF 4f-4j, Old EPA 4, Blackball 8.5, IHPA 6 */
+    break: 'wpa' | 'wepf' | 'english' | 'blackball' | 'heyball';
     /** Heyball: the crossings of the head string and pots a legal break needs (IHPA 6(c): 4); none: the rule is not played */
     breakCrossings?: number;
-    /** Where the cue ball is placed for the break: kitchen (WPA 4.3(a)), baulk (WEPF 4e, Old EPA 4) or on the
+    /** Where the cue ball is placed for the break: kitchen (WPA 4.3(a)), baulk (WEPF 4e, Old EPA 4, Blackball 8.5(a)) or on the
      * head string near the side cushions (IHPA 6(a)) */
     breakZone: CueBallZone;
     /** Without a pot some ball must reach a cushion after the contact (WPA 3.3, WEPF 6p); not in Old EPA */
     railAfterContact: boolean;
-    /** Playing into a touching ball is a foul (WEPF 6o, Old EPA 8(A)); legal in WPA 3.7 */
+    /** A snookered player needs no rail after the contact (Blackball 8.10) */
+    noRailWhenSnookered?: boolean;
+    /** Playing into a touching ball is a foul (WEPF 6o(1), Blackball 8.9); legal in WPA 3.7 and, when the ball is on, in
+     * Old EPA 8 (then a ball not on is the wrong ball first) */
     pushIntoTouchingIsFoul: boolean;
-    /** Potting a ball of the opponent is a foul (Old EPA 5); elsewhere it only does not count for going on
-     * (WPA 4.5, WEPF 6d) */
-    opponentBallPottedIsFoul: boolean;
+    /** Playing away from a touching ball on counts as hitting it first (WEPF 6o(4), Old EPA 8, Blackball 8.9); not in WPA 3.7 */
+    playingAwayIsHit: boolean;
+    /** Potting a ball of the opponent: a foul except on the free shot (Old EPA 5), a foul without an own ball, also on
+     * the free shot (Blackball 8.13(a)), or it only does not count for going on (WPA 4.5, WEPF 6d) */
+    opponentBallPotted: 'foul' | 'foulAlone' | 'loseTurn';
     /** Balls of both groups potted on an open table: the called ball (WPA 4.4), the group hit first (WEPF 6a(4)),
-     * the player chooses (Old EPA 4(E)) */
-    groupsWhenBothPotted: 'called' | 'firstHit' | 'choose';
+     * the player chooses (Old EPA 4(E)), the table stays open (Blackball 8.6) */
+    groupsWhenBothPotted: 'called' | 'firstHit' | 'choose' | 'open';
     /** Only a ball of the group hit first decides the groups (IHPA 12.1); elsewhere any legal pot */
     groupOfFirstHitOnly: boolean;
-    /** After a foul: one visit with the cue ball in hand (WPA 4.9, WEPF 6e), or two visits, the first shot free
-     * (Old EPA 6) */
-    foulPenalty: 'ballInHand' | 'twoVisits';
-    /** The cue ball in hand after a foul: anywhere (WPA 4.9, WEPF 6e) or in baulk (Old EPA 6(B)) */
+    /** After a foul: one visit with the cue ball in hand (WPA 4.9, WEPF 6e), two visits, the first shot free
+     * (Old EPA 6), or one visit with the first shot free, which does not decide the groups (Blackball 8.13, 8.6) */
+    foulPenalty: 'ballInHand' | 'twoVisits' | 'freeShot';
+    /** The cue ball in hand after a foul: anywhere (WPA 4.9, WEPF 6e) or in baulk (Old EPA 6(B), Blackball 8.1) */
     inHandZone: CueBallZone;
     /** The ball and the pocket are called (WPA 4.6) */
     callShot: boolean;
     /** Potting the 8 together with another ball loses (Old EPA 7) */
     eightWithOtherBallLoses: boolean;
+    /** The 8 may go in with the last ball of the group (Blackball 8.14(b)); elsewhere it needs a shot of its own */
+    eightWithLastBallWins?: boolean;
 }
 
 /** WPA Rules of Play, section 4 (8-Ball) */
@@ -49,7 +57,8 @@ export const WPA_EIGHT_BALL: EightBallOptions = {
     breakZone: 'kitchen',
     railAfterContact: true,
     pushIntoTouchingIsFoul: false,
-    opponentBallPottedIsFoul: false,
+    playingAwayIsHit: false,
+    opponentBallPotted: 'loseTurn',
     groupsWhenBothPotted: 'called',
     groupOfFirstHitOnly: false,
     foulPenalty: 'ballInHand',
@@ -64,7 +73,8 @@ export const WEPF_EIGHT_BALL: EightBallOptions = {
     breakZone: 'baulk',
     railAfterContact: true,
     pushIntoTouchingIsFoul: true,
-    opponentBallPottedIsFoul: false,
+    playingAwayIsHit: true,
+    opponentBallPotted: 'loseTurn',
     groupsWhenBothPotted: 'firstHit',
     groupOfFirstHitOnly: false,
     foulPenalty: 'ballInHand',
@@ -78,14 +88,36 @@ export const ENGLISH_EIGHT_BALL: EightBallOptions = {
     break: 'english',
     breakZone: 'baulk',
     railAfterContact: false,
-    pushIntoTouchingIsFoul: true,
-    opponentBallPottedIsFoul: true,
+    pushIntoTouchingIsFoul: false,
+    playingAwayIsHit: true,
+    opponentBallPotted: 'foul',
     groupsWhenBothPotted: 'choose',
     groupOfFirstHitOnly: false,
     foulPenalty: 'twoVisits',
     inHandZone: 'baulk',
     callShot: false,
     eightWithOtherBallLoses: true,
+};
+
+/**
+ * WPA Rules of Play, section 8 (Blackball). Not here: a stalemate (8.12), and the loss of the rack for a wrong ball hit on
+ * purpose or no attempt to hit a ball on (8.14(c), (d)), as the game cannot tell the intention
+ */
+export const BLACKBALL: EightBallOptions = {
+    break: 'blackball',
+    breakZone: 'baulk',
+    railAfterContact: true,
+    noRailWhenSnookered: true,
+    pushIntoTouchingIsFoul: true,
+    playingAwayIsHit: true,
+    opponentBallPotted: 'foulAlone',
+    groupsWhenBothPotted: 'open',
+    groupOfFirstHitOnly: false,
+    foulPenalty: 'freeShot',
+    inHandZone: 'baulk',
+    callShot: false,
+    eightWithOtherBallLoses: false,
+    eightWithLastBallWins: true,
 };
 
 /** IHPA Heyball Rules of Play (Rev. 2024): Chinese 8-ball */
@@ -95,7 +127,8 @@ export const IHPA_HEYBALL: EightBallOptions = {
     breakZone: 'breakEnds',
     railAfterContact: true,
     pushIntoTouchingIsFoul: false,
-    opponentBallPottedIsFoul: false,
+    playingAwayIsHit: false,
+    opponentBallPotted: 'loseTurn',
     groupsWhenBothPotted: 'firstHit',
     groupOfFirstHitOnly: true,
     foulPenalty: 'ballInHand',
@@ -112,6 +145,8 @@ export const EASY_BREAK_HEYBALL: EightBallOptions = { ...IHPA_HEYBALL, breakCros
 
 /** IHPA 6, rule (a): so many illegal breaks in a rack lose it */
 const HEYBALL_ILLEGAL_BREAKS = 3;
+/** Blackball 8.5(b): without a pot so many balls cross the centre line on the break */
+const BLACKBALL_CROSSINGS = 2;
 
 export interface EightBallState extends FrameState {
     readonly player: number;
@@ -126,7 +161,7 @@ export interface EightBallState extends FrameState {
     readonly inHand: CueBallZone | null;
     /** Visits left for the player at the table, the current one included (two after a foul in English pool) */
     readonly visits: number;
-    /** The first shot of the first visit after a foul: any ball may be hit first (Old EPA 6(C)) */
+    /** The first shot of the first visit after a foul: any ball may be hit first (Old EPA 6(C), Blackball 8.1) */
     readonly freeShot: boolean;
     /** Heyball: illegal breaks of each player in this rack, also over the racks broken again (IHPA 6, rule (a)) */
     readonly illegalBreaks: readonly [number, number];
@@ -158,7 +193,7 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
     }
 
     evaluate(state: EightBallState, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<EightBallState, B> {
-        const shot = this.readShot(shotData, context);
+        const shot = this.readShot(state, shotData, context);
         const result = state.isBreak ? this.afterBreak(state, shot, shotData, context) : this.afterShot(state, shot, shotData, context);
         // who plays the 8 now; a re-rack starts from scratch
         return {
@@ -168,7 +203,7 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
     }
 
     judge(state: EightBallState, shotData: Shot<B>): ShotJudgment {
-        const first = shotData.getFirstTouched();
+        const first = this.firstHit(state, shotData);
         const potted = shotData.getBallsPotted().map(numberOf);
         if (potted.includes(0) || (first && !state.isBreak && !this.isBallOn(state, first))) {
             return 'foul';
@@ -205,7 +240,7 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
         return this.options.callShot && !state.isBreak ? { pocket: true, safety: true } : null;
     }
 
-    getNotes(state: EightBallState, _context: RulesContext<B>, phase: NotesPhase): [BoardNote[], BoardNote[]] {
+    getNotes(state: EightBallState, context: RulesContext<B>, phase: NotesPhase): [BoardNote[], BoardNote[]] {
         const notes: [BoardNote[], BoardNote[]] = [[], []];
         const { groups } = state;
         if (groups) {
@@ -224,12 +259,44 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
         if (state.freeShot && phase !== 'rolling') {
             current.push({ kind: 'freeShot' });
         }
+        // Blackball 8.1: the referee declares the snooker, here the game
+        if (this.options.noRailWhenSnookered && !state.isBreak && phase === 'aiming' && this.isSnookered(state, context, ball => ball.isPotted() ? null : ball.getPosition())) {
+            current.push({ kind: 'snookered' });
+        }
         return notes;
     }
 
-    private readShot(shotData: Shot<B>, context: RulesContext<B>): ShotSummary {
+    /**
+     * The ball hit first; playing away from a touching ball on is a hit of it, whatever the cue ball hits later (WEPF 6o(4),
+     * Old EPA 8, Blackball 8.9).
+     */
+    private firstHit(state: EightBallState, shotData: Shot<B>): B | null {
+        return this.playedAwayFrom(state, shotData) ?? shotData.getFirstTouched();
+    }
+
+    private playedAwayFrom(state: EightBallState, shotData: Shot<B>): B | null {
+        return this.options.playingAwayIsHit && !shotData.getPushedBall() ? shotData.getTouchingBalls().find(ball => this.isBallOn(state, ball)) ?? null : null;
+    }
+
+    /**
+     * Blackball 8.1: the cue ball has no straight way to any part of a ball on.
+     *
+     * @param placeOf where the ball was, null: not on the table
+     */
+    private isSnookered(state: EightBallState, context: RulesContext<B>, placeOf: (ball: B) => Position | null): boolean {
+        const placed = (balls: B[]) => balls.flatMap(ball => {
+            const place = placeOf(ball);
+            return place ? [{ position: place, radius: ball.getBallRadius() }] : [];
+        });
+        const objectBalls = context.balls.filter(ball => ball !== context.cueBall);
+        const [cueBall] = placed([context.cueBall]);
+        const ballsOn = placed(objectBalls.filter(ball => this.isBallOn(state, ball)));
+        return !!cueBall && ballsOn.length > 0 && !hasDirectPath(cueBall, ballsOn, placed(objectBalls.filter(ball => !this.isBallOn(state, ball))));
+    }
+
+    private readShot(state: EightBallState, shotData: Shot<B>, context: RulesContext<B>): ShotSummary {
         const potted = pottedObjectBalls(shotData, context.cueBall).map(numberOf);
-        const first = shotData.getFirstTouched();
+        const first = this.firstHit(state, shotData);
         return {
             cueBallPotted: isCueBallPotted(shotData, context.cueBall),
             potted,
@@ -254,6 +321,8 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
                 return this.afterWepfBreak(state, shot, context);
             case 'english':
                 return this.afterEnglishBreak(state, shot, shotData);
+            case 'blackball':
+                return this.afterBlackballBreak(state, shot, shotData, context);
         }
     }
 
@@ -310,7 +379,7 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
             return null;
         }
         // (c)(1)-(5): the centre of the ball over the head string; a ball that crossed it and was potted counts twice
-        const crossings = shot.potted.length + context.balls.filter(ball => ball !== context.cueBall && this.crossedHeadString(ball, shotData)).length;
+        const crossings = shot.potted.length + context.balls.filter(ball => ball !== context.cueBall && this.crossed(this.env.table.headString, ball, shotData)).length;
         if (crossings >= required) {
             return null;
         }
@@ -330,10 +399,11 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
         ], { kind: 'illegalBreak', decides: incoming, shortfall: { unit: 'crossings', reached: crossings, required } }, respot);
     }
 
-    private crossedHeadString(ball: B, shotData: Shot<B>): boolean {
+    /** The ball was over the line across the table at some time of the shot, given by its distance from the head cushion */
+    private crossed(line: number, ball: B, shotData: Shot<B>): boolean {
         const { table } = this.env;
         const reach = shotData.getLog().getReach(ball);
-        return !!reach && [reach.minY, reach.maxY].some(y => table.along({ getX: () => reach.minX, getY: () => y }) <= table.headString);
+        return !!reach && [reach.minY, reach.maxY].some(y => table.along({ getX: () => reach.minX, getY: () => y }) <= line);
     }
 
     /**
@@ -434,11 +504,31 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
         return this.withGroups(state, shot, groups => single(playState({ ...state, groups }, breaker, null)));
     }
 
+    /**
+     * Blackball 8.5: a pot or two object balls over the centre line, else a foul (no new rack); the black on the break re-racks.
+     */
+    private afterBlackballBreak(state: EightBallState, shot: ShotSummary, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<EightBallState, B> {
+        const breaker = state.player;
+        if (shot.eightPotted) {
+            // 8.5(c): the same player breaks again, also after a scratch
+            return outcome([rerack(breakState(breaker, this.options.breakZone))], { kind: 'eightOnBreakRerack', breaker });
+        }
+        if (shot.cueBallPotted) {
+            return this.foulChoices(state, { kind: 'cueBallPotted', onBreak: true }, true);
+        }
+        const crossings = context.balls.filter(ball => ball !== context.cueBall && this.crossed(this.env.table.length / 2, ball, shotData)).length;
+        if (!shot.potted.length && crossings < BLACKBALL_CROSSINGS) {
+            return this.foulChoices(state, { kind: 'breakCrossings', reached: crossings, required: BLACKBALL_CROSSINGS }, false);
+        }
+        // 8.6, 8.7: a pot continues, the table is open after the break
+        return single(playState(state, shot.potted.length ? breaker : 1 - breaker, null));
+    }
+
     // ---------------------------------------------------------------- shots after the break
 
     private afterShot(state: EightBallState, shot: ShotSummary, shotData: Shot<B>, context: RulesContext<B>): ShotOutcome<EightBallState, B> {
         const player = state.player;
-        const foul = this.findFoul(state, shot, shotData);
+        const foul = this.findFoul(state, shot, shotData, context);
 
         if (shot.eightPotted) {
             return this.eightPotted(state, shot, shotData, foul, context);
@@ -456,6 +546,10 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
             if (!assigning) {
                 return this.endOfVisit(state);
             }
+            if (this.options.foulPenalty === 'freeShot' && state.freeShot) {
+                // Blackball 8.6: the free shot does not decide the groups
+                return single(playState(state, player, null));
+            }
             return this.withGroups(state, shot, groups => single(playState({ ...state, groups }, player, null)), shotData);
         }
 
@@ -469,8 +563,8 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
      * The foul of the shot, or null: no ball hit, a wrong ball first, the cue ball potted, playing into a touching
      * ball, no rail after contact, a ball of the opponent potted.
      */
-    private findFoul(state: EightBallState, shot: ShotSummary, shotData: Shot<B>): Foul | null {
-        const first = shotData.getFirstTouched();
+    private findFoul(state: EightBallState, shot: ShotSummary, shotData: Shot<B>, context: RulesContext<B>): Foul | null {
+        const first = this.firstHit(state, shotData);
         if (!first) {
             return { kind: 'noBallHit' };
         }
@@ -486,23 +580,42 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
         }
         const eightOn = state.cleared[state.player];
         const legalPot = shot.potted.some(ballNumber => ballNumber !== 8 || eightOn);
-        if (this.options.railAfterContact && !legalPot && !shotData.getLog().isRailAfterContact()) {
+        if (this.options.railAfterContact && !legalPot && !this.isRailAfterHit(state, shotData)
+            && !(this.options.noRailWhenSnookered && this.isSnookered(state, context, ball => shotData.getLog().getStart(ball)))) {
             return { kind: 'noRailAfterContact' };
         }
+        return this.isOpponentBallFoul(state, shot) ? { kind: 'opponentBallPotted' } : null;
+    }
+
+    private isRailAfterHit(state: EightBallState, shotData: Shot<B>): boolean {
+        const log = shotData.getLog();
+        // the touching ball was hit when the shot began
+        return this.playedAwayFrom(state, shotData) ? log.getEvents().some(event => event.type === 'cushion') : log.isRailAfterContact();
+    }
+
+    private isOpponentBallFoul(state: EightBallState, shot: ShotSummary): boolean {
         const own = state.groups?.[state.player];
-        if (this.options.opponentBallPottedIsFoul && own && !state.freeShot && shot.potted.some(ballNumber => groupOf(ballNumber) === otherGroup(own))) {
-            return { kind: 'opponentBallPotted' };
+        if (!own || !shot.potted.some(ballNumber => groupOf(ballNumber) === otherGroup(own))) {
+            return false;
         }
-        return null;
+        switch (this.options.opponentBallPotted) {
+            case 'foul':
+                return !state.freeShot;
+            case 'foulAlone':
+                return !shot.potted.some(ballNumber => groupOf(ballNumber) === own);
+            case 'loseTurn':
+                return false;
+        }
     }
 
     /**
-     * The 8 potted after the break: the frame is won or lost (WPA 4.8, WEPF 6f, Old EPA 7).
+     * The 8 potted after the break: the frame is won or lost (WPA 4.8, WEPF 6f, Old EPA 7, Blackball 8.14(a), (b)).
      */
     private eightPotted(state: EightBallState, shot: ShotSummary, shotData: Shot<B>, foul: Foul | null, context: RulesContext<B>): ShotOutcome<EightBallState, B> {
         const player = state.player;
         const lost = (): ShotOutcome<EightBallState, B> => ({ ...single(state), winner: 1 - player });
-        if (foul || !state.cleared[player]) {
+        const onEight = state.cleared[player] || (!!this.options.eightWithLastBallWins && this.cleared(state, context)[player]);
+        if (foul || !onEight) {
             return lost();
         }
         const call = shotData.getCall();
@@ -524,7 +637,7 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
 
     /**
      * The player goes on after a legal shot: the called ball potted (WPA 4.5), a ball of the own group potted
-     * (WEPF 6b, Old EPA 4), any ball potted on the free shot (Old EPA 6(C)).
+     * (WEPF 6b, Old EPA 4, Blackball 8.7), any ball potted on the free shot (Old EPA 6(C)).
      */
     private continues(state: EightBallState, shot: ShotSummary, shotData: Shot<B>): boolean {
         const call = shotData.getCall();
@@ -545,7 +658,7 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
 
     /**
      * The groups after a legal pot on an open table; with balls of both groups the options decide (WPA 4.4 the
-     * called ball, WEPF 6a(4) the group hit first, Old EPA 4(E) the player chooses).
+     * called ball, WEPF 6a(4) the group hit first, Old EPA 4(E) the player chooses, Blackball 8.6 not decided yet).
      */
     private withGroups(state: EightBallState, shot: ShotSummary, next: (groups: Record<number, PoolGroup>) => ShotOutcome<EightBallState, B>, shotData?: Shot<B>): ShotOutcome<EightBallState, B> {
         const player = state.player;
@@ -561,6 +674,8 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
                 const called = shotData?.getCall()?.ball;
                 return next(assign(groupOf(called ? numberOf(called) : shot.potted[0]) ?? pottedGroups[0]));
             }
+            case 'open':
+                return single(playState(state, player, null));
             case 'choose':
                 return outcome(
                     pottedGroups.map(group => choice(playState({ ...state, groups: assign(group) }, player, null), { kind: 'group', player, group })),
@@ -580,8 +695,8 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
     }
 
     /**
-     * After a foul the other player: the cue ball in hand (WPA 4.9, WEPF 6e), or two visits with a free shot and
-     * the cue ball where it lies or in baulk (Old EPA 6).
+     * After a foul the other player: the cue ball in hand (WPA 4.9, WEPF 6e), or a free shot with the cue ball where it lies
+     * or in baulk, in two visits (Old EPA 6) or in one (Blackball 8.1, 8.13).
      */
     private foulChoices(state: EightBallState, foul: Foul, cueBallPotted: boolean): ShotOutcome<EightBallState, B> {
         const incoming = 1 - state.player;
@@ -589,9 +704,10 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
         if (this.options.foulPenalty === 'ballInHand') {
             return foulOutcome(foul, state.player, [incomingTurn(state, zone)]);
         }
-        const twoVisits = (inHand: CueBallZone | null): EightBallState => ({ ...playState(state, incoming, inHand), visits: 2, freeShot: true });
-        const inHand = choice(twoVisits(zone), { kind: 'turn', player: incoming, how: 'plays', visits: 2, inHand: zone });
-        const fromPosition = choice(twoVisits(null), { kind: 'turn', player: incoming, how: 'fromPosition', visits: 2 });
+        const visits = this.options.foulPenalty === 'twoVisits' ? 2 : 1;
+        const freeShot = (inHand: CueBallZone | null): EightBallState => ({ ...playState(state, incoming, inHand), visits, freeShot: true });
+        const inHand = choice(freeShot(zone), { kind: 'turn', player: incoming, how: 'plays', visits, inHand: zone });
+        const fromPosition = choice(freeShot(null), { kind: 'turn', player: incoming, how: 'fromPosition', visits });
         return foulOutcome(foul, state.player, cueBallPotted ? [inHand] : [fromPosition, inHand]);
     }
 

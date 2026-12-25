@@ -130,6 +130,8 @@ export interface PoolShot {
     /** Cushions the cue ball hits before the contact */
     railsBefore?: number[];
     pushed?: TestBall | null;
+    /** The balls the cue ball touches, played away from (pushed: played into) */
+    touching?: TestBall[];
     call?: ShotCall;
     /** Pocket of every potted ball, or of each ball */
     pocket?: number | Map<TestBall, number>;
@@ -141,8 +143,8 @@ export interface PoolShot {
  * A pool shot with its log: the cushions of the cue ball before the contact, the contact, further contacts,
  * the cushions, the pots.
  */
-export function poolShot(cue: TestBall, { first = null, potted = [], rails = [], railsBefore = [], pushed = null, call, pocket = 0, contacts = [] }: PoolShot): ShotRecorder {
-    const shotData = shot({ firstTouched: first, potted, pushed, touching: pushed ? [pushed] : [] });
+export function poolShot(cue: TestBall, { first = null, potted = [], rails = [], railsBefore = [], pushed = null, touching = pushed ? [pushed] : [], call, pocket = 0, contacts = [] }: PoolShot): ShotRecorder {
+    const shotData = shot({ firstTouched: first, potted, pushed, touching });
     const at = cue.getPosition();
     const events: ShotEvent[] = [
         ...railsBefore.map((element): ShotEvent => ({ type: 'cushion', ball: cue, element, position: at })),

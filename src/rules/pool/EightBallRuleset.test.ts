@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EASY_BREAK_HEYBALL, ENGLISH_EIGHT_BALL, EightBallRuleset, IHPA_HEYBALL, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './EightBallRuleset';
+import { BLACKBALL, EASY_BREAK_HEYBALL, ENGLISH_EIGHT_BALL, EightBallRuleset, IHPA_HEYBALL, WEPF_EIGHT_BALL, WPA_EIGHT_BALL } from './EightBallRuleset';
 import type { EightBallOptions, EightBallState } from './EightBallRuleset';
 import { poolBalls, poolShot, poolTable, position } from '../testing';
 import type { TestBall } from '../testing';
@@ -289,6 +289,19 @@ describe('8-ball WEPF International', () => {
         expect(outcome.choices[0].state.inHand).toBe('anywhere');
     });
 
+    // WEPF 6o(4): touching a ball on counts as the initial contact; 6p: then a cushion or a pot is needed
+    it('playing away from a touching ball on is a hit of it', () => {
+        const { cue, n, ruleset, context } = table(WEPF_EIGHT_BALL);
+        const state = withGroups(ruleset.startFrame(0), 'low');
+        const foul = (spec: Parameters<typeof play>[1]) => ruleset.evaluate(state, play(cue, spec), context).message;
+
+        expect(foul({ touching: [n(2)], railsBefore: [1] })).toBeNull();
+        expect(foul({ touching: [n(2)], first: n(12), rails: [n(12)] })).toBeNull();
+        expect(foul({ touching: [n(2)] })).toMatchObject({ foul: { kind: 'noRailAfterContact' } });
+        // a ball not on is no contact
+        expect(foul({ touching: [n(12)], railsBefore: [1] })).toMatchObject({ foul: { kind: 'noBallHit' } });
+    });
+
     // WEPF 6f(4): potting the last group ball and the 8 in the same shot loses the frame
     it('the last ball and the 8 together lose', () => {
         const { cue, n, ruleset, context } = table(WEPF_EIGHT_BALL);
@@ -403,6 +416,19 @@ describe('8-ball English (Old EPA)', () => {
         expect(outcome.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'opponentBallPotted' }, decides: 1 });
     });
 
+    // Old EPA 8, touching ball: a ball on may be played away from, then it was hit, or into; a ball not on is no hit
+    it('a touching ball on may be played away from or into', () => {
+        const { cue, n, ruleset, context } = table(ENGLISH_EIGHT_BALL);
+        const state = withGroups(ruleset.startFrame(0), 'low');
+        const foul = (spec: Parameters<typeof play>[1]) => ruleset.evaluate(state, play(cue, spec), context).message;
+
+        expect(foul({ touching: [n(2)] })).toBeNull();
+        expect(foul({ touching: [n(2)], first: n(12) })).toBeNull();
+        expect(foul({ pushed: n(2), first: n(2) })).toBeNull();
+        expect(foul({ touching: [n(12)] })).toMatchObject({ foul: { kind: 'noBallHit' } });
+        expect(foul({ pushed: n(12), first: n(12) })).toMatchObject({ foul: { kind: 'wrongBallFirst' } });
+    });
+
     // Old EPA 7: the 8 and another ball in one shot lose, except on the free shot with only the opponent's balls left
     it('the 8 with another ball', () => {
         const lose = table(ENGLISH_EIGHT_BALL);
@@ -422,6 +448,138 @@ describe('8-ball English (Old EPA)', () => {
         const outcome = ruleset.evaluate(open(ruleset.startFrame(0)), play(cue, { first: n(2), potted: [n(2), cue] }), context);
 
         expect(outcome.choices[0].state.groups).toBeNull();
+    });
+});
+
+describe('Blackball WPA', () => {
+    const FREE = [[1, null, 1, true], [1, 'baulk', 1, true]];
+    const freeShots = ({ choices }: { choices: readonly { state: EightBallState }[] }) => choices.map(({ state }) => [state.player, state.inHand, state.visits, state.freeShot]);
+
+    /** A break: the balls over the centre line (y = 100 on the table of the tests) at some time of the shot */
+    function blackballBreak(over: number[], potted: number[] = [], scratch = false) {
+        const { cue, balls, n, context } = poolBalls(15, 150);
+        const ruleset = new EightBallRuleset(BLACKBALL, { table: poolTable() });
+        const shotData = play(cue, { first: n(1), potted: [...potted.map(n), ...(scratch ? [cue] : [])] });
+        shotData.getLog().track(balls);
+        over.map(n).forEach(ball => moveTo(ball, 90));
+        shotData.getLog().track(balls);
+        over.map(n).forEach(ball => moveTo(ball, 120));
+        return ruleset.evaluate(ruleset.startFrame(0), shotData, context);
+    }
+
+    // WPA 8.5(a), (b): from baulk; a ball pocketed or two object balls over the center string, else a foul
+    it('a break needs a pot or two balls over the centre line', () => {
+        const { ruleset } = table(BLACKBALL);
+        expect(ruleset.cueBallZone(ruleset.startFrame(0))).toBe('baulk');
+        expect(ruleset.callOptions(open(ruleset.startFrame(0)))).toBeNull();
+
+        expect(blackballBreak([1, 9]).message).toBeNull();
+        expect(blackballBreak([1, 9]).choices[0].state).toMatchObject({ player: 1, groups: null, freeShot: false });
+        // 8.6, 8.7: a pot continues, the table is open after the break
+        expect(blackballBreak([], [2]).choices[0].state).toMatchObject({ player: 0, groups: null });
+
+        // 8.13: the foul gives a free shot, no new rack
+        const foul = blackballBreak([1]);
+        expect(foul.message).toEqual({ kind: 'poolFoul', offender: 0, foul: { kind: 'breakCrossings', reached: 1, required: 2 }, decides: 1 });
+        expect(freeShots(foul)).toEqual(FREE);
+        expect(foul.choices.some(({ rerack }) => rerack)).toBe(false);
+        expect(freeShots(blackballBreak([1, 2], [3], true))).toEqual([FREE[1]]);
+    });
+
+    // WPA 8.5(c): the black on the break re-racks for the same player, a scratch is ignored
+    it('the black on the break re-racks', () => {
+        for (const scratch of [false, true]) {
+            const outcome = blackballBreak([], [8], scratch);
+            expect(outcome.winner).toBeNull();
+            expect(outcome.choices).toHaveLength(1);
+            expect(outcome.choices[0]).toMatchObject({ rerack: true, state: { player: 0, isBreak: true, freeShot: false } });
+        }
+    });
+
+    // WPA 8.6: balls of only one group on a legal normal shot decide the groups, not the free shot
+    it('the groups by a pot of one group on a normal shot', () => {
+        const after = (potted: number[], freeShot = false) => {
+            const { cue, n, ruleset, context } = table(BLACKBALL);
+            return ruleset.evaluate({ ...open(ruleset.startFrame(0)), freeShot }, play(cue, { first: n(potted[0]), potted: potted.map(n) }), context).choices[0].state;
+        };
+        expect(after([11])).toMatchObject({ player: 0, groups: { 0: 'high', 1: 'low' } });
+        expect(after([11, 2])).toMatchObject({ player: 0, groups: null });
+        expect(after([11], true)).toMatchObject({ player: 0, groups: null, freeShot: false });
+    });
+
+    // WPA 8.1, 8.13: after a foul a free shot, from the position or from baulk; 3.2 is suspended for it, one visit only
+    it('a foul gives one free shot', () => {
+        const { cue, n, ruleset, context } = table(BLACKBALL);
+        const state = withGroups(ruleset.startFrame(0), 'low');
+        expect(freeShots(ruleset.evaluate(state, play(cue, { first: n(12), rails: [n(12)] }), context))).toEqual(FREE);
+        expect(freeShots(ruleset.evaluate(state, play(cue, { first: n(2), potted: [cue] }), context))).toEqual([FREE[1]]);
+        expect(freeShots(ruleset.timeFoul(state))).toEqual(FREE);
+
+        const free: EightBallState = { ...state, freeShot: true };
+        [12, 8].forEach(first => expect(ruleset.evaluate(free, play(cue, { first: n(first), rails: [n(first)] }), context).message).toBeNull());
+        const own = ruleset.evaluate(free, play(cue, { first: n(12), potted: [n(2)] }), context);
+        expect(own.choices[0].state).toMatchObject({ player: 0, visits: 1, freeShot: false });
+        const none = ruleset.evaluate(free, play(cue, { first: n(12), rails: [n(12)] }), context);
+        expect(none.choices[0].state).toMatchObject({ player: 1, freeShot: false, inHand: null });
+    });
+
+    // WPA 8.13(a): a foul without an own ball pocketed; only 3.2 is suspended for the free shot
+    it("an opponent's ball is a foul unless an own one goes in too", () => {
+        const after = (potted: number[], freeShot = false) => {
+            const { cue, n, ruleset, context } = table(BLACKBALL);
+            return ruleset.evaluate({ ...withGroups(ruleset.startFrame(0), 'low'), freeShot }, play(cue, { first: n(2), potted: potted.map(n) }), context);
+        };
+        expect(after([12]).message).toMatchObject({ kind: 'poolFoul', foul: { kind: 'opponentBallPotted' } });
+        expect(after([12], true).message).toMatchObject({ foul: { kind: 'opponentBallPotted' } });
+        expect(after([2, 12]).message).toBeNull();
+        expect(after([2, 12]).choices[0].state).toMatchObject({ player: 0 });
+    });
+
+    // WPA 8.9: not towards a touching ball; away from it, it was hit when it is on
+    it('a touching ball is played away from', () => {
+        const { cue, n, ruleset, context } = table(BLACKBALL);
+        const state = withGroups(ruleset.startFrame(0), 'low');
+        const foul = (spec: Parameters<typeof play>[1]) => ruleset.evaluate(state, play(cue, spec), context).message;
+        expect(foul({ pushed: n(2), first: n(2), rails: [n(2)] })).toMatchObject({ foul: { kind: 'pushedTouching' } });
+        expect(foul({ touching: [n(2)], railsBefore: [1] })).toBeNull();
+        expect(foul({ touching: [n(12)], railsBefore: [1] })).toMatchObject({ foul: { kind: 'noBallHit' } });
+    });
+
+    // WPA 8.10, 8.1: no rail is needed when no part of a ball on can be hit in a straight line
+    it('a snookered player needs no rail after the contact', () => {
+        /** The 2 is the only low ball; the balls of the opponent between it and the cue ball (50, 20), at y = 30 */
+        const shot = (hiding: number[]) => {
+            const { cue, n, ruleset, context } = table(BLACKBALL);
+            [1, 3, 4, 5, 6, 7].forEach(ballNumber => n(ballNumber).setPotted());
+            n(2).setPosition(position(50, 80));
+            [9, 10, 11, 12, 13, 14, 15, 8].forEach((ballNumber, index) => n(ballNumber).setPosition(position(5 + 10 * index, 150)));
+            hiding.forEach((x, index) => n(9 + index).setPosition(position(x, 30)));
+            const state = withGroups(ruleset.startFrame(0), 'low');
+            const notes = ruleset.getNotes(state, context, 'aiming')[0];
+            const shotData = play(cue, { first: n(2) });
+            shotData.getLog().track(context.balls.filter(ball => !ball.isPotted()));
+            return { message: ruleset.evaluate(state, shotData, context).message, snookered: notes.some(({ kind }) => kind === 'snookered') };
+        };
+        expect(shot([50])).toEqual({ message: null, snookered: true });
+        // a part of the 2 in sight: hidden enough for a snooker of snooker, not for one of blackball
+        expect(shot([51.8])).toMatchObject({ message: { foul: { kind: 'noRailAfterContact' } }, snookered: false });
+        expect(shot([])).toMatchObject({ message: { foul: { kind: 'noRailAfterContact' } }, snookered: false });
+    });
+
+    // WPA 8.14(a), (b): the black on an illegal shot or with own balls left loses; with the last own ball it wins
+    it('losing and winning on the black', () => {
+        const winner = (left: number[], potted: number[], { scratch = false, freeShot = false } = {}) => {
+            const { cue, n, ruleset, context } = table(BLACKBALL);
+            [1, 2, 3, 4, 5, 6, 7].filter(ballNumber => !left.includes(ballNumber)).forEach(ballNumber => n(ballNumber).setPotted());
+            const state: EightBallState = { ...withGroups(ruleset.startFrame(0), 'low'), cleared: [!left.length, false], freeShot };
+            return ruleset.evaluate(state, play(cue, { first: n(left[0] ?? 8), potted: [...potted.map(n), ...(scratch ? [cue] : [])] }), context).winner;
+        };
+        expect(winner([], [8])).toBe(0);
+        expect(winner([], [8], { scratch: true })).toBe(1);
+        expect(winner([], [8, 12])).toBe(1);
+        expect(winner([7], [7, 8])).toBe(0);
+        expect(winner([6, 7], [7, 8])).toBe(1);
+        expect(winner([7], [8], { freeShot: true })).toBe(1);
     });
 });
 

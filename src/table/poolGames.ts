@@ -1,5 +1,5 @@
 import type { PoolBallSkin } from '../drawing';
-import { BANK_POOL_FULL, BANK_POOL_SHORT, ENGLISH_EIGHT_BALL, EightBallRuleset, EASY_BREAK_HEYBALL, IHPA_HEYBALL, nineBall, ONE_POCKET, PointsRuleset, RotationRuleset, TEN_BALL_EARLY_TEN, WEPF_EIGHT_BALL, WPA_EIGHT_BALL, WPA_TEN_BALL, straightPool } from '../rules';
+import { BANK_POOL_FULL, BANK_POOL_SHORT, BLACKBALL, ENGLISH_EIGHT_BALL, EightBallRuleset, EASY_BREAK_HEYBALL, IHPA_HEYBALL, nineBall, ONE_POCKET, PointsRuleset, RotationRuleset, TEN_BALL_EARLY_TEN, WEPF_EIGHT_BALL, WPA_EIGHT_BALL, WPA_TEN_BALL, straightPool } from '../rules';
 import type { FrameState, PoolEnvironment, Ruleset, ShotClock } from '../rules';
 import { EIGHT_BALL_RACK, ENGLISH_EIGHT_BALL_RACK, FIFTEEN_BALL_RACK, NINE_BALL_DIAMOND_RACK, NINE_BALL_RACK, ONE_ON_SPOT_NINE_BALL_RACK, TEN_BALL_RACK } from './poolTable';
 import type { PoolTableSize, RackSpec } from './poolTable';
@@ -71,6 +71,8 @@ export const POOL_GAMES: Record<string, PoolVariant[]> = {
         { id: 'wpa', rack: EIGHT_BALL_RACK, skin: 'numbered', defaultTable: '9', createRuleset: env => new EightBallRuleset(WPA_EIGHT_BALL, env), shotClock: CLOCK },
         // WEPF 5: the 8 on the eight-ball spot
         { id: 'wepf', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'numbered', defaultTable: '7e', createRuleset: env => new EightBallRuleset(WEPF_EIGHT_BALL, env), shotClock: WEPF_CLOCK, clockByDefault: true },
+        // WPA 8.2, 8.4: two solid colours, the black on the foot spot
+        { id: 'blackball', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'redYellow', defaultTable: '7e', createRuleset: env => new EightBallRuleset(BLACKBALL, env), shotClock: CLOCK },
         { id: 'english', rack: ENGLISH_EIGHT_BALL_RACK, skin: 'redYellow', defaultTable: '7e', createRuleset: env => new EightBallRuleset(ENGLISH_EIGHT_BALL, env), shotClock: CLOCK },
     ],
     // IHPA 4: racked as in 8-ball, the apex on the foot spot; its own table (SNKR-129)

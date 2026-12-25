@@ -32,7 +32,7 @@ export type Foul =
     | { kind: 'snookeredBehindNominated'; ball: Ball; freeBall: boolean }
     /** Balls not on potted */
     | { kind: 'wrongPot'; balls: Ball[] }
-    /** A ball of the opponent's group potted (Old EPA 5) */
+    /** A ball of the opponent's group potted (Old EPA 5, Blackball 8.13(a)) */
     | { kind: 'opponentBallPotted' }
     /** No pot and no ball reached a rail after the contact (WPA 3.3, WEPF 6p) */
     | { kind: 'noRailAfterContact' }
@@ -40,6 +40,8 @@ export type Foul =
     | { kind: 'noCushion' }
     /** No pot on the break and too few balls driven to the rails (WPA 5.3(b), 6.3(b)) */
     | { kind: 'breakRails'; reached: number; required: number }
+    /** No pot on the break and too few balls over the centre line (Blackball 8.5(b)) */
+    | { kind: 'breakCrossings'; reached: number; required: number }
     /** The shot clock ran out (WEPF 6j, WPA 3.14, Snooker Shootout R16) */
     | { kind: 'time' };
 
@@ -121,7 +123,7 @@ export type RulesMessage =
     | { kind: 'straightBreakFoul'; decides: number; pointsLost: number }
     /** WPA 4.3(e), (f): the 8 potted on the break (with the cue ball: a foul); the player decides */
     | { kind: 'eightOnBreak'; decides: number; withCueBall: boolean }
-    /** Old EPA 4(D): the 8 potted on the break - a new rack, the same player breaks */
+    /** Old EPA 4(D), Blackball 8.5(c): the 8 potted on the break - a new rack, the same player breaks */
     | { kind: 'eightOnBreakRerack'; breaker: number }
     /** Old EPA 4(E): balls of both groups potted - the player chooses the group */
     | { kind: 'chooseGroup'; player: number }
@@ -134,7 +136,7 @@ export type RulesMessage =
  * A note under the panel of a player about the position or the frame.
  */
 export type BoardNote =
-    /** Snooker: no ball on can be hit full on both edges (WPBSA S2 R17) */
+    /** Snooker: no ball on can be hit full on both edges (WPBSA S2 R17); Blackball 8.1: no part of a ball on can be hit */
     | { kind: 'snookered' }
     /** Snooker: the player has a free ball (WPBSA S3 R12) */
     | { kind: 'freeBall' }
@@ -156,7 +158,7 @@ export type BoardNote =
     | { kind: 'openTable' }
     /** English pool: visits left (Old EPA 6) */
     | { kind: 'visits'; count: number }
-    /** English pool: any ball may be hit first (Old EPA 6(C)) */
+    /** English pool: any ball may be hit first (Old EPA 6(C), Blackball 8.1) */
     | { kind: 'freeShot' }
     /** Rotation: the lowest ball, to be hit first */
     | { kind: 'ballOn'; number: number }

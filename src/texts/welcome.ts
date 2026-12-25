@@ -29,6 +29,7 @@ export const pl: WelcomeTexts = {
     variants: {
         '8ball.wpa': 'WPA',
         '8ball.wepf': 'International',
+        '8ball.blackball': 'Blackball',
         '8ball.english': 'English',
         'heyball.easybreak': 'Łatwiejsze rozbicie',
         'heyball.ihpa': 'IHPA, 4 bile za linię',
@@ -70,6 +71,7 @@ export const en: WelcomeTexts = {
     variants: {
         '8ball.wpa': 'WPA',
         '8ball.wepf': 'International',
+        '8ball.blackball': 'Blackball',
         '8ball.english': 'English',
         'heyball.easybreak': 'Easier break',
         'heyball.ihpa': 'IHPA, 4 over the line',

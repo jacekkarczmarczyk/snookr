@@ -15,6 +15,41 @@ function angleOf(x: number, y: number): number {
     return (angle && y < 0) ? (Math.PI * 2 - angle) : angle;
 }
 
+/** A ball where it stood */
+export interface PlacedBall {
+    position: Position;
+    radius: number;
+}
+
+/** So many directions to each side of the middle of a target are tried */
+const DIRECTIONS = 40;
+
+/**
+ * Whether the cue ball can hit at least a part of one of the targets in a straight line, before any other ball (the cushions
+ * are not looked at).
+ */
+export function hasDirectPath(cueBall: PlacedBall, targets: readonly PlacedBall[], others: readonly PlacedBall[]): boolean {
+    /** How far the cue ball rolls in the direction till it hits the ball */
+    const way = (ball: PlacedBall, x: number, y: number): number => {
+        const dx = ball.position.getX() - cueBall.position.getX();
+        const dy = ball.position.getY() - cueBall.position.getY();
+        const along = dx * x + dy * y;
+        const left = (ball.radius + cueBall.radius) ** 2 - (dx * dx + dy * dy - along * along);
+        return along > 0 && left > 0 ? along - Math.sqrt(left) : Infinity;
+    };
+    return targets.some(target => {
+        const dx = target.position.getX() - cueBall.position.getX();
+        const dy = target.position.getY() - cueBall.position.getY();
+        const middle = Math.atan2(dy, dx);
+        const half = Math.asin(Math.min(1, (target.radius + cueBall.radius) / Math.hypot(dx, dy)));
+        return Array.from({ length: 2 * DIRECTIONS + 1 }, (_, index) => middle + half * (index - DIRECTIONS) / (DIRECTIONS + 0.5)).some(angle => {
+            const [x, y] = [Math.cos(angle), Math.sin(angle)];
+            const distance = way(target, x, y);
+            return distance < Infinity && others.every(other => way(other, x, y) > distance);
+        });
+    });
+}
+
 /**
  * Whether the object ball cannot be hit full on both its edges in a straight line from the cue ball, because the
  * hiding ball is in the way of at least one edge.
