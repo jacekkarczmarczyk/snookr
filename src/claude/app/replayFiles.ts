@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { reactive } from 'vue';
 import { recordInfo } from '../../classes/gameRecord';
 import type { GameRecord, GameRecorder, RecordInfo } from '../../classes/gameRecord';
+import { texts } from '../../texts/i18n';
 import type { ReplayCue } from '../recordReplay';
 import { appSettings } from './appSettings';
 
@@ -33,9 +34,9 @@ const SAVE_TIME = 2000;
 
 const folder = (): string | null => appSettings.replayFolder;
 
-/** Unique by the id, for a human by the rest; Windows does not take every character */
+/** Unique by the id, for a human by the rest, the game always in English; Windows does not take every character */
 export function replayFileName({ id, rules, game, names }: Pick<GameRecord, 'id' | 'rules' | 'game' | 'names'>): string {
-    const words = `${rules || game} ${names.join(' - ')}`.replace(/[^\p{L}\p{N} ._-]+/gu, '_').slice(0, 80).trim();
+    const words = [texts('en').ui.games[game]?.name ?? game, rules, names.join(' - ')].filter(Boolean).join(' ').replace(/[^\p{L}\p{N} ._-]+/gu, '_').slice(0, 80).trim();
     return `${id} ${words}.json`;
 }
 

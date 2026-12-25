@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameRecord } from '../../classes/gameRecord';
 import { recordInfo } from '../../classes/gameRecord';
+import { setLocale } from '../../texts/i18n';
 import { readReplayFile } from '../recordReplay';
 import { appSettings, validSettings } from './appSettings';
 import { listReplays, replayFileName, replaySaving, saveMatches } from './replayFiles';
@@ -49,7 +50,13 @@ function recorder() {
 }
 
 it('names the file after the match, without what Windows does not take (SNKR-184)', () => {
-    expect(replayFileName({ id: '20261225-100000', rules: '9ball', game: 'pool', names: ['Żółw: 1/2', 'Claude?'] })).toBe('20261225-100000 9ball Żółw_ 1_2 - Claude_.json');
+    expect(replayFileName({ id: '20261225-100000', rules: 'wpa', game: '9ball', names: ['Żółw: 1/2', 'Claude?'] })).toBe('20261225-100000 9-ball wpa Żółw_ 1_2 - Claude_.json');
+});
+
+it('has the game in English in the name of the file, in every language of the page', () => {
+    setLocale('pl');
+    expect(replayFileName({ id: '1', rules: '', game: 'straight', names: ['Ann', 'Bob'] })).toBe('1 Straight pool Ann - Bob.json');
+    expect(replayFileName({ id: '1', rules: '', game: 'regular', names: ['Ann', 'Bob'] })).toBe('1 Snooker Ann - Bob.json');
 });
 
 it('counts the frame the last shot won', () => {
