@@ -1,6 +1,7 @@
 import { defineComponent, inject } from 'vue';
 import { RouterView } from 'vue-router';
 import { CLAUDE_API } from '../claude/claudeView';
+import { appSettingsDialog, SnookrUiAppSettings } from './SnookrUiAppSettings';
 import { SnookrUiReplay } from './SnookrUiReplay';
 
 /**
@@ -15,6 +16,7 @@ export const SnookrUiApp = defineComponent({
             <div class="snookr-ui-app">
                 <RouterView />
                 {api && <SnookrUiReplay />}
+                {appSettingsDialog.open && <SnookrUiAppSettings />}
             </div>
         );
     },

@@ -64,6 +64,11 @@ export interface UiTexts {
     sound: { title: string; all: string; murmur: string; crowd: string; commentator: string; voice: string; close: string };
     /** The settings of the game: how Claude shows what it thinks about, its plan on the table (SNKR-164), what is seen while a commentator draws (SNKR-158) */
     settings: { title: string; thinking: string; thinkingLooks: Record<'ghosts' | 'lines' | 'streaks' | 'direction' | 'off', string>; plan: string; aiming: string; aimingHeld: string; commentary: string; commentaryViews: Record<'both' | 'commentator' | 'thinking', string>; close: string };
+    /** The settings of the desktop app (SNKR-183) */
+    appSettings: {
+        title: string; checking: string; chooseProgram: string; findProgram: string; check: string; playerModel: string; olderModels: string; modelsNote: string;
+        problems: { notInstalled: string; noFile(path: string): string; notClaude(path: string): string };
+    };
     /** Claude held back from its next move (SNKR-153): the button, the card over the table */
     holdClaude: { hold: string; release: string; title: string; note: string };
     concedeFrame: string;

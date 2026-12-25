@@ -10,6 +10,7 @@ import { CLAUDE_API } from '../claude/claudeView';
 import { CLAUDE_LEVEL_IDS } from '../claude/levels';
 import { getLocale, LOCALES, setLocale, texts } from '../texts/i18n';
 import type { Locale } from '../texts/i18n';
+import { SnookrUiAppSettingsButton } from './SnookrUiAppSettings';
 import { SnookrUiBar } from './SnookrUiBar';
 import { awayClaudes } from './SnookrUiClaudeConnect';
 import type { AwayClaude } from './SnookrUiClaudeConnect';
@@ -355,6 +356,7 @@ export const SnookrUiWelcome = defineComponent({
                                 value={getLocale()}
                                 onSelect={value => setLocale(value as Locale)}
                             />
+                            {props.gameState.claudeConnection?.own && <SnookrUiAppSettingsButton />}
                             <SnookrUiFullScreenButton />
                         </div>
                     </div>

@@ -205,6 +205,77 @@ html, body {
     }
 }
 
+/* SnookrUiAppSettings: the settings of the desktop app */
+.snookr-ui-app-settings {
+    width: min(560px, 92vw);
+
+    & small {
+        color: #a9a9b2;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+    }
+}
+
+.snookr-ui-app-settings__program {
+    --status: #8b8b94;
+
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    /* the path comes with the version: nothing jumps */
+    min-height: 46px;
+}
+
+.snookr-ui-app-settings__program--right {
+    --status: #4fc26b;
+}
+
+.snookr-ui-app-settings__program--wrong {
+    --status: #e5484d;
+}
+
+.snookr-ui-app-settings__dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--status);
+}
+
+.snookr-ui-app-settings__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    & button {
+        padding: 8px 14px;
+        border: 1px solid rgb(201 164 58 / .5);
+        border-radius: 6px;
+        background: linear-gradient(#26262b, #0e0e10);
+        color: #fff;
+        font: 600 15px var(--snookr-font);
+        cursor: pointer;
+        transition: border-color .15s;
+
+        &:hover,
+        &:focus-visible {
+            border-color: #f2c94c;
+            outline: none;
+        }
+    }
+}
+
+.snookr-ui-app-settings__model > span {
+    width: 130px;
+}
+
+.snookr-ui-app-settings__note {
+    margin: 0;
+    color: #a9a9b2;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
 /* SnookrUiThoughtPreview: a corner of the table with one shot */
 .snookr-ui-thought-preview {
     flex: none;

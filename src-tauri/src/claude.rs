@@ -28,6 +28,8 @@ use crate::job::Job;
 const SERVER: &str = "game";
 /// The longest a tool may take: a shot shown, played and the balls come to rest, the players holding Claude back
 const TOOL_TIME: Duration = Duration::from_secs(30 * 60);
+/// The longest Claude Code may take to say which models it has
+const MODELS_TIME: Duration = Duration::from_secs(30);
 /// The longest call of a tool taken (bytes)
 const MAX_BODY: u64 = 1 << 20;
 /// How much of what the process complains about is kept for the page (characters)
@@ -79,6 +81,22 @@ pub enum SessionEvent {
     Exit { code: Option<i32>, complaint: String },
 }
 
+/// Why Claude Code cannot be run; the page says it in the language of the player
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Problem {
+    NotInstalled,
+    NoFile { path: String },
+    NotClaude { path: String },
+    Other { words: String },
+}
+
+impl From<String> for Problem {
+    fn from(words: String) -> Self {
+        Self::Other { words }
+    }
+}
+
 /// The data is whole even when a thread that held the lock died
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -91,10 +109,16 @@ fn secret() -> Result<String, String> {
 }
 
 /// Where Claude Code is: as given, else on the PATH, else where its installers put it
-fn find_program(given: Option<&str>) -> Result<PathBuf, String> {
+fn find_program(given: Option<&str>) -> Result<PathBuf, Problem> {
     if let Some(given) = given.map(str::trim).filter(|given| !given.is_empty()) {
         let path = PathBuf::from(given);
-        return if path.is_file() { Ok(path) } else { Err(format!("no file {given}")) };
+        // another program is not even started
+        let named = path.file_stem().is_some_and(|name| name.to_string_lossy().to_lowercase().contains("claude"));
+        return match (path.is_file(), named) {
+            (true, true) => Ok(path),
+            (true, false) => Err(Problem::NotClaude { path: given.to_owned() }),
+            (false, _) => Err(Problem::NoFile { path: given.to_owned() }),
+        };
     }
     let folders = std::env::var_os("PATH").map(|path| std::env::split_paths(&path).collect::<Vec<_>>()).unwrap_or_default();
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
@@ -106,7 +130,7 @@ fn find_program(given: Option<&str>) -> Result<PathBuf, String> {
         .flat_map(|folder| [folder.join("claude.exe"), folder.join("claude.cmd")])
         // is_file does not see the links of WinGet to a program of the Store
         .find(|path| fs::symlink_metadata(path).is_ok_and(|data| !data.is_dir()))
-        .ok_or_else(|| "Claude Code is not installed".to_owned())
+        .ok_or(Problem::NotInstalled)
 }
 
 /// No console window flashes on the screen
@@ -128,19 +152,71 @@ pub struct Installed {
 
 /// Where Claude Code is and which version; an error says what is wrong
 #[tauri::command(async)]
-pub fn claude_find(program: Option<String>) -> Result<Installed, String> {
+pub fn claude_find(program: Option<String>) -> Result<Installed, Problem> {
     let path = find_program(program.as_deref())?;
     let output = quiet(Command::new(&path).arg("--version").stdin(Stdio::null())).output().map_err(|error| format!("{}: {error}", path.display()))?;
     let version = String::from_utf8_lossy(&output.stdout).trim().to_owned();
     if !output.status.success() || !version.contains("Claude Code") {
-        return Err(format!("{} is not Claude Code", path.display()));
+        return Err(Problem::NotClaude { path: path.display().to_string() });
     }
     Ok(Installed { path: path.display().to_string(), version: version.replace("(Claude Code)", "").trim().to_owned() })
 }
 
+#[derive(Serialize)]
+pub struct Model {
+    /// As --model takes it
+    value: String,
+    name: String,
+    description: String,
+    /// Not on the first list Claude Code shows
+    more: bool,
+}
+
+/// The models Claude Code has for the account of the player. Its answer has the account too: that stays here.
+#[tauri::command(async)]
+pub fn claude_models(app: AppHandle, program: Option<String>) -> Result<Vec<Model>, Problem> {
+    let program = find_program(program.as_deref())?;
+    let folder = app.path().app_cache_dir().map_err(|error| error.to_string())?.join("sessions");
+    fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let mut command = Command::new(&program);
+    command
+        .args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"])
+        .args(["--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"])
+        .current_dir(&folder)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    let mut child = quiet(&mut command).spawn().map_err(|error| format!("{}: {error}", program.display()))?;
+    let job = Job::of(&child);
+    let (mut stdin, stdout) = child.stdin.take().zip(child.stdout.take()).ok_or_else(|| "no pipes to the process".to_owned())?;
+    let (sender, receiver) = mpsc::channel();
+    thread::spawn(move || {
+        let answer = BufReader::new(stdout)
+            .lines()
+            .map_while(Result::ok)
+            .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
+            .find(|message| message["type"] == "control_response");
+        let _ = sender.send(answer);
+    });
+    let question = json!({ "type": "control_request", "request_id": "models", "request": { "subtype": "initialize" } });
+    let asked = writeln!(stdin, "{question}");
+    let answer = asked.ok().and_then(|()| receiver.recv_timeout(MODELS_TIME).ok()).flatten();
+    let _ = child.kill();
+    drop(job);
+    let _ = child.wait();
+    let answer = answer.ok_or_else(|| "Claude Code does not tell its models".to_owned())?;
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let models = answer["response"]["response"]["models"].as_array().cloned().unwrap_or_default();
+    Ok(models
+        .iter()
+        .filter(|model| model["value"].is_string())
+        .map(|model| Model { value: text(&model["value"]), name: text(&model["displayName"]), description: text(&model["description"]), more: model["overflow"] == true })
+        .collect())
+}
+
 /// Starts a session; the events come through the channel, the last one is the exit
 #[tauri::command(async)]
-pub fn claude_start(app: AppHandle, claude: State<'_, Arc<Claude>>, options: SessionOptions, events: Channel<SessionEvent>) -> Result<u32, String> {
+pub fn claude_start(app: AppHandle, claude: State<'_, Arc<Claude>>, options: SessionOptions, events: Channel<SessionEvent>) -> Result<u32, Problem> {
     let claude = Arc::clone(&claude);
     let program = find_program(options.program.as_deref())?;
     let id = claude.last.fetch_add(1, Ordering::Relaxed) + 1;

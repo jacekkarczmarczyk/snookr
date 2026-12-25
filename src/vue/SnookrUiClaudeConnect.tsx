@@ -3,6 +3,7 @@ import type { PropType } from 'vue';
 import type { GameState } from '../classes/SnookrController';
 import { claudeAway, isClaudeSeat } from '../classes/seats';
 import { texts } from '../texts/i18n';
+import { appSettingsDialog } from './SnookrUiAppSettings';
 import { SnookrUiBar } from './SnookrUiBar';
 import { claudeLevelName } from './SnookrUiTraitsDialog';
 import type { ClaudeSeat } from './SnookrUiTraitsDialog';
@@ -156,6 +157,7 @@ export const SnookrUiClaudeConnect = defineComponent({
                                 <div class="snookr-ui-claude-prompt">
                                     {troubles.value.map(trouble => <p class="snookr-ui-claude-prompt__text" key={trouble}>{trouble}</p>)}
                                     <button type="button" class="snookr-ui-choice__option" onClick={own.retry}>{claude.retry}</button>
+                                    <button type="button" class="snookr-ui-choice__option" onClick={() => appSettingsDialog.open = true}>{texts().ui.appSettings.title}</button>
                                 </div>
                             )
                             : <SnookrUiClaudePrompt players={away.value} />}

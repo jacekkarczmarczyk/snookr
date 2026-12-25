@@ -5,6 +5,7 @@
 
 mod claude;
 mod job;
+mod settings;
 mod window;
 
 use std::sync::Arc;
@@ -14,11 +15,15 @@ fn main() {
         .manage(Arc::new(claude::Claude::default()))
         .invoke_handler(tauri::generate_handler![
             claude::claude_find,
+            claude::claude_models,
             claude::claude_start,
             claude::claude_write,
             claude::claude_answer,
             claude::claude_stop,
             claude::claude_stop_all,
+            settings::settings_read,
+            settings::settings_write,
+            settings::program_choose,
             window::window_full_screen,
         ])
         .run(tauri::generate_context!())

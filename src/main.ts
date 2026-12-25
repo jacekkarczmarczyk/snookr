@@ -1,7 +1,10 @@
+import { isTauri } from '@tauri-apps/api/core';
 import { createApp } from 'vue';
 import { GameRecorder } from './classes/gameRecord';
 import { HUMAN } from './classes/seats';
 import { SnookrController } from './classes/SnookrController';
+import { settingsFile } from './claude/app/claudeProgram';
+import { keepSettings } from './claude/app/claudeSettings';
 import { connectGame, findConnection } from './claude/bridge';
 import { CLAUDE_API } from './claude/claudeView';
 import { SnookrPlayerApi } from './claude/SnookrPlayerApi';
@@ -13,6 +16,9 @@ import { SnookrUiApp } from './vue/SnookrUiApp';
 import './snookr.css';
 
 initFullScreen();
+if (isTauri()) {
+    await keepSettings(settingsFile);
+}
 const controller = new SnookrController();
 const router = createSnookrRouter(controller);
 

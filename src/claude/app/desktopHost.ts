@@ -1,4 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { problemWords } from './claudeProgram';
+import { claudeSettings } from './claudeSettings';
 import type { ClaudeHost, ClaudeSession, SessionOptions } from './host';
 
 /** The events of a session as src-tauri/src/claude.rs sends them */
@@ -52,7 +54,8 @@ export function desktopHost(): ClaudeHost {
                     onExit(event.complaint || `Claude Code: ${event.code ?? '?'}`);
                 }
             };
-            const session = await invoke<number>('claude_start', { options: { model, effort: effort ?? null, program: null, instructions, tools }, events });
+            const session = await invoke<number>('claude_start', { options: { model, effort: effort ?? null, program: claudeSettings.program, instructions, tools }, events })
+                .catch((problem: unknown) => Promise.reject(new Error(problemWords(problem))));
             return {
                 send(message) {
                     const line = JSON.stringify({ type: 'user', message: { role: 'user', content: message } });
