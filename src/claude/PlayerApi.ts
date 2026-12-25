@@ -12,6 +12,7 @@ import { ClaudeMessages } from './ClaudeMessages';
 import type { ClaudeMessagesState } from './ClaudeMessages';
 import { ballName, readCommentary } from '../commentary/commentaryDrawing';
 import { castNow } from '../commentary/commentatorSettings';
+import { commentatorStatus } from '../commentary/commentatorVoice';
 import { CommentatorPen } from '../commentary/CommentatorPen';
 import { CueThoughts } from './CueThoughts';
 import type { CueThought } from './CueThoughts';
@@ -49,6 +50,10 @@ declare global {
 
 /** How long the aim is shown before the shot when the player does not say (ms) */
 const DEFAULT_SHOW_FOR = 1000;
+
+/** How long a shot waits at most for the commentator to end the sentence (SNKR-175), and how often it listens (ms) */
+const HEAR_OUT = 6000;
+const HEAR_OUT_STEP = 100;
 
 /** How long a test shot stands before the cue feathers (SNKR-190, ms) */
 const TRIAL_SHOW_FOR = 1000;
@@ -601,6 +606,7 @@ export class PlayerApi {
                 this.showShot(shot);
             }
             await sleep(showFor);
+            await this.hearOut(player);
             if (!this.checkTurn(player)) {
                 await this.feather(shot.aimAt, shot.power);
             }
@@ -630,6 +636,23 @@ export class PlayerApi {
         this.recorder?.apiShotFired({ asked, executed });
         this.host.shotFired({ speed });
         return { ok: true, executed };
+    }
+
+    /**
+     * The commentator talks about the balls as they lie and draws on them: the shot waits till the sentence said now is
+     * over, a few seconds at most (SNKR-175). Not for the words that wait after it: they come late anyway.
+     */
+    private async hearOut(player: number | undefined): Promise<void> {
+        const gameState = this.host.getGameState();
+        const said = commentatorStatus().speaking?.text;
+        try {
+            for (let waited = 0; said !== undefined && waited < HEAR_OUT && commentatorStatus().speaking?.text === said && !this.checkTurn(player); waited += HEAR_OUT_STEP) {
+                gameState.claudeListens = true;
+                await sleep(HEAR_OUT_STEP);
+            }
+        } finally {
+            gameState.claudeListens = false;
+        }
     }
 
     /**

@@ -103,6 +103,8 @@ export interface GameState {
     replay: ReplayState | null;
     /** The players hold Claude back from its next move (SNKR-153), see claudeWaits */
     claudeHeld: boolean;
+    /** Claude is about to shoot and lets the commentator end the sentence (SNKR-175): the clocks stand */
+    claudeListens: boolean;
     /**
      * The match stands while the players try the table (SNKR-190), see startTrial: free, a human may shoot; shown, the
      * cue is shown at a test shot; again: the last shot of the match is played again (SNKR-163), see replayLastShot;

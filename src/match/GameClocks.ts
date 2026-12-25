@@ -70,11 +70,11 @@ export class GameClocks {
      * The clocks stop while a question is open; the shot clock runs only while the player may shoot, the frame clock
      * also while the balls roll. When the frame time is up the stroke being played is completed (Snooker Shootout
      * R11) and the frame ends once the balls are at rest. They wait while Claude to play is not connected (SNKR-102) or
-     * held back (SNKR-153) and while a record is played again.
+     * held back (SNKR-153), while it lets the commentator end a sentence (SNKR-175) and while a record is played again.
      */
     private tick(elapsed: number): void {
-        const { shotClock, frameClock, currentGameState, choice, replay, trial } = this.gameState;
-        if (choice || replay || trial || claudeAway(this.gameState, this.gameState.currentPlayer) || claudeWaits(this.gameState)) {
+        const { shotClock, frameClock, currentGameState, choice, replay, trial, claudeListens } = this.gameState;
+        if (choice || replay || trial || claudeListens || claudeAway(this.gameState, this.gameState.currentPlayer) || claudeWaits(this.gameState)) {
             return;
         }
         if (frameClock !== null && this.frameClockRunning) {

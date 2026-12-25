@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { Point } from '../math/Point';
 import { RECORD_FORMAT } from '../match/gameRecord';
@@ -7,6 +7,7 @@ import type { GameState } from '../match/gameState';
 import type { HeldCueBall, PlanOnTable, ThoughtOnTable } from '../table/GameRenderer';
 import { displaySettings } from '../match/displaySettings';
 import { commentatorChoices } from '../commentary/commentatorSettings';
+import { silenceCommentary, speakCommentary } from '../commentary/commentatorVoice';
 import type { PenMark } from '../drawing';
 import { PHYSICS_VERSION } from '../physics/flatPhysics';
 import { TableBall } from '../physics/TableBall';
@@ -52,6 +53,7 @@ function setup() {
         claudeConnection: null,
         replay: null,
         claudeHeld: false,
+        claudeListens: false,
         trial: null,
         canReplayShot: false,
     }) as GameState;
@@ -392,6 +394,63 @@ describe('the API of the player: the commands', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    describe('the shot lets the commentator end the sentence (SNKR-175)', () => {
+        const spoken: { onstart?: () => void; onend?: () => void }[] = [];
+        beforeEach(() => {
+            vi.useFakeTimers();
+            spoken.length = 0;
+            vi.stubGlobal('speechSynthesis', { getVoices: () => [], speak: (words: typeof spoken[number]) => void spoken.push(words), cancel: () => undefined });
+            vi.stubGlobal('SpeechSynthesisUtterance', class {});
+            speakCommentary('The six goes to the corner.', [{ language: 'en', voice: 'male', chosen: null }]);
+            spoken[0].onstart?.();
+        });
+        afterEach(() => {
+            silenceCommentary();
+            vi.unstubAllGlobals();
+            vi.useRealTimers();
+        });
+        /** The shot shown for 100 ms; what has happened after the time (ms) */
+        const shootAnd = () => {
+            const { api, fired, aims, gameState } = setup();
+            const shooting = api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 100 });
+            const after = async (ms: number) => {
+                await vi.advanceTimersByTimeAsync(ms);
+                return { listens: gameState.claudeListens, feathers: aims.some(pull => pull !== null && pull > 0), fired: fired.length };
+            };
+            return { gameState, shooting, after };
+        };
+
+        it('then feathers and strikes, also when other words wait', async () => {
+            const { shooting, after } = shootAnd();
+            expect(await after(3000)).toEqual({ listens: true, feathers: false, fired: 0 });
+            speakCommentary('And then the seven.', [{ language: 'en', voice: 'male', chosen: null }]);
+            spoken[0].onend?.();
+            expect(await after(300)).toEqual({ listens: false, feathers: true, fired: 0 });
+            expect(await after(5000)).toMatchObject({ listens: false, fired: 1 });
+            expect(await shooting).toMatchObject({ ok: true });
+        });
+
+        it('a few seconds at most', async () => {
+            const { shooting, after } = shootAnd();
+            expect(await after(5900)).toEqual({ listens: true, feathers: false, fired: 0 });
+            expect(await after(5000)).toMatchObject({ listens: false, fired: 1 });
+            expect(await shooting).toMatchObject({ ok: true });
+        });
+
+        it('not when the turn is gone meanwhile, nor in a shot not shown', async () => {
+            const { gameState, shooting, after } = shootAnd();
+            await after(1000);
+            gameState.claudeHeld = true;
+            gameState.seats = [{ kind: 'claude', level: 'pro' }, HUMAN];
+            expect(await after(200)).toEqual({ listens: false, feathers: false, fired: 0 });
+            expect(await shooting).toMatchObject({ ok: false });
+
+            const { api, fired } = setup();
+            expect(await api.shoot({ aimAt: { x: 50, y: 41 }, power: 50, showFor: 0 })).toMatchObject({ ok: true });
+            expect(fired).toHaveLength(1);
+        });
     });
 
     it('tries the cue in other places before a hard shot, by the level; not before an easy one', async () => {

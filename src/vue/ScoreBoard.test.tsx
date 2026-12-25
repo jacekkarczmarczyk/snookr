@@ -35,6 +35,7 @@ function board(seats: [Seat, Seat], currentPlayer: number, state: Partial<GameSt
         claudeConnection: null,
         replay: null,
         claudeHeld: false,
+        claudeListens: false,
         trial: null,
         canReplayShot: false,
         ...state,

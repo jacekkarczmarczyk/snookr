@@ -460,6 +460,11 @@ describe('Claude held back from its next move (SNKR-153)', () => {
             gameState.currentPlayer = 0;
             controller.holdClaude(false);
             expect(wait(1)).toBeCloseTo(1);
+            // Claude lets the commentator end a sentence (SNKR-175)
+            gameState.claudeListens = true;
+            expect(wait(3)).toBeCloseTo(0);
+            gameState.claudeListens = false;
+            expect(wait(1)).toBeCloseTo(1);
         } finally {
             vi.useRealTimers();
         }

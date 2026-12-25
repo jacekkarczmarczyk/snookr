@@ -180,6 +180,7 @@ export class GameController {
             claudeConnection: null,
             replay: null,
             claudeHeld: false,
+            claudeListens: false,
             trial: null,
             canReplayShot: false,
         }) as GameState;
