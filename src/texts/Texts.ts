@@ -1,5 +1,7 @@
 import type { PoolBallSkin } from '../drawing';
+import type { PhysicsPresetId, TestShotId } from '../classes/physicsPresets';
 import type { PoolTableSize } from '../classes/snookrPoolTable';
+import type { PhysicsTuning } from '../classes/snookrRealPhysics';
 import type { BallColor, BoardNote, ChoiceOption, CueBallZone, PoolGroup } from '../rules';
 import type { Discipline } from '../vue/snookrGames';
 
@@ -64,6 +66,14 @@ export interface UiTexts {
     sound: { title: string; all: string; murmur: string; crowd: string; commentator: string; voice: string; close: string };
     /** The settings of the game: how Claude shows what it thinks about, its plan on the table (SNKR-164), what is seen while a commentator draws (SNKR-158) */
     settings: { title: string; thinking: string; thinkingLooks: Record<'ghosts' | 'lines' | 'streaks' | 'direction' | 'off', string>; plan: string; aiming: string; aimingHeld: string; commentary: string; commentaryViews: Record<'both' | 'commentator' | 'thinking', string>; close: string };
+    /** The physics of the table (SNKR-190): the ready sets, the values with what they do, the test shots with what to look at */
+    physics: {
+        title: string; open: string; own: string; values: string; close: string;
+        presets: Record<PhysicsPresetId, { name: string; about: string }>;
+        knobs: Record<keyof PhysicsTuning, { label: string; hint: string }>;
+        shots: string; tests: Record<TestShotId, { name: string; look: string }>;
+        trial: string; claude: string; replay: string;
+    };
     /** The settings of the desktop app (SNKR-183) */
     appSettings: {
         title: string; checking: string; chooseProgram: string; findProgram: string; check: string; playerModel(player: number): string; olderModels: string; modelsNote: string;

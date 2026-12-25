@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GameRecorder, snapshotOrder } from './gameRecord';
+import { GameRecorder, snapshotOrder, tuningOf } from './gameRecord';
+import { DEFAULT_TUNING, tunePhysics } from './snookrRealPhysics';
 import { Point } from './Point';
 import { SnookrBall } from './SnookrBall';
 import { SnookrBallSet } from './SnookrBallSet';
@@ -96,6 +97,25 @@ describe('GameRecorder', () => {
         expect(record.entries[0].shot).not.toHaveProperty('asked');
     });
 
+    it('keeps the physics of the table, again only when it changes (SNKR-190)', () => {
+        const { recorder, position, fire } = setup();
+        const play = () => {
+            position(snapshot(0));
+            fire(fired(0));
+        };
+        play();
+        play();
+        tunePhysics({ rollingResistance: 0.0075 });
+        play();
+        tunePhysics();
+
+        const record = recorder.load(recorder.list()[0].id)!;
+        expect(record.entries.map(({ tuning }) => tuning?.rollingResistance)).toEqual([DEFAULT_TUNING.rollingResistance, undefined, 0.0075]);
+        expect(tuningOf(record, 2)).toEqual(DEFAULT_TUNING);
+        expect(tuningOf(record, 3)).toEqual({ ...DEFAULT_TUNING, rollingResistance: 0.0075 });
+        expect(tuningOf({ entries: [] }, 1)).toBeNull();
+    });
+
     it('outlives a reload of the page: a new recorder on the same storage reads the records', () => {
         const storage = memoryStorage();
         const first = setup(storage);
@@ -136,7 +156,7 @@ describe('GameRecorder', () => {
         expect(recorder.load(list[0].id)?.entries[0].before.balls[0].x).toBe(3);
 
         // room for about two records
-        const small = setup(memoryStorage(1500));
+        const small = setup(memoryStorage(2000));
         for (let game = 0; game < 5; game++) {
             small.newMatch();
             small.position(snapshot(0, game));

@@ -199,6 +199,65 @@ describe('the drawing of the commentator (SNKR-158)', () => {
     });
 });
 
+describe('the table is tried in the middle of a match (SNKR-190)', () => {
+    it('a trial counts for nothing; afterwards the match stands as before', async () => {
+        const { controller, results, id, place, shoot, roll } = await setup();
+        place(1);
+        const before = controller.snapshot()!;
+        const told: unknown[] = [];
+        controller.onPosition(snapshot => told.push(snapshot));
+        controller.onShotFired(shot => told.push(shot));
+        controller.onShotCompleted(shot => told.push(shot));
+
+        expect(controller.isHumanAtTable()).toBe(false);
+        controller.startTrial();
+        // whoever's turn it is
+        expect(controller.isHumanAtTable()).toBe(true);
+        for (let shot = 0; shot < 2; shot++) {
+            shoot();
+            roll();
+            expect(controller.getGameState()).toMatchObject({ trial: 'free', choice: null, currentGameState: { shooting: true } });
+        }
+        controller.setUpTrial([{ id: id(9), x: 28, y: 40 }]);
+        expect(controller.getGameState().trial).toBe('shown');
+        expect(controller.isHumanAtTable()).toBe(false);
+
+        controller.endTrial();
+        expect(controller.getGameState().trial).toBeNull();
+        expect(controller.snapshot()).toEqual(before);
+        expect(told).toEqual([]);
+        expect(results).toEqual([]);
+    });
+
+    it('ends also with the balls rolling: they are back at once and stay there', async () => {
+        const { controller, results, place, shoot, roll } = await setup();
+        place(1);
+        const before = controller.snapshot()!;
+        controller.startTrial();
+        shoot();
+        for (let frame = 0; frame < 20; frame++) {
+            nextFrame();
+        }
+        expect(controller.getGameState().currentGameState.playing).toBe(true);
+        controller.endTrial();
+        nextFrame();
+        expect(controller.snapshot()).toEqual(before);
+
+        // the match goes on, with the rules
+        shoot();
+        roll();
+        expect(results).toHaveLength(1);
+    });
+
+    it('not while the balls of the match roll', async () => {
+        const { controller, place, shoot } = await setup();
+        place(1);
+        shoot();
+        controller.startTrial();
+        expect(controller.getGameState().trial).toBeNull();
+    });
+});
+
 describe('Claude held back from its next move (SNKR-153)', () => {
     it('the balls of the shot played already roll on', async () => {
         const { controller, results, place, shoot, roll } = await setup();

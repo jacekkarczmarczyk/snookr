@@ -44,6 +44,9 @@ export const SnookrUiGameView = defineComponent({
         onConcede: { type: Function as PropType<() => void>, required: true },
         onExtendShotClock: { type: Function as PropType<() => void>, required: true },
         onHoldClaude: { type: Function as PropType<(held: boolean) => void>, required: true },
+        /** The match stands while the table is tried, then goes on (SNKR-190) */
+        onStartTrial: { type: Function as PropType<() => void>, required: true },
+        onEndTrial: { type: Function as PropType<() => void>, required: true },
         /** Asks in the dialog whether to end the match */
         onConfirmLeave: { type: Function as PropType<() => Promise<boolean>>, required: true },
         /** The players go on from the end of a frame to the next one */
@@ -86,7 +89,7 @@ export const SnookrUiGameView = defineComponent({
             <SnookrUiClaudeHeld gameState={props.gameState} onRelease={() => props.onHoldClaude(false)} />,
             <SnookrUiCommentator gameState={props.gameState} />,
             <SnookrUiClaudeConnect gameState={props.gameState} />,
-            import.meta.env.DEV && <SnookrUiPhysicsPanel gameState={props.gameState} />,
+            <SnookrUiPhysicsPanel gameState={props.gameState} onStartTrial={props.onStartTrial} onEndTrial={props.onEndTrial} />,
             props.gameState.choice && <SnookrUiChoiceDialog choice={props.gameState.choice} waitingFor={claudeDecider()} onSelect={props.onChoose} />,
             props.gameState.frameOver && <SnookrUiFrameOver gameState={props.gameState} frameOver={props.gameState.frameOver} onContinue={props.onContinueMatch} />,
             props.gameState.winner !== null && <SnookrUiMatchOver gameState={props.gameState} onMenu={toMenu} onPlayAgain={playAgain} />,

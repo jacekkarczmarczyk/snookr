@@ -17,7 +17,7 @@ export const SnookrUiCommentator = defineComponent({
     },
     setup(props) {
         const api = inject(CLAUDE_API, null);
-        const silent = (): boolean => props.gameState.muted || commentatorLevel() === 0;
+        const silent = (): boolean => props.gameState.muted || commentatorLevel() === 0 || !!props.gameState.trial;
         watch(() => api?.commentary()?.id, () => {
             const commentary = api?.commentary();
             if (commentary && !silent()) {

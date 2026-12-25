@@ -165,6 +165,10 @@ export function getPhysicsTuning(): Readonly<PhysicsTuning> {
     return tuning;
 }
 
+export function isSameTuning(one: Readonly<PhysicsTuning>, other: Readonly<PhysicsTuning>): boolean {
+    return (Object.keys(DEFAULT_TUNING) as (keyof PhysicsTuning)[]).every(key => one[key] === other[key]);
+}
+
 /** A speed in m/s in units of the table per physics step */
 export function speedToUnits(metresPerSecond: number): number {
     return metresPerSecond / METRES_PER_UNIT / DEFAULT_STEPS_PER_SECOND * tuning.timeScale;

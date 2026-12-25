@@ -32,7 +32,7 @@ import { claudeAway, claudeWaits, HUMAN, isClaudeSeat, seatAccuracy } from './se
 import type { ClaudeConnection, Seat } from './seats';
 import type { ReplayState } from '../claude/recordReplay';
 import { snapshotOrder } from './gameRecord';
-import type { FiredShot, GameSnapshot, ShotResult } from './gameRecord';
+import type { FiredShot, GameSnapshot, ShotResult, SnapshotBall } from './gameRecord';
 import { isFoulMessage, MatchStats, scoresPoints } from './matchStats';
 import type { FrameStats, PlayerStats } from './matchStats';
 import { BallSet, ShotRecorder, getPushedBall, getTouchingBalls, isSnookered, messageDecider } from '../rules';
@@ -121,6 +121,11 @@ export interface GameState {
     replay: ReplayState | null;
     /** The players hold Claude back from its next move (SNKR-153), see claudeWaits */
     claudeHeld: boolean;
+    /**
+     * The match stands while the players try the table (SNKR-190), see startTrial: free, a human may shoot; shown, the
+     * cue is shown at a test shot; null: the match goes on
+     */
+    trial: 'free' | 'shown' | null;
 }
 
 
@@ -171,6 +176,9 @@ export const DEFAULT_RACE_TO = 4;
 const CLAUDE_MESSAGE_TIME = 3000;
 /** Claude against Claude: how long the end of a frame stays before the next frame (ms) */
 const CLAUDE_FRAME_OVER_TIME = 8000;
+
+/** A ball at rest, see placeBalls */
+type BallPlace = Pick<SnapshotBall, 'x' | 'y' | 'potted'>;
 
 export class SnookrController {
     private static gameId = 0;
@@ -228,6 +236,8 @@ export class SnookrController {
     private readonly matchStartedListeners: (() => void)[] = [];
     /** The match is being set up: the game in the state is not the new one yet */
     private startingMatch = false;
+    /** The match as it stood before the table was tried, see startTrial */
+    private beforeTrial: { balls: BallPlace[]; currentGameState: CurrentGameState; call: ShotCall<SnookrBall> | null } | null = null;
     /** The statistics of the match, shot by shot (SNKR-91) */
     private matchStats = new MatchStats();
 
@@ -275,6 +285,7 @@ export class SnookrController {
             claudeConnection: null,
             replay: null,
             claudeHeld: false,
+            trial: null,
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
         // the cue moves aside with the side spin (SNKR-138), whoever sets it
@@ -282,8 +293,9 @@ export class SnookrController {
         watch(() => [displaySettings.plan, displaySettings.aiming, displaySettings.aimingHeld, displaySettings.commentary, this.isCommentatorHeard()], () => this.repaint());
         // the ways of the balls in the shot a human aims change with it
         watch(() => this.gameState.spinPower.getForwardSpinPower(), () => displaySettings.aiming !== 'off' && this.repaint());
-        watch(() => crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
-        watch(() => murmurLevel(this.gameState.game !== null), volume => this.audioPlayer.setMurmurVolume(volume), { immediate: true });
+        // the hall is empty while the table is tried
+        watch(() => this.gameState.trial ? 0 : crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
+        watch(() => murmurLevel(this.gameState.game !== null && !this.gameState.trial), volume => this.audioPlayer.setMurmurVolume(volume), { immediate: true });
 
         this.initListeners();
     }
@@ -340,6 +352,7 @@ export class SnookrController {
         const [score0, score1] = this.stateManager.getScore();
         const [break0, break1] = this.stateManager.getBreakScore();
         const extended = this.gameState.shotClock?.extended ?? [false, false];
+        const numbers = this.snookr.getBallSet().map(ball => ball.getBallNumber());
         return {
             version: 1,
             game: this.gameState.game,
@@ -355,7 +368,7 @@ export class SnookrController {
             breakScore: [break0, break1],
             state: JSON.parse(JSON.stringify(toRaw(state))) as FrameState,
             inHand: this.gameState.currentGameState.settingCueBall,
-            balls: this.snookr.getBallSet().map(ball => ({ x: ball.getPosition().getX(), y: ball.getPosition().getY(), potted: ball.isPotted(), number: ball.getBallNumber() })),
+            balls: this.ballPlaces().map((place, index) => ({ ...place, number: numbers[index] })),
             extended: [extended[0], extended[1]],
             frameElapsed: this.frameElapsed,
         };
@@ -382,16 +395,12 @@ export class SnookrController {
             return `the snapshot has ${snapshot.balls.length} balls, the game ${game.getBallSet().count()}`;
         }
         this.cancelChoice();
+        this.dropTrial();
         const order = snapshotOrder(game.getBallSet().map(ball => ball.getBallNumber()), snapshot.balls);
         if (order) {
             game.getBallSet().reorder(order);
         }
-        const balls = game.getBallSet().map(ball => ball);
-        balls.forEach((ball, index) => {
-            const { x, y, potted } = snapshot.balls[index];
-            ball.setPosition(Point.create(x, y)).setPotted(potted);
-            ball.setSpeed(Vector.create()).setRollSpeed(Vector.create()).setSideSpin(0);
-        });
+        this.placeBalls(snapshot.balls);
         this.stateManager.restore(snapshot.state, snapshot.score, snapshot.breakScore);
         this.breakingPlayer = snapshot.breaker;
         this.gameState.players[0].framesWon = snapshot.frames[0];
@@ -407,6 +416,73 @@ export class SnookrController {
         this.startNextShot(snapshot.state, snapshot.inHand);
         this.repaint();
         return null;
+    }
+
+    private ballPlaces(): BallPlace[] {
+        return this.getGame().getBallSet().map(ball => ({ x: ball.getPosition().getX(), y: ball.getPosition().getY(), potted: ball.isPotted() }));
+    }
+
+    /** Puts the balls there, at rest; in the order of the ball set */
+    private placeBalls(places: readonly BallPlace[]): void {
+        this.getGame().getBallSet().map(ball => ball).forEach((ball, index) => {
+            const { x, y, potted } = places[index];
+            ball.setPosition(Point.create(x, y)).setPotted(potted);
+            ball.setSpeed(Vector.create()).setRollSpeed(Vector.create()).setSideSpin(0);
+        });
+    }
+
+    /**
+     * The players try the table (SNKR-190): the match stands until endTrial. Every shot is only a trial, without the
+     * rules, the score, the record and the listeners; Claude and the clocks wait. Only when a shot may be played.
+     */
+    startTrial(): void {
+        const { currentGameState, choice, replay, call, trial } = this.gameState;
+        if (!this.snookr || trial || choice || replay || !currentGameState.shooting) {
+            return;
+        }
+        this.beforeTrial = { balls: this.ballPlaces(), currentGameState: { ...currentGameState }, call: call && toRaw(call) };
+        this.gameState.call = null;
+        this.gameState.calling = false;
+        this.gameState.trial = 'free';
+        this.repaint();
+    }
+
+    /** The balls for a test shot, by their ids; the others are potted. The cue is shown at it next (see showAim) */
+    setUpTrial(balls: readonly { id: number; x: number; y: number }[]): void {
+        if (!this.beforeTrial || this.gameState.currentGameState.playing) {
+            return;
+        }
+        this.placeBalls(this.ballPlaces().map((place, id) => {
+            const given = balls.find(ball => ball.id === id);
+            return given ? { x: given.x, y: given.y, potted: false } : { ...place, potted: true };
+        }));
+        this.gameState.trial = 'shown';
+        this.gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+        this.repaint();
+    }
+
+    /** The match goes on from where it stood */
+    endTrial(): void {
+        const before = this.beforeTrial;
+        if (!before || !this.snookr) {
+            return;
+        }
+        this.dropTrial();
+        this.placeBalls(before.balls);
+        this.gameState.call = before.call;
+        this.gameState.calling = false;
+        this.gameState.currentGameState = before.currentGameState;
+        this.resetShot();
+        this.showAim(null);
+    }
+
+    /** The balls of a trial stop at once; where they were before is forgotten */
+    private dropTrial(): void {
+        if (this.beforeTrial) {
+            this.rollingShot = null;
+            this.beforeTrial = null;
+            this.gameState.trial = null;
+        }
     }
 
     private tellPosition(): void {
@@ -425,6 +501,7 @@ export class SnookrController {
     showWelcome(): void {
         this.stopClocks();
         this.cancelChoice();
+        this.dropTrial();
         this.snookr = null;
         this.gameState.currentGameState = {
             playing: false,
@@ -450,9 +527,12 @@ export class SnookrController {
     /**
      * A human plays for the player at the table: the mouse and the keys of the spin play only then (in the turn of
      * Claude it plays through its API). Ctrl+Z works in every turn: it takes back the last shot of either player. Nobody
-     * plays while a record is played again.
+     * plays while a record is played again. Whoever's turn it is, a human tries the table.
      */
     isHumanAtTable(): boolean {
+        if (this.gameState.trial) {
+            return this.gameState.trial === 'free';
+        }
         return !this.gameState.replay && !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
     }
 
@@ -707,6 +787,7 @@ export class SnookrController {
     }
 
     resetMatch(): void {
+        this.dropTrial();
         this.gameState.claudeHeld = false;
         this.gameState.winner = null;
         this.gameState.frameOver = null;
@@ -943,8 +1024,8 @@ export class SnookrController {
      * held back (SNKR-153) and while a record is played again.
      */
     private tickClocks(elapsed: number): void {
-        const { shotClock, frameClock, currentGameState, choice, replay } = this.gameState;
-        if (choice || replay || !this.snookr || claudeAway(this.gameState, this.gameState.currentPlayer) || claudeWaits(this.gameState)) {
+        const { shotClock, frameClock, currentGameState, choice, replay, trial } = this.gameState;
+        if (choice || replay || trial || !this.snookr || claudeAway(this.gameState, this.gameState.currentPlayer) || claudeWaits(this.gameState)) {
             return;
         }
         if (frameClock !== null && this.frameClockRunning) {
@@ -1143,15 +1224,21 @@ export class SnookrController {
     }
 
     shotFired({ speed: aimed, deviation }: MouseShot): void {
+        const { trial } = this.gameState;
+        if (trial) {
+            this.gameState.trial = 'free';
+        }
         this.crowd.reset();
         const frameState = this.stateManager.getStateOrFail();
         // not on the break, nor when no pot is played
         const { call } = this.gameState;
         this.nearMiss = ('isBreak' in frameState && frameState.isBreak) || call?.safety || call?.pushOut ? null : new NearMiss(this.getMouths());
         this.snookered = !call?.pushOut && this.isPlayerSnookered(frameState);
-        // the frame clock starts with the opening stroke (Snooker Shootout R1)
-        this.frameClockRunning = this.gameState.frameClock !== null;
-        this.stateManager.pushState();
+        if (!trial) {
+            // the frame clock starts with the opening stroke (Snooker Shootout R1)
+            this.frameClockRunning = this.gameState.frameClock !== null;
+            this.stateManager.pushState();
+        }
 
         // a crooked stroke of a human hits the cue ball off the point aimed at (SNKR-36): the spin and the power as hit
         let speed = aimed;
@@ -1169,7 +1256,7 @@ export class SnookrController {
         this.audioPlayer.playCueHitsBall(launch.shotPower / physics.getSetting('maxShotPower'));
 
         const cueBall = this.getGame().getCueBall();
-        if (this.shotFiredListeners.length) {
+        if (this.shotFiredListeners.length && !trial) {
             const call = this.gameState.call && toRaw(this.gameState.call);
             const fired: FiredShot = {
                 player: this.stateManager.getPlayer(),
@@ -1185,8 +1272,10 @@ export class SnookrController {
         const shotData = new ShotRecorder<SnookrBall>(touchingBalls, getPushedBall(cueBall, touchingBalls, launch.shot));
         // the raw call: the rules compare the called ball with the balls of the game
         shotData.setCall(this.gameState.call && toRaw(this.gameState.call));
-        this.gameState.pushOutAllowed = false;
-        this.gameState.callOptions = null;
+        if (!trial) {
+            this.gameState.pushOutAllowed = false;
+            this.gameState.callOptions = null;
+        }
         this.gameState.calling = false;
         shotData.getLog().track(this.getGame().getBallSet().unpotted());
         this.tableRenderer.startShot(this.getGame().getBallSet());
@@ -1196,13 +1285,29 @@ export class SnookrController {
         this.gameState.currentGameState.playing = true;
         this.gameState.currentGameState.shooting = false;
         this.gameState.currentGameState.settingCueBall = false;
-        this.updateNotes();
+        if (!trial) {
+            this.updateNotes();
+        }
         this.physicsClock.start(performance.now());
         this.rollingShot = shotData;
         this.nextTimeFrame(shotData);
     }
 
+    /** The balls of a trial stay where they stopped; without the cue ball there is nothing to try: all as before */
+    private trialCompleted({ balls }: { balls: BallPlace[] }): void {
+        if (this.getGame().getCueBall().isPotted()) {
+            this.placeBalls(balls);
+        }
+        this.gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+        this.resetShot();
+        this.repaint();
+    }
+
     shotCompleted(shotData: Shot<SnookrBall>): void {
+        if (this.beforeTrial) {
+            this.trialCompleted(this.beforeTrial);
+            return;
+        }
         const player = this.stateManager.getPlayer();
         const state = this.stateManager.getStateOrFail();
         const outcome = this.getRuleset().evaluate(state, shotData, this.getRulesContext());
@@ -1304,7 +1409,7 @@ export class SnookrController {
      * already open (e.g. after a foul) comes back when the players do not undo.
      */
     private askUndo(): void {
-        if (!this.snookr || !this.stateManager.canPopState() || this.gameState.currentGameState.playing || this.askingUndo || this.gameState.replay) {
+        if (!this.snookr || !this.stateManager.canPopState() || this.gameState.currentGameState.playing || this.askingUndo || this.gameState.replay || this.gameState.trial) {
             return;
         }
         const openChoice = this.gameState.choice;
@@ -1391,7 +1496,7 @@ export class SnookrController {
      */
     concede(): void {
         const state = this.stateManager.getState();
-        if (!this.snookr || !state || !this.gameState.currentGameState.shooting || this.gameState.choice || !this.isHumanAtTable()) {
+        if (!this.snookr || !state || !this.gameState.currentGameState.shooting || this.gameState.choice || this.gameState.trial || !this.isHumanAtTable()) {
             return;
         }
         const player = state.player;

@@ -1,8 +1,10 @@
 import { markRaw, reactive } from 'vue';
 import { Point } from '../classes/Point';
 import { Vector } from '../classes/Vector';
+import { tuningOf } from '../classes/gameRecord';
 import type { GameRecord, RecordEntry } from '../classes/gameRecord';
 import { PHYSICS_VERSION } from '../classes/snookrFlatPhysics';
+import { DEFAULT_TUNING, tunePhysics } from '../classes/snookrRealPhysics';
 import { withoutTags } from './commentaryDrawing';
 import type { PlayerApiHost } from './SnookrPlayerApi';
 import type { ApiPlanStep, ApiSay } from './types';
@@ -118,7 +120,7 @@ export class RecordReplay {
     constructor(
         private readonly host: ReplayHost,
         private readonly say: ReplaySay,
-        record: ReplayRecord,
+        private readonly record: ReplayRecord,
         private readonly options: ReplayOptions = {},
         private readonly clock: ReplayClock = PAGE_CLOCK,
     ) {
@@ -184,6 +186,8 @@ export class RecordReplay {
         gameState.players[0].name = entry.before.names[0];
         gameState.players[1].name = entry.before.names[1];
         gameState.raceTo = entry.before.raceTo;
+        // the table as it was; the one of the player comes back after the replay (SnookrUiPhysicsPanel)
+        tunePhysics(tuningOf(this.record, entry.n) ?? DEFAULT_TUNING);
         const error = host.restore(entry.before);
         if (error) {
             return `shot ${entry.n}: ${error}`;

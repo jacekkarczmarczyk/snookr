@@ -24,8 +24,10 @@ import { CLAUDE_LEVEL_IDS, executeShot, isClaudeLevelId, rehearsals, seededRando
 import type { ClaudeLevel, ClaudeLevelId } from './levels';
 import { claudePlayer, headLevel, LEVEL_TRAITS } from './traits';
 import type { ClaudeTraits } from './traits';
+import { tuningOf } from '../classes/gameRecord';
 import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../classes/gameRecord';
 import { loadStepsPerSecond } from '../classes/snookrPhysicsClock';
+import { DEFAULT_TUNING, getPhysicsTuning, tunePhysics } from '../classes/snookrRealPhysics';
 import { isFoulMessage } from '../classes/matchStats';
 import { firstPosition, readReplayFile, RecordReplay, REPLAY_COMMENTARIES } from './recordReplay';
 import type { ReplayHost, ReplayOptions, ReplayRecord, ReplayState } from './recordReplay';
@@ -39,7 +41,7 @@ import { describeBalls, describeOptions, placesOf } from './tableFacts';
 import type { BlockedShot, SimulatedShot, SimulationResult } from './simulateShot';
 import type {
     ApiBall, ApiCall, ApiClaudePlayer, ApiEvent, ApiEventWithSeq, ApiExecutedShot, ApiMessage, ApiPhase, ApiPlanStep, ApiPlanStepAsked, ApiQuestion, ApiResult,
-    ApiRulesMessage, ApiSay, ApiSayKind, ApiShot, ApiState, XY,
+    ApiRulesMessage, ApiSay, ApiSayKind, ApiShot, ApiSpin, ApiState, XY,
 } from './types';
 
 declare global {
@@ -83,11 +85,16 @@ export interface PlayerApiHost {
     /** The game as it is now and set up from a snapshot (SNKR-61, a tool for the tests); left out: not offered */
     snapshot?(): GameSnapshot | null;
     restore?(snapshot: GameSnapshot): string | null;
+    /** The balls for a test shot while the table is tried (SNKR-190), by their ids; left out: not offered */
+    setUpTrial?(balls: readonly { id: number; x: number; y: number }[]): void;
 }
 
 /** The kinds of the messages of the rules that tell about a foul */
 /** How long the aim is shown before the shot when the player does not say (ms) */
 const DEFAULT_SHOW_FOR = 1000;
+
+/** How long a test shot stands before the cue feathers (SNKR-190, ms) */
+const TRIAL_SHOW_FOR = 1000;
 
 /** One try of the cue in another place before the shot (SNKR-76): shown for hold … hold + spread ms */
 const REHEARSAL = { hold: 700, spread: 500 };
@@ -221,9 +228,17 @@ export class SnookrPlayerApi {
         );
         watch(
             // the game itself too: it is known only after the table is set, and gone when the match is left (SNKR-182)
-            () => [gameState.game, gameState.currentGameState.shooting, gameState.currentGameState.settingCueBall, gameState.currentGameState.playing, gameState.currentPlayer, gameState.choice, gameState.winner, gameState.claudeHeld] as const,
+            () => [gameState.game, gameState.currentGameState.shooting, gameState.currentGameState.settingCueBall, gameState.currentGameState.playing, gameState.currentPlayer, gameState.choice, gameState.winner, gameState.claudeHeld, gameState.trial] as const,
             () => this.observe(),
         );
+        watch(() => gameState.trial !== null, trial => {
+            if (trial) {
+                this.thoughts.stop();
+                this.thoughts.release();
+                this.pen.clear();
+            }
+            this.updatePlan();
+        });
         watch(
             () => [this.messages.state.plans, gameState.currentPlayer] as const,
             () => this.updatePlan(),
@@ -246,7 +261,7 @@ export class SnookrPlayerApi {
         clearTimeout(this.planTimer);
         const game = this.host.findGame();
         const message = this.messages.state.plans[this.host.getGameState().currentPlayer];
-        if (!game || !message?.plan || message.id <= this.playedMessage) {
+        if (!game || !message?.plan || message.id <= this.playedMessage || this.host.getGameState().trial) {
             this.host.showPlan(null);
             return;
         }
@@ -654,6 +669,34 @@ export class SnookrPlayerApi {
     }
 
     /**
+     * A test shot while the table is tried (SNKR-190): the balls stand there for a moment, the cue feathers and strikes
+     * exactly as told, whoever's turn it is in the match. False: the trial ended before the strike.
+     *
+     * @param power asked for at the strike too: the physics may be changed meanwhile
+     */
+    async tryShot({ balls, aimAt, power, spin }: { balls: { id: number; x: number; y: number }[]; aimAt: XY; power: () => number; spin: ApiSpin }): Promise<boolean> {
+        const gameState = this.host.getGameState();
+        this.host.setUpTrial?.(balls);
+        const shown = (): boolean => gameState.trial === 'shown' && gameState.currentGameState.shooting;
+        if (!shown()) {
+            return false;
+        }
+        this.showShot({ aimAt, spin });
+        await sleep(TRIAL_SHOW_FOR);
+        if (shown()) {
+            await this.feather(aimAt, power(), shown);
+        }
+        const game = this.host.findGame();
+        if (!shown() || !game) {
+            return false;
+        }
+        this.host.showAim(null);
+        const speed = game.getCueBall().getPosition().createVectorTo(Point.create(aimAt.x, aimAt.y)).normalize(power() / 100 * game.getPhysics().getSetting('maxShotPower'));
+        this.host.shotFired({ speed });
+        return true;
+    }
+
+    /**
      * Before a shot the player tries the cue in other places, as people do (SNKR-76): a little off the aim, now and
      * then with another spin, sometimes back to the first idea; how often goes by the level and the difficulty.
      */
@@ -696,13 +739,13 @@ export class SnookrPlayerApi {
      * The cue goes back and forth at the cue ball a few times, then a backswing (longer for a stronger shot), a pause
      * and the strike; nothing is played. Stops early when the player may not play any more.
      */
-    private async feather(aimAt: XY, power: number): Promise<void> {
+    private async feather(aimAt: XY, power: number, goesOn = (): boolean => !this.checkTurn(undefined)): Promise<void> {
         const target = Point.create(aimAt.x, aimAt.y);
         const ghost = this.ghostOf(aimAt);
         const animate = async (from: number, to: number, ms: number): Promise<boolean> => {
             const frames = Math.max(1, Math.round(ms / FEATHER.frame));
             for (let frame = 1; frame <= frames; frame++) {
-                if (this.checkTurn(undefined)) {
+                if (!goesOn()) {
                     return false;
                 }
                 this.host.showAim(target, from + (to - from) * (1 - Math.cos(Math.PI * frame / frames)) / 2, ghost);
@@ -1058,13 +1101,20 @@ export class SnookrPlayerApi {
         const entries = record.entries.filter(({ shot }) => shot);
         const shots: ScriptShot[] = [];
         const pace = loadStepsPerSecond();
-        for (const [index, entry] of entries.entries()) {
-            const error = restore.call(this.host, entry.before);
-            const game = this.host.findGame();
-            if (error || !game) {
-                return fail(`shot ${entry.n}: ${error ?? 'no game'}`);
+        const tuning = getPhysicsTuning();
+        try {
+            for (const [index, entry] of entries.entries()) {
+                // the moments of the shot on the table as it was
+                tunePhysics(tuningOf(record, entry.n) ?? DEFAULT_TUNING);
+                const error = restore.call(this.host, entry.before);
+                const game = this.host.findGame();
+                if (error || !game) {
+                    return fail(`shot ${entry.n}: ${error ?? 'no game'}`);
+                }
+                shots.push(scriptShot(game, this.getState(), entry, entries[index + 1], pace));
             }
-            shots.push(scriptShot(game, this.getState(), entry, entries[index + 1], pace));
+        } finally {
+            tunePhysics(tuning);
         }
         restore.call(this.host, firstPosition(record));
         return { ok: true, shots };
@@ -1295,7 +1345,7 @@ export class SnookrPlayerApi {
         if (gameState.winner !== null) {
             return 'over';
         }
-        if (claudeWaits(gameState)) {
+        if (gameState.trial || claudeWaits(gameState)) {
             return 'held';
         }
         if (gameState.choice) {

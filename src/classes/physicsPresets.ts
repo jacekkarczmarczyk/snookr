@@ -2,57 +2,54 @@ import { DEFAULT_TUNING, SHOT_POWER_TO_SPEED, speedToUnits } from './snookrRealP
 import type { PhysicsTuning } from './snookrRealPhysics';
 
 /**
- * The tool to choose the physics by eye (SNKR-4, the dev build): the values to move, the sets to try and the shots to
- * compare them on. In Polish only: it is not a part of the game.
+ * The physics of the table chosen by the player (SNKR-4, SNKR-190): the values to move, the sets to try and the shots to
+ * compare them on; their words are in the texts (ui.physics).
  */
 
 export interface TuningKnob {
     key: keyof PhysicsTuning;
-    label: string;
-    hint: string;
     min: number;
     max: number;
     step: number;
 }
 
 export const TUNING_KNOBS: readonly TuningKnob[] = [
-    { key: 'timeScale', label: 'Tempo', hint: 'ile razy szybciej niż na prawdziwym stole; tory te same', min: 1, max: 3, step: 0.1 },
-    { key: 'rollingResistance', label: 'Opór toczenia', hint: 'mniej: szybsze sukno, bile toczą się dłużej', min: 0.004, max: 0.02, step: 0.0005 },
-    { key: 'slidingFriction', label: 'Tarcie ślizgu', hint: 'mniej: bila dłużej się ślizga, rotacja działa dalej, łuki są szersze', min: 0.1, max: 0.5, step: 0.01 },
-    { key: 'sideSpinLoss', label: 'Gaśnięcie bocznej', hint: 'mniej: boczna zostaje na dalsze bandy', min: 2, max: 25, step: 0.5 },
-    { key: 'maxTipOffset', label: 'Maks. rotacja', hint: 'jak daleko od środka bili może trafić kij (w promieniach)', min: 0.3, max: 0.7, step: 0.01 },
-    { key: 'maxShotSpeed', label: 'Maks. siła (m/s)', hint: 'prędkość białej po najmocniejszym uderzeniu w snookerze', min: 6, max: 15, step: 0.5 },
-    { key: 'ballRestitution', label: 'Sprężystość bil', hint: 'więcej: biała po pełnym trafieniu staje dokładniej', min: 0.85, max: 1, step: 0.005 },
-    { key: 'ballFrictionScale', label: 'Tarcie bil (throw)', hint: '1 jak w pomiarach, 0 bez odchylania bili', min: 0, max: 2, step: 0.05 },
-    { key: 'cushionRestitution', label: 'Sprężystość band', hint: 'więcej: żywsze bandy', min: 0.7, max: 1, step: 0.005 },
-    { key: 'cushionFriction', label: 'Tarcie band', hint: 'więcej: boczna mocniej zmienia kąt odbicia', min: 0, max: 0.6, step: 0.01 },
-    { key: 'cushionSpeedLoss', label: 'Strata band przy sile', hint: 'o ile maleje sprężystość band na każdy m/s ponad 2,5', min: 0, max: 0.12, step: 0.005 },
+    { key: 'timeScale', min: 1, max: 3, step: 0.1 },
+    { key: 'rollingResistance', min: 0.004, max: 0.02, step: 0.0005 },
+    { key: 'slidingFriction', min: 0.1, max: 0.5, step: 0.01 },
+    { key: 'sideSpinLoss', min: 2, max: 25, step: 0.5 },
+    { key: 'maxTipOffset', min: 0.3, max: 0.7, step: 0.01 },
+    { key: 'maxShotSpeed', min: 6, max: 15, step: 0.5 },
+    { key: 'ballRestitution', min: 0.85, max: 1, step: 0.005 },
+    { key: 'ballFrictionScale', min: 0, max: 2, step: 0.05 },
+    { key: 'cushionRestitution', min: 0.7, max: 1, step: 0.005 },
+    { key: 'cushionFriction', min: 0, max: 0.6, step: 0.01 },
+    { key: 'cushionSpeedLoss', min: 0, max: 0.12, step: 0.005 },
 ];
 
+export type PhysicsPresetId = 'balanced' | 'tv' | 'club' | 'spin';
+
 export interface PhysicsPreset {
-    id: string;
-    name: string;
-    about: string;
+    id: PhysicsPresetId;
     tuning: Readonly<PhysicsTuning>;
 }
 
-const preset = (id: string, name: string, about: string, values: Partial<PhysicsTuning>): PhysicsPreset => ({ id, name, about, tuning: { ...DEFAULT_TUNING, ...values } });
+const preset = (id: PhysicsPresetId, values: Partial<PhysicsTuning>): PhysicsPreset => ({ id, tuning: { ...DEFAULT_TUNING, ...values } });
 
 export const PHYSICS_PRESETS: readonly PhysicsPreset[] = [
-    preset('balanced', 'Wyważony', 'Wartości ze środka realnych zakresów, tempo trochę szybsze niż w realu.', {}),
-    preset('tv', 'Stół turniejowy', 'Nowe, szybkie sukno i żywe bandy. Bile toczą się długo, boczna trzyma się dłużej.', { timeScale: 1.5, rollingResistance: 0.0075, slidingFriction: 0.18, sideSpinLoss: 9, ballRestitution: 0.965, cushionRestitution: 0.99, cushionFriction: 0.26, cushionSpeedLoss: 0.035 }),
-    preset('club', 'Stół klubowy', 'Wolniejsze, zużyte sukno i twardsze bandy. Bile szybciej stają, pozycja jest łatwiejsza.', { timeScale: 1.7, rollingResistance: 0.0135, slidingFriction: 0.24, sideSpinLoss: 13, ballRestitution: 0.94, cushionRestitution: 0.9, cushionFriction: 0.32, cushionSpeedLoss: 0.06 }),
-    preset('spin', 'Efektowny', 'Więcej rotacji niż w realu: dłuższy powrót, szersze łuki, boczna mocno skręca na bandach.', { timeScale: 1.8, rollingResistance: 0.009, slidingFriction: 0.15, sideSpinLoss: 6, maxTipOffset: 0.6, cushionFriction: 0.4 }),
+    preset('balanced', {}),
+    preset('tv', { timeScale: 1.5, rollingResistance: 0.0075, slidingFriction: 0.18, sideSpinLoss: 9, ballRestitution: 0.965, cushionRestitution: 0.99, cushionFriction: 0.26, cushionSpeedLoss: 0.035 }),
+    preset('club', { timeScale: 1.7, rollingResistance: 0.0135, slidingFriction: 0.24, sideSpinLoss: 13, ballRestitution: 0.94, cushionRestitution: 0.9, cushionFriction: 0.32, cushionSpeedLoss: 0.06 }),
+    preset('spin', { timeScale: 1.8, rollingResistance: 0.009, slidingFriction: 0.15, sideSpinLoss: 6, maxTipOffset: 0.6, cushionFriction: 0.4 }),
 ];
 
 /** Radians: 0 along the table (y grows), π/2 across it (x grows) */
 type Direction = number;
 
+export type TestShotId = 'stop' | 'follow' | 'draw' | 'drawfar' | 'cutsoft' | 'cuthard' | 'cutdraw' | 'side0' | 'angle' | 'running' | 'check' | 'anglehard' | 'lag' | 'around';
+
 export interface TestShot {
-    id: string;
-    name: string;
-    /** What to look at */
-    look: string;
+    id: TestShotId;
     /** The cue ball: the parts of the width (x) and of the length (y) of the table between the pockets */
     from: { x: number; y: number };
     direction: Direction;
@@ -66,20 +63,20 @@ export interface TestShot {
 const DEGREES = Math.PI / 180;
 
 export const TEST_SHOTS: readonly TestShot[] = [
-    { id: 'stop', name: 'Stop', look: 'Pełne trafienie z bliska, bez rotacji: biała ma prawie stanąć.', from: { x: 0.4, y: 0.45 }, direction: 25 * DEGREES, object: { distance: 10, cut: 0 }, speed: 2.5, spin: { forward: 0, side: 0 } },
-    { id: 'follow', name: 'Górna', look: 'Biała na chwilę przystaje, potem rusza za bilą.', from: { x: 0.4, y: 0.3 }, direction: 25 * DEGREES, object: { distance: 10, cut: 0 }, speed: 2.5, spin: { forward: 0.8, side: 0 } },
-    { id: 'draw', name: 'Dolna', look: 'Biała wraca, najpierw wolno, potem przyspiesza.', from: { x: 0.75, y: 0.55 }, direction: 25 * DEGREES, object: { distance: 10, cut: 0 }, speed: 3, spin: { forward: -0.9, side: 0 } },
-    { id: 'drawfar', name: 'Dolna z daleka', look: 'Ta sama rotacja, ale na dystansie słabnie.', from: { x: 0.45, y: 0.3 }, direction: 25 * DEGREES, object: { distance: 45, cut: 0 }, speed: 3.5, spin: { forward: -0.9, side: 0 } },
-    { id: 'cutsoft', name: 'Cięcie wolno', look: 'Biała rusza po stycznej i od razu zakręca, na ok. 30° od linii uderzenia.', from: { x: 0.3, y: 0.3 }, direction: 0, object: { distance: 25, cut: 35 }, speed: 1.5, spin: { forward: 0.4, side: 0 } },
-    { id: 'cuthard', name: 'Cięcie mocno', look: 'Ten sam układ: łuk zaczyna się dużo dalej.', from: { x: 0.3, y: 0.3 }, direction: 0, object: { distance: 25, cut: 35 }, speed: 5, spin: { forward: 0.4, side: 0 } },
-    { id: 'cutdraw', name: 'Cięcie z dolną', look: 'Biała po stycznej, potem łuk do tyłu.', from: { x: 0.3, y: 0.45 }, direction: 0, object: { distance: 15, cut: 35 }, speed: 4, spin: { forward: -0.9, side: 0 } },
-    { id: 'side0', name: 'Prosto w bandę, pełna boczna', look: 'Biała nie wraca po linii, tylko odchodzi w stronę bocznej.', from: { x: 0.3, y: 0.4 }, direction: 90 * DEGREES, speed: 2.5, spin: { forward: 0, side: 0.95 } },
-    { id: 'angle', name: 'Banda 45°, bez bocznej', look: 'Punkt odniesienia dla dwóch następnych.', from: { x: 0.3, y: 0.38 }, direction: 45 * DEGREES, speed: 2.5, spin: { forward: 0.3, side: 0 } },
-    { id: 'running', name: 'Banda 45°, boczna zgodna', look: 'Odbicie szersze i żywsze.', from: { x: 0.3, y: 0.38 }, direction: 45 * DEGREES, speed: 2.5, spin: { forward: 0.3, side: 0.9 } },
-    { id: 'check', name: 'Banda 45°, boczna przeciwna', look: 'Odbicie krótsze i wolniejsze.', from: { x: 0.3, y: 0.38 }, direction: 45 * DEGREES, speed: 2.5, spin: { forward: 0.3, side: -0.9 } },
-    { id: 'anglehard', name: 'Banda 45° mocno', look: 'Wychodzi krócej niż wolna, szeroki łuk za bandą.', from: { x: 0.3, y: 0.38 }, direction: 45 * DEGREES, speed: 7, spin: { forward: 0.3, side: 0 } },
-    { id: 'lag', name: 'Wzdłuż stołu i z powrotem', look: 'Naturalność toczenia: hamowanie i ostatni metr.', from: { x: 0.4, y: 0.2 }, direction: 0, speed: 2.6, spin: { forward: 0.3, side: 0 } },
-    { id: 'around', name: 'Dookoła stołu', look: 'Mocno po kilku bandach: ile zostaje prędkości i bocznej.', from: { x: 0.35, y: 0.1 }, direction: 32 * DEGREES, speed: 9, spin: { forward: 0.3, side: 0.6 } },
+    { id: 'stop', from: { x: 0.4, y: 0.45 }, direction: 25 * DEGREES, object: { distance: 10, cut: 0 }, speed: 2.5, spin: { forward: 0, side: 0 } },
+    { id: 'follow', from: { x: 0.4, y: 0.3 }, direction: 25 * DEGREES, object: { distance: 10, cut: 0 }, speed: 2.5, spin: { forward: 0.8, side: 0 } },
+    { id: 'draw', from: { x: 0.75, y: 0.55 }, direction: 25 * DEGREES, object: { distance: 10, cut: 0 }, speed: 3, spin: { forward: -0.9, side: 0 } },
+    { id: 'drawfar', from: { x: 0.45, y: 0.3 }, direction: 25 * DEGREES, object: { distance: 45, cut: 0 }, speed: 3.5, spin: { forward: -0.9, side: 0 } },
+    { id: 'cutsoft', from: { x: 0.3, y: 0.3 }, direction: 0, object: { distance: 25, cut: 35 }, speed: 1.5, spin: { forward: 0.4, side: 0 } },
+    { id: 'cuthard', from: { x: 0.3, y: 0.3 }, direction: 0, object: { distance: 25, cut: 35 }, speed: 5, spin: { forward: 0.4, side: 0 } },
+    { id: 'cutdraw', from: { x: 0.3, y: 0.45 }, direction: 0, object: { distance: 15, cut: 35 }, speed: 4, spin: { forward: -0.9, side: 0 } },
+    { id: 'side0', from: { x: 0.3, y: 0.4 }, direction: 90 * DEGREES, speed: 2.5, spin: { forward: 0, side: 0.95 } },
+    { id: 'angle', from: { x: 0.3, y: 0.38 }, direction: 45 * DEGREES, speed: 2.5, spin: { forward: 0.3, side: 0 } },
+    { id: 'running', from: { x: 0.3, y: 0.38 }, direction: 45 * DEGREES, speed: 2.5, spin: { forward: 0.3, side: 0.9 } },
+    { id: 'check', from: { x: 0.3, y: 0.38 }, direction: 45 * DEGREES, speed: 2.5, spin: { forward: 0.3, side: -0.9 } },
+    { id: 'anglehard', from: { x: 0.3, y: 0.38 }, direction: 45 * DEGREES, speed: 7, spin: { forward: 0.3, side: 0 } },
+    { id: 'lag', from: { x: 0.4, y: 0.2 }, direction: 0, speed: 2.6, spin: { forward: 0.3, side: 0 } },
+    { id: 'around', from: { x: 0.35, y: 0.1 }, direction: 32 * DEGREES, speed: 9, spin: { forward: 0.3, side: 0.6 } },
 ];
 
 export interface PlacedTestShot {

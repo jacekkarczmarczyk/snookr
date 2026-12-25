@@ -48,6 +48,7 @@ function setup() {
         claudeConnection: null,
         replay: null,
         claudeHeld: false,
+        trial: null,
     }) as GameState;
     const frameState: FrameState = game.getRuleset().startFrame(0, game.getBallSet().map(ball => ball));
     const fired: Vector[] = [];
@@ -143,6 +144,54 @@ describe('the API of the player: a match begins and is left (SNKR-182)', () => {
         gameState.game = null;
         await nextTick();
         expect(events.map(({ type }) => type)).toEqual(['turn', 'matchLeft']);
+    });
+});
+
+describe('the API of the player: the table is tried (SNKR-190)', () => {
+    it('nobody is told a turn nor plays meanwhile; the turn is told again afterwards', async () => {
+        const { api, events, gameState } = setup();
+        gameState.currentPlayer = 1;
+        await nextTick();
+        gameState.trial = 'free';
+        await nextTick();
+        expect(api.getState().turn.phase).toBe('held');
+        expect(await api.shoot({ aimAt: { x: 50, y: 50 }, power: 20, showFor: 0 })).toMatchObject({ ok: false });
+
+        gameState.trial = null;
+        await nextTick();
+        expect(events.map(({ type }) => type)).toEqual(['turn', 'turn']);
+    });
+
+    it('shows a test shot for a second, feathers and strikes with the power as it is then; not when the trial ends before', async () => {
+        vi.useFakeTimers();
+        try {
+            const { host, gameState, fired, aims, events } = setup();
+            const api = new SnookrPlayerApi({ ...host, setUpTrial: () => gameState.trial = 'shown' });
+            let power = 20;
+            const shot = { balls: [], aimAt: { x: 50, y: 50 }, power: () => power, spin: { forward: 0.5, side: 0 } };
+
+            const played = api.tryShot(shot);
+            await vi.advanceTimersByTimeAsync(990);
+            expect(aims).toEqual([0]);
+            power = 40;
+            await vi.advanceTimersByTimeAsync(1500);
+            expect(Math.max(...aims.map(Number))).toBeGreaterThan(1);
+            expect(fired).toHaveLength(0);
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(await played).toBe(true);
+            // of the strongest shot, 5
+            expect(fired[0].getLength()).toBeCloseTo(2);
+            expect(events.filter(({ type }) => type !== 'turn')).toEqual([]);
+
+            const given = api.tryShot(shot);
+            await vi.advanceTimersByTimeAsync(1500);
+            gameState.trial = null;
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(await given).toBe(false);
+            expect(fired).toHaveLength(1);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
 

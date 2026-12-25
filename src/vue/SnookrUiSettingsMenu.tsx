@@ -2,6 +2,7 @@ import { defineComponent, nextTick, ref } from 'vue';
 import { COMMENTARY_VIEWS, displaySettings, THINKING } from '../classes/displaySettings';
 import type { CommentaryView, Thinking } from '../classes/displaySettings';
 import { texts } from '../texts/i18n';
+import { physicsPanel } from './physicsPanel';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
 import { SnookrUiThoughtPreview } from './SnookrUiThoughtPreview';
@@ -9,7 +10,8 @@ import { SnookrUiThoughtPreview } from './SnookrUiThoughtPreview';
 /**
  * The button of the settings of the game with their dialog over the table (SNKR-164): how Claude shows the shots it
  * thinks about, whether its plan is drawn, and the same looks for the shot a human aims (SNKR-170),
- * and what is seen while a commentator draws (SNKR-158). They count at once. Escape, the backdrop or the button close it.
+ * and what is seen while a commentator draws (SNKR-158); from here the panel of the physics opens (SNKR-190).
+ * They count at once. Escape, the backdrop or the button close it.
  */
 export const SnookrUiSettingsMenu = defineComponent({
     name: 'SnookrUiSettingsMenu',
@@ -42,7 +44,7 @@ export const SnookrUiSettingsMenu = defineComponent({
         );
 
         return () => {
-            const { settings } = texts().ui;
+            const { settings, physics } = texts().ui;
             return (
                 <div class="snookr-ui-sound-menu">
                     <SnookrUiRoundButton title={settings.title} onClick={() => void show()}>
@@ -88,6 +90,16 @@ export const SnookrUiSettingsMenu = defineComponent({
                                     </label>
                                 </div>
                                 <div class="snookr-ui-choice__options">
+                                    <button
+                                        type="button"
+                                        class="snookr-ui-choice__option snookr-ui-sound-menu__close"
+                                        onClick={() => {
+                                            close();
+                                            physicsPanel.open = true;
+                                        }}
+                                    >
+                                        {physics.open}
+                                    </button>
                                     <button type="button" class="snookr-ui-choice__option snookr-ui-sound-menu__close" onClick={close}>{settings.close}</button>
                                 </div>
                             </SnookrUiBar>

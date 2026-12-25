@@ -4,6 +4,7 @@ import type { GameState } from '../classes/SnookrController';
 import { Point } from '../classes/Point';
 import { SnookrBall } from '../classes/SnookrBall';
 import { PHYSICS_VERSION } from '../classes/snookrFlatPhysics';
+import { DEFAULT_TUNING, getPhysicsTuning, tunePhysics } from '../classes/snookrRealPhysics';
 import { ball, ballSet } from '../classes/testing';
 import { readReplayFile, RecordReplay } from './recordReplay';
 import type { ReplayClock, ReplayHost, ReplayRecord } from './recordReplay';
@@ -139,6 +140,25 @@ describe('the replay of a record', () => {
         const game = fakeGame();
         await new RecordReplay(game.host, game.say, record([entry(1, { shot: { ...entry(1).shot!, call: { safety: true } } })]), {}, game.clock).play();
         expect(game.log).toContain('call {"safety":true}');
+    });
+
+    it('plays every shot with the physics of the table then (SNKR-190); a record without it with the balanced one', async () => {
+        const game = fakeGame();
+        const resistances: number[] = [];
+        const { shotFired } = game.host;
+        game.host.shotFired = (shot) => {
+            resistances.push(getPhysicsTuning().rollingResistance);
+            shotFired(shot);
+        };
+        const tuning = (rollingResistance: number) => ({ ...DEFAULT_TUNING, rollingResistance });
+        tunePhysics(tuning(0.02));
+        await new RecordReplay(game.host, game.say, record([entry(1)]), {}, game.clock).play();
+        await new RecordReplay(game.host, game.say, record([entry(1, { tuning: tuning(0.005) }), entry(2), entry(3, { tuning: tuning(0.015) })]), {}, game.clock).play();
+        // from the second shot on: with the physics of the first one
+        await new RecordReplay(game.host, game.say, record([entry(1, { tuning: tuning(0.006) }), entry(2)]), { from: 2 }, game.clock).play();
+        tunePhysics();
+
+        expect(resistances).toEqual([DEFAULT_TUNING.rollingResistance, 0.005, 0.005, 0.015, 0.006]);
     });
 
     it('tells a record of another physics', () => {

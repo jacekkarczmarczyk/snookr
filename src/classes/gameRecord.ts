@@ -1,6 +1,8 @@
 import type { FrameState } from '../rules';
 import type { Seat } from './seats';
 import { PHYSICS_VERSION } from './snookrFlatPhysics';
+import { getPhysicsTuning, isSameTuning } from './snookrRealPhysics';
+import type { PhysicsTuning } from './snookrRealPhysics';
 
 /** A ball at rest; the id is its index in the ball set (as in the API of the players) */
 export interface SnapshotBall {
@@ -100,6 +102,8 @@ export interface RecordEntry {
     said?: SaidLine[];
     shot?: FiredShot;
     result?: ShotResult;
+    /** The physics of the table (SNKR-190) from this shot on; left out: as in the shot before */
+    tuning?: PhysicsTuning;
 }
 
 export interface GameRecord {
@@ -112,6 +116,11 @@ export interface GameRecord {
     /** The version of the physics the game was played with (PHYSICS_VERSION); left out in the older records */
     physics?: number;
     entries: RecordEntry[];
+}
+
+/** The physics of the table in the shot n; null: a record made before it was kept (DEFAULT_TUNING then) */
+export function tuningOf({ entries }: Pick<GameRecord, 'entries'>, n: number): PhysicsTuning | null {
+    return entries.filter(entry => entry.n <= n && entry.tuning).at(-1)?.tuning ?? null;
 }
 
 /** What a list shows of a record */
@@ -240,6 +249,10 @@ export class GameRecorder {
         this.apiShot = null;
         if (this.current && last && !last.shot) {
             last.shot = { ...shot, ...fromApi };
+            const [before, tuning] = [tuningOf(this.current, last.n), getPhysicsTuning()];
+            if (!before || !isSameTuning(before, tuning)) {
+                last.tuning = { ...tuning };
+            }
             this.save(this.current);
         }
     }
