@@ -1,5 +1,5 @@
 import { ROLL } from '../../../scripts/claudeShots.mjs';
-import type { ApiClaudePlayer, ApiState } from '../types';
+import type { ApiClaudePlayer, ApiState } from '../../api/types';
 import { rollOf } from './snookerOffers';
 import { describeTable } from './turnText';
 

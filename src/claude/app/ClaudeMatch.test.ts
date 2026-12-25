@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Offers } from '../../../scripts/claudeOffers.mjs';
-import type { ApiEvent, ApiEventWithSeq, ApiState } from '../types';
+import type { ApiEvent, ApiEventWithSeq, ApiState } from '../../api/types';
 import { ClaudeMatch } from './ClaudeMatch';
-import type { ClaudeHost, SessionOptions } from './host';
+import type { ClaudeHost, SessionOptions } from '../../desktop/host';
 
 const POT = { ball: 1, number: 9, pocket: 0, pocketName: 'left-top', aim: { x: 20, y: 20 }, power: 12, cut: 10, chance: 0.9 };
 const OFFERS: Offers = { pots: [POT], routes: [], choice: POT, last: false, hit: null, considered: [{ aimAt: { x: 20, y: 20 }, power: 12 }] };

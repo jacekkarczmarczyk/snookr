@@ -1,22 +1,22 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import type { Router } from 'vue-router';
-import type { SnookrController } from './classes/SnookrController';
-import { HUMAN, parseSeat } from './classes/seats';
+import type { GameController } from './match/GameController';
+import { HUMAN, parseSeat } from './players/seats';
 import { loadGameOptions, saveGameOptions } from './vue/gameOptions';
 import { saveLastGame } from './vue/lastGame';
-import { GAME_ALIASES, isPlayable, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './classes/snookrGames';
-import { gameLocation, normalizeBreaks, tableAppearance } from './vue/snookrGames';
-import { SnookrUiGameView } from './vue/SnookrUiGameView';
-import { SnookrUiWelcomeView } from './vue/SnookrUiWelcomeView';
+import { GAME_ALIASES, isPlayable, normalizeClock, normalizeReds, normalizeRules, normalizeTable } from './table/disciplines';
+import { gameLocation, normalizeBreaks, tableAppearance } from './vue/gameChoices';
+import { GameView } from './vue/GameView';
+import { WelcomeView } from './vue/WelcomeView';
 
 /**
  * The welcome screen (/) and the games (/game/:discipline/:game); a refresh opens the same game again (as a new
  * match). Addresses of games that cannot be played lead to the welcome screen.
  */
-export function createSnookrRouter(controller: SnookrController): Router {
+export function createSnookrRouter(controller: GameController): Router {
     const gameState = controller.getGameState();
     // every match started, from the welcome screen or from an address, is the one the welcome screen opens with (SNKR-114)
-    const onStart: SnookrController['startMatch'] = (game, names, raceTo, reds, table, rules = '', clock = false, seats = [HUMAN, HUMAN], breaks = 'alternate') => {
+    const onStart: GameController['startMatch'] = (game, names, raceTo, reds, table, rules = '', clock = false, seats = [HUMAN, HUMAN], breaks = 'alternate') => {
         saveLastGame(game, names, raceTo, reds, table, rules, clock, seats, breaks);
         saveGameOptions(game, { reds, table, rules, clock, breaks });
         // the look of the table as last chosen for the game (the start dialog, SNKR-30)
@@ -30,13 +30,13 @@ export function createSnookrRouter(controller: SnookrController): Router {
             {
                 path: '/',
                 name: 'welcome',
-                component: SnookrUiWelcomeView,
+                component: WelcomeView,
                 props: () => ({ gameState, onStart, onMenu: controller.showWelcome.bind(controller) }),
             },
             {
                 path: '/game/:discipline/:game',
                 name: 'game',
-                component: SnookrUiGameView,
+                component: GameView,
                 props: route => ({
                     gameId: controller.getGameId(),
                     gameState,

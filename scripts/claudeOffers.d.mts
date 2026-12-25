@@ -1,4 +1,4 @@
-import type { ApiState, XY } from '../src/claude/types';
+import type { ApiState, XY } from '../src/api/types';
 
 /** A pot straight or by another way (claudeShots.mjs, claudeRoutes.mjs) */
 export interface OfferedPot {

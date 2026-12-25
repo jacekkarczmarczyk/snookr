@@ -1,5 +1,5 @@
-import type { ApiState } from '../types';
-import type { GameTool } from './host';
+import type { ApiState } from '../../api/types';
+import type { GameTool } from '../../desktop/host';
 
 const number = (description: string, range: { minimum?: number; maximum?: number } = {}) => ({ type: 'number', description, ...range });
 const integer = (description: string) => ({ type: 'integer', description });

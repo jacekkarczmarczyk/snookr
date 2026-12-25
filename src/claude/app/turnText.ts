@@ -1,5 +1,5 @@
 import type { OfferedPot, Offers } from '../../../scripts/claudeOffers.mjs';
-import type { ApiBall, ApiEventWithSeq, ApiState, XY } from '../types';
+import type { ApiBall, ApiEventWithSeq, ApiState, XY } from '../../api/types';
 
 /*
  * What a player of Claude is told of its turn (SNKR-182): short, all it needs for the shot, so that it asks for nothing.

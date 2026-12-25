@@ -1,9 +1,9 @@
 import type { PoolBallSkin } from '../drawing';
-import type { PhysicsPresetId, TestShotId } from '../classes/physicsPresets';
-import type { PoolTableSize } from '../classes/snookrPoolTable';
-import type { PhysicsTuning } from '../classes/snookrRealPhysics';
+import type { PhysicsPresetId, TestShotId } from '../physics/physicsPresets';
+import type { PoolTableSize } from '../table/poolTable';
+import type { PhysicsTuning } from '../physics/realPhysics';
 import type { BallColor, BoardNote, ChoiceOption, CueBallZone, PoolGroup } from '../rules';
-import type { Discipline } from '../classes/snookrGames';
+import type { Discipline } from '../table/disciplines';
 
 /**
  * The texts of one language: the interface of the game and the words of the rules (rulesTexts.ts puts them
@@ -24,13 +24,13 @@ export interface UiTexts {
     tagline: string;
     playerName: string;
     defaultPlayerNames: readonly [string, string];
-    /** The games by id (snookrGames.ts) */
+    /** The games by id (disciplines.ts) */
     games: Record<string, { name: string; description: string }>;
     reds(count: number): string;
-    /** The snooker tables (snookrTableSize.ts) */
+    /** The snooker tables (tableSize.ts) */
     tables: Record<string, string>;
     poolTables: Record<PoolTableSize, string>;
-    /** The variants of the rules of the pool games, by "game.variant" (snookrPoolGames.ts) */
+    /** The variants of the rules of the pool games, by "game.variant" (poolGames.ts) */
     variants: Record<string, string>;
     noClock: string;
     clock(seconds: number): string;

@@ -1,6 +1,6 @@
 import { carriedAt, carryTime } from './carry';
 import type { CarriedBall } from './carry';
-import type { ApiSpin, XY } from './types';
+import type { ApiSpin, XY } from '../api/types';
 
 /** A shot the player thinks about: where the cue ball would go, with what spin */
 export interface CueThought {

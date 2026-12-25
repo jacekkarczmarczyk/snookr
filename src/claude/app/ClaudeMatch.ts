@@ -1,11 +1,11 @@
 import { runCommand } from '../../bridge/connection';
 import type { ConnectedPage, PageConnection } from '../../bridge/connection';
-import type { ApiEventWithSeq, ApiResult, ApiState } from '../types';
+import type { ApiEventWithSeq, ApiResult, ApiState } from '../../api/types';
 import type { FindOffers } from './findOffers';
-import { GameCommentator } from './GameCommentator';
+import { GameCommentator } from '../../commentary/GameCommentator';
 import { GamePlayer } from './GamePlayer';
-import type { GameCall } from '../types';
-import type { ClaudeHost } from './host';
+import type { GameCall } from '../../api/types';
+import type { ClaudeHost } from '../../desktop/host';
 
 export interface MatchSettings {
     player1Model: string;

@@ -1,4 +1,4 @@
-import type { ApiPlanStep } from '../src/claude/types';
+import type { ApiPlanStep } from '../src/api/types';
 import type { OfferedPot } from './claudeOffers.mjs';
 
 /** What the page takes of the module; the rest is for the scripts */

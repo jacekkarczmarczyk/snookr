@@ -1,10 +1,10 @@
-import { parseSeat, seatParam } from '../classes/seats';
-import type { Seat } from '../classes/seats';
+import { parseSeat, seatParam } from '../players/seats';
+import type { Seat } from '../players/seats';
 import { LOCALES, texts } from '../texts/i18n';
-import type { BreakOrder } from '../classes/gameState';
-import { GAMES, isPlayable, normalizeClock, normalizeReds, normalizeSavedRules, normalizeTable } from '../classes/snookrGames';
-import { normalizeBreaks } from './snookrGames';
-import type { Discipline } from '../classes/snookrGames';
+import type { BreakOrder } from '../match/gameState';
+import { GAMES, isPlayable, normalizeClock, normalizeReds, normalizeSavedRules, normalizeTable } from '../table/disciplines';
+import { normalizeBreaks } from './gameChoices';
+import type { Discipline } from '../table/disciplines';
 
 /**
  * The last match started (SNKR-114): the welcome screen opens with its game and options, so that the same match

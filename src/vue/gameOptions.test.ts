@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GAME_OPTIONS_STORAGE_KEY, loadGameOptions, saveGameOptions } from './gameOptions';
-import { tableAppearance } from './snookrGames';
+import { tableAppearance } from './gameChoices';
 
 function memory(initial: Record<string, string> = {}) {
     const items: Record<string, string> = { ...initial };

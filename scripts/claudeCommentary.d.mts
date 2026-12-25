@@ -1,6 +1,6 @@
-import type { ApiCall, ApiEventWithSeq, ApiState } from '../src/claude/types';
+import type { ApiCall, ApiEventWithSeq, ApiState } from '../src/api/types';
 
-/** What the page says of the table (SnookrPlayerApi.describe) */
+/** What the page says of the table (PlayerApi.describe) */
 export interface DescribedTable {
     balls: string;
     options: string[];

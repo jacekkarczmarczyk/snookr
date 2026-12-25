@@ -1,5 +1,5 @@
 // The lines the commentator gets (SNKR-83, SNKR-158), from the state of the game and its events: for scripts/claude.mjs
-// commentate and for the desktop app (src/claude/app). The plan of Claude is not told: the commentator sees what anybody
+// commentate and for the desktop app (src/commentary). The plan of Claude is not told: the commentator sees what anybody
 // watching does.
 
 /** The table in a line: whose turn, the balls, the frames, what Claude may play (`table`: the describe of the page) */
@@ -13,7 +13,7 @@ export function situation(state, table) {
     ].filter(Boolean);
 }
 
-/** The name of a ball as in the tags of the commentator (ballName of src/claude/commentaryDrawing.ts) */
+/** The name of a ball as in the tags of the commentator (ballName of src/commentary/commentaryDrawing.ts) */
 const nameOf = ball => (!ball ? 'none' : ball.type === 'white' ? 'the cue ball' : String(ball.number ?? (ball.type === 'red' ? `r${ball.id}` : ball.type)));
 
 /** What came of the shot, in words */

@@ -54,7 +54,7 @@ export function waitingEvent(state, player) {
         : { type: 'turn', player, phase: state.turn.phase, level: state.players[player]?.level ?? null, now: true };
 }
 
-/** About how many characters the voices say in a second, as in src/claude/commentatorVoice.ts */
+/** About how many characters the voices say in a second, as in src/commentary/commentatorVoice.ts */
 const CHARACTERS_A_SECOND = 14;
 /** How long the commentator may take to answer a line before the silence counts (ms) */
 const ANSWER_TIME = 8000;

@@ -1,4 +1,4 @@
-import type { XY } from './types';
+import type { XY } from '../api/types';
 
 /** The cue ball in hand carried over the table (SNKR-162), at a moment of the way */
 export interface CarriedBall {

@@ -17,7 +17,7 @@
 // [--plan '[{"ball":3,"pocket":1,"cueBallAt":{"x":50,"y":60}}]']   (pool: {"number":9,...} instead of "ball")
 //                           [--ttl ms]                             what Claude says (plain text);
 //                                  commentary: with [tags] of what is drawn at the words (SNKR-158, see
-//                                  src/claude/commentaryDrawing.ts); the answer: "drawn", "notes" (what is not and why),
+//                                  src/commentary/commentaryDrawing.ts); the answer: "drawn", "notes" (what is not and why),
 //                                  "voice": what was said and waiting when the words came
 //   node scripts/claude.mjs voice [--drop 1]                       what the commentator says now (left: s) and what
 //                                                                  waits; --drop 1 takes away the words waiting

@@ -1,5 +1,5 @@
 import { reactive } from 'vue';
-import type { ApiDrawing, ApiMessage, ApiSay } from './types';
+import type { ApiDrawing, ApiMessage, ApiSay } from '../api/types';
 
 /** How many messages the log keeps */
 export const MESSAGE_LOG = 200;
@@ -24,7 +24,7 @@ export class ClaudeMessages {
     private playerAtTable: number | null = null;
 
     /**
-     * @param say checked already (see SnookrPlayerApi.say)
+     * @param say checked already (see PlayerApi.say)
      * @param drawings of the commentator
      */
     add(say: ApiSay, player: number | null, now: number, drawings: ApiDrawing[] = []): ApiMessage {

@@ -4,7 +4,7 @@ import type { TableLook } from './tableAppearance';
 
 /**
  * The modern looks of the table (SNKR-30, from the mock of the pool tables): pro laminate with aluminium caps, light
- * oak with leather, graphite lacquer with chrome, walnut with brass. Drawn as SnookrTableArtwork: view u = table y (to
+ * oak with leather, graphite lacquer with chrome, walnut with brass. Drawn as tableArtwork: view u = table y (to
  * the right), v = table width - table x (down), a margin of TABLE_ARTWORK_MARGIN on every side, the cloth and the
  * rails generated per device pixel. Only the geometry of the game is taken: the boundary, the pockets, the lines and
  * the spots.

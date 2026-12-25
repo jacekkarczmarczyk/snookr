@@ -1,10 +1,10 @@
 import type { OfferedPot, Offers } from '../../../scripts/claudeOffers.mjs';
 import { planStep } from '../../../scripts/claudeRoutes.mjs';
 import { isSettled, isTurnOf } from '../../../scripts/claudeWatch.mjs';
-import type { SimulatedShot, SimulationResult, BlockedShot } from '../simulateShot';
-import type { ApiEventWithSeq, ApiPlanStep, ApiResult, ApiShot, ApiState, GameCall, XY } from '../types';
+import type { SimulatedShot, SimulationResult, BlockedShot } from '../../shots/simulateShot';
+import type { ApiEventWithSeq, ApiPlanStep, ApiResult, ApiShot, ApiState, GameCall, XY } from '../../api/types';
 import type { FindOffers } from './findOffers';
-import type { ClaudeHost, ClaudeSession, ToolAnswer } from './host';
+import type { ClaudeHost, ClaudeSession, ToolAnswer } from '../../desktop/host';
 import { playerInstructions } from './playerInstructions';
 import { playerTools } from './playerTools';
 import { describeShot, describeTurn, nameOf, optionsOf } from './turnText';

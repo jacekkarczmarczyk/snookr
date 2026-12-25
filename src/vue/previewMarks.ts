@@ -1,6 +1,6 @@
-import type { SnookrGame } from '../classes/SnookrGame';
-import type { SnookrRenderer } from '../classes/SnookrRenderer';
-import { Point } from '../classes/Point';
+import type { Game } from '../table/Game';
+import type { GameRenderer } from '../table/GameRenderer';
+import { Point } from '../math/Point';
 
 const GOLD = '#f2c94c';
 const BLUE = '#7fb6ff';
@@ -65,7 +65,7 @@ export function previewMarks(game: string, { table, cueBall, objectBalls }: {
 }
 
 /** Draws the marks of the game over the table painted by the renderer */
-export function paintPreviewMarks(renderer: SnookrRenderer, shown: SnookrGame, game: string): void {
+export function paintPreviewMarks(renderer: GameRenderer, shown: Game, game: string): void {
     const context = renderer.canvasElement?.getContext('2d');
     const layout = shown.getTable().getPoolLayout();
     if (!context || !layout) {

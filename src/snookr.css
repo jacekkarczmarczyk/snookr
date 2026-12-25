@@ -45,7 +45,7 @@ html, body {
 
 /* Base components */
 
-/* SnookrUiBar: dark bar with a gold frame; radius and shadow can be changed with the variables */
+/* Bar: dark bar with a gold frame; radius and shadow can be changed with the variables */
 .snookr-ui-bar {
     border: 1px solid var(--snookr-frame);
     border-radius: var(--snookr-bar-radius, 6px);
@@ -60,7 +60,7 @@ html, body {
     color: #111;
 }
 
-/* SnookrUiGoldButton: main action; size, font size and shadow come from the caller */
+/* GoldButton: main action; size, font size and shadow come from the caller */
 .snookr-ui-gold-button {
     border: 1px solid var(--snookr-frame-light);
     border-radius: var(--snookr-gold-button-radius, 6px);
@@ -83,7 +83,7 @@ html, body {
     box-shadow: none;
 }
 
-/* SnookrUiRoundButton: round icon button */
+/* RoundButton: round icon button */
 .snookr-ui-sound-menu {
     position: relative;
     align-self: center;
@@ -209,7 +209,7 @@ html, body {
     }
 }
 
-/* SnookrUiAppSettings: the settings of the desktop app */
+/* AppSettingsDialog: the settings of the desktop app */
 .snookr-ui-app-settings {
     width: min(560px, 92vw);
 
@@ -285,7 +285,7 @@ html, body {
     line-height: 1.4;
 }
 
-/* SnookrUiUpdate: a newer version of the app, what is new */
+/* UpdateNotice: a newer version of the app, what is new */
 .snookr-ui-update {
     position: fixed;
     right: 24px;
@@ -332,7 +332,7 @@ html, body {
     }
 }
 
-/* SnookrUiReplays: the matches to play again */
+/* ReplaysDialog: the matches to play again */
 .snookr-ui-replays {
     width: min(620px, 92vw);
 }
@@ -419,7 +419,7 @@ html, body {
     }
 }
 
-/* SnookrUiThoughtPreview: a corner of the table with one shot */
+/* ThoughtPreview: a corner of the table with one shot */
 .snookr-ui-thought-preview {
     flex: none;
     border-radius: 4px;
@@ -510,7 +510,7 @@ html, body {
     text-transform: uppercase;
 }
 
-/* SnookrUiTabs: tabs in a bar, the active one gold; sized with --u of the welcome screen */
+/* Tabs: tabs in a bar, the active one gold; sized with --u of the welcome screen */
 .snookr-ui-tabs {
     display: flex;
 }
@@ -542,7 +542,7 @@ html, body {
     color: #111;
 }
 
-/* SnookrUiRaceSelector: race to N with a row of frame dots; sized with --u of the welcome screen */
+/* RaceSelector: race to N with a row of frame dots; sized with --u of the welcome screen */
 
 .snookr-ui-race-selector {
     display: flex;
@@ -624,7 +624,7 @@ html, body {
     box-shadow: none;
 }
 
-/* SnookrUiGameList: rows with the name and description of a game; sized with --u of the welcome screen */
+/* GameList: rows with the name and description of a game; sized with --u of the welcome screen */
 
 .snookr-ui-game-list {
     display: grid;
@@ -1244,7 +1244,7 @@ html, body {
     text-transform: uppercase;
 }
 
-/* SnookrUiDialogTitle: with the × at its end */
+/* DialogTitle: with the × at its end */
 .snookr-ui-choice__title--closed {
     position: relative;
     padding-inline: 56px;

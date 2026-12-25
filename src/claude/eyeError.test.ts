@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { Point } from '../classes/Point';
-import { SnookrBall } from '../classes/SnookrBall';
-import { SnookrBallSet } from '../classes/SnookrBallSet';
-import type { SnookrGame } from '../classes/SnookrGame';
+import { Point } from '../math/Point';
+import { TableBall } from '../physics/TableBall';
+import { TableBallSet } from '../physics/TableBallSet';
+import type { Game } from '../table/Game';
 import { eyeError, turnShot } from './eyeError';
-import { seededRandom } from './levels';
-import { playShot } from './simulateShot';
-import { snookerGame } from './testing';
-import type { ApiExecutedShot, XY } from './types';
+import { seededRandom } from '../players/levels';
+import { playShot } from '../shots/simulateShot';
+import { snookerGame } from '../table/testing';
+import type { ApiExecutedShot, XY } from '../api/types';
 
 /** The snooker table with the cue ball and one more ball */
-function table(cue: XY, ball: XY): SnookrGame {
+function table(cue: XY, ball: XY): Game {
     const game = snookerGame();
-    game.setBallSet(new SnookrBallSet([
-        new SnookrBall(1, 'white', Point.create(cue.x, cue.y)),
-        new SnookrBall(1, 'red', Point.create(ball.x, ball.y)),
+    game.setBallSet(new TableBallSet([
+        new TableBall(1, 'white', Point.create(cue.x, cue.y)),
+        new TableBall(1, 'red', Point.create(ball.x, ball.y)),
     ]));
     return game;
 }
@@ -26,13 +26,13 @@ function deviation(values: number[]): number {
     return Math.sqrt(values.reduce((sum, each) => sum + each ** 2, 0) / values.length);
 }
 
-function errors(game: SnookrGame, asked: ApiExecutedShot, sigma: number, count = 60): number[] {
+function errors(game: Game, asked: ApiExecutedShot, sigma: number, count = 60): number[] {
     const random = seededRandom(7);
     return Array.from({ length: count }, () => eyeError(game, asked, sigma, random));
 }
 
 /** A kick off one cushion: off a side one (askew), or straight up and down the table into the ball */
-function kickAt(game: SnookrGame, askew = true): ApiExecutedShot {
+function kickAt(game: Game, askew = true): ApiExecutedShot {
     for (let degrees = 0; degrees < 360; degrees += 0.5) {
         const asked = turnShot(CUE, shot(CUE.x + 30, CUE.y), degrees);
         const events = playShot(game, asked).shotData.getLog().getEvents();

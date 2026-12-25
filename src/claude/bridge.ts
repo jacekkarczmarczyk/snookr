@@ -3,18 +3,18 @@ import type { BridgeHandler, PageConnection } from '../bridge/connection';
 import { devServerConnection } from '../bridge/devServer';
 import { getLocale } from '../texts/i18n';
 import { ClaudeMatch } from './app/ClaudeMatch';
-import { appSettings } from './app/appSettings';
-import { commentatorInstructions } from './app/commentatorInstructions';
-import { desktopHost } from './app/desktopHost';
+import { appSettings } from '../desktop/appSettings';
+import { commentatorInstructions } from '../commentary/commentatorInstructions';
+import { desktopHost } from '../desktop/desktopHost';
 import { offersInWorker } from './app/findOffers';
-import { commentatorStatus, dropWaitingCommentary } from './commentatorVoice';
-import type { ReplayOptions } from './recordReplay';
-import type { SnookrPlayerApi } from './SnookrPlayerApi';
+import { commentatorStatus, dropWaitingCommentary } from '../commentary/commentatorVoice';
+import type { ReplayOptions } from '../replay/recordReplay';
+import type { PlayerApi } from './PlayerApi';
 
 /**
  * The commands given from outside of the page as the calls of the API; the API checks the arguments.
  */
-export function bridgeCommands(api: SnookrPlayerApi): Record<string, BridgeHandler> {
+export function bridgeCommands(api: PlayerApi): Record<string, BridgeHandler> {
     const data = (args: unknown) => (args ?? {}) as never;
     return {
         getState: () => ({ ok: true, state: api.getState() }),
@@ -72,7 +72,7 @@ export function findConnection(): PageConnection | null {
 }
 
 /** Connects the game: the commands from outside are run, the events of the game are told */
-export function connectGame(api: SnookrPlayerApi, connection: PageConnection): void {
+export function connectGame(api: PlayerApi, connection: PageConnection): void {
     const own = connection.runsClaude
         ? { trouble: { players: [null, null] as [string | null, string | null], commentator: null as string | null }, retry: () => connection.retry?.() }
         : undefined;

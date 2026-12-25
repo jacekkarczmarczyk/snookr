@@ -1,10 +1,10 @@
-import { Point } from '../classes/Point';
-import { SnookrBall } from '../classes/SnookrBall';
-import type { SnookrGame } from '../classes/SnookrGame';
-import { cueLaunch } from '../classes/snookrCueLaunch';
-import { FLAT_BALLS, FLAT_CUSHION, FLAT_EVENT_SIZE, FLAT_POT, FlatPhysics } from '../classes/snookrFlatPhysics';
-import { gaussian } from './levels';
-import type { ApiExecutedShot, XY } from './types';
+import { Point } from '../math/Point';
+import { TableBall } from '../physics/TableBall';
+import type { Game } from '../table/Game';
+import { cueLaunch } from '../physics/cueLaunch';
+import { FLAT_BALLS, FLAT_CUSHION, FLAT_EVENT_SIZE, FLAT_POT, FlatPhysics } from '../physics/flatPhysics';
+import { gaussian } from '../players/levels';
+import type { ApiExecutedShot, XY } from '../api/types';
 
 /** The most physics steps looked at */
 const MAX_STEPS = 100000;
@@ -36,7 +36,7 @@ interface CushionWay {
  * @param sigma of the angle off a cushion (degrees) for a ball that comes at 45°
  * @returns the degrees the aim is off, 0 for a shot without a cushion that decides
  */
-export function eyeError(game: SnookrGame, shot: ApiExecutedShot, sigma: number, random: () => number): number {
+export function eyeError(game: Game, shot: ApiExecutedShot, sigma: number, random: () => number): number {
     if (!sigma) {
         return 0;
     }
@@ -91,10 +91,10 @@ export function turnShot(cueBall: XY, shot: ApiExecutedShot, degrees: number): A
  * Rolls the shot on copies of the balls till the ball off cushions gets where it should: the cue ball to the first ball
  * it touches, else a ball to its pocket. null: no such ball.
  */
-function cushionWay(game: SnookrGame, asked: ApiExecutedShot, degrees: number): CushionWay | null {
+function cushionWay(game: Game, asked: ApiExecutedShot, degrees: number): CushionWay | null {
     const originals = game.getBallSet().map(ball => ball);
     const copies = originals.map(ball => {
-        const copy = new SnookrBall(ball.getBallRadius(), ball.getBallType(), ball.getPosition(), ball.getBallNumber());
+        const copy = new TableBall(ball.getBallRadius(), ball.getBallType(), ball.getPosition(), ball.getBallNumber());
         if (ball.isPotted()) {
             copy.setPotted();
         }

@@ -1,4 +1,4 @@
-import type { ApiEvent, ApiState } from '../src/claude/types';
+import type { ApiEvent, ApiState } from '../src/api/types';
 
 /** What the page takes of the module; the rest is for the scripts */
 export function isTurnOf(state: ApiState, player: number): boolean;

@@ -1,20 +1,20 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { createApp } from 'vue';
-import { GameRecorder } from './classes/gameRecord';
-import { HUMAN } from './classes/seats';
-import { SnookrController } from './classes/SnookrController';
-import { settingsFile } from './claude/app/claudeProgram';
-import { keepSettings } from './claude/app/appSettings';
-import { saveMatches } from './claude/app/replayFiles';
-import { startUpdates } from './claude/app/updates';
+import { GameRecorder } from './match/gameRecord';
+import { HUMAN } from './players/seats';
+import { GameController } from './match/GameController';
+import { settingsFile } from './desktop/claudeProgram';
+import { keepSettings } from './desktop/appSettings';
+import { saveMatches } from './replay/replayFiles';
+import { startUpdates } from './desktop/updates';
 import { connectGame, findConnection } from './claude/bridge';
 import { CLAUDE_API } from './claude/claudeView';
-import { SnookrPlayerApi } from './claude/SnookrPlayerApi';
+import { PlayerApi } from './claude/PlayerApi';
 import { createSnookrRouter } from './router';
 import { initFullScreen } from './vue/fullScreen';
 import { disciplineOf } from './vue/lastGame';
-import { gameLocation } from './vue/snookrGames';
-import { SnookrUiApp } from './vue/SnookrUiApp';
+import { gameLocation } from './vue/gameChoices';
+import { App } from './vue/App';
 import './snookr.css';
 
 initFullScreen();
@@ -23,7 +23,7 @@ if (isTauri()) {
     // the game does not wait for the network
     startUpdates().catch((error: unknown) => console.warn('Snookr: the updates:', error));
 }
-const controller = new SnookrController();
+const controller = new GameController();
 const router = createSnookrRouter(controller);
 
 const connection = findConnection();
@@ -34,7 +34,7 @@ if (connection) {
     if (isTauri()) {
         saveMatches(recorder);
     }
-    window.snookr = new SnookrPlayerApi(controller, recorder);
+    window.snookr = new PlayerApi(controller, recorder);
     // a record played again opens its game, the players humans: nobody plays during the replay
     window.snookr.setGameOpener(async position => {
         const discipline = disciplineOf(position.game);
@@ -45,9 +45,9 @@ if (connection) {
     connectGame(window.snookr, connection);
 }
 
-const app = createApp(SnookrUiApp).use(router);
+const app = createApp(App).use(router);
 if (window.snookr) {
-    // the voice of the commentator (SnookrUiCommentator), the replay of the records (SnookrUiReplay)
+    // the voice of the commentator (CommentatorVoice), the replay of the records (ReplayBar)
     app.provide(CLAUDE_API, window.snookr);
 }
 app.mount('#app1');

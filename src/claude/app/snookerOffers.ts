@@ -1,10 +1,10 @@
 import type { OfferedHit, OfferedPot, Offers } from '../../../scripts/claudeOffers.mjs';
 import { TRANSFER, CUSHION_KEPT, segmentDistance } from '../../../scripts/claudeShots.mjs';
-import { pocketAim } from '../pocketAim';
-import { boundsOf } from '../shotLines';
-import type { Bounds } from '../shotLines';
-import { ratioOf } from '../tableFacts';
-import type { ApiBall, ApiState, XY } from '../types';
+import { pocketAim } from '../../shots/pocketAim';
+import { boundsOf } from '../../shots/shotLines';
+import type { Bounds } from '../../shots/shotLines';
+import { ratioOf } from '../../commentary/tableFacts';
+import type { ApiBall, ApiState, XY } from '../../api/types';
 import { nameOf } from './turnText';
 
 /*

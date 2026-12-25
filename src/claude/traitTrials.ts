@@ -1,12 +1,12 @@
-import { Point } from '../classes/Point';
-import { SnookrBall } from '../classes/SnookrBall';
-import { SnookrBallSet } from '../classes/SnookrBallSet';
-import type { SnookrGame } from '../classes/SnookrGame';
+import { Point } from '../math/Point';
+import { TableBall } from '../physics/TableBall';
+import { TableBallSet } from '../physics/TableBallSet';
+import type { Game } from '../table/Game';
 import { eyeError, turnShot } from './eyeError';
-import { executeShot, seededRandom } from './levels';
-import type { ClaudeLevel } from './levels';
-import { playShot } from './simulateShot';
-import type { ApiExecutedShot, XY } from './types';
+import { executeShot, seededRandom } from '../players/levels';
+import type { ClaudeLevel } from '../players/levels';
+import { playShot } from '../shots/simulateShot';
+import type { ApiExecutedShot, XY } from '../api/types';
 
 /** How many times a player plays a trial */
 const SHOTS = 200;
@@ -56,7 +56,7 @@ export class TraitTrials {
     private readonly results = new Map<string, TrialResult>();
 
     /** @param game a 9 ft pool game only for the trials: its balls are replaced */
-    constructor(private readonly game: SnookrGame) {
+    constructor(private readonly game: Game) {
     }
 
     /** Finds the shot of an exact hand: the middle of the widest window of the directions that pot the ball */
@@ -123,9 +123,9 @@ export class TraitTrials {
         const radius = this.game.getCueBall().getBallRadius();
         const cue = this.place(TRIALS[name].cue);
         const ball = this.place(TRIALS[name].ball);
-        this.game.setBallSet(new SnookrBallSet([
-            new SnookrBall(radius, 'white', Point.create(cue.x, cue.y)),
-            new SnookrBall(radius, 'pool', Point.create(ball.x, ball.y), 1),
+        this.game.setBallSet(new TableBallSet([
+            new TableBall(radius, 'white', Point.create(cue.x, cue.y)),
+            new TableBall(radius, 'pool', Point.create(ball.x, ball.y), 1),
         ]));
         return { cue, ball, radius };
     }

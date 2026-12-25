@@ -5,7 +5,7 @@
 // Used by scripts/claude.mjs (pots, routes, the answer of shoot).
 
 const DEG = Math.PI / 180;
-// The values of src/classes/snookrRealPhysics.ts (DEFAULT_TUNING), real units
+// The values of src/physics/realPhysics.ts (DEFAULT_TUNING), real units
 /** Metres in a unit of the table, the speed of the cue ball (m/s) for 1 of the shot power (12 m/s for 8.5) */
 const METRES = 0.02625;
 const SPEED = 12 / 8.5;
@@ -28,7 +28,7 @@ const HANDS = 100;
 
 /**
  * How far each level sees: cushions of the cue ball, cushions of the object ball, contacts of balls till the pot; the
- * least chance worth playing (worse players try more); its hand, as in src/claude/levels.ts (a test compares them): the
+ * least chance worth playing (worse players try more); its hand, as in src/players/levels.ts (a test compares them): the
  * errors of the direction (degrees), of the power (a part) and of the spin, how much an awkward bridge adds, how often the shot is clearly spoiled; its
  * eye: the error of the angle off a cushion (degrees at 45°, SNKR-139)
  */
@@ -40,9 +40,9 @@ export const LEVELS = {
     efren: { kick: 3, bank: 2, contacts: 3, worth: 0.4, aim: 0, aimPerPower: 0, eye: 0, power: 0, spin: 0, bridge: 0, blunder: 0 },
 };
 
-/** The rails next to the pockets by their ids (POCKET_RAILS of src/classes/snookrPoolTable.ts) */
+/** The rails next to the pockets by their ids (POCKET_RAILS of src/table/poolTable.ts) */
 const POCKET_RAILS = [[3, 4], [1, 6], [2, 3], [1, 2], [4, 5], [5, 6]];
-/** The foot pockets of one-pocket by the note of the player (footPockets of src/classes/snookrPoolTable.ts) */
+/** The foot pockets of one-pocket by the note of the player (footPockets of src/table/poolTable.ts) */
 const FOOT_POCKETS = { left: 3, right: 2 };
 
 /** The table and the balls as the search uses them */
@@ -62,7 +62,7 @@ function sceneOf(state) {
     return { pool, pockets: mouths, balls, cue, maxShotPower: state.maxShotPower, legal: new Set(balls.filter(ball => ball.legalFirst).map(ball => ball.id)) };
 }
 
-/** The impact on a cushion as src/classes/snookrCushionImpact.ts has it (a test compares them): m/s, n into the cushion */
+/** The impact on a cushion as src/physics/cushionImpact.ts has it (a test compares them): m/s, n into the cushion */
 export function cushion({ vt, vn, ut, un, w }) {
     const steps = 40;
     const noseCos = Math.sqrt(1 - NOSE * NOSE);
@@ -267,7 +267,7 @@ function meets(scene, from, dir, radius, gone, self) {
  * Follows the cue ball in the direction with the power: the first ball it touches, the balls potted and how, whether the
  * cue ball falls. Up to three contacts of balls; the times of the balls are not compared.
  *
- * @param spin as the player gives it: the tip at most half the radius off the centre (src/classes/snookrCueLaunch.ts)
+ * @param spin as the player gives it: the tip at most half the radius off the centre (src/physics/cueLaunch.ts)
  * @param eye how much each cushion on the way was misjudged (degrees at 45°): the ball leaves it turned by that from the plan
  */
 export function follow(scene, from, angle, power, most, spin = { forward: 0, side: 0 }, eye = []) {
@@ -458,7 +458,7 @@ function randomOf(seed) {
     };
 }
 
-/** How awkward the bridge of the shot is, 0 … 1, as src/claude/cueBridge.ts has it (a test compares them, SNKR-127) */
+/** How awkward the bridge of the shot is, 0 … 1, as src/shots/cueBridge.ts has it (a test compares them, SNKR-127) */
 export function bridgeTrouble(cueBall, direction, radius, rails, balls) {
     const { x: dx, y: dy } = direction;
     const near = (gap, reach) => Math.min(1, Math.max(0, 1 - gap / radius / reach));
@@ -472,7 +472,7 @@ export function bridgeTrouble(cueBall, direction, radius, rails, balls) {
 }
 
 /**
- * The errors of the level, as executeShot of src/claude/levels.ts makes those of the hand (without a spin asked) and
+ * The errors of the level, as executeShot of src/players/levels.ts makes those of the hand (without a spin asked) and
  * src/claude/eyeError.ts those of the eye
  */
 function handOf(level, power, random, awkward) {

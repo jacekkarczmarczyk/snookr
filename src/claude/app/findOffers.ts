@@ -1,5 +1,5 @@
 import type { Offers } from '../../../scripts/claudeOffers.mjs';
-import type { ApiState } from '../types';
+import type { ApiState } from '../../api/types';
 
 export type FindOffers = (state: ApiState, player: number) => Promise<Offers | null>;
 

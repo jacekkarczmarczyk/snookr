@@ -1,38 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import regular from '../../../public/games/regular.json';
-import { Point } from '../../classes/Point';
-import { SnookrBall } from '../../classes/SnookrBall';
-import { SnookrBallSet } from '../../classes/SnookrBallSet';
-import { SnookrGame } from '../../classes/SnookrGame';
-import type { SnookrGameConfig } from '../../classes/SnookrGameLoader';
-import { createSnookerRuleset } from '../../classes/snookrSnookerGames';
-import { SnookrTableBoundaryPoint } from '../../classes/SnookrTableBoundaryPoint';
-import { SnookrTablePot } from '../../classes/SnookrTablePot';
-import { withTable } from '../../classes/snookrTableSize';
-import { playShot } from '../simulateShot';
-import { serializeTable } from '../thoughtWays';
-import type { ClaudeLevelId } from '../levels';
-import { claudePlayer, LEVEL_TRAITS } from '../traits';
-import type { ApiState } from '../types';
+import { Point } from '../../math/Point';
+import { TableBall } from '../../physics/TableBall';
+import { TableBallSet } from '../../physics/TableBallSet';
+import { Game } from '../../table/Game';
+import type { GameConfig } from '../../table/GameLoader';
+import { createSnookerRuleset } from '../../table/snookerGames';
+import { TableBoundaryPoint } from '../../physics/TableBoundaryPoint';
+import { TablePot } from '../../physics/TablePot';
+import { withTable } from '../../table/tableSize';
+import { playShot } from '../../shots/simulateShot';
+import { serializeTable } from '../../shots/thoughtWays';
+import type { ClaudeLevelId } from '../../players/levels';
+import { claudePlayer, LEVEL_TRAITS } from '../../players/traits';
+import type { ApiState } from '../../api/types';
 import { rollOf, snookerOffers } from './snookerOffers';
 
-/** The snooker table as SnookrGameLoader makes it (without the resources) */
-function snooker(size: string): SnookrGame {
-    const json = withTable(structuredClone(regular) as unknown as SnookrGameConfig, size);
-    const game = new SnookrGame();
+/** The snooker table as GameLoader makes it (without the resources) */
+function snooker(size: string): Game {
+    const json = withTable(structuredClone(regular) as unknown as GameConfig, size);
+    const game = new Game();
     game.setRuleset(createSnookerRuleset(json.rules));
     game.setPhysicsSettings(json.physicsSettings);
     game.setTableSize(json.tableSize.width, json.tableSize.length);
     game.setDCenter(Point.create(json.kitchen.center.x, json.kitchen.center.y));
     game.setDRadius(json.kitchen.radius);
-    game.setTableBoundaryPoints(json.tableBoundaryPoints.map(point => new SnookrTableBoundaryPoint(point.position.x, point.position.y, point.d)));
-    game.setTablePots(json.tablePots.map(pot => new SnookrTablePot(pot.center.x, pot.center.y, pot.radius)));
-    game.setBallSet(new SnookrBallSet(json.balls.map(ball => new SnookrBall(ball.radius, ball.type, Point.create(ball.position.x, ball.position.y), ball.number ?? null))));
+    game.setTableBoundaryPoints(json.tableBoundaryPoints.map(point => new TableBoundaryPoint(point.position.x, point.position.y, point.d)));
+    game.setTablePots(json.tablePots.map(pot => new TablePot(pot.center.x, pot.center.y, pot.radius)));
+    game.setBallSet(new TableBallSet(json.balls.map(ball => new TableBall(ball.radius, ball.type, Point.create(ball.position.x, ball.position.y), ball.number ?? null))));
     return game;
 }
 
 /** What the player is told: the reds are on */
-function stateOf(game: SnookrGame, inHand = false, level: ClaudeLevelId = 'pro'): ApiState {
+function stateOf(game: Game, inHand = false, level: ClaudeLevelId = 'pro'): ApiState {
     const { aimSigma: aim, aimPerPower, eyeSigma: eye, powerSigma: power, spinSigma: spin, bridge, blunderRate: blunder } = claudePlayer(level);
     const claude = { traits: LEVEL_TRAITS[level], own: false, sees: level, errors: { aim, aimPerPower, eye, power, spin, bridge, blunder } };
     const player = (name: string) => ({ name, score: 0, break: 0, frames: 0, level, claude });
@@ -56,7 +56,7 @@ function dice(seed: number): () => number {
 }
 
 /** The cue ball and six reds anywhere on the cloth, the colours on their spots */
-function scatter(game: SnookrGame, random: () => number): void {
+function scatter(game: Game, random: () => number): void {
     const balls = game.getBallSet().map(ball => ball);
     const { width, length } = serializeTable(game);
     const reds = balls.filter(ball => ball.getBallType() === 'red');
@@ -99,7 +99,7 @@ describe.each(['12', '9'])('the offers on a snooker table of %s ft (SNKR-182)', 
             if (hit) {
                 count.hits++;
                 const { copies, shotData } = playShot(game, { aimAt: hit.aim, power: hit.power });
-                count.fair += copies.indexOf(shotData.getFirstTouched() as SnookrBall) === hit.ball ? 1 : 0;
+                count.fair += copies.indexOf(shotData.getFirstTouched() as TableBall) === hit.ball ? 1 : 0;
             }
         }
         expect(count.offered).toBeGreaterThan(100);

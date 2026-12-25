@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Point } from '../classes/Point';
-import { getPoolVariant, POOL_GAMES } from '../classes/snookrPoolGames';
-import { createPoolTable, poolBalls } from '../classes/snookrPoolTable';
+import { Point } from '../math/Point';
+import { getPoolVariant, POOL_GAMES } from '../table/poolGames';
+import { createPoolTable, poolBalls } from '../table/poolTable';
 import { previewApexBall, previewCueBall, previewMarks } from './previewMarks';
 
 /** The marks of the game on its default table, as the welcome screen asks for them */

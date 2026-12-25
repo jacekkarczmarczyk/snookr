@@ -1,8 +1,8 @@
-import type { BreakOrder } from '../classes/gameState';
+import type { BreakOrder } from '../match/gameState';
 import { normalizeCloth, normalizeLook } from '../drawing';
 import type { ClothColor, TableLook } from '../drawing';
-import { normalizeClock, normalizeReds, normalizeSavedRules, normalizeTable } from '../classes/snookrGames';
-import { normalizeBreaks } from './snookrGames';
+import { normalizeClock, normalizeReds, normalizeSavedRules, normalizeTable } from '../table/disciplines';
+import { normalizeBreaks } from './gameChoices';
 
 /**
  * The options of a game as last played (the start dialog, SNKR-75): each game opens its dialog with them, so Play

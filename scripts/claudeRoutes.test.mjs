@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { cushionImpact, cushionResult } from '../src/classes/snookrCushionImpact';
-import { speedFromUnits, speedToUnits } from '../src/classes/snookrRealPhysics';
-import { bridgeTrouble as bridgeOfGame } from '../src/claude/cueBridge';
-import { CLAUDE_LEVELS, seededRandom } from '../src/claude/levels';
+import { cushionImpact, cushionResult } from '../src/physics/cushionImpact';
+import { speedFromUnits, speedToUnits } from '../src/physics/realPhysics';
+import { bridgeTrouble as bridgeOfGame } from '../src/shots/cueBridge';
+import { CLAUDE_LEVELS, seededRandom } from '../src/players/levels';
 import { bridgeTrouble, choose, cushion, findRoutes, isLastPot, LEVELS, planStep } from './claudeRoutes.mjs';
 import { findPots } from './claudeShots.mjs';
 

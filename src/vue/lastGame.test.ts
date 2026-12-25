@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HUMAN } from '../classes/seats';
+import { HUMAN } from '../players/seats';
 import { texts } from '../texts/i18n';
 import { LAST_GAME_STORAGE_KEY, loadLastGame, saveLastGame } from './lastGame';
 

@@ -1,4 +1,4 @@
-import type { XY } from '../src/claude/types';
+import type { XY } from '../src/api/types';
 
 export const ROLL: number;
 export const TRANSFER: number;

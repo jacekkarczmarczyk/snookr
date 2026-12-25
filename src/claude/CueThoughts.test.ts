@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CueThoughts } from './CueThoughts';
 import type { CueThought } from './CueThoughts';
-import type { XY } from './types';
+import type { XY } from '../api/types';
 
 /** The cue ball in the middle, a shot in the direction (degrees) */
 const at = (degrees: number): CueThought => ({ aimAt: { x: 50 + 20 * Math.cos(degrees * Math.PI / 180), y: 50 + 20 * Math.sin(degrees * Math.PI / 180) } });
