@@ -1,0 +1,46 @@
+// What Claude is offered to play on a pool table, from the state of the game only: for scripts/claude.mjs and for the
+// desktop app (src/claude/app).
+
+import { choose, findRoutes, isLastPot } from './claudeRoutes.mjs';
+import { findHit, findPots } from './claudeShots.mjs';
+
+/** So many places of the cue ball in hand are shown before a shot */
+const SHOWN_PLACES = 3;
+
+/** The best pots with the cue ball in hand, each from another place */
+export function bestPlaces(pots) {
+    const best = [];
+    for (const pot of pots) {
+        if (best.length < SHOWN_PLACES && best.every(({ place }) => Math.hypot(place.x - pot.place.x, place.y - pot.place.y) > 4)) {
+            best.push(pot);
+        }
+    }
+    return best;
+}
+
+/**
+ * What there is to play on a pool table: the straight pots, the other routes (none with the cue ball in hand), the
+ * choice of them, and a legal hit without a pot: straight, else the surest way off cushions.
+ *
+ * @returns considered: the shots the cue may show while the player thinks (SNKR-140), with the cue ball in hand from the
+ * best places (SNKR-162)
+ */
+export function offersOf(state, player) {
+    const { pots: straight = [] } = findPots(state, player);
+    const { routes: all = [], escapes = [], worth } = findRoutes(state, player);
+    const { hit = null } = findHit(state, player);
+    const escape = escapes[0] && { ball: escapes[0].ball, number: escapes[0].number, aim: escapes[0].aim, power: escapes[0].power, cushions: escapes[0].cushions };
+    const chosen = choose(straight, all, worth);
+    let considered = [];
+    if (state.turn.phase === 'inHand') {
+        chosen.choice = straight[0] ?? null;
+        considered = bestPlaces(straight).map(({ aim, power, place }) => ({ aimAt: aim, power, cueBallAt: place }));
+    } else if (['bank', 'onepocket'].includes(state.game.name)) {
+        // a straight pot that does not count there has no chance
+        chosen.pots = chosen.pots.filter(pot => pot.chance !== undefined);
+    }
+    if (state.turn.phase === 'aiming') {
+        considered = [...chosen.pots.slice(0, 2), ...chosen.routes.slice(0, 2), hit].filter(Boolean).map(({ aim, power }) => ({ aimAt: aim, power }));
+    }
+    return { ...chosen, last: isLastPot(state, player, chosen.choice), hit: hit?.cushions === 0 ? hit : escape ?? hit, considered };
+}

@@ -58,6 +58,7 @@
 //
 // Every command takes --player P (the player who gives it: 0 or 1) and --port N (or SNOOKR_PORT, 5173).
 
+import { overLine, shotLine, situation, tableLine } from './claudeCommentary.mjs';
 import { concerns, isSettled, isTurnOf, silenceWatch, waitingEvent, watchFilter, withNumbers } from './claudeWatch.mjs';
 
 const HEADERS = { 'x-snookr-claude': '1', 'content-type': 'application/json' };
@@ -215,53 +216,18 @@ async function shoot(shot) {
     }));
 }
 
-/**
- * What there is to play on a pool table: the straight pots, the other routes (none with the cue ball in hand), the
- * choice of them, and a legal hit without a pot: straight, else the surest way off cushions.
- */
+/** What there is to play on a pool table (scripts/claudeOffers.mjs); in the turn of the player the cue shows the shots meanwhile */
 async function offers(state) {
-    const [{ findHit, findPots }, { choose, findRoutes, isLastPot }] = await Promise.all([import('./claudeShots.mjs'), import('./claudeRoutes.mjs')]);
-    const { pots: straight = [] } = findPots(state, player);
-    const { routes: all = [], escapes = [], worth } = findRoutes(state, player);
-    const { hit = null } = findHit(state, player);
-    const escape = escapes[0] && { ball: escapes[0].ball, number: escapes[0].number, aim: escapes[0].aim, power: escapes[0].power, cushions: escapes[0].cushions };
-    const chosen = choose(straight, all, worth);
-    if (state.turn.phase === 'inHand') {
-        chosen.choice = straight[0] ?? null;
-        if (state.turn.player === player) {
-            // the cue ball is carried to the best places while the player thinks (SNKR-162)
-            const shots = bestPlaces(straight).map(({ aim, power, place }) => ({ aimAt: aim, power, cueBallAt: place }));
-            if (shots.length) {
-                await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'consider', args: { shots }, player }) });
-            }
-        }
-    } else if (['bank', 'onepocket'].includes(state.game.name)) {
-        // a straight pot that does not count there has no chance
-        chosen.pots = chosen.pots.filter(pot => pot.chance !== undefined);
+    const { offersOf } = await import('./claudeOffers.mjs');
+    const { considered, ...found } = offersOf(state, player);
+    if (considered.length && state.turn.player === player) {
+        // a page without it plays all the same
+        await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'consider', args: { shots: considered }, player }) });
     }
-    if (state.turn.phase === 'aiming' && (state.turn.player === player)) {
-        // the cue on the table goes over them while the player thinks (SNKR-140); a page without it plays all the same
-        const shots = [...chosen.pots.slice(0, 2), ...chosen.routes.slice(0, 2), hit].filter(Boolean).map(({ aim, power }) => ({ aimAt: aim, power }));
-        if (shots.length) {
-            await request('/cmd', { method: 'POST', body: JSON.stringify({ cmd: 'consider', args: { shots }, player }) });
-        }
-    }
-    return { ...chosen, last: isLastPot(state, player, chosen.choice), hit: hit?.cushions === 0 ? hit : escape ?? hit };
+    return found;
 }
 
-/** The best pots with the cue ball in hand, each from another place */
-function bestPlaces(pots) {
-    const best = [];
-    for (const pot of pots) {
-        if (best.length < SHOWN_PLACES && best.every(({ place }) => Math.hypot(place.x - pot.place.x, place.y - pot.place.y) > 4)) {
-            best.push(pot);
-        }
-    }
-    return best;
-}
-
-/** So many places of the cue ball in hand are shown before a shot, and how long one of them takes (ms) */
-const SHOWN_PLACES = 3;
+/** How long a place of the cue ball in hand is shown before the shot (ms) */
 const PLACE_TIME = 2600;
 
 /** The choice in short: it is on one of the lists */
@@ -324,20 +290,6 @@ async function describe() {
     return body.ok ? body : { balls: '', options: [], places: {} };
 }
 
-/** The table in a line of the commentator: whose turn, the balls, the frames, what Claude may play */
-function situation(state, table) {
-    const next = state.players[state.turn.player];
-    return [
-        `next ${next.name}${next.level ? ` (${next.level})` : ' (human: no hints, no drawing)'} ${state.turn.phase}`,
-        table.balls,
-        `score ${state.players.map(each => each.score).join('-')}, frames ${state.players.map(each => each.frames).join('-')} of ${state.raceTo}`,
-        ...(next.level && table.options.length ? [`CAN PLAY ${table.options.join(' | ')}`] : []),
-    ].filter(Boolean);
-}
-
-/** The name of a ball as in the tags of the commentator (ballName of src/claude/commentaryDrawing.ts) */
-const nameOf = ball => (!ball ? 'none' : ball.type === 'white' ? 'the cue ball' : String(ball.number ?? (ball.type === 'red' ? `r${ball.id}` : ball.type)));
-
 /**
  * For the commentator (SNKR-83, SNKR-158): the table now, then a line a shot (what was called, what went in, the first
  * ball hit, a foul, why the visit is over, the balls moved, whose turn it is, the balls, and what Claude may play), the
@@ -365,7 +317,7 @@ async function commentate() {
         // not while the balls roll (the line of the shot comes), while Claude is held back or without a match
         if (state?.balls?.length && ['aiming', 'inHand', 'question'].includes(state.turn.phase)) {
             places = table.places;
-            tell([word, ...situation(state, table)].join(' | '));
+            tell(tableLine(word, state, table));
         }
     };
     await tellNow('now');
@@ -395,51 +347,15 @@ async function commentate() {
                     tell(`#${event.seq} shot of the player ${event.player} (no state)`);
                     continue;
                 }
-                const shooter = state.players[event.player];
-                tell([
-                    `#${event.seq} ${shooter.name}${shooter.level ? ` (${shooter.level})` : ''}`,
-                    ...shotWords(event, state, called, movedBalls(places, table.places)),
-                    ...(event.winner === null ? situation(state, table) : []),
-                ].join(' | '));
+                tell(shotLine(event, state, table, called, places));
                 called = null;
                 places = table.places;
             } else if (event.type === 'frameOver' || event.type === 'matchOver') {
-                const players = (await stateNow())?.players;
-                tell(`${event.type}: ${players?.[event.winner]?.name ?? `player ${event.winner}`} wins${event.frames ? `, frames ${event.frames.join('-')}` : ''}`);
+                tell(overLine(event, (await stateNow())?.players));
             }
         }
     }
     clearInterval(quiet);
-}
-
-/** What came of the shot, in words */
-function shotWords(event, state, called, moved) {
-    const potted = event.potted.map(id => state.balls[id]);
-    const pocket = called?.pocket === undefined ? null : state.table.pockets[called.pocket];
-    const inOff = potted.some(ball => ball?.type === 'white');
-    const over = event.winner === null && state.turn.player !== event.player && !['question', 'waiting'].includes(state.turn.phase);
-    return [
-        called?.safety ? 'called a safety' : called?.pushOut ? 'called a push out' : called?.ball === undefined ? '' : `called ${nameOf(state.balls[called.ball])}${pocket ? `>${pocket.along[0]}${pocket.across[0]}` : ''}`,
-        `potted ${potted.map(nameOf).join(', ') || 'nothing'}`,
-        event.firstTouched === null ? 'hit no ball' : `first hit ${nameOf(state.balls[event.firstTouched])}`,
-        event.points.some(Boolean) ? `points ${event.points.join('-')}` : '',
-        event.foul ? `FOUL ${inOff ? 'the cue ball in' : event.message?.foul?.kind ?? event.message?.kind ?? ''}` : '',
-        event.winner === null ? '' : `FRAME WON by ${state.players[event.winner].name}`,
-        over ? `the visit is over: ${event.foul ? 'a foul' : called?.safety ? `a safety${potted.length ? ' (the ball potted stays down, the turn passes all the same)' : ''}` : potted.length ? 'by the rules, though a ball went in' : 'nothing potted'}` : '',
-        moved ? `moved ${moved}` : '',
-    ].filter(Boolean);
-}
-
-/** The object balls that are elsewhere than before the shot; most of them (the break, a new rack): not told */
-function movedBalls(before, after) {
-    const moved = Object.entries(after).filter(([name, place]) => {
-        if (!before[name] || name === '0' || name === 'white') {
-            return false;
-        }
-        const [[x, y], [u, v]] = [before[name], place].map(each => each.split(',').map(Number));
-        return Math.hypot(x - u, y - v) > 1.5;
-    });
-    return moved.length > 6 ? '' : moved.map(([name, place]) => `${name} from ${before[name]} to ${place}`).join(', ');
 }
 
 async function waitTurn() {
@@ -510,6 +426,7 @@ async function quickShot(kind) {
         // nothing likely: the first pot all the same, as asked
         const pot = found.choice ?? pots[0];
         if (play && pot) {
+            const { bestPlaces } = await import('./claudeOffers.mjs');
             await playPot(state, pot, pot.place ? bestPlaces(found.pots).length : 0);
         }
         return;
