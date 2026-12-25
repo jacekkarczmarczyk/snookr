@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LineArc } from '../math/LineArc';
 import { LineSegment } from '../math/LineSegment';
 import { Point } from '../math/Point';
 import { TableBall } from '../physics/TableBall';
@@ -84,6 +85,19 @@ describe('pool tables', () => {
         const english = createPoolTable('7e');
         expect(english.english).toBe(true);
         expect(english.layout.cueBallRadius).toBeLessThan(english.layout.objectBallRadius);
+    });
+
+    // no rules give the pockets of heyball (IHPA 2024, WPA Heyball 2025): the makers have 85 mm (corner) and 82-88 mm (side)
+    it('open the side pockets of the heyball table by 87 mm between the rounded jaws (SNKR-132)', () => {
+        const { layout, ...table } = createPoolTable('9h');
+        const sideJaws = boundaryOf({ layout, ...table }).getBoundaryElements()
+            .filter((element): element is LineArc => element instanceof LineArc)
+            .filter(arc => arc.getCenter().getX() > layout.x1 && Math.abs(arc.getCenter().getY() - layout.centerSpot.getY()) < 10);
+        expect(sideJaws).toHaveLength(2);
+        const [one, other] = sideJaws;
+        const opening = one.getCenter().getDistance(other.getCenter()) - one.getRadius() - other.getRadius();
+        expect(opening * 26.25).toBeGreaterThan(86);
+        expect(opening * 26.25).toBeLessThan(88);
     });
 
     it('use the 28-point boundary and the six pockets of the table artwork', () => {

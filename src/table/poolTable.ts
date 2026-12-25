@@ -37,13 +37,14 @@ interface PoolTableSpec {
  * WPA 9 ft and 7 ft ("bar box") tables: 100 × 50 and 78 × 39 inches, balls 2¼", corner mouths 4½", side 5". The
  * English 7 ft table (approximate, the federations give ranges): 72 × 36 inches, object balls 2", cue ball 1⅞",
  * tight rounded pockets (corner 3½", side 3¾"). The heyball table: 2540 × 1260 mm, balls 57.15 mm (IHPA 3); the pockets
- * are not in the rules, here approximate, tight and rounded as in snooker (the exact ones: SNKR-132).
+ * are in no rules (IHPA 2024, WPA Heyball 2025), so they are as the makers give them, about 85 mm at the corners (JOY, BOJUE)
+ * and 82-88 mm at the sides (BOJUE), rounded as in snooker (SNKR-132). The roundings make the openings wider than the mouths.
  */
 const SPECS: Record<PoolTableSize, PoolTableSpec> = {
     '9': { length: 100, width: 50, objectBall: 1.125, cueBall: 1.125, cornerMouth: 4.5, sideMouth: 5, jaw: 0.3, english: false },
     '7': { length: 78, width: 39, objectBall: 1.125, cueBall: 1.125, cornerMouth: 4.5, sideMouth: 5, jaw: 0.3, english: false },
     '7e': { length: 72, width: 36, objectBall: 1, cueBall: 0.9375, cornerMouth: 3.5, sideMouth: 3.75, jaw: 0.5, english: true },
-    '9h': { length: 100, width: 1260 / 25.4, objectBall: 1.125, cueBall: 1.125, cornerMouth: 3.5, sideMouth: 3.7, jaw: 0.8, english: false },
+    '9h': { length: 100, width: 1260 / 25.4, objectBall: 1.125, cueBall: 1.125, cornerMouth: 3.5, sideMouth: 3.08, jaw: 0.8, english: false },
 };
 
 /** Facing angles of the pocket jaws: corner 142°, side 103.5° (tilt of the facing from the normal of the cushion) */
