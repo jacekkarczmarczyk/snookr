@@ -19,6 +19,9 @@ const CUSHION_FRICTION = 0.3;
 /** The height of the nose of a pool cushion over the centre of the ball, in its radii */
 const NOSE = 0.28;
 
+/** How much harder the angle off the second cushion and the next ones is to judge, as in src/claude/eyeError.ts (a test compares them) */
+export const LATER_CUSHIONS = 4;
+
 const POWERS = [8, 11, 15, 20, 27, 36];
 /** The steps of the directions (degrees): the search and the measure of the window */
 const STEP = 0.1;
@@ -496,7 +499,7 @@ export function handOf(level, power, random, awkward, asked = 0) {
         turn: (normal() + spoiled * (6 + 6 * size)) * sigma,
         power: Math.min(100, Math.max(0.5, power * (1 + normal() * level.power + spoiled * (0.15 + 0.2 * size)))),
         spin: { forward: forward / length, side: side / length },
-        eye: level.eye ? Array.from({ length: 4 }, () => normal() * level.eye) : [],
+        eye: level.eye ? Array.from({ length: 4 }, (_, cushion) => normal() * level.eye * (cushion ? LATER_CUSHIONS : 1)) : [],
     };
 }
 

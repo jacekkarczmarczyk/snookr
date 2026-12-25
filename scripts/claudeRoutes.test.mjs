@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { LATER_CUSHIONS as laterCushionsOfGame } from '../src/claude/eyeError';
 import { cushionImpact, cushionResult } from '../src/physics/cushionImpact';
 import { speedFromUnits, speedToUnits } from '../src/physics/realPhysics';
 import { bridgeTrouble as bridgeOfGame } from '../src/shots/cueBridge';
 import { CLAUDE_LEVELS, seededRandom } from '../src/players/levels';
 import { offersOf } from './claudeOffers.mjs';
 import { findPositions } from './claudePosition.mjs';
-import { bridgeTrouble, choose, cushion, findRoutes, follow, isLastPot, LEVELS, planStep, sceneOf } from './claudeRoutes.mjs';
+import { bridgeTrouble, choose, cushion, findRoutes, follow, isLastPot, LATER_CUSHIONS, LEVELS, planStep, sceneOf } from './claudeRoutes.mjs';
 import { findPots } from './claudeShots.mjs';
 
 const R = 1.08857;
@@ -55,6 +56,8 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         for (const [id, level] of Object.entries(CLAUDE_LEVELS)) {
             expect(LEVELS[id]).toMatchObject({ aim: level.aimSigma, aimPerPower: level.aimPerPower, eye: level.eyeSigma, power: level.powerSigma, spin: level.spinSigma, bridge: level.bridge, blunder: level.blunderRate });
         }
+        // the eye errs more from the second cushion on (SNKR-143)
+        expect(LATER_CUSHIONS).toBe(laterCushionsOfGame);
     });
 
     it('has the awkward bridge of the game (SNKR-127)', () => {

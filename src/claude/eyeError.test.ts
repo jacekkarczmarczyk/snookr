@@ -31,14 +31,14 @@ function errors(game: Game, asked: ApiExecutedShot, sigma: number, count = 60): 
     return Array.from({ length: count }, () => eyeError(game, asked, sigma, random));
 }
 
-/** A kick off one cushion: off a side one (askew), or straight up and down the table into the ball */
-function kickAt(game: Game, askew = true): ApiExecutedShot {
+/** A kick off one cushion (or more): off a side one (askew), or straight up and down the table into the ball */
+function kickAt(game: Game, askew = true, cushions = 1): ApiExecutedShot {
     for (let degrees = 0; degrees < 360; degrees += 0.5) {
         const asked = turnShot(CUE, shot(CUE.x + 30, CUE.y), degrees);
         const events = playShot(game, asked).shotData.getLog().getEvents();
         const first = events.findIndex(event => event.type === 'balls');
         const cushion = events[0];
-        if (first === 1 && cushion.type === 'cushion' && Math.abs(cushion.position.getX() - CUE.x) > 20 === askew) {
+        if (first === cushions && cushion.type === 'cushion' && Math.abs(cushion.position.getX() - CUE.x) > 20 === askew) {
             return asked;
         }
     }
@@ -74,6 +74,12 @@ describe('the error of the eye (SNKR-139)', () => {
         expect(deviation(big) / deviation(small)).toBeCloseTo(2, 1);
         expect(small.some(each => each > 0) && small.some(each => each < 0)).toBe(true);
         expect(game.getCueBall().getPosition().getX()).toBe(CUE.x);
+    });
+
+    it('is much bigger off two cushions than off one (SNKR-143)', () => {
+        const game = table(CUE, { x: 50, y: 100 });
+        const missOf = (asked: ApiExecutedShot) => deviation(errors(game, asked, 0.2, 200));
+        expect(missOf(kickAt(game, true, 2))).toBeGreaterThan(1.5 * missOf(kickAt(game)));
     });
 
     it('turns the aim by about what makes the ball miss by the error of the angle times the way from the cushion', () => {

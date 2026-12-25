@@ -15,6 +15,13 @@ const PROBES = [0.005, -0.005, 0.001, -0.001];
 /** The aim is never turned by more (degrees) */
 const MAX_TURN = 20;
 
+/**
+ * How much harder the angle off the second cushion (and the next ones) is to judge than off the first (SNKR-143): what the
+ * ball does after the first one is already a guess. Measured on the same shots: the kicks of the pro off two cushions
+ * 15 → 11 %, its banks off two 49 → 38 %
+ */
+export const LATER_CUSHIONS = 4;
+
 /** The way of a ball off cushions that decides the shot: from where, where it touched the cushions, where it ended */
 interface CushionWay {
     ball: number;
@@ -30,8 +37,8 @@ interface CushionWay {
  * misjudged by its own error, the ball would miss the end of the way by the error times the way left, and the aim is
  * turned by as much as gives this miss. The more askew the ball comes, the harder to judge: straight into the cushion
  * there is no error (it grows with the angle; measured on 300 tables: one number fits all the banks and kicks of a
- * player so, not with the same error at every angle). So a long bank suffers more than a short one, two cushions more than one, and
- * straight shots not at all. The physics of the table is never touched.
+ * player so, not with the same error at every angle). So a long bank suffers more than a short one, two cushions much
+ * more than one (LATER_CUSHIONS), and straight shots not at all. The physics of the table is never touched.
  *
  * @param sigma of the angle off a cushion (degrees) for a ball that comes at 45°
  * @returns the degrees the aim is off, 0 for a shot without a cushion that decides
@@ -51,7 +58,7 @@ export function eyeError(game: Game, shot: ApiExecutedShot, sigma: number, rando
         left += Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
         // in and out make about the same angle with the cushion: half of the one between them, against 45°
         const askew = angleAt(points[i - 1], points[i], points[i + 1]) / 2 / (Math.PI / 4);
-        miss += gaussian(random) * sigma * askew * Math.PI / 180 * left;
+        miss += gaussian(random) * sigma * (i > 1 ? LATER_CUSHIONS : 1) * askew * Math.PI / 180 * left;
     }
     for (const probe of PROBES) {
         const turned = cushionWay(game, shot, probe);
