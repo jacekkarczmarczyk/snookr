@@ -1,3 +1,4 @@
+import { watch } from 'vue';
 import { runCommand } from '../../bridge/connection';
 import type { ConnectedPage, PageConnection } from '../../bridge/connection';
 import type { ApiEventWithSeq, ApiResult, ApiState } from '../../api/types';
@@ -34,8 +35,9 @@ export class ClaudeMatch implements PageConnection {
 
     /**
      * @param settings as they are when a match starts
+     * @param isCommentatorOn reactive: it may be turned off and on during the match
      */
-    constructor(private readonly host: ClaudeHost, private readonly findOffers: FindOffers, private readonly settings: () => MatchSettings) {}
+    constructor(private readonly host: ClaudeHost, private readonly findOffers: FindOffers, private readonly settings: () => MatchSettings, private readonly isCommentatorOn: () => boolean) {}
 
     connect(page: ConnectedPage): void {
         this.page = page;
@@ -43,6 +45,7 @@ export class ClaudeMatch implements PageConnection {
         page.subscribe?.(event => {
             this.queue = this.queue.then(() => this.tell(event as unknown as ApiEventWithSeq)).catch((error: unknown) => console.warn('Snookr:', error));
         });
+        watch(this.isCommentatorOn, on => this.commentator?.turn(on), { flush: 'sync' });
         window.addEventListener('pagehide', () => this.stop());
     }
 
@@ -119,6 +122,7 @@ export class ClaudeMatch implements PageConnection {
                 host: this.host,
                 model: commentatorModel,
                 instructions: commentatorInstructions,
+                on: this.isCommentatorOn(),
                 onTrouble: trouble => {
                     this.commentator = null;
                     this.trouble('commentator', trouble);

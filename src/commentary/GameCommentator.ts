@@ -12,6 +12,8 @@ export interface CommentatorSetup {
     model: string;
     effort?: string;
     instructions: string;
+    /** Whether it is turned on when the match begins, see turn */
+    on: boolean;
     onTrouble(trouble: string): void;
 }
 
@@ -30,6 +32,9 @@ export class GameCommentator {
     private session: Promise<ClaudeSession> | null = null;
     private busy = false;
     private stopped = false;
+    private on: boolean;
+    /** It comes into a match that is on already */
+    private late = false;
     /** The match is over: the words of goodbye are the last ones */
     private leaving = false;
     /** The lines that came while it was answering */
@@ -51,12 +56,39 @@ export class GameCommentator {
     private queue: Promise<void> = Promise.resolve();
 
     constructor(private readonly setup: CommentatorSetup) {
+        this.on = setup.on;
         this.timer = setInterval(() => {
-            if (!this.busy && !this.leaving && this.silence.isDue(Date.now())) {
+            if (this.on && !this.busy && !this.leaving && this.silence.isDue(Date.now())) {
                 this.enqueue(() => this.tellTable('quiet: say something'));
             }
         }, SILENCE_STEP);
-        this.enqueue(() => this.tellTable('now: the match begins, greet the audience in one sentence'));
+        if (this.on) {
+            this.enqueue(() => this.tellTable('now: the match begins, greet the audience in one sentence'));
+        }
+    }
+
+    /** Turned off it has no session, so it costs nothing; turned on again a new one is told how the match has gone (SNKR-211) */
+    turn(on: boolean): void {
+        if (on === this.on || this.stopped) {
+            return;
+        }
+        this.on = on;
+        if (on) {
+            this.late = true;
+            this.enqueue(() => this.tellTable('now: say in one sentence what is going on'));
+            return;
+        }
+        this.endSession();
+        this.busy = false;
+        this.lines = [];
+        this.remark = '';
+        this.frameOver = false;
+        this.lastOfFrame = false;
+        this.called = null;
+        this.places = {};
+        if (this.leaving) {
+            this.stop();
+        }
     }
 
     /** Every event of the game */
@@ -67,6 +99,10 @@ export class GameCommentator {
     stop(): void {
         this.stopped = true;
         clearInterval(this.timer);
+        this.endSession();
+    }
+
+    private endSession(): void {
         void this.session?.then(session => session.stop(), () => undefined);
         this.session = null;
     }
@@ -76,6 +112,15 @@ export class GameCommentator {
     }
 
     private async read(event: ApiEventWithSeq): Promise<void> {
+        if (!this.on) {
+            // only what the session after it is turned on has to know
+            if (event.type === 'frameOver') {
+                this.frames.push(overLine(event, (await this.state())?.players));
+            } else if (event.type === 'matchOver') {
+                this.stop();
+            }
+            return;
+        }
         switch (event.type) {
             case 'said':
                 if (event.message.kind === 'commentary') {
@@ -119,6 +164,9 @@ export class GameCommentator {
 
     /** Gives the line to the commentator; those that come while it answers go together after the answer */
     private say(line: string): void {
+        if (!this.on) {
+            return;
+        }
         this.silence.told(Date.now());
         this.lines.push(line);
         void this.send();
@@ -133,34 +181,47 @@ export class GameCommentator {
         this.remark = '';
         this.lastOfFrame = this.frameOver;
         this.frameOver = false;
+        const { host, model, effort, instructions } = this.setup;
+        const session: Promise<ClaudeSession> = this.session ?? host.start({
+            model,
+            effort,
+            instructions,
+            tools: [],
+            onTool: () => Promise.resolve({ text: 'there are no tools', failed: true }),
+            onAnswer: ({ text, error }) => {
+                if (error) {
+                    this.trouble(error, session);
+                } else if (this.session === session) {
+                    void this.speak(text, session);
+                }
+            },
+            onExit: complaint => this.trouble(complaint, session),
+        });
+        this.session = session;
         try {
-            const { host, model, effort, instructions } = this.setup;
-            this.session ??= host.start({
-                model,
-                effort,
-                instructions,
-                tools: [],
-                onTool: () => Promise.resolve({ text: 'there are no tools', failed: true }),
-                onAnswer: ({ text, error }) => error ? this.trouble(error) : void this.speak(text),
-                onExit: complaint => this.trouble(complaint),
-            });
-            (await this.session).send(message);
+            const started = await session;
+            if (this.session === session) {
+                started.send(message);
+            }
         } catch (error) {
-            this.trouble(error instanceof Error ? error.message : String(error));
+            this.trouble(error instanceof Error ? error.message : String(error), session);
         }
     }
 
-    private async speak(words: string): Promise<void> {
+    private async speak(words: string, session: Promise<ClaudeSession>): Promise<void> {
         const text = words.trim();
         if (!this.stopped && !SILENT.test(text)) {
             const said = await this.setup.game<{ notes?: string[]; voice: CommentatorStatus }>('say', { kind: 'commentary', text });
-            this.remark = said.ok ? remarkOf(said.notes, said.voice) : `[not said: ${said.error}]`;
             this.words.push(text);
+            if (this.session !== session) {
+                // turned off while it spoke
+                return;
+            }
+            this.remark = said.ok ? remarkOf(said.notes, said.voice) : `[not said: ${said.error}]`;
         }
         if (this.lastOfFrame && !this.leaving) {
             // every line costs all that was said in the session before: the next frame has a new one (SNKR-194)
-            void this.session?.then(session => session.stop(), () => undefined);
-            this.session = null;
+            this.endSession();
         }
         this.busy = false;
         if (this.leaving && !this.lines.length) {
@@ -172,17 +233,18 @@ export class GameCommentator {
 
     /** What a session that comes after another one has to know; empty: it is the first one */
     private recap(): string {
-        return this.frames.length ? [
+        return this.frames.length || this.late ? [
             '[The match goes on and you have been commentating it from its beginning: no greeting. The frames so far:',
-            ...this.frames,
-            'Your last words, not to be repeated (neither the jokes nor the comparisons):',
+            ...(this.frames.length ? this.frames : ['none, this is the first one']),
+            ...(this.words.length ? ['Your last words, not to be repeated (neither the jokes nor the comparisons):'] : []),
             ...this.words.slice(-WORDS_KEPT).map(words => `- ${withoutTags(words)}`),
             ']',
         ].join('\n') : '';
     }
 
-    private trouble(text: string): void {
-        if (!this.stopped) {
+    /** Not of a session given up in the meantime */
+    private trouble(text: string, session: Promise<ClaudeSession>): void {
+        if (!this.stopped && this.session === session) {
             this.stop();
             this.setup.onTrouble(text);
         }

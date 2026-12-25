@@ -8,6 +8,7 @@ import { keepSettings } from './desktop/appSettings';
 import { saveMatches } from './replay/replayFiles';
 import { startUpdates } from './desktop/updates';
 import { connectGame, findConnection } from './claude/bridge';
+import { commentatorLevel } from './sound/soundSettings';
 import { CLAUDE_API } from './claude/claudeView';
 import { PlayerApi } from './claude/PlayerApi';
 import { createSnookrRouter } from './router';
@@ -26,7 +27,7 @@ if (isTauri()) {
 const controller = new GameController();
 const router = createSnookrRouter(controller);
 
-const connection = findConnection();
+const connection = findConnection(() => commentatorLevel() > 0);
 if (connection) {
     // the game for a player outside of the page (Claude), from the console or through the connection
     // the games are recorded for the tests (SNKR-61): what happened, shot by shot, kept in localStorage

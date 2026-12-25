@@ -63,10 +63,12 @@ export function bridgeCommands(api: PlayerApi): Record<string, BridgeHandler> {
 /**
  * How Claude is connected with this page (SNKR-181): the desktop app runs it (SNKR-182), else through the dev server
  * (vite/claudeBridge.ts, the name snookr); null: not at all, the game is for people only.
+ *
+ * @param isCommentatorOn reactive: the commentator turned off in the sound of the game has no session
  */
-export function findConnection(): PageConnection | null {
+export function findConnection(isCommentatorOn: () => boolean): PageConnection | null {
     if (isTauri()) {
-        return new ClaudeMatch(desktopHost(), offersInWorker(), () => ({ ...appSettings, commentatorInstructions: commentatorInstructions(getLocale()) }));
+        return new ClaudeMatch(desktopHost(), offersInWorker(), () => ({ ...appSettings, commentatorInstructions: commentatorInstructions(getLocale()) }), isCommentatorOn);
     }
     return import.meta.hot ? devServerConnection(import.meta.hot, 'snookr') : null;
 }
