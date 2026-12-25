@@ -24,11 +24,13 @@ export interface DisplaySettings {
     /** It is shown only while the button of the mouse is held (the cue is drawn), else all the time */
     aimingHeld: boolean;
     commentary: CommentaryView;
+    /** The last shot is played again in slow motion (SNKR-163) */
+    slowReplay: boolean;
 }
 
 export const DISPLAY_STORAGE_KEY = 'snookr.display';
 
-const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both' };
+const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both', slowReplay: false };
 
 /**
  * The settings remembered, the defaults for what is missing or not valid.
@@ -44,6 +46,7 @@ export function loadDisplaySettings(storage?: Pick<Storage, 'getItem'>): Display
             aiming: THINKING.find(each => each === saved?.aiming) ?? DEFAULTS.aiming,
             aimingHeld: typeof saved?.aimingHeld === 'boolean' ? saved.aimingHeld : DEFAULTS.aimingHeld,
             commentary: COMMENTARY_VIEWS.find(each => each === saved?.commentary) ?? DEFAULTS.commentary,
+            slowReplay: typeof saved?.slowReplay === 'boolean' ? saved.slowReplay : DEFAULTS.slowReplay,
         };
     } catch {
         return { ...DEFAULTS };

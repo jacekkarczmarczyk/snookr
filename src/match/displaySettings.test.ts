@@ -6,13 +6,13 @@ const load = (saved: string | null) => loadDisplaySettings({ getItem: () => save
 
 describe('what the players see on the table (SNKR-164)', () => {
     it('by default the balls of the thought roll, the plan is drawn, a human aims with the ghost ball alone; so too with a setting that is not valid', () => {
-        const defaults = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both' };
-        [null, '{}', 'null', '[1', JSON.stringify({ thinking: 'dreams', plan: 'no', aiming: 1, aimingHeld: 'yes', commentary: 'loud' })].forEach(saved => expect(load(saved)).toEqual(defaults));
+        const defaults = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both', slowReplay: false };
+        [null, '{}', 'null', '[1', JSON.stringify({ thinking: 'dreams', plan: 'no', aiming: 1, aimingHeld: 'yes', commentary: 'loud', slowReplay: 3 })].forEach(saved => expect(load(saved)).toEqual(defaults));
     });
 
     it('is as it was set', () => {
         THINKING.forEach(each => {
-            const settings = { thinking: each, plan: false, aiming: each, aimingHeld: true, commentary: COMMENTARY_VIEWS[1] };
+            const settings = { thinking: each, plan: false, aiming: each, aimingHeld: true, commentary: COMMENTARY_VIEWS[1], slowReplay: true };
             expect(load(JSON.stringify(settings))).toEqual(settings);
         });
     });
@@ -25,10 +25,11 @@ describe('what the players see on the table (SNKR-164)', () => {
         displaySettings.aiming = 'lines';
         displaySettings.aimingHeld = true;
         displaySettings.commentary = 'thinking';
+        displaySettings.slowReplay = true;
         await nextTick();
         vi.unstubAllGlobals();
         expect(setItem).toHaveBeenCalledWith(DISPLAY_STORAGE_KEY, expect.any(String));
-        expect(load(setItem.mock.calls[0][1] as string)).toEqual({ thinking: 'off', plan: false, aiming: 'lines', aimingHeld: true, commentary: 'thinking' });
+        expect(load(setItem.mock.calls[0][1] as string)).toEqual({ thinking: 'off', plan: false, aiming: 'lines', aimingHeld: true, commentary: 'thinking', slowReplay: true });
     });
 
     it('the thinking and the plan of Claude give way to the commentator as it was chosen (SNKR-158)', () => {

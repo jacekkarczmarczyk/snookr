@@ -92,7 +92,7 @@ export const PhysicsPanel = defineComponent({
                         </header>
                         <div class="snookr-ui-physics-panel__body">
                             {replayed() && <p class="snookr-ui-physics-panel__note">{physics.replay}</p>}
-                            {props.gameState.trial && <p>{physics.trial}</p>}
+                            {props.gameState.trial && props.gameState.trial !== 'again' && <p>{physics.trial}</p>}
                             <div class="snookr-ui-physics-panel__presets">
                                 {PHYSICS_PRESETS.map(({ id, tuning: values }) => (
                                     <button key={id} type="button" class={{ 'is-active': preset?.id === id }} aria-pressed={preset?.id === id} onClick={() => Object.assign(tuning, values)}>{physics.presets[id].name}</button>

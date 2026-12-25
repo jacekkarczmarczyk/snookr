@@ -16,7 +16,7 @@ const GAME_STATE = {
 describe('the result of the match', () => {
     it('tells the winner, the frames and the statistics of the match (SNKR-91)', () => {
         const { ui } = texts();
-        const wrapper = mount(MatchOverScreen, { props: { gameState: GAME_STATE, onMenu: () => undefined, onPlayAgain: () => undefined } });
+        const wrapper = mount(MatchOverScreen, { props: { gameState: GAME_STATE, onMenu: () => undefined, onPlayAgain: () => undefined, onReplayShot: () => undefined } });
 
         expect(wrapper.text()).toContain(ui.wins('Bob'));
         expect(wrapper.text()).toContain(ui.stats.title);
@@ -28,12 +28,13 @@ describe('the result of the match', () => {
     it('plays the match again or goes back to the menu (SNKR-97)', async () => {
         const { ui } = texts();
         const done: string[] = [];
-        const wrapper = mount(MatchOverScreen, { props: { gameState: GAME_STATE, onMenu: () => done.push('menu'), onPlayAgain: () => done.push('again') } });
+        const wrapper = mount(MatchOverScreen, { props: { gameState: { ...GAME_STATE, canReplayShot: true }, onMenu: () => done.push('menu'), onPlayAgain: () => done.push('again'), onReplayShot: () => done.push('shot') } });
 
         const buttons = wrapper.findAll('button');
-        expect(buttons.map(button => button.text())).toEqual([ui.playAgain, ui.menu]);
+        expect(buttons.map(button => button.text())).toEqual([ui.playAgain, ui.shotReplay.last, ui.menu]);
         await buttons[0].trigger('click');
         await buttons[1].trigger('click');
-        expect(done).toEqual(['again', 'menu']);
+        await buttons[2].trigger('click');
+        expect(done).toEqual(['again', 'shot', 'menu']);
     });
 });

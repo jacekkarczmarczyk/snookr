@@ -34,11 +34,13 @@ function board(seats: [Seat, Seat], currentPlayer: number, state: Partial<GameSt
         claudeConnection: null,
         replay: null,
         claudeHeld: false,
+        trial: null,
+        canReplayShot: false,
         ...state,
     }) as unknown as GameState;
     const nothing = () => undefined;
     const wrapper = mount(ScoreBoard, {
-        props: { gameState, onMenu: nothing, onConcede: nothing, onExtendShotClock: nothing, onHoldClaude: nothing },
+        props: { gameState, onMenu: nothing, onConcede: nothing, onExtendShotClock: nothing, onHoldClaude: nothing, onReplayShot: nothing },
         shallow: true,
         // the panels of the players are inside
         global: { stubs: { Bar: false } },

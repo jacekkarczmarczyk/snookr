@@ -258,6 +258,140 @@ describe('the table is tried in the middle of a match (SNKR-190)', () => {
     });
 });
 
+describe('the last shot played again in the match (SNKR-163)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        displaySettings.slowReplay = false;
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        displaySettings.slowReplay = false;
+    });
+
+    const places = (controller: GameController): GameSnapshot['balls'] => controller.snapshot()!.balls;
+    /** The balls each frame till they stop */
+    const watchBalls = (controller: GameController): string[] => {
+        const seen: string[] = [];
+        while (controller.getGameState().currentGameState.playing && seen.length < 5000) {
+            nextFrame();
+            seen.push(JSON.stringify(controller.getGame().getBallSet().map(ball => [ball.getPosition().getX(), ball.getPosition().getY(), ball.isPotted()])));
+        }
+        return seen;
+    };
+
+    it('goes the very same way and counts for nothing; then the match stands as before, the spin too', async () => {
+        const { controller, results, place, shoot } = await setup();
+        place(1);
+        expect(controller.getGameState().canReplayShot).toBe(false);
+        controller.getGameState().spinPower.setPower(-0.5, 0.25);
+        shoot();
+        const live = watchBalls(controller);
+        const before = controller.snapshot()!;
+        controller.getGameState().spinPower.setPower(0.5, -0.5);
+        const told: unknown[] = [];
+        controller.onPosition(snapshot => told.push(snapshot));
+        controller.onShotFired(shot => told.push(shot));
+        controller.onShotCompleted(shot => told.push(shot));
+
+        controller.replayLastShot();
+        expect(controller.getGameState()).toMatchObject({ trial: 'again', currentGameState: { playing: false } });
+        expect(controller.isHumanAtTable()).toBe(false);
+        vi.advanceTimersByTime(1000);
+        expect(watchBalls(controller)).toEqual(live);
+        expect(controller.getGameState().trial).toBe('again');
+        vi.advanceTimersByTime(1200);
+
+        expect(controller.getGameState().trial).toBeNull();
+        expect(controller.snapshot()).toEqual(before);
+        expect(controller.getGameState().spinPower.getForwardSpinPower()).toBeCloseTo(0.5);
+        expect(controller.getGameState().spinPower.getSideSpinPower()).toBeCloseTo(-0.5);
+        expect(told).toEqual([]);
+        expect(results).toHaveLength(1);
+        // as many times as they like
+        expect(controller.getGameState().canReplayShot).toBe(true);
+    });
+
+    it('in slow motion the same way three times longer; asked again it begins anew', async () => {
+        const { controller, place, shoot } = await setup();
+        place(1);
+        shoot();
+        const live = watchBalls(controller);
+        const before = places(controller);
+        controller.replayLastShot();
+        vi.advanceTimersByTime(1000);
+        nextFrame();
+        displaySettings.slowReplay = true;
+        controller.replayLastShot();
+        expect(controller.getGameState().currentGameState.playing).toBe(false);
+        vi.advanceTimersByTime(1000);
+        const slow = watchBalls(controller);
+        expect(slow.length / live.length).toBeCloseTo(3, 1);
+        expect(slow.at(-1)).toBe(live.at(-1));
+        vi.advanceTimersByTime(1200);
+        expect(places(controller)).toEqual(before);
+    });
+
+    it('stopped at any moment the match is back at once', async () => {
+        const { controller, results, place, shoot, roll } = await setup();
+        place(1);
+        shoot();
+        roll();
+        const before = controller.snapshot()!;
+        controller.replayLastShot();
+        controller.endTrial();
+        vi.advanceTimersByTime(5000);
+        expect(controller.snapshot()).toEqual(before);
+
+        controller.replayLastShot();
+        vi.advanceTimersByTime(1000);
+        nextFrame();
+        controller.endTrial();
+        nextFrame();
+        vi.advanceTimersByTime(5000);
+        expect(controller.snapshot()).toEqual(before);
+
+        // the match goes on, with the rules
+        shoot();
+        roll();
+        expect(results).toHaveLength(2);
+    });
+
+    it('not while the balls roll, and there is none after a shot taken back or a new frame', async () => {
+        const { controller, place, shoot, roll } = await setup();
+        place(1);
+        shoot();
+        controller.replayLastShot();
+        expect(controller.getGameState().trial).toBeNull();
+        roll();
+        (controller as unknown as { undo(): void }).undo();
+        expect(controller.getGameState().canReplayShot).toBe(false);
+        shoot();
+        roll();
+        controller.resetGame();
+        controller.replayLastShot();
+        expect(controller.getGameState()).toMatchObject({ canReplayShot: false, trial: null });
+    });
+
+    it('after the end of the frame the next one of Claude against Claude waits for it', async () => {
+        const { controller, place, shoot, roll } = await setup();
+        place(1);
+        shoot();
+        roll();
+        controller.gameCompleted(0);
+        vi.advanceTimersByTime(7500);
+        controller.replayLastShot();
+        vi.advanceTimersByTime(1000);
+        expect(controller.getGameState().currentGameState.playing).toBe(true);
+        expect(controller.getGameState().frameOver).not.toBeNull();
+        roll();
+        vi.advanceTimersByTime(1200);
+        expect(controller.getGameState()).toMatchObject({ trial: null, currentGameState: { playing: false, shooting: false } });
+        expect(controller.getGameState().frameOver).not.toBeNull();
+        vi.advanceTimersByTime(8000);
+        expect(controller.getGameState().frameOver).toBeNull();
+    });
+});
+
 describe('Claude held back from its next move (SNKR-153)', () => {
     it('the balls of the shot played already roll on', async () => {
         const { controller, results, place, shoot, roll } = await setup();

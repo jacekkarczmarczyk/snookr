@@ -13,6 +13,7 @@ import { CommentatorVoice } from './CommentatorVoice';
 import { FrameOverScreen } from './FrameOverScreen';
 import { MatchOverScreen } from './MatchOverScreen';
 import { PhysicsPanel } from './PhysicsPanel';
+import { ShotReplayBar } from './ShotReplayBar';
 import { TableView } from './TableView';
 
 export type LoadMatchHandler = (gameName: string, playerNames: [string, string], raceTo: number, reds: number, table: string, rules: string, clock: boolean, seats: [Seat, Seat], breaks: BreakOrder) => Promise<void>;
@@ -47,6 +48,8 @@ export const GameView = defineComponent({
         /** The match stands while the table is tried, then goes on (SNKR-190) */
         onStartTrial: { type: Function as PropType<() => void>, required: true },
         onEndTrial: { type: Function as PropType<() => void>, required: true },
+        /** The last shot played again (SNKR-163), ended by onEndTrial */
+        onReplayShot: { type: Function as PropType<() => void>, required: true },
         /** Asks in the dialog whether to end the match */
         onConfirmLeave: { type: Function as PropType<() => Promise<boolean>>, required: true },
         /** The players go on from the end of a frame to the next one */
@@ -68,6 +71,9 @@ export const GameView = defineComponent({
             return decider !== undefined && decider !== null && isClaudeSeat(props.gameState.seats[decider]) ? props.gameState.players[decider].name : null;
         };
 
+        /** The last shot is played again: the end of the frame or of the match waits */
+        const shotAgain = (): boolean => props.gameState.trial === 'again';
+
         const isLoaded = (): boolean => props.gameState.game === props.game && props.gameState.reds === props.reds
             && props.gameState.table === props.table && props.gameState.rules === props.rules && props.gameState.clock === props.clock
             && sameSeats(props.gameState.seats, props.seats) && props.gameState.breaks === props.breaks;
@@ -85,14 +91,16 @@ export const GameView = defineComponent({
 
         return () => isLoaded() && [
             <TableView gameId={props.gameId} />,
-            <ScoreBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} onExtendShotClock={props.onExtendShotClock} onHoldClaude={props.onHoldClaude} />,
-            <ClaudeHeld gameState={props.gameState} onRelease={() => props.onHoldClaude(false)} />,
+            <ScoreBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} onExtendShotClock={props.onExtendShotClock} onHoldClaude={props.onHoldClaude} onReplayShot={props.onReplayShot} />,
+            shotAgain()
+                ? <ShotReplayBar onReplay={props.onReplayShot} onStop={props.onEndTrial} />
+                : <ClaudeHeld gameState={props.gameState} onRelease={() => props.onHoldClaude(false)} />,
             <CommentatorVoice gameState={props.gameState} />,
             <ClaudeConnect gameState={props.gameState} />,
             <PhysicsPanel gameState={props.gameState} onStartTrial={props.onStartTrial} onEndTrial={props.onEndTrial} />,
             props.gameState.choice && <ChoiceDialog choice={props.gameState.choice} waitingFor={claudeDecider()} onSelect={props.onChoose} />,
-            props.gameState.frameOver && <FrameOverScreen gameState={props.gameState} frameOver={props.gameState.frameOver} onContinue={props.onContinueMatch} />,
-            props.gameState.winner !== null && <MatchOverScreen gameState={props.gameState} onMenu={toMenu} onPlayAgain={playAgain} />,
+            props.gameState.frameOver && !shotAgain() && <FrameOverScreen gameState={props.gameState} frameOver={props.gameState.frameOver} onContinue={props.onContinueMatch} onReplayShot={props.onReplayShot} />,
+            props.gameState.winner !== null && !shotAgain() && <MatchOverScreen gameState={props.gameState} onMenu={toMenu} onPlayAgain={playAgain} onReplayShot={props.onReplayShot} />,
         ];
     },
 });

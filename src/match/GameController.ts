@@ -16,7 +16,8 @@ import { GameConfigResolver } from '../table/GameConfigResolver';
 import { GameLoader } from '../table/GameLoader';
 import { GameStateManager } from './GameStateManager';
 import { loadStepsPerSecond, PhysicsClock } from '../physics/physicsClock';
-import { SHOT_POWER_TO_SPEED } from '../physics/realPhysics';
+import { getPhysicsTuning, SHOT_POWER_TO_SPEED, tunePhysics } from '../physics/realPhysics';
+import type { PhysicsTuning } from '../physics/realPhysics';
 import { getPoolVariant } from '../table/poolGames';
 import { isPoolTableSize } from '../table/poolTable';
 import { GameRenderer } from '../table/GameRenderer';
@@ -47,6 +48,33 @@ import { TableCrowd } from './TableCrowd';
 const CLAUDE_MESSAGE_TIME = 3000;
 /** Claude against Claude: how long the end of a frame stays before the next frame (ms) */
 const CLAUDE_FRAME_OVER_TIME = 8000;
+/** The last shot played again (SNKR-163): how long the cue is shown before it and the balls after it (ms) */
+const REPLAY_AIM_TIME = 1000;
+const REPLAY_REST_TIME = 1200;
+/** How far from the cue ball the cue points then (units of the table) */
+const REPLAY_AIM_DISTANCE = 20;
+/** How much slower the balls roll in slow motion */
+const SLOW_MOTION = 1 / 3;
+
+/** A shot of the match as it was struck: what plays it again exactly */
+interface StruckShot {
+    /** All the balls just before it, in the order of the ball set */
+    balls: BallPlace[];
+    speed: { x: number; y: number };
+    forward: number;
+    side: number;
+    tuning: PhysicsTuning;
+}
+
+/** The match as it stood when it was left for a while, see startTrial and replayLastShot */
+interface MatchStanding {
+    balls: BallPlace[];
+    currentGameState: CurrentGameState;
+    call: ShotCall<TableBall> | null;
+    spin: { forward: number; side: number };
+    /** The physics of the table to come back; null: as it is */
+    tuning: PhysicsTuning | null;
+}
 
 /** A ball at rest, see placeBalls */
 type BallPlace = Pick<SnapshotBall, 'x' | 'y' | 'potted'>;
@@ -97,7 +125,12 @@ export class GameController {
     /** The match is being set up: the game in the state is not the new one yet */
     private startingMatch = false;
     /** The match as it stood before the table was tried, see startTrial */
-    private beforeTrial: { balls: BallPlace[]; currentGameState: CurrentGameState; call: ShotCall<TableBall> | null } | null = null;
+    private beforeTrial: MatchStanding | null = null;
+    /** The last shot of the frame, see replayLastShot */
+    private lastShot: StruckShot | null = null;
+    private replayTimer: ReturnType<typeof setTimeout> | undefined;
+    /** How fast the balls roll in the shot: 1, or less in slow motion */
+    private pace = 1;
     /** The statistics of the match, shot by shot (SNKR-91) */
     private matchStats = new MatchStats();
 
@@ -146,6 +179,7 @@ export class GameController {
             replay: null,
             claudeHeld: false,
             trial: null,
+            canReplayShot: false,
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
         // the cue moves aside with the side spin (SNKR-138), whoever sets it
@@ -258,6 +292,7 @@ export class GameController {
         }
         this.cancelChoice();
         this.dropTrial();
+        this.rememberShot(null);
         const order = snapshotOrder(game.getBallSet().map(ball => ball.getBallNumber()), snapshot.balls);
         if (order) {
             game.getBallSet().reorder(order);
@@ -298,15 +333,58 @@ export class GameController {
      * rules, the score, the record and the listeners; Claude and the clocks wait. Only when a shot may be played.
      */
     startTrial(): void {
-        const { currentGameState, choice, replay, call, trial } = this.gameState;
+        const { currentGameState, choice, replay, trial } = this.gameState;
         if (!this.snookr || trial || choice || replay || !currentGameState.shooting) {
             return;
         }
-        this.beforeTrial = { balls: this.ballPlaces(), currentGameState: { ...currentGameState }, call: call && toRaw(call) };
+        this.leaveMatch('free');
+        this.repaint();
+    }
+
+    private leaveMatch(trial: 'free' | 'again'): void {
+        const { currentGameState, call, spinPower } = this.gameState;
+        this.beforeTrial = {
+            balls: this.ballPlaces(),
+            currentGameState: { ...currentGameState },
+            call: call && toRaw(call),
+            spin: { forward: spinPower.getForwardSpinPower(), side: spinPower.getSideSpinPower() },
+            tuning: trial === 'again' ? { ...getPhysicsTuning() } : null,
+        };
         this.gameState.call = null;
         this.gameState.calling = false;
-        this.gameState.trial = 'free';
-        this.repaint();
+        this.gameState.trial = trial;
+    }
+
+    /**
+     * Plays the last shot of the frame again (SNKR-163), in slow motion as set (displaySettings.slowReplay), then the
+     * match goes on from where it stood; asked again meanwhile, from its start. Like a trial it counts for nothing. Also
+     * after the end of the frame; not while the balls roll or a question waits.
+     */
+    replayLastShot(): void {
+        if (this.gameState.trial === 'again') {
+            this.endTrial();
+        }
+        const { currentGameState, choice, replay, trial, spinPower } = this.gameState;
+        const shot = this.lastShot;
+        if (!this.snookr || !shot || trial || choice || replay || currentGameState.playing) {
+            return;
+        }
+        this.leaveMatch('again');
+        tunePhysics(shot.tuning);
+        this.placeBalls(shot.balls);
+        this.gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
+        spinPower.setPower(shot.forward, shot.side);
+        const speed = Vector.create(shot.speed.x, shot.speed.y);
+        this.showAim(this.snookr.getCueBall().getPosition().translate(speed.clone().normalize(REPLAY_AIM_DISTANCE)), 2);
+        this.replayTimer = setTimeout(() => {
+            this.showAim(null);
+            this.shotFired({ speed });
+        }, REPLAY_AIM_TIME);
+    }
+
+    private rememberShot(shot: StruckShot | null): void {
+        this.lastShot = shot;
+        this.gameState.canReplayShot = shot !== null;
     }
 
     /** The balls for a test shot, by their ids; the others are potted. The cue is shown at it next (see showAim) */
@@ -334,13 +412,17 @@ export class GameController {
         this.gameState.call = before.call;
         this.gameState.calling = false;
         this.gameState.currentGameState = before.currentGameState;
-        this.resetShot();
+        this.gameState.spinPower.setPower(before.spin.forward, before.spin.side);
         this.showAim(null);
     }
 
     /** The balls of a trial stop at once; where they were before is forgotten */
     private dropTrial(): void {
         if (this.beforeTrial) {
+            clearTimeout(this.replayTimer);
+            if (this.beforeTrial.tuning) {
+                tunePhysics(this.beforeTrial.tuning);
+            }
             this.rollingShot = null;
             this.beforeTrial = null;
             this.gameState.trial = null;
@@ -617,6 +699,7 @@ export class GameController {
      * @param breaker who breaks it (the other player than in the frame before when omitted)
      */
     resetGame(breaker: number = 1 - this.breakingPlayer): void {
+        this.rememberShot(null);
         this.getGame().resetGame();
         this.breakingPlayer = breaker;
         this.stateManager.reset();
@@ -858,7 +941,7 @@ export class GameController {
             return;
         }
 
-        const steps = this.physicsClock.stepsDue(performance.now());
+        const steps = this.physicsClock.stepsDue(performance.now() * this.pace);
         for (let step = 0; step < steps && this.gameState.currentGameState.playing; step++) {
             this.physicsStep(shotData);
         }
@@ -897,7 +980,7 @@ export class GameController {
 
     shotFired({ speed: aimed, deviation }: MouseShot): void {
         const { trial } = this.gameState;
-        if (trial) {
+        if (trial === 'shown') {
             this.gameState.trial = 'free';
         }
         const frameState = this.stateManager.getStateOrFail();
@@ -937,6 +1020,15 @@ export class GameController {
             };
             this.shotFiredListeners.forEach(listener => listener(fired));
         }
+        if (!trial) {
+            this.rememberShot({
+                balls: this.ballPlaces(),
+                speed: { x: speed.getX(), y: speed.getY() },
+                forward: this.gameState.spinPower.getForwardSpinPower(),
+                side: this.gameState.spinPower.getSideSpinPower(),
+                tuning: { ...getPhysicsTuning() },
+            });
+        }
         const touchingBalls = getTouchingBalls(cueBall, this.getGame().getBallSet());
         const shotData = new ShotRecorder<TableBall>(touchingBalls, getPushedBall(cueBall, touchingBalls, launch.shot));
         // the raw call: the rules compare the called ball with the balls of the game
@@ -957,13 +1049,19 @@ export class GameController {
         if (!trial) {
             this.updateNotes();
         }
-        this.physicsClock.start(performance.now());
+        this.pace = trial === 'again' && displaySettings.slowReplay ? SLOW_MOTION : 1;
+        this.physicsClock.start(performance.now() * this.pace);
         this.rollingShot = shotData;
         this.nextTimeFrame(shotData);
     }
 
     /** The balls of a trial stay where they stopped; without the cue ball there is nothing to try: all as before */
     private trialCompleted({ balls }: { balls: BallPlace[] }): void {
+        if (this.gameState.trial === 'again') {
+            this.gameState.currentGameState = { playing: false, shooting: false, settingCueBall: false };
+            this.replayTimer = setTimeout(() => this.endTrial(), REPLAY_REST_TIME);
+            return;
+        }
         if (this.getGame().getCueBall().isPotted()) {
             this.placeBalls(balls);
         }
@@ -1102,6 +1200,7 @@ export class GameController {
 
     private undo(): void {
         this.cancelChoice();
+        this.rememberShot(null);
         this.stateManager.popState();
         this.resetDeclarations(this.stateManager.getStateOrFail());
         this.resetShot();
@@ -1126,6 +1225,9 @@ export class GameController {
         if (this.gameState.choice) {
             // another question is open: the menu button waits for it
             return Promise.resolve(false);
+        }
+        if (this.gameState.trial === 'again') {
+            this.endTrial();
         }
         const shotState = this.gameState.currentGameState;
         if (!shotState.playing) {
@@ -1231,7 +1333,18 @@ export class GameController {
         this.gameState.frameOver = frameOver;
         // Claude against Claude: nobody at the page has to go on
         if (this.gameState.seats.every(isClaudeSeat)) {
-            window.setTimeout(() => toRaw(this.gameState.frameOver) === frameOver && this.continueMatch(), CLAUDE_FRAME_OVER_TIME);
+            const goOn = (): void => {
+                if (toRaw(this.gameState.frameOver) !== frameOver) {
+                    return;
+                }
+                if (this.gameState.trial) {
+                    // its last shot is watched again
+                    window.setTimeout(goOn, CLAUDE_FRAME_OVER_TIME);
+                } else {
+                    this.continueMatch();
+                }
+            };
+            window.setTimeout(goOn, CLAUDE_FRAME_OVER_TIME);
         }
     }
 

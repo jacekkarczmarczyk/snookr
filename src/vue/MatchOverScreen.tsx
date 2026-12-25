@@ -45,6 +45,7 @@ export const MatchOverScreen = defineComponent({
         onMenu: { type: Function as PropType<() => void>, required: true },
         /** A new match with the same game, rules, table, frames, clock and players (SNKR-97) */
         onPlayAgain: { type: Function as PropType<() => void>, required: true },
+        onReplayShot: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
         return () => {
@@ -69,6 +70,7 @@ export const MatchOverScreen = defineComponent({
                         ]}
                         <div class="snookr-ui-match-over__actions">
                             <GoldButton class="snookr-ui-match-over__menu" onClick={() => props.onPlayAgain()}>{texts().ui.playAgain}</GoldButton>
+                            {props.gameState.canReplayShot && <GoldButton class="snookr-ui-match-over__menu" onClick={() => props.onReplayShot()}>{texts().ui.shotReplay.last}</GoldButton>}
                             <GoldButton class="snookr-ui-match-over__menu" onClick={() => props.onMenu()}>{texts().ui.menu}</GoldButton>
                         </div>
                     </Bar>

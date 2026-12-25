@@ -17,6 +17,7 @@ export const FrameOverScreen = defineComponent({
         gameState: { type: Object as PropType<GameState>, required: true },
         frameOver: { type: Object as PropType<FrameOver>, required: true },
         onContinue: { type: Function as PropType<() => void>, required: true },
+        onReplayShot: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
         const dialog = ref<HTMLDialogElement | null>(null);
@@ -50,7 +51,10 @@ export const FrameOverScreen = defineComponent({
                         </div>
                         <StatsTable stats={stats.players} byPoints={byPoints} duration={stats.duration} />
                         <div class="snookr-ui-frame-over__next">{ui.breaksNext(players[nextBreaker].name)}</div>
-                        <GoldButton class="snookr-ui-match-over__menu" onClick={() => props.onContinue()}>{ui.continue}</GoldButton>
+                        <div class="snookr-ui-match-over__actions">
+                            <GoldButton class="snookr-ui-match-over__menu" onClick={() => props.onContinue()}>{ui.continue}</GoldButton>
+                            {props.gameState.canReplayShot && <GoldButton class="snookr-ui-match-over__menu" onClick={() => props.onReplayShot()}>{ui.shotReplay.last}</GoldButton>}
+                        </div>
                     </Bar>
                 </dialog>
             );

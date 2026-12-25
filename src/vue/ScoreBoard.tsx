@@ -56,6 +56,7 @@ export const ScoreBoard = defineComponent({
         onConcede: { type: Function as PropType<() => void>, required: true },
         onExtendShotClock: { type: Function as PropType<() => void>, required: true },
         onHoldClaude: { type: Function as PropType<(held: boolean) => void>, required: true },
+        onReplayShot: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
         /**
@@ -179,12 +180,13 @@ export const ScoreBoard = defineComponent({
         }
 
         return () => {
-            const { players, currentPlayer, raceTo, spinPower, currentGameState, winner, frameClock, seats, claudeHeld, replay } = props.gameState;
+            const { players, currentPlayer, raceTo, spinPower, currentGameState, winner, frameClock, seats, claudeHeld, replay, canReplayShot, trial, choice } = props.gameState;
             const played = replay?.seats ?? seats;
             const canHold = winner === null && !replay;
             const frameSeconds = frameClock === null ? 0 : Math.ceil(frameClock);
             // Claude concedes through its API
             const canConcede = currentGameState.shooting && winner === null && !isClaudeSeat(seats[currentPlayer]);
+            const canReplay = canReplayShot && !currentGameState.playing && !trial && !replay && !choice;
             const { ui } = texts();
 
             return (
@@ -216,6 +218,17 @@ export const ScoreBoard = defineComponent({
                     <SoundMenu gameState={props.gameState} />
                     <SettingsMenu />
                     <FullScreenButton />
+                    <RoundButton
+                        title={ui.shotReplay.last}
+                        dimmed={!canReplay}
+                        onClick={() => canReplay && props.onReplayShot()}
+                    >
+                        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                            <path d="M5 12a7 7 0 1 0 2.4-5.3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
+                            <path d="M4.5 3.5v5h5z" fill="currentColor" />
+                            <path d="M10 9v6l5-3z" fill="currentColor" />
+                        </svg>
+                    </RoundButton>
                     {seats.some(isClaudeSeat) && (
                         <RoundButton
                             title={claudeHeld ? ui.holdClaude.release : ui.holdClaude.hold}

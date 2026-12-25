@@ -54,6 +54,7 @@ export function createSnookrRouter(controller: GameController): Router {
                     onHoldClaude: controller.holdClaude.bind(controller),
                     onStartTrial: controller.startTrial.bind(controller),
                     onEndTrial: controller.endTrial.bind(controller),
+                    onReplayShot: controller.replayLastShot.bind(controller),
                     onConfirmLeave: controller.confirmLeave.bind(controller),
                     onContinueMatch: controller.continueMatch.bind(controller),
                 }),

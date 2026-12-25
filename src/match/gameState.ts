@@ -107,9 +107,12 @@ export interface GameState {
     claudeHeld: boolean;
     /**
      * The match stands while the players try the table (SNKR-190), see startTrial: free, a human may shoot; shown, the
-     * cue is shown at a test shot; null: the match goes on
+     * cue is shown at a test shot; again: the last shot of the match is played again (SNKR-163), see replayLastShot;
+     * null: the match goes on
      */
-    trial: 'free' | 'shown' | null;
+    trial: 'free' | 'shown' | 'again' | null;
+    /** There is a last shot to be played again */
+    canReplayShot: boolean;
 }
 
 /** Who breaks the next frame (SNKR-75): alternate breaks, or winner breaks */

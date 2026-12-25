@@ -36,7 +36,7 @@ describe('the end of a frame (SNKR-90)', () => {
 
     it('tells who won the frame and why, the frames, the statistics and who breaks next', () => {
         const { ui } = texts();
-        const wrapper = mount(FrameOverScreen, { props: { gameState: GAME_STATE, frameOver: FRAME_OVER, onContinue: () => undefined }, attachTo: document.body });
+        const wrapper = mount(FrameOverScreen, { props: { gameState: GAME_STATE, frameOver: FRAME_OVER, onContinue: () => undefined, onReplayShot: () => undefined }, attachTo: document.body });
 
         const text = wrapper.text();
         expect(text).toContain(ui.frameWon('Ann', 3));
@@ -54,11 +54,23 @@ describe('the end of a frame (SNKR-90)', () => {
 
     it('goes on with the button and with Escape', async () => {
         let continued = 0;
-        const wrapper = mount(FrameOverScreen, { props: { gameState: GAME_STATE, frameOver: FRAME_OVER, onContinue: () => continued++ }, attachTo: document.body });
+        const wrapper = mount(FrameOverScreen, { props: { gameState: GAME_STATE, frameOver: FRAME_OVER, onContinue: () => continued++, onReplayShot: () => undefined }, attachTo: document.body });
 
         await wrapper.get('button').trigger('click');
         await wrapper.get('dialog').trigger('cancel');
         expect(continued).toBe(2);
+        wrapper.unmount();
+    });
+
+    it('has the button of the last shot when there is one to play again (SNKR-163)', async () => {
+        const { ui } = texts();
+        let replayed = 0;
+        const wrapper = mount(FrameOverScreen, { props: { gameState: { ...GAME_STATE, canReplayShot: true }, frameOver: FRAME_OVER, onContinue: () => undefined, onReplayShot: () => replayed++ }, attachTo: document.body });
+
+        const buttons = wrapper.findAll('button');
+        expect(buttons.map(button => button.text())).toEqual([ui.continue, ui.shotReplay.last]);
+        await buttons[1].trigger('click');
+        expect(replayed).toBe(1);
         wrapper.unmount();
     });
 });

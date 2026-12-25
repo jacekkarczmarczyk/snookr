@@ -17,6 +17,8 @@ export interface ReplayTexts {
         otherPhysics: string;
         failed(error: string): string;
     };
+    /** The last shot of the match played again in the middle of it (SNKR-163) */
+    shotReplay: { last: string; title: string; slow: string; normal: string; keys: string };
 }
 
 export const pl: ReplayTexts = {
@@ -33,6 +35,7 @@ export const pl: ReplayTexts = {
         otherPhysics: 'Nagranie z inną fizyką: bile mogą iść inaczej niż w meczu.',
         failed: error => `Nie da się odtworzyć: ${error}`,
     },
+    shotReplay: { last: 'Powtórz uderzenie', title: 'Powtórka uderzenia', slow: 'Zwolnione tempo', normal: 'Normalne tempo', keys: 'Esc: koniec' },
 };
 
 export const en: ReplayTexts = {
@@ -49,4 +52,5 @@ export const en: ReplayTexts = {
         otherPhysics: 'Recorded with another physics: the balls may go elsewhere than in the match.',
         failed: error => `Cannot replay: ${error}`,
     },
+    shotReplay: { last: 'Replay the shot', title: 'Replay of the shot', slow: 'Slow motion', normal: 'Normal speed', keys: 'Esc: end' },
 };
