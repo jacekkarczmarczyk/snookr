@@ -16,18 +16,18 @@ export interface Commentator {
 }
 
 export const COMMENTATORS: readonly Commentator[] = [
-    { id: 'mroczek', name: 'Jacenty Mroczek', language: 'pl', voice: 'male', about: { pl: 'trener przy tablicy, rysuje i teoretyzuje', en: 'a coach at the board, draws and theorises' } },
+    { id: 'gmyrek', name: 'Jacenty Gmyrek', language: 'pl', voice: 'male', about: { pl: 'trener przy tablicy, rysuje i teoretyzuje', en: 'a coach at the board, draws and theorises' } },
     { id: 'bajarski', name: 'Przemko Bajarski', language: 'pl', voice: 'male', about: { pl: 'erudyta, zderzacz hadronów i katedry', en: 'a man of learning, colliders and cathedrals' } },
     { id: 'szafraniec', name: 'Włodzisław Szafraniec', language: 'pl', voice: 'male', about: { pl: 'głos wielkich chwil, napięcie i patos', en: 'the voice of great moments, tension and pathos' } },
-    { id: 'drozdowicz', name: 'Damian Drozdowicz', language: 'pl', voice: 'male', about: { pl: 'piłkarski, emocje i przejęzyczenia', en: 'from football, all emotion and slips of the tongue' } },
+    { id: 'szumilas', name: 'Damian Szumilas', language: 'pl', voice: 'male', about: { pl: 'piłkarski, emocje i przejęzyczenia', en: 'from football, all emotion and slips of the tongue' } },
     { id: 'jemiola', name: 'Rafael Jemioła', language: 'pl', voice: 'male', about: { pl: 'znawca z klubu, technika i pozycja', en: 'the expert of the club, technique and position' } },
-    { id: 'gawronik', name: 'Przybysław Gawronik', language: 'pl', voice: 'male', about: { pl: 'chłodny analityk, suchy humor', en: 'a cool analyst, dry humour' } },
+    { id: 'krogulec', name: 'Przybysław Krogulec', language: 'pl', voice: 'male', about: { pl: 'chłodny analityk, suchy humor', en: 'a cool analyst, dry humour' } },
     { id: 'kredowska', name: 'Halina Kredowska', language: 'pl', voice: 'female', about: { pl: 'prowadziła klub, zna się na ludziach', en: 'ran a club, knows people' } },
-    { id: 'finch', name: 'Jonty Finch', language: 'en', voice: 'male', about: { pl: 'dawny mistrz, ciepły i dowcipny', en: 'a former champion, warm and witty' } },
+    { id: 'partridge', name: 'Jonty Partridge', language: 'en', voice: 'male', about: { pl: 'dawny mistrz, ciepły i dowcipny', en: 'a former champion, warm and witty' } },
     { id: 'mulligan', name: 'Shane Mulligan', language: 'en', voice: 'male', about: { pl: 'myśli na głos jak zawodowiec', en: 'thinks out loud like a professional' } },
-    { id: 'twaddle', name: 'Syd Twaddle', language: 'en', voice: 'male', about: { pl: 'szalony erudyta na całe gardło', en: 'a mad scholar at full volume' } },
-    { id: 'thamesby', name: 'Roy Thamesby', language: 'en', voice: 'male', about: { pl: 'zakochany poeta, same zachwyty', en: 'a poet in love, all rapture' } },
-    { id: 'hush', name: 'Ned Hush', language: 'en', voice: 'male', about: { pl: 'szept i cisza dawnych transmisji', en: 'the whisper and the silence of old broadcasts' } },
+    { id: 'wagstaff', name: 'Syd Wagstaff', language: 'en', voice: 'male', about: { pl: 'szalony erudyta na całe gardło', en: 'a mad scholar at full volume' } },
+    { id: 'huckaby', name: 'Roy Huckaby', language: 'en', voice: 'male', about: { pl: 'zakochany poeta, same zachwyty', en: 'a poet in love, all rapture' } },
+    { id: 'loftus', name: 'Toby Loftus', language: 'en', voice: 'male', about: { pl: 'szept i cisza dawnych transmisji', en: 'the whisper and the silence of old broadcasts' } },
     { id: 'baulk', name: 'Peggy Baulk', language: 'en', voice: 'female', about: { pl: 'była sędzia, poważna mina i cięty język', en: 'a former referee, deadpan' } },
 ];
 
@@ -54,7 +54,7 @@ export interface Cast {
 }
 
 /** Those of the match when nobody is chosen: a man and a woman, two voices nobody mixes up */
-const USUAL: Record<Locale, readonly [string, string]> = { pl: ['mroczek', 'kredowska'], en: ['finch', 'baulk'] };
+const USUAL: Record<Locale, readonly [string, string]> = { pl: ['gmyrek', 'kredowska'], en: ['partridge', 'baulk'] };
 
 export function commentatorOf(id: string | null): Commentator | undefined {
     return COMMENTATORS.find(each => each.id === id);

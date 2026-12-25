@@ -57,8 +57,8 @@ describe('the commentator of the match', () => {
             return speak.mock.calls.at(-1)![1].map(({ language, voice: kind, chosen }) => [language, kind, chosen]);
         };
         try {
-            commentatorChoices.first = { id: 'twaddle', voice: 'George' };
-            expect(await voicesOf(['twaddle', 'baulk'])).toEqual([['en', 'male', 'George'], ['en', 'female', null]]);
+            commentatorChoices.first = { id: 'wagstaff', voice: 'George' };
+            expect(await voicesOf(['wagstaff', 'baulk'])).toEqual([['en', 'male', 'George'], ['en', 'female', null]]);
             // a record of somebody else, and one that does not know
             expect(await voicesOf(['kredowska'])).toEqual([['pl', 'female', null]]);
             expect(new Set((await voicesOf([])).map(([language]) => language)).size).toBe(1);

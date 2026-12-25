@@ -1024,8 +1024,8 @@ describe('the API of the player: what Claude says', () => {
             api.say({ kind: 'commentary', text: '1: Here [r1] the red. 2: I see.' });
             expect(api.commentary()).toMatchObject({ text: 'Here the red. I see.', by: ['bajarski', expect.any(String)], turns: [{ at: 0, who: 0 }, { at: 14, who: 1 }] });
             expect(api.commentary()!.drawings).toHaveLength(1);
-            expect(api.say({ kind: 'commentary', text: 'So.', by: ['hush'] })).toMatchObject({ message: { by: ['hush'] } });
-            expect(api.say({ kind: 'comment', text: 'So.', by: ['hush'] })).toMatchObject({ ok: false });
+            expect(api.say({ kind: 'commentary', text: 'So.', by: ['loftus'] })).toMatchObject({ message: { by: ['loftus'] } });
+            expect(api.say({ kind: 'comment', text: 'So.', by: ['loftus'] })).toMatchObject({ ok: false });
             commentatorChoices.draws = false;
             expect(api.say({ kind: 'commentary', text: 'Here [r1] the red' })).toMatchObject({ ok: true, notes: ['the drawing is turned off'] });
         } finally {

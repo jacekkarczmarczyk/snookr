@@ -18,30 +18,30 @@ describe('the commentators to choose (SNKR-172)', () => {
     });
 
     it('nobody chosen: the first one of the language of the page; the chosen one speaks its own', () => {
-        expect(ids({})).toEqual(['mroczek']);
-        expect(ids({}, 'en')).toEqual(['finch']);
-        expect(ids({ first: chosen('twaddle') })).toEqual(['twaddle']);
+        expect(ids({})).toEqual(['gmyrek']);
+        expect(ids({}, 'en')).toEqual(['partridge']);
+        expect(ids({ first: chosen('wagstaff') })).toEqual(['wagstaff']);
         // one there is no more
-        expect(ids({ first: chosen('nobody') })).toEqual(['mroczek']);
+        expect(ids({ first: chosen('nobody') })).toEqual(['gmyrek']);
     });
 
     it('two speak one language and are never the same one twice (SNKR-173)', () => {
-        expect(ids({ two: true })).toEqual(['mroczek', 'kredowska']);
-        expect(ids({ two: true, first: chosen('kredowska') })).toEqual(['kredowska', 'mroczek']);
-        expect(ids({ two: true, first: chosen('bajarski'), second: chosen('gawronik') })).toEqual(['bajarski', 'gawronik']);
-        expect(ids({ two: true, first: chosen('twaddle'), second: chosen('gawronik') })).toEqual(['twaddle', 'baulk']);
-        expect(ids({ two: true, first: chosen('gawronik'), second: chosen('gawronik') })).toEqual(['gawronik', 'kredowska']);
+        expect(ids({ two: true })).toEqual(['gmyrek', 'kredowska']);
+        expect(ids({ two: true, first: chosen('kredowska') })).toEqual(['kredowska', 'gmyrek']);
+        expect(ids({ two: true, first: chosen('bajarski'), second: chosen('krogulec') })).toEqual(['bajarski', 'krogulec']);
+        expect(ids({ two: true, first: chosen('wagstaff'), second: chosen('krogulec') })).toEqual(['wagstaff', 'baulk']);
+        expect(ids({ two: true, first: chosen('krogulec'), second: chosen('krogulec') })).toEqual(['krogulec', 'kredowska']);
         // the voice was chosen for the one who cannot sit there
-        expect(castOf(choices({ two: true, first: chosen('twaddle'), second: chosen('gawronik', 'Adam') }), 'pl').who[1].voice).toBeNull();
+        expect(castOf(choices({ two: true, first: chosen('wagstaff'), second: chosen('krogulec', 'Adam') }), 'pl').who[1].voice).toBeNull();
     });
 
     it('the session is told the language, the styles, how two talk and whether it draws', () => {
         const told = (some: Partial<CommentatorChoices>) => castInstructions(castOf(choices(some), 'pl'));
-        expect(told({})).toBe(styleTexts().mroczek);
-        expect(told({ first: chosen('hush') })).toMatch(/^\*\*Speak English\*\*/);
+        expect(told({})).toBe(styleTexts().gmyrek);
+        expect(told({ first: chosen('loftus') })).toMatch(/^\*\*Speak English\*\*/);
         expect(told({ draws: false })).toMatch(/^\*\*Nie rysujesz\*\*/);
         const two = told({ two: true });
-        expect(two).toContain('# 1: Jacenty Mroczek');
+        expect(two).toContain('# 1: Jacenty Gmyrek');
         expect(two).toContain('# 2 (nie rysuje, zero znaczników): Halina Kredowska');
         expect(two).toContain('Rysuje tylko 1.');
     });
