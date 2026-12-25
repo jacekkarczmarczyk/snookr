@@ -3,6 +3,7 @@ import { cushionImpact, cushionResult } from '../src/physics/cushionImpact';
 import { speedFromUnits, speedToUnits } from '../src/physics/realPhysics';
 import { bridgeTrouble as bridgeOfGame } from '../src/shots/cueBridge';
 import { CLAUDE_LEVELS, seededRandom } from '../src/players/levels';
+import { offersOf } from './claudeOffers.mjs';
 import { bridgeTrouble, choose, cushion, findRoutes, isLastPot, LEVELS, planStep } from './claudeRoutes.mjs';
 import { findPots } from './claudeShots.mjs';
 
@@ -82,6 +83,12 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         const combo = routes.find(route => route.kind === 'combo' && route.number === 9);
         expect(combo).toMatchObject({ pocket: 3, via: 1, wins: true });
         expect(choose(findPots(table, 0).pots, routes).choice).toMatchObject({ kind: 'combo', number: 9 });
+    });
+
+    // WPA 5.5
+    it.each(['club', 'pro'])('gives the %s player the easy combination on the 9 as the choice', level => {
+        const table = { ...state([[0, 28, 32], [1, 14, 15.5], [9, 8.5, 9]]), players: [{ level }, { level: null }] };
+        expect(offersOf(table, 0).choice).toMatchObject({ kind: 'combo', number: 9, wins: true });
     });
 
     it('sees a carom: the cue ball goes off the ball on into the 9', () => {
