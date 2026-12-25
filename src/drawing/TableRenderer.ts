@@ -952,10 +952,10 @@ export class TableRenderer {
                 const at = this.getScreenPosition(step.cueBallAt);
                 const size = radius * 1.2;
                 context.beginPath();
-                context.moveTo(at.x - size, at.y - size);
-                context.lineTo(at.x + size, at.y + size);
-                context.moveTo(at.x + size, at.y - size);
-                context.lineTo(at.x - size, at.y + size);
+                HAND_CROSS.forEach(([from, middle, to]) => {
+                    context.moveTo(at.x + from.x * size, at.y + from.y * size);
+                    context.quadraticCurveTo(at.x + middle.x * size, at.y + middle.y * size, at.x + to.x * size, at.y + to.y * size);
+                });
                 context.stroke();
             }
             context.lineWidth = 2;
@@ -1033,6 +1033,12 @@ export class TableRenderer {
         return screenSize / this.getScale();
     }
 }
+
+/** The two strokes of a cross drawn by hand, a little bent and uneven: start, middle, end, in halves of its size (screen) */
+export const HAND_CROSS: readonly (readonly [XY, XY, XY])[] = [
+    [{ x: -1.06, y: -0.94 }, { x: 0.22, y: -0.24 }, { x: 0.94, y: 1.1 }],
+    [{ x: 1, y: -1.08 }, { x: 0.2, y: 0.22 }, { x: -1.08, y: 0.9 }],
+];
 
 /** The point the distance from `from` towards `to` (screen) */
 function towards(from: XY, to: XY, distanceFrom: number): XY {
