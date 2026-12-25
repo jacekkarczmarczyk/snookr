@@ -90,6 +90,7 @@ export const pl: Texts = {
         },
         holdClaude: { hold: 'Wstrzymaj Claude’a: poczeka z następnym ruchem', release: 'Niech Claude gra', title: 'Claude czeka', note: 'Nie zagra, dopóki mu nie pozwolisz' },
         concedeFrame: 'Poddaj frejma',
+        fullScreen: { enter: 'Pełny ekran (F11)', leave: 'Zamknij pełny ekran (F11)' },
         menu: 'Menu',
         wins: player => `${player} wygrywa`,
 

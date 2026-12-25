@@ -1586,16 +1586,29 @@ html, body {
 }
 
 /* the language switch in the top right corner, out of the grid of the head */
-.snookr-ui-welcome__language {
+.snookr-ui-welcome__corner {
     position: absolute;
     top: 0;
     right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: calc(.8 * var(--u));
+}
+
+/* under the language: beside it there is no room next to the players */
+.snookr-ui-welcome__corner .snookr-ui-round-button {
+    align-self: flex-end;
+}
+
+.snookr-ui-welcome__language {
     width: calc(9 * var(--u));
     height: calc(3.8 * var(--u));
 }
 
 .snookr-ui-welcome__match {
     justify-self: center;
+    /* the language switch has the corner (at 16:9 it lay over the second player) */
+    margin-right: calc(10 * var(--u));
     display: flex;
     flex-direction: column;
     align-items: center;

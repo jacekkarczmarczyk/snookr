@@ -67,6 +67,8 @@ export interface UiTexts {
     /** Claude held back from its next move (SNKR-153): the button, the card over the table */
     holdClaude: { hold: string; release: string; title: string; note: string };
     concedeFrame: string;
+    /** The button of the whole screen (SNKR-188) */
+    fullScreen: { enter: string; leave: string };
     menu: string;
     wins(player: string): string;
 

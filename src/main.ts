@@ -6,11 +6,13 @@ import { connectGame, findConnection } from './claude/bridge';
 import { CLAUDE_API } from './claude/claudeView';
 import { SnookrPlayerApi } from './claude/SnookrPlayerApi';
 import { createSnookrRouter } from './router';
+import { initFullScreen } from './vue/fullScreen';
 import { disciplineOf } from './vue/lastGame';
 import { gameLocation } from './vue/snookrGames';
 import { SnookrUiApp } from './vue/SnookrUiApp';
 import './snookr.css';
 
+initFullScreen();
 const controller = new SnookrController();
 const router = createSnookrRouter(controller);
 

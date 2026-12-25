@@ -17,6 +17,7 @@ import { loadGameOptions, saveGameOptions } from './gameOptions';
 import type { GameOptions } from './gameOptions';
 import { AVAILABLE, clockOptions, defaultPlayerName, defaultTable, GAMES, gameList, hasLookOption, hasRedsOption, hasTableOption, normalizeClock, RED_COUNTS, rulesChoices, rulesOptions, tableOptions } from './snookrGames';
 import type { Discipline } from './snookrGames';
+import { SnookrUiFullScreenButton } from './SnookrUiFullScreenButton';
 import { SnookrUiGameList } from './SnookrUiGameList';
 import { loadLastGame, MAX_RACE_TO } from './lastGame';
 import { SnookrUiRaceSelector } from './SnookrUiRaceSelector';
@@ -340,13 +341,16 @@ export const SnookrUiWelcome = defineComponent({
                                 onSelect={value => raceTo[discipline.value] = value}
                             />
                         </div>
-                        <SnookrUiTabs
-                            class="snookr-ui-welcome__language"
-                            aria-label={ui.language}
-                            tabs={LOCALES.map(locale => ({ value: locale, label: locale }))}
-                            value={getLocale()}
-                            onSelect={value => setLocale(value as Locale)}
-                        />
+                        <div class="snookr-ui-welcome__corner">
+                            <SnookrUiTabs
+                                class="snookr-ui-welcome__language"
+                                aria-label={ui.language}
+                                tabs={LOCALES.map(locale => ({ value: locale, label: locale }))}
+                                value={getLocale()}
+                                onSelect={value => setLocale(value as Locale)}
+                            />
+                            <SnookrUiFullScreenButton />
+                        </div>
                     </div>
                     <aside class="snookr-ui-welcome__side">
                         <SnookrUiTabs

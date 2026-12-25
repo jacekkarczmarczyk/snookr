@@ -12,10 +12,11 @@
     "test": "vitest run",
     "app:dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
     "app:build": "tauri build",
-    "claude:play":"node scripts/claude-play.mjs",
+    "claude:play": "node scripts/claude-play.mjs",
     "claude:commentate": "node scripts/claude-play.mjs --commentator"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
     "vue": "^3.5.48",
     "vue-router": "^5.7.6"
   },
