@@ -4,6 +4,7 @@ import { createApp, nextTick } from 'vue';
 import type { App } from 'vue';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { appSettings, validSettings } from '../desktop/appSettings';
+import { updates } from '../desktop/updates';
 import { setLocale } from '../texts/i18n';
 import { AppSettingsDialog } from './AppSettingsDialog';
 
@@ -67,6 +68,24 @@ it('lets the commentator save tokens or speak all the time (SNKR-125)', () => {
     expect(box.checked).toBe(true);
     box.click();
     expect(appSettings.saveTokens).toBe(false);
+});
+
+it('installs the newer version it has found (SNKR-186)', async () => {
+    Object.assign(updates, { possible: true, state: 'idle', release: null, error: null });
+    answers.update_latest = () => ({ version: '0.2.0', page: '', newer: true });
+    const install = vi.fn(() => new Promise(() => undefined));
+    answers.update_install = install;
+    await nextTick();
+    expect(button('Install')).toBeUndefined();
+    button('Check now')!.click();
+    await settle();
+    expect(document.body.textContent).toContain('There is a new version: 0.2.0');
+    button('Install')!.click();
+    await settle();
+    expect(install).toHaveBeenCalledOnce();
+    expect(button('Install')!.disabled).toBe(true);
+    expect(document.body.textContent).toContain('Downloading and checking the new version…');
+    Object.assign(updates, { possible: false, state: 'idle', release: null });
 });
 
 it('says what is wrong with the file shown, and finds Claude by itself again', async () => {

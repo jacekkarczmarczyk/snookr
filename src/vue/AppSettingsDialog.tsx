@@ -3,7 +3,7 @@ import { chooseProgram, claudeModels, findClaude, problemWords } from '../deskto
 import type { ClaudeModel, InstalledClaude } from '../desktop/claudeProgram';
 import { appSettings } from '../desktop/appSettings';
 import { chooseReplayFolder, replaysFolder, showReplays } from '../replay/replayFiles';
-import { checkUpdates, updates } from '../desktop/updates';
+import { checkUpdates, installUpdate, updates } from '../desktop/updates';
 import { texts } from '../texts/i18n';
 import { Bar } from './Bar';
 import { DialogTitle } from './DialogTitle';
@@ -87,7 +87,7 @@ export const AppSettingsDialog = defineComponent({
         const updateStatus = (): string => {
             const words = texts().ui.updates;
             const { possible, error, state, release } = updates;
-            return !possible ? words.never : error ? updateError(error) : release ? words.newer(release.version) : state === 'checking' ? words.checking : state === 'current' ? words.current : '';
+            return !possible ? words.never : state === 'installing' ? words.installing : error ? updateError(error) : release ? words.newer(release.version) : state === 'checking' ? words.checking : state === 'current' ? words.current : '';
         };
 
         const renderModels = (label: string, which: 'player1Model' | 'player2Model' | 'commentatorModel') => {
@@ -162,9 +162,16 @@ export const AppSettingsDialog = defineComponent({
                                     {words.saveReplays}
                                 </label>
                             </div>
-                            <div class="snookr-ui-app-settings__part">
-                                <div>Snookr {updates.version}</div>
-                                <small>{updateStatus()}</small>
+                            <div class="snookr-ui-app-settings__part snookr-ui-app-settings__part--update">
+                                <div>
+                                    <div>Snookr {updates.version}</div>
+                                    <small aria-live="polite">{updateStatus()}</small>
+                                </div>
+                                {updates.release && (
+                                    <div class="snookr-ui-app-settings__buttons">
+                                        <button type="button" disabled={updates.state === 'installing'} onClick={() => void installUpdate()}>{ui.updates.install}</button>
+                                    </div>
+                                )}
                             </div>
                             {updates.possible && (
                                 <div class="snookr-ui-sound-menu__row">
@@ -173,7 +180,7 @@ export const AppSettingsDialog = defineComponent({
                                         {ui.updates.check}
                                     </label>
                                     <div class="snookr-ui-app-settings__buttons">
-                                        <button type="button" disabled={updates.state === 'checking'} onClick={() => void checkUpdates(true)}>{ui.updates.checkNow}</button>
+                                        <button type="button" disabled={updates.state === 'checking' || updates.state === 'installing'} onClick={() => void checkUpdates(true)}>{ui.updates.checkNow}</button>
                                     </div>
                                 </div>
                             )}
