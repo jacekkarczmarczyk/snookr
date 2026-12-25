@@ -180,6 +180,61 @@ describe('Claude run by the game', () => {
         expect(game.clients()).toEqual(['0', '1']);
     });
 
+    it('plays every frame with a new session of the player, also when its own shot ended the frame (SNKR-194)', async () => {
+        const game = setUp();
+        await game.turn();
+        const answer = game.sessions[0].options.onTool('play', { option: 1 });
+        await vi.advanceTimersByTimeAsync(5);
+        await game.shot();
+        await game.emit({ type: 'frameOver', winner: 1, frames: [0, 1] });
+        expect((await answer).text).toBe('The frame is over.');
+        expect(game.sessions[0].stopped).toBe(true);
+        await game.turn();
+        expect(game.sessions).toHaveLength(2);
+        expect(game.sessions[1].stopped).toBe(false);
+        expect(game.sessions[1].told).toHaveLength(1);
+        expect(game.sessions[1].told[0]).toContain('YOUR TURN');
+    });
+
+    it('gives the next frame to a new session of the commentator, which knows the frames and its last words (SNKR-194)', async () => {
+        const game = setUp(true);
+        await game.turn();
+        const commentators = () => game.sessions.filter(({ options }) => options.model === 'sonnet');
+        const say = async (text: string) => {
+            commentators().at(-1)!.options.onAnswer({ text, error: null });
+            await vi.advanceTimersByTimeAsync(5);
+        };
+        await say('[9] Dzień dobry.');
+        await game.emit({ type: 'frameOver', winner: 1, frames: [0, 1] });
+        expect(commentators()).toHaveLength(1);
+        expect(commentators()[0].told.at(-1)).toContain('frameOver: Claude wins, frames 0-1');
+        await say('Pierwsza partia dla Claude\'a.');
+        expect(commentators()[0].stopped).toBe(true);
+
+        await game.shot();
+        expect(commentators()).toHaveLength(2);
+        const [first] = commentators()[1].told;
+        expect(first).toContain('no greeting');
+        expect(first).toContain('frameOver: Claude wins, frames 0-1');
+        expect(first).toContain('- Dzień dobry.');
+        expect(first).toContain('potted 9');
+    });
+
+    it('lets the same commentator say goodbye after the last frame', async () => {
+        const game = setUp(true);
+        await game.turn();
+        const commentators = game.sessions.filter(({ options }) => options.model === 'sonnet');
+        commentators[0].options.onAnswer({ text: 'Witam.', error: null });
+        await vi.advanceTimersByTimeAsync(5);
+        await game.emit({ type: 'frameOver', winner: 1, frames: [0, 3] });
+        await game.emit({ type: 'matchOver', winner: 1 });
+        commentators[0].options.onAnswer({ text: 'Koniec partii.', error: null });
+        await vi.advanceTimersByTimeAsync(5);
+        expect(commentators[0].stopped).toBe(false);
+        expect(commentators[0].told.at(-1)).toContain('say goodbye');
+        expect(game.sessions.filter(({ options }) => options.model === 'sonnet')).toHaveLength(1);
+    });
+
     it('says the words of the commentator aloud, a dash is silence; the lines of the meantime come together', async () => {
         const game = setUp(true);
         await game.turn();

@@ -81,9 +81,12 @@ export class GamePlayer {
         if (event.type === 'turn' && event.player === player) {
             this.level = { planDepth: event.planDepth, simulations: event.simulations };
         }
+        if (event.type === 'frameOver') {
+            this.forget();
+        }
         if (this.shot) {
             this.shot.events.push(event);
-            if (isSettled(this.shot.events)) {
+            if (event.type === 'frameOver' || isSettled(this.shot.events)) {
                 this.shot.settled();
             }
             return;
@@ -98,6 +101,19 @@ export class GamePlayer {
         this.shot?.settled();
         void this.session?.then(session => session.stop(), () => undefined);
         this.session = null;
+    }
+
+    /**
+     * The frame is over: the next one is played by a new session (SNKR-194). Every message costs all that was said in
+     * the session before, and the turn tells all there is to know of the table.
+     */
+    private forget(): void {
+        const { session } = this;
+        this.session = null;
+        this.busy = false;
+        this.reminders = 0;
+        this.lastShot = null;
+        void session?.then(running => running.stop(), () => undefined);
     }
 
     /** Tells the player its turn, unless it is answering already: then the end of the answer sees to it */
@@ -369,6 +385,10 @@ export class GamePlayer {
     /** What came of the shot, and the next turn when it is the player's again */
     private async after(events: readonly ApiEventWithSeq[]): Promise<ToolAnswer> {
         const { player } = this.setup;
+        if (events.some(event => event.type === 'frameOver')) {
+            // nobody hears it: the session has been stopped (forget)
+            return { text: 'The frame is over.' };
+        }
         const state = await this.state();
         const own = events.find((event): event is ShotCompleted => event.type === 'shotCompleted');
         const over = events.find(event => event.type === 'matchOver');

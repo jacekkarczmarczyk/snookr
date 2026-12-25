@@ -1,6 +1,7 @@
 import { overLine, shotLine, tableLine } from '../../../scripts/claudeCommentary.mjs';
 import type { DescribedTable } from '../../../scripts/claudeCommentary.mjs';
 import { silenceWatch } from '../../../scripts/claudeWatch.mjs';
+import { withoutTags } from '../commentaryDrawing';
 import type { CommentatorStatus } from '../commentatorVoice';
 import type { ApiCall, ApiEventWithSeq, ApiState } from '../types';
 import type { GameCall } from './GamePlayer';
@@ -17,6 +18,8 @@ export interface CommentatorSetup {
 
 /** How often it is looked whether nobody speaks (ms) */
 const SILENCE_STEP = 1000;
+/** So many of its sentences the session of the next frame is told */
+const WORDS_KEPT = 20;
 /** What the commentator answers when it wants to say nothing */
 const SILENT = /^[\s"'„”.…-]*$/;
 
@@ -34,6 +37,12 @@ export class GameCommentator {
     private lines: string[] = [];
     /** What became of its last words, told with the next line */
     private remark = '';
+    /** How the frames ended, and its words, for the session of the next frame */
+    private readonly frames: string[] = [];
+    private readonly words: string[] = [];
+    /** The end of a frame waits to be told; it has been told: once answered, a new session goes on */
+    private frameOver = false;
+    private lastOfFrame = false;
     /** The call of the shot being played, and where the balls were before it */
     private called: ApiCall | null = null;
     private places: Record<string, string> = {};
@@ -86,10 +95,16 @@ export class GameCommentator {
                 this.called = null;
                 break;
             }
-            case 'frameOver':
+            case 'frameOver': {
+                const line = overLine(event, (await this.state())?.players);
+                this.frames.push(line);
+                this.frameOver = true;
+                this.say(line);
+                break;
+            }
             case 'matchOver':
-                this.leaving = event.type === 'matchOver';
-                this.say(`${overLine(event, (await this.state())?.players)}${this.leaving ? ' | say goodbye' : ''}`);
+                this.leaving = true;
+                this.say(`${overLine(event, (await this.state())?.players)} | say goodbye`);
                 break;
         }
     }
@@ -115,8 +130,10 @@ export class GameCommentator {
             return;
         }
         this.busy = true;
-        const message = [this.remark, ...this.lines.splice(0)].filter(Boolean).join('\n');
+        const message = [this.session ? '' : this.recap(), this.remark, ...this.lines.splice(0)].filter(Boolean).join('\n');
         this.remark = '';
+        this.lastOfFrame = this.frameOver;
+        this.frameOver = false;
         try {
             const { host, model, effort, instructions } = this.setup;
             this.session ??= host.start({
@@ -139,6 +156,12 @@ export class GameCommentator {
         if (!this.stopped && !SILENT.test(text)) {
             const said = await this.setup.game<{ notes?: string[]; voice: CommentatorStatus }>('say', { kind: 'commentary', text });
             this.remark = said.ok ? remarkOf(said.notes, said.voice) : `[not said: ${said.error}]`;
+            this.words.push(text);
+        }
+        if (this.lastOfFrame && !this.leaving) {
+            // every line costs all that was said in the session before: the next frame has a new one (SNKR-194)
+            void this.session?.then(session => session.stop(), () => undefined);
+            this.session = null;
         }
         this.busy = false;
         if (this.leaving && !this.lines.length) {
@@ -146,6 +169,17 @@ export class GameCommentator {
         } else {
             void this.send();
         }
+    }
+
+    /** What a session that comes after another one has to know; empty: it is the first one */
+    private recap(): string {
+        return this.frames.length ? [
+            '[The match goes on and you have been commentating it from its beginning: no greeting. The frames so far:',
+            ...this.frames,
+            'Your last words, not to be repeated (neither the jokes nor the comparisons):',
+            ...this.words.slice(-WORDS_KEPT).map(words => `- ${withoutTags(words)}`),
+            ']',
+        ].join('\n') : '';
     }
 
     private trouble(text: string): void {
