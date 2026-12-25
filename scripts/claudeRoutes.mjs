@@ -644,6 +644,8 @@ export function choose(straight, all, worth = LEVELS.pro.worth) {
         const same = all.find(route => route.kind === 'pot' && route.ball === pot.ball && route.pocket === pot.pocket);
         return same ? { ...pot, chance: same.chance, ...(same.wins ? { wins: true } : {}) } : pot;
     });
+    // a ball that hangs in the jaws falls at a cut too thin for findPots
+    pots.push(...all.filter(route => route.kind === 'pot' && !straight.some(pot => route.ball === pot.ball && route.pocket === pot.pocket)));
     const routes = all.filter(route => route.kind !== 'pot');
     const winner = [...pots, ...routes].filter(each => each.wins && each.chance >= 0.5).sort((a, b) => b.chance - a.chance)[0];
     // a pot without a chance: the search did not see it go in

@@ -173,6 +173,17 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         expect(choose([pot], [bank(0.3), straight(0.2)]).choice).toBeNull();
     });
 
+    it('pots the ball that hangs in the jaws also at a cut too thin for the straight pots (SNKR-108)', () => {
+        // the cue ball beside the 1, over 55° off the way to the corner
+        const table = state([[0, 6.92, 7.08], [1, 5.635, 4.829], [9, 30, 60]]);
+        table.table = { ...TABLE, pockets: TABLE.pockets.map(pocket => (pocket.id === 3 ? { ...pocket, x: 3.13, y: 3.13 } : pocket)) };
+        expect(findPots(table, 0).pots.filter(pot => pot.pocket === 3)).toEqual([]);
+        const { choice, pots } = offersOf(table, 0);
+        expect(choice).toMatchObject({ kind: 'pot', number: 1, pocket: 3 });
+        expect(choice.chance).toBeGreaterThan(0.9);
+        expect(pots).toContainEqual(choice);
+    });
+
     it('knows the last ball, where there is nothing to think about (SNKR-154)', () => {
         const last = state([[0, 20, 20], [9, 10, 10]]);
         const pot = { number: 9, chance: 0.9 };

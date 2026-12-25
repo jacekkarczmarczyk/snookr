@@ -35,9 +35,23 @@ function targetsOf(state, player, balls) {
     return targets;
 }
 
-/** The point on the mouth of the pocket with the most room from both jaws, for the ball */
+/** The least room between the ball and the jaws for a pot */
+const LEAST_ROOM = 0.15;
+
+/**
+ * The point on the mouth of the pocket with the most room from both jaws, for the ball; the middle of the pocket for a ball
+ * that stands in the mouth, or behind it, already
+ */
 function pocketPoint(pocket, ball, R) {
     const mouth = pocket.mouth;
+    const middle = { x: (mouth.from.x + mouth.to.x) / 2, y: (mouth.from.y + mouth.to.y) / 2 };
+    const depth = Math.hypot(pocket.x - middle.x, pocket.y - middle.y);
+    const before = ((middle.x - ball.x) * (pocket.x - middle.x) + (middle.y - ball.y) * (pocket.y - middle.y)) / depth;
+    const width = Math.hypot(mouth.to.x - mouth.from.x, mouth.to.y - mouth.from.y);
+    if (before < R && Math.hypot(ball.x - middle.x, ball.y - middle.y) < width / 2) {
+        // it may lean on a jaw: it falls all the same
+        return { P: { x: pocket.x, y: pocket.y }, room: LEAST_ROOM };
+    }
     let best = null;
     for (let i = 1; i < 20; i++) {
         const t = i / 20;
@@ -120,14 +134,17 @@ function hitPower(diameters, railDiameters) {
     return Math.min(45, Math.max(3, HIT_MARGIN * Math.sqrt((diameters - 1 + railDiameters / TRANSFER) / ROLL)));
 }
 
-/** The way (in units) from the ball along the direction u to the cushion of the pool table (the centre of the ball) */
+/**
+ * The way (in units) from the ball along the direction u to the cushion of the pool table (the centre of the ball); 0 in the
+ * jaws of a pocket, behind the line of the cushion
+ */
 function railUnits(ball, u, pool, R) {
     let best = Infinity;
     if (u.x > 1e-9) best = Math.min(best, (pool.x1 - R - ball.x) / u.x);
     if (u.x < -1e-9) best = Math.min(best, (pool.x0 + R - ball.x) / u.x);
     if (u.y > 1e-9) best = Math.min(best, (pool.y1 - R - ball.y) / u.y);
     if (u.y < -1e-9) best = Math.min(best, (pool.y0 + R - ball.y) / u.y);
-    return best;
+    return Math.max(0, best);
 }
 
 /**
@@ -147,7 +164,7 @@ export function findPots(state, player) {
     for (const ball of targetsOf(state, player, balls)) {
         for (const pocket of state.table.pockets) {
             const point = pocketPoint(pocket, ball, R);
-            if (!point || point.room < 0.15) {
+            if (!point || point.room < LEAST_ROOM) {
                 continue;
             }
             const { P } = point;

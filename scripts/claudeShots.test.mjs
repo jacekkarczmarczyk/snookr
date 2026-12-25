@@ -23,6 +23,20 @@ describe('the quick shots of Claude (SNKR-104)', () => {
         expect(pots[0].power).toBeGreaterThan(6);
     });
 
+    it('offers the pot of a ball that stands in the jaws, in the mouth or behind it, and gives a hit of it a power (SNKR-108)', () => {
+        for (const y of [0.8, 0, -0.3]) {
+            const table = state([['white', 28, 30], ['on', 25.5, y, 1]]);
+            const { pots } = findPots(table, 0);
+            expect(pots).toHaveLength(1);
+            expect(pots[0].cut).toBeLessThan(55);
+            expect(pots[0].power).toBeGreaterThan(3);
+            expect(findHit(table, 0).hit.power).toBeGreaterThan(3);
+        }
+        const inHand = findPots(state([['white', 25, 80], ['on', 25.5, 0, 1]], { phase: 'inHand', inHandZone: 'anywhere' }), 0).pots;
+        expect(inHand).toHaveLength(1);
+        expect(inHand[0].place.y).toBeGreaterThan(2);
+    });
+
     it('leaves out a pot with a ball on the way, and a ball not on', () => {
         expect(findPots(state([['white', 25, 80], ['on', 25, 20, 1], ['off', 25, 50, 2]]), 0).pots).toEqual([]);
         expect(findPots(state([['white', 25, 80], ['off', 25, 20, 2]]), 0).pots).toEqual([]);
