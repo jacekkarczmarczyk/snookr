@@ -23,7 +23,7 @@ const NAMES: Record<string, string> = {
 };
 
 /** The games with a file of rules of their own for a variant */
-const VARIANT_RULES: Record<string, string> = { '8ball.wepf': '8ball-wepf', '8ball.english': '8ball-english' };
+const VARIANT_RULES: Record<string, string> = { '8ball.wepf': '8ball-wepf', '8ball.english': '8ball-english', '8ball.blackball': '8ball-blackball' };
 
 /** The file of rules (rules/*.md of the skill of the commentator) of the game; the snooker games without one of their own are played as snooker */
 export function rulesOf(game: string, rules: string): string {
@@ -48,6 +48,8 @@ function choicesOf({ game, rules, reds }: MatchSetup): string[] {
             return ['international rules (WEPF)'];
         case '8ball.english':
             return ['old English rules: two visits after a foul, red and yellow balls'];
+        case '8ball.blackball':
+            return ['WPA Blackball: one free shot after a foul, red and yellow balls'];
         case 'heyball.easybreak':
             return ['the easier break: no crossings of the head string needed'];
         case 'heyball.ihpa':

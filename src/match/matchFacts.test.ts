@@ -25,6 +25,9 @@ describe('the match told to the commentator (SNKR-213)', () => {
         }));
         expect(rulesText(rulesOf('8ball', 'english'))).toContain('dwie wizyty');
         expect(rulesText(rulesOf('8ball', 'wpa'))).not.toContain('dwie wizyty');
+        // WPA 8.1, 8.13: one free shot, no second visit
+        expect(rulesText(rulesOf('8ball', 'blackball'))).toContain('To jedno uderzenie, a nie');
+        expect(describeMatch(match({ game: '8ball', rules: 'blackball', table: '7e' })).setup).toContain('8-ball | WPA Blackball: one free shot after a foul');
         expect(rulesText(rulesOf('shootout', ''))).toContain('10 minut');
     });
 
