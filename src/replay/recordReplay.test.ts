@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RECORD_FORMAT } from '../match/gameRecord';
 import type { GameRecord, GameSnapshot, RecordEntry } from '../match/gameRecord';
 import type { GameState } from '../match/gameState';
 import { Point } from '../math/Point';
@@ -9,6 +10,8 @@ import { ball, ballSet } from '../physics/testing';
 import { readReplayFile, RecordReplay } from './recordReplay';
 import type { ReplayClock, ReplayHost, ReplayRecord } from './recordReplay';
 import type { ApiSay } from '../api/types';
+import { recordedTable } from '../table/testing';
+import { texts } from '../texts/i18n';
 
 function snapshot(n: number): GameSnapshot {
     return {
@@ -28,7 +31,7 @@ function entry(n: number, extra: Partial<RecordEntry> = {}): RecordEntry {
 }
 
 function record(entries: RecordEntry[], extra: Partial<ReplayRecord> = {}): ReplayRecord {
-    return { id: 'r', started: '', game: 'regular', rules: '', names: ['Ann', 'Bob'], entries, ...extra };
+    return { format: RECORD_FORMAT, physics: PHYSICS_VERSION, tableShape: recordedTable(), id: 'r', started: '', game: 'regular', rules: '', names: ['Ann', 'Bob'], entries, ...extra };
 }
 
 /** The game: what the replay did to it, in order; a shot rolls for one frame */
@@ -165,11 +168,18 @@ describe('the replay of a record', () => {
         expect(resistances).toEqual([DEFAULT_TUNING.rollingResistance, 0.005, 0.005, 0.015, 0.006]);
     });
 
-    it('tells a record of another physics', () => {
+    it('strikes the cue ball where it was struck, also when the game would not put it there now (SNKR-195)', async () => {
         const game = fakeGame();
-        expect(new RecordReplay(game.host, game.say, record([entry(1)], { physics: PHYSICS_VERSION + 1 })).state.otherPhysics).toBe(true);
-        expect(new RecordReplay(game.host, game.say, record([entry(1)], { physics: PHYSICS_VERSION })).state.otherPhysics).toBe(false);
-        expect(new RecordReplay(game.host, game.say, record([entry(1)])).state.otherPhysics).toBe(false);
+        game.host.placeCueBall = () => false;
+        let struckAt: number[] = [];
+        const { shotFired } = game.host;
+        game.host.shotFired = (shot) => {
+            const at = game.host.findGame()!.getCueBall().getPosition();
+            struckAt = [at.getX(), at.getY()];
+            shotFired(shot);
+        };
+        await new RecordReplay(game.host, game.say, record([entry(3)]), {}, game.clock).play();
+        expect(struckAt).toEqual([3, 1]);
     });
 });
 
@@ -185,5 +195,15 @@ describe('the file of a record', () => {
         expect(readReplayFile({ hello: 1 })).toBe('not a record of a game (no entries)');
         expect(readReplayFile(null)).toBe('not a record of a game (no entries)');
         expect(readReplayFile(record([{ n: 1, before: snapshot(1) }]))).toBe('the record has no shot');
+        expect(readReplayFile(record([entry(1)], { tableShape: undefined }))).toBe('the record has no table');
+        const table = recordedTable();
+        expect(readReplayFile(record([entry(1)], { tableShape: { ...table, boundary: table.boundary.slice(1) } }))).toBe('the record has no table');
+    });
+
+    it('is not played when its version is not compatible, and says why (SNKR-195)', () => {
+        const { troubles } = texts().ui.replay;
+        expect(readReplayFile(record([entry(1)], { format: undefined }))).toBe(troubles.older);
+        expect(readReplayFile(record([entry(1)], { physics: '1.0' }))).toBe(troubles.older);
+        expect(readReplayFile({ record: record([entry(1)], { format: '99.0' }) })).toBe(troubles.newer);
     });
 });

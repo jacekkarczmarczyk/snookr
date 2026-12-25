@@ -51,7 +51,7 @@ function board(seats: [Seat, Seat], currentPlayer: number, state: Partial<GameSt
 
 // SNKR-204
 it('shows in a replay who played in the match', () => {
-    const { wrapper } = board([HUMAN, HUMAN], 0, { replay: { shot: 1, shots: 2, paused: true, commentary: 'none', otherPhysics: false, seats: [CLAUDE, HUMAN] } });
+    const { wrapper } = board([HUMAN, HUMAN], 0, { replay: { shot: 1, shots: 2, paused: true, commentary: 'none', seats: [CLAUDE, HUMAN] } });
 
     expect(wrapper.findAllComponents(PlayerPanel).map(panel => panel.props('seat'))).toEqual([CLAUDE, HUMAN]);
 });

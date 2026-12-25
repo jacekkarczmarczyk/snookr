@@ -26,6 +26,8 @@ w `eslint.config.js`, jedyne miejsce, w którym się to zmienia). Nie ma cykli: 
 `main.ts` i `router.ts` składają to w całość, `publicUrl.ts` jest dla wszystkich. Testy i pliki `testing.ts` mogą brać,
 czego potrzebują, z każdego modułu.
 
+Format zapisu meczu i zasady zmiany jego wersji oraz wersji fizyki opisuje [match/RECORD.md](match/RECORD.md).
+
 ## Dwie sesje naraz
 
 - Jedna sesja, jeden moduł: `physics`, `rules`, `drawing`, `sound`, `commentary`, `desktop` i `replay` rzadko wymagają

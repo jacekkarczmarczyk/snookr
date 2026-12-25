@@ -1,7 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameRecord } from '../match/gameRecord';
-import { recordInfo } from '../match/gameRecord';
+import { RECORD_FORMAT, recordInfo } from '../match/gameRecord';
+import { PHYSICS_VERSION } from '../physics/flatPhysics';
+import { recordedTable } from '../table/testing';
 import { setLocale } from '../texts/i18n';
 import { readReplayFile } from './recordReplay';
 import { appSettings, validSettings } from '../desktop/appSettings';
@@ -13,7 +15,7 @@ function match(id: string, frames: [number, number] = [1, 0], winner: number | n
     const before = { frames } as GameRecord['entries'][0]['before'];
     const shot = { player: 0 } as GameRecord['entries'][0]['shot'];
     return {
-        id, started: `2026-12-25T10:00:0${id}Z`, game: 'pool', rules: '9ball', names: ['Ann', 'Claude'],
+        format: RECORD_FORMAT, physics: PHYSICS_VERSION, tableShape: recordedTable(), id, started: `2026-12-25T10:00:0${id}Z`, game: 'pool', rules: '9ball', names: ['Ann', 'Claude'],
         entries: [{ n: 1, before, shot, result: { potted: [], firstTouched: null, points: [0, 0], message: null, winner } }, { n: 2, before }],
     };
 }

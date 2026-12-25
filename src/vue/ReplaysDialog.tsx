@@ -1,6 +1,7 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { defineComponent, inject, nextTick, ref } from 'vue';
 import { desktopHost } from '../desktop/desktopHost';
+import { recordTrouble } from '../match/gameRecord';
 import { prepareCommentary } from '../replay/replayCommentary';
 import { listReplays, NEW_COMMENTARIES, readReplay, replaySaving, saveReplay } from '../replay/replayFiles';
 import type { NewCommentary, ReplayFile, StoredReplay } from '../replay/replayFiles';
@@ -118,18 +119,20 @@ export const ReplaysDialog = defineComponent({
             const { ui } = texts();
             const { info, file } = match;
             const { id, names, frames, game, shots, started } = info;
+            const trouble = recordTrouble(info);
             const active = chosen.value === id;
             const written = info.commentaries ?? [];
             const again = isNew(commentary.value) && written.includes(commentary.value);
             return (
                 <li key={id} class={['snookr-ui-replays__match', { 'is-active': active }]}>
-                    <button type="button" class="snookr-ui-replays__row" aria-expanded={active} onClick={() => chosen.value = active ? null : id}>
+                    <button type="button" class="snookr-ui-replays__row" disabled={trouble !== null} aria-expanded={active} onClick={() => chosen.value = active ? null : id}>
                         <span class="snookr-ui-replays__names">
                             {names[0]} <b>{(frames ?? ['–', '–']).join(' : ')}</b> {names[1]}
                         </span>
                         <small>
                             {[ui.games[game]?.name ?? game, new Date(started).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }), ui.replays.shots(shots)].join(' · ')}
                         </small>
+                        {trouble && <small class="snookr-ui-replays__trouble">{ui.replay.failed(ui.replay.troubles[trouble])}</small>}
                     </button>
                     {active && (
                         <div class="snookr-ui-replays__play">

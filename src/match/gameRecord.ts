@@ -3,6 +3,32 @@ import type { Seat } from '../players/seats';
 import { PHYSICS_VERSION } from '../physics/flatPhysics';
 import { getPhysicsTuning, isSameTuning } from '../physics/realPhysics';
 import type { PhysicsTuning } from '../physics/realPhysics';
+import type { TableShape } from '../table/tableShape';
+
+/**
+ * The version of the format of the records, MAJOR.MINOR (SNKR-195); RECORD.md describes the format and says when the
+ * version changes.
+ */
+export const RECORD_FORMAT = '1.0';
+
+/** Why a record cannot be played again: made by an older game, with another format or physics, or by a newer one */
+export type RecordTrouble = 'older' | 'newer';
+
+/** Can this game play a record of the version: the same MAJOR, the MINOR not newer; without a version it is older */
+function versionTrouble(version: unknown, own: string): RecordTrouble | null {
+    const [major, minor] = typeof version === 'string' && /^\d+\.\d+$/.test(version) ? version.split('.').map(Number) : [0, 0];
+    const [ownMajor, ownMinor] = own.split('.').map(Number);
+    if (major === ownMajor) {
+        return minor > ownMinor ? 'newer' : null;
+    }
+    return major > ownMajor ? 'newer' : 'older';
+}
+
+/** Why the record cannot be played again by this game; null: it can */
+export function recordTrouble({ format, physics }: Pick<GameRecord, 'format' | 'physics'>): RecordTrouble | null {
+    const troubles = [versionTrouble(format, RECORD_FORMAT), versionTrouble(physics, PHYSICS_VERSION)];
+    return troubles.includes('newer') ? 'newer' : troubles.includes('older') ? 'older' : null;
+}
 
 /** A ball at rest; the id is its index in the ball set (as in the API of the players) */
 export interface SnapshotBall {
@@ -34,7 +60,6 @@ export function snapshotOrder(numbers: readonly (number | null)[], balls: readon
  * The game at the moment a shot may be played: everything that is needed to set it up again (SNKR-61).
  */
 export interface GameSnapshot {
-    version: 1;
     /** The match: a snapshot is set up only in the same game, rules, table and reds */
     game: string;
     rules: string;
@@ -106,15 +131,19 @@ export interface RecordEntry {
     tuning?: PhysicsTuning;
 }
 
+/** A recorded match: RECORD.md describes the format, a change here is a change of the format (RECORD_FORMAT) */
 export interface GameRecord {
+    /** The version of the format, and of the physics the match was played with; left out in the records before 1.0 */
+    format?: string;
+    physics?: string;
     id: string;
     /** ISO time of the start */
     started: string;
     game: string;
     rules: string;
     names: [string, string];
-    /** The version of the physics the game was played with (PHYSICS_VERSION); left out in the older records */
-    physics?: number;
+    /** The table of the match; left out in the records before the format 1.0 */
+    tableShape?: TableShape;
     entries: RecordEntry[];
 }
 
@@ -123,8 +152,8 @@ export function tuningOf({ entries }: Pick<GameRecord, 'entries'>, n: number): P
     return entries.filter(entry => entry.n <= n && entry.tuning).at(-1)?.tuning ?? null;
 }
 
-/** What a list shows of a record */
-export interface RecordInfo {
+/** What a list shows of a record; the versions tell whether it can be played again (recordTrouble) */
+export interface RecordInfo extends Pick<GameRecord, 'format' | 'physics'> {
     id: string;
     started: string;
     game: string;
@@ -135,16 +164,17 @@ export interface RecordInfo {
     frames: [number, number];
 }
 
-export function recordInfo({ id, started, game, rules, names, entries }: GameRecord): RecordInfo {
+export function recordInfo({ format, physics, id, started, game, rules, names, entries }: GameRecord): RecordInfo {
     const shots = entries.filter(({ shot }) => shot);
     const last = shots.at(-1);
     const [first, second] = last?.before.frames ?? [0, 0];
     const winner = last?.result?.winner ?? null;
-    return { id, started, game, rules, names, shots: shots.length,frames: [first + (winner === 0 ? 1 : 0), second + (winner === 1 ? 1 : 0)] };
+    return { format, physics, id, started, game, rules, names, shots: shots.length, frames: [first + (winner === 0 ? 1 : 0), second + (winner === 1 ? 1 : 0)] };
 }
 
 /** The game the recorder listens to (GameController) */
 export interface RecordedGame {
+    tableShape(): TableShape;
     onPosition(listener: (snapshot: GameSnapshot) => void): void;
     onShotFired(listener: (shot: FiredShot) => void): void;
     onShotResult(listener: (result: ShotResult) => void): void;
@@ -176,7 +206,7 @@ export class GameRecorder {
     paused = false;
     private readonly savedListeners: ((record: GameRecord) => void)[] = [];
 
-    constructor(game: RecordedGame, private readonly storage: RecordStorage, private readonly now: () => Date = () => new Date()) {
+    constructor(private readonly game: RecordedGame, private readonly storage: RecordStorage, private readonly now: () => Date = () => new Date()) {
         game.onMatchStarted(() => this.current = null);
         game.onPosition(snapshot => !this.paused && this.position(snapshot));
         game.onShotFired(shot => !this.paused && this.shot(shot));
@@ -220,12 +250,14 @@ export class GameRecorder {
         if (!this.current || this.current.game !== snapshot.game || this.current.rules !== snapshot.rules) {
             const started = this.now();
             this.current = {
+                format: RECORD_FORMAT,
+                physics: PHYSICS_VERSION,
                 id: started.toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-'),
                 started: started.toISOString(),
                 game: snapshot.game,
                 rules: snapshot.rules,
                 names: snapshot.names,
-                physics: PHYSICS_VERSION,
+                tableShape: this.game.tableShape(),
                 entries: [],
             };
             // two records in the same second

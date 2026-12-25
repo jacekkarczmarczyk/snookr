@@ -20,6 +20,8 @@ import { getPhysicsTuning, SHOT_POWER_TO_SPEED, tunePhysics } from '../physics/r
 import type { PhysicsTuning } from '../physics/realPhysics';
 import { getPoolVariant } from '../table/poolGames';
 import { isPoolTableSize } from '../table/poolTable';
+import { getTableShape, setTableShape } from '../table/tableShape';
+import type { TableShape } from '../table/tableShape';
 import { GameRenderer } from '../table/GameRenderer';
 import type { HeldCueBall, PlanOnTable, ThoughtOnTable } from '../table/GameRenderer';
 import { ghostBlur, strokeMiss } from '../players/humanAccuracy';
@@ -250,7 +252,6 @@ export class GameController {
         const extended = this.gameState.shotClock?.extended ?? [false, false];
         const numbers = this.snookr.getBallSet().map(ball => ball.getBallNumber());
         return {
-            version: 1,
             game: this.gameState.game,
             rules: this.gameState.rules,
             table: this.gameState.table,
@@ -313,6 +314,33 @@ export class GameController {
         this.startNextShot(snapshot.state, snapshot.inHand);
         this.repaint();
         return null;
+    }
+
+    /** The table of the match, for its record (SNKR-195) */
+    tableShape(): TableShape {
+        return getTableShape(this.getGame());
+    }
+
+    /**
+     * Puts the game on a table of the shape, that of a record played again (SNKR-195); the function given back puts it
+     * on its own table again.
+     */
+    useTable(shape: TableShape): () => void {
+        const game = this.getGame();
+        const own = getTableShape(game);
+        const put = (each: TableShape): void => {
+            // the picture of the table is made anew only for another table
+            if (JSON.stringify(each) === JSON.stringify(getTableShape(game))) {
+                return;
+            }
+            setTableShape(game, each);
+            if (this.snookr === game) {
+                this.tableRenderer.setTable(game.getTable());
+                this.repaint();
+            }
+        };
+        put(shape);
+        return () => put(own);
     }
 
     private ballPlaces(): BallPlace[] {

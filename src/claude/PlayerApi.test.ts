@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { Point } from '../math/Point';
+import { RECORD_FORMAT } from '../match/gameRecord';
 import type { GameRecorder, GameSnapshot } from '../match/gameRecord';
 import type { GameState } from '../match/gameState';
 import type { HeldCueBall, PlanOnTable, ThoughtOnTable } from '../table/GameRenderer';
 import { displaySettings } from '../match/displaySettings';
 import type { PenMark } from '../drawing';
+import { PHYSICS_VERSION } from '../physics/flatPhysics';
 import { TableBall } from '../physics/TableBall';
 import { TableBallSet } from '../physics/TableBallSet';
 import { claudeAway, HUMAN } from '../players/seats';
@@ -15,7 +17,8 @@ import { ShotRecorder } from '../rules';
 import type { FrameState, Shot, ShotOutcome } from '../rules';
 import { PlayerApi } from './PlayerApi';
 import type { PlayerApiHost } from '../match/PlayerApiHost';
-import { snookerGame } from '../table/testing';
+import { recordedTable, snookerGame } from '../table/testing';
+import type { TableShape } from '../table/tableShape';
 import type { ApiEventWithSeq } from '../api/types';
 
 function setup() {
@@ -89,7 +92,7 @@ function setup() {
         onShotCompleted: listener => shotListeners.push(listener),
         onFrameCompleted: () => undefined,
         snapshot: () => ({
-            version: 1, game: 'regular', rules: '', table: '12', reds: 15, raceTo: 4, names: ['A', 'B'], seats: [HUMAN, HUMAN],
+            game: 'regular', rules: '', table: '12', reds: 15, raceTo: 4, names: ['A', 'B'], seats: [HUMAN, HUMAN],
             frames: [0, 0], breaker: 0, score: [3, 1], breakScore: [3, 0], state: frameState, inHand: true,
             balls: game.getBallSet().map(ball => ({ x: ball.getPosition().getX(), y: ball.getPosition().getY(), potted: ball.isPotted() })),
             extended: [false, false], frameElapsed: 0,
@@ -98,12 +101,18 @@ function setup() {
             restored.push(snapshot);
             return null;
         },
+        useTable: shape => {
+            tables.push(shape);
+            return () => void tables.push(null);
+        },
     };
     const restored: GameSnapshot[] = [];
+    /** The tables of the records the game was put on; null: back on its own */
+    const tables: (TableShape | null)[] = [];
     const api = new PlayerApi(host);
     const events: ApiEventWithSeq[] = [];
     api.on(event => events.push(event));
-    return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, pens, aims, targets, tries, ghosts, held, restored };
+    return { game, gameState, host, api, fired, chosen, events, shotListeners, plans, pens, aims, targets, tries, ghosts, held, restored, tables };
 }
 
 /** Pool balls in an order other than their numbers, as after a rack: the 8 (id 0), the cue ball, the 2, the 9 */
@@ -244,6 +253,8 @@ describe('the API of the player: a position set up for a test', () => {
 });
 
 describe('the API of the player: a record played again (SNKR-61)', () => {
+    const VERSIONS = { format: RECORD_FORMAT, physics: PHYSICS_VERSION };
+
     it('sets the game up as before the shot asked for and says it did', () => {
         const { host, restored } = setup();
         const before = { balls: [], state: { player: 1 } } as unknown as GameSnapshot;
@@ -256,9 +267,10 @@ describe('the API of the player: a record played again (SNKR-61)', () => {
     });
 
     it('plays a record again: the first position at once, nothing recorded and nobody playing until it ends', async () => {
-        const { host, gameState, restored } = setup();
+        const { host, gameState, restored, tables } = setup();
         const before = { balls: [], names: ['A', 'B'], raceTo: 4, state: { player: 1 } } as unknown as GameSnapshot;
-        const record = { id: 'r1', game: 'regular', rules: '', names: ['A', 'B'], entries: [{ n: 1, before, shot: { player: 0, cueBall: { x: 1, y: 1 }, speed: { x: 0, y: 1 }, forward: 0, side: 0, call: null } }] };
+        const tableShape = recordedTable();
+        const record = { ...VERSIONS, tableShape, id: 'r1', game: 'regular', rules: '', names: ['A', 'B'], entries: [{ n: 1, before, shot: { player: 0, cueBall: { x: 1, y: 1 }, speed: { x: 0, y: 1 }, forward: 0, side: 0, call: null } }] };
         const recorder = { list: () => [], load: () => null, paused: false } as unknown as GameRecorder;
         const api = new PlayerApi(host, recorder);
 
@@ -267,6 +279,8 @@ describe('the API of the player: a record played again (SNKR-61)', () => {
         expect(started).toMatchObject({ ok: true, replay: { shot: 1, shots: 1, paused: false } });
         expect(restored).toEqual([before]);
         expect(gameState.replay).toMatchObject({ shot: 1 });
+        // on the table of the record (SNKR-195)
+        expect(tables).toEqual([tableShape]);
         expect(recorder.paused).toBe(true);
         expect(api.replayControl('pause')).toMatchObject({ ok: true, replay: { paused: true } });
 
@@ -274,13 +288,14 @@ describe('the API of the player: a record played again (SNKR-61)', () => {
         await vi.waitFor(() => expect(gameState.replay).toBeNull());
         expect(recorder.paused).toBe(false);
         expect(api.replayControl('status')).toEqual({ ok: true, replay: null });
+        expect(tables).toEqual([tableShape, null]);
     });
 
     it('tells no turn while the game of the record is being opened: nobody comes to a match that is none (SNKR-185)', async () => {
         const { host, gameState } = setup();
         gameState.game = null;
         const before = { balls: [], names: ['A', 'B'], raceTo: 4, state: { player: 0 } } as unknown as GameSnapshot;
-        const record = { id: 'r1', game: 'regular', rules: '', names: ['A', 'B'], entries: [{ n: 1, before, shot: { player: 0, cueBall: { x: 1, y: 1 }, speed: { x: 0, y: 1 }, forward: 0, side: 0, call: null } }] };
+        const record = { ...VERSIONS, tableShape: recordedTable(), id: 'r1', game: 'regular', rules: '', names: ['A', 'B'], entries: [{ n: 1, before, shot: { player: 0, cueBall: { x: 1, y: 1 }, speed: { x: 0, y: 1 }, forward: 0, side: 0, call: null } }] };
         let loaded = false;
         const api = new PlayerApi({ ...host, restore: () => loaded ? null : 'no game is open' });
         api.setGameOpener(async () => {

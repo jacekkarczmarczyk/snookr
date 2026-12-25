@@ -10,10 +10,11 @@ import { Vector } from '../math/Vector';
 import type { ShotEvent } from '../rules';
 
 /**
- * The version of the physics: a change of how the balls go (as flatPhysics.golden.json shows it) makes the next
- * one. The records of the games keep it (a record of another physics replays the shots, the balls go elsewhere).
+ * The version of the physics, MAJOR.MINOR (SNKR-195), kept by the records of the matches (src/match/RECORD.md): when the
+ * balls of the shots that were possible before go elsewhere (flatPhysics.golden.json shows it), the next MAJOR, and the
+ * older records are played no more; when only something new is possible, the next MINOR.
  */
-export const PHYSICS_VERSION = 2;
+export const PHYSICS_VERSION = '2.0';
 
 /** The kinds of the events of FlatPhysics.events (the ShotEvent types) */
 export const FLAT_POT = 0;

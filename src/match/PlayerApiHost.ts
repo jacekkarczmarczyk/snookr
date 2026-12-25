@@ -5,6 +5,7 @@ import type { GameState } from './gameState';
 import type { Point } from '../math/Point';
 import type { TableBall } from '../physics/TableBall';
 import type { Game } from '../table/Game';
+import type { TableShape } from '../table/tableShape';
 import type { HeldCueBall, PlanOnTable, ThoughtOnTable } from '../table/GameRenderer';
 import type { Vector } from '../math/Vector';
 
@@ -42,6 +43,8 @@ export interface PlayerApiHost {
     /** The game as it is now and set up from a snapshot (SNKR-61, a tool for the tests); left out: not offered */
     snapshot?(): GameSnapshot | null;
     restore?(snapshot: GameSnapshot): string | null;
+    /** The game goes on on a table of the shape (that of a record), until the function given back is called */
+    useTable(shape: TableShape): () => void;
     /** The balls for a test shot while the table is tried (SNKR-190), by their ids; left out: not offered */
     setUpTrial?(balls: readonly { id: number; x: number; y: number }[]): void;
 }

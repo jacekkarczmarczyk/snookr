@@ -60,6 +60,20 @@
         color: #a9a9b2;
         font-size: 13px;
     }
+
+    &:disabled {
+        background: none;
+        cursor: default;
+
+        & .snookr-ui-replays__names {
+            opacity: .5;
+        }
+    }
+
+    & .snookr-ui-replays__trouble {
+        display: block;
+        color: #e0a24a;
+    }
 }
 
 .snookr-ui-replays__names {

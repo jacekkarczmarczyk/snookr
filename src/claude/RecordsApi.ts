@@ -52,6 +52,8 @@ export class RecordsApi {
     private replaying: RecordReplay | null = null;
     /** The game of a record is being opened: it is no match, its turns are nobody's (SNKR-185) */
     private openingReplay = false;
+    /** Puts the game back on its own table after the replay, see useTable */
+    private leaveTable: (() => void) | null = null;
     private gameOpener: ((position: GameSnapshot) => Promise<void>) | null = null;
 
     constructor(private readonly host: PlayerApiHost, private readonly recorder: GameRecorder | null, private readonly api: RecordsApiHost) {
@@ -148,10 +150,13 @@ export class RecordsApi {
             return fail('the game cannot be set up here');
         }
         this.replaying?.stop();
+        this.leaveTable?.();
+        this.leaveTable = null;
         const error = restore.call(this.host, firstPosition(record));
         if (error) {
             return fail(error);
         }
+        this.leaveTable = this.host.useTable(record.tableShape!);
         const gameState = this.host.getGameState();
         const replay = new RecordReplay({ ...this.replayHost(), restore: snapshot => restore.call(this.host, snapshot) }, this.api.say, record, options);
         this.replaying = replay;
@@ -166,6 +171,8 @@ export class RecordsApi {
             if (this.replaying === replay) {
                 this.replaying = null;
                 gameState.replay = null;
+                this.leaveTable?.();
+                this.leaveTable = null;
                 if (this.recorder) {
                     this.recorder.paused = false;
                 }

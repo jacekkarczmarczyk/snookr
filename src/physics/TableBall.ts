@@ -21,7 +21,7 @@ export class TableBall {
     /**
      * @param ballNumber number of a pool ball (0 the cue ball, 1-15); null for snooker balls
      */
-    constructor(private readonly ballRadius: number, private readonly ballType: BallType, position: Point, private readonly ballNumber: number | null = null) {
+    constructor(private ballRadius: number, private readonly ballType: BallType, position: Point, private readonly ballNumber: number | null = null) {
         this.position = position;
         this.initialPosition = position;
     }
@@ -57,6 +57,12 @@ export class TableBall {
 
     getBallRadius(): number {
         return this.ballRadius;
+    }
+
+    /** A match recorded with balls of another size is played again (setTableShape) */
+    setBallRadius(ballRadius: number): this {
+        this.ballRadius = ballRadius;
+        return this;
     }
 
     getBallType(): BallType {

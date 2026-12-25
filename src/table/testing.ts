@@ -6,6 +6,21 @@ import { Game } from './Game';
 import { TableBoundaryPoint } from '../physics/TableBoundaryPoint';
 import { TablePot } from '../physics/TablePot';
 import { createSnookerRuleset } from './snookerGames';
+import { createPoolTable } from './poolTable';
+import type { TableShape } from './tableShape';
+
+/** The table of a record of the tests: a 9 ft pool table */
+export function recordedTable(): TableShape {
+    const { width, length, boundaryPoints, pots, layout } = createPoolTable('9');
+    return {
+        width,
+        length,
+        boundary: boundaryPoints.map(({ position, d }) => [position.x, position.y, d]),
+        pockets: pots.map(({ center, radius }) => [center.x, center.y, radius]),
+        cushionNose: 0.28,
+        balls: { cue: layout.cueBallRadius, object: layout.objectBallRadius },
+    };
+}
 
 /**
  * A snooker table of the tests 100 × 200 (the cushions at 5 and 95, 5 and 195), the D around (50, 160) towards the

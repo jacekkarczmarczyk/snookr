@@ -7,6 +7,7 @@ import { displaySettings } from './displaySettings';
 import type { GameSnapshot, ShotResult } from './gameRecord';
 import { GameController } from './GameController';
 import type { PlanOnTable } from '../table/GameRenderer';
+import type { TableShape } from '../table/tableShape';
 import type { Seat } from '../players/seats';
 import { Vector } from '../math/Vector';
 
@@ -255,6 +256,37 @@ describe('the table is tried in the middle of a match (SNKR-190)', () => {
         shoot();
         controller.startTrial();
         expect(controller.getGameState().trial).toBeNull();
+    });
+});
+
+describe('the table of a record (SNKR-195)', () => {
+    it('makes the balls go as in the match also when the table of the game is another one now', async () => {
+        const { controller, place, shoot } = await setup();
+        const recorded = controller.tableShape();
+        const play = (): string => {
+            place(1);
+            shoot();
+            const seen: unknown[] = [];
+            while (controller.getGameState().currentGameState.playing && seen.length < 5000) {
+                nextFrame();
+                seen.push(controller.getGame().getBallSet().map(ball => [ball.getPosition().getX(), ball.getPosition().getY(), ball.isPotted()]));
+            }
+            return JSON.stringify(seen);
+        };
+        const match = play();
+
+        const now: TableShape = {
+            ...recorded,
+            boundary: recorded.boundary.map(([x, y, d]) => [x, y + 0.7, d]),
+            cushionNose: recorded.cushionNose + 0.1,
+            balls: { cue: recorded.balls.cue * 1.05, object: recorded.balls.object * 0.95 },
+        };
+        controller.useTable(now);
+        expect(play()).not.toBe(match);
+        const leave = controller.useTable(recorded);
+        expect(play()).toBe(match);
+        leave();
+        expect(controller.tableShape()).toEqual(now);
     });
 });
 

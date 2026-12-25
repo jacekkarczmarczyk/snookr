@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import pool from '../../public/games/pool.json';
-import regular from '../../public/games/regular.json';
 import golden from './flatPhysics.golden.json';
 import { playShot } from '../shots/simulateShot';
 import type { PlayedShot, SimulatedShot } from '../shots/simulateShot';
@@ -8,40 +6,35 @@ import type { XY } from '../api/types';
 import { getPushedBall, getTouchingBalls, ShotRecorder } from '../rules';
 import { Point } from '../math/Point';
 import { TableBall } from './TableBall';
+import type { BallType } from './TableBall';
 import { TableBallSet } from './TableBallSet';
 import { cueLaunch } from './cueLaunch';
+import { PHYSICS_VERSION } from './flatPhysics';
 import { Game } from '../table/Game';
-import type { GameConfig } from '../table/GameLoader';
-import { createPoolTable, EIGHT_BALL_RACK, poolBalls } from '../table/poolTable';
-import { TableBoundaryPoint } from './TableBoundaryPoint';
-import { TablePot } from './TablePot';
+import { setTableShape } from '../table/tableShape';
+import type { TableShape } from '../table/tableShape';
 
-/** The game of the configuration, as GameLoader makes it (without the resources) */
-function gameOf(json: GameConfig): Game {
+/**
+ * What the golden file keeps of a game: its own table and balls (those of the game may change, the records keep theirs)
+ * and the marks of the shots, see fingerprint
+ */
+interface GoldenGame {
+    maxShotPower: number;
+    table: TableShape;
+    balls: { type: BallType; number: number | null; x: number; y: number }[];
+    marks: string[];
+}
+
+/** By the MAJOR of the physics, then by the game */
+const GOLDEN = golden as unknown as Record<string, Record<'snooker' | '8-ball', GoldenGame> | undefined>;
+const [MAJOR] = PHYSICS_VERSION.split('.');
+
+function gameOf({ maxShotPower, table, balls }: GoldenGame): Game {
     const game = new Game();
-    game.setPhysicsSettings(json.physicsSettings);
-    game.setTableSize(json.tableSize.width, json.tableSize.length);
-    game.setTableBoundaryPoints(json.tableBoundaryPoints.map(point => new TableBoundaryPoint(point.position.x, point.position.y, point.d)));
-    game.setTablePots(json.tablePots.map(pot => new TablePot(pot.center.x, pot.center.y, pot.radius)));
-    game.setBallSet(new TableBallSet(json.balls.map(ball => new TableBall(ball.radius, ball.type, Point.create(ball.position.x, ball.position.y), ball.number ?? null))));
+    game.setBallSet(new TableBallSet(balls.map(({ type, number, x, y }) => new TableBall(1, type, Point.create(x, y), number))));
+    game.setPhysicsSettings({ maxShotPower });
+    setTableShape(game, table);
     return game;
-}
-
-function snooker(): Game {
-    return gameOf(regular as GameConfig);
-}
-
-function eightBall(): Game {
-    const table = createPoolTable('9');
-    let seed = 7;
-    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    return gameOf({
-        ...(pool as GameConfig),
-        tableSize: { width: table.width, length: table.length },
-        tableBoundaryPoints: table.boundaryPoints,
-        tablePots: table.pots,
-        balls: poolBalls(table, EIGHT_BALL_RACK, random),
-    });
 }
 
 /**
@@ -158,10 +151,14 @@ function* shots(game: Game, count: number, seed: number): Generator<SimulatedSho
 
 describe('the physics on flat arrays', () => {
     it.each([
-        { name: 'snooker' as const, game: snooker, seed: 20261223 },
-        { name: '8-ball' as const, game: eightBall, seed: 117 },
-    ])('rolls random shots on the table of $name as before, the same step by step (the game) and at once (the simulation)', ({ name, game: create, seed }) => {
-        const game = create();
+        { name: 'snooker' as const, seed: 20261223 },
+        { name: '8-ball' as const, seed: 117 },
+    ])('rolls random shots on the table of $name as before, the same step by step (the game) and at once (the simulation)', ({ name, seed }) => {
+        const kept = GOLDEN[MAJOR]?.[name];
+        if (!kept) {
+            throw new Error(`flatPhysics.golden.json has no physics ${MAJOR}: add it with the tables of the one before and the marks of this one`);
+        }
+        const game = gameOf(kept);
         const kinds = { pot: 0, cushion: 0, balls: 0 };
         const marks: string[] = [];
         let count = 0;
@@ -173,9 +170,9 @@ describe('the physics on flat arrays', () => {
             reference.events.forEach(([type]) => kinds[type as keyof typeof kinds]++);
             count++;
         }
-        // the physics of the classes before the game went onto FlatPhysics (SNKR-119), every number of every shot; a
-        // change of the physics meant changes them: regenerate the file then
-        expect(marks).toEqual(golden[name]);
+        // every number of every shot. Another one is another physics: the records of the matches are not played with it, so
+        // it needs the next MAJOR of PHYSICS_VERSION (SNKR-195), and its marks go to the file under that one
+        expect(marks, `the balls go elsewhere than in the physics ${PHYSICS_VERSION}`).toEqual(kept.marks);
         // the shots went everywhere: pots, cushions and jaws, balls hit
         expect(kinds.pot).toBeGreaterThan(20);
         expect(kinds.cushion).toBeGreaterThan(200);

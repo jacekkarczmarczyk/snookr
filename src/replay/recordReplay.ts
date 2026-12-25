@@ -1,14 +1,15 @@
 import { markRaw, reactive } from 'vue';
 import { Point } from '../math/Point';
 import { Vector } from '../math/Vector';
-import { tuningOf } from '../match/gameRecord';
+import { recordTrouble, tuningOf } from '../match/gameRecord';
 import type { GameRecord, RecordEntry } from '../match/gameRecord';
 import type { ReplayCommentary, ReplayState } from '../match/gameState';
-import { PHYSICS_VERSION } from '../physics/flatPhysics';
 import { DEFAULT_TUNING, tunePhysics } from '../physics/realPhysics';
 import { withoutTags } from '../commentary/commentaryDrawing';
 import type { PlayerApiHost } from '../match/PlayerApiHost';
 import { HUMAN } from '../players/seats';
+import { isTableShape } from '../table/tableShape';
+import { texts } from '../texts/i18n';
 import type { ApiPlanStep, ApiSay } from '../api/types';
 
 /**
@@ -68,13 +69,20 @@ export type ReplaySay = (say: ApiSay, player?: number) => void;
 
 /**
  * The record in a file: a record of the game (GameRecord), or a match of the series played without the page
- * ({ record, replayCommentary? }); a string when it is neither.
+ * ({ record, replayCommentary? }); a string when it is neither, or a record this game cannot play (SNKR-195).
  */
 export function readReplayFile(data: unknown): ReplayRecord | string {
     const outer = data as { record?: unknown; replayCommentary?: unknown } | null;
     const record = (outer && typeof outer === 'object' && 'record' in outer ? outer.record : outer) as ReplayRecord | null;
     if (!record || typeof record !== 'object' || !Array.isArray(record.entries) || typeof record.game !== 'string') {
         return 'not a record of a game (no entries)';
+    }
+    const trouble = recordTrouble(record);
+    if (trouble) {
+        return texts().ui.replay.troubles[trouble];
+    }
+    if (!isTableShape(record.tableShape)) {
+        return 'the record has no table';
     }
     if (!record.entries.some(entry => entry?.shot && entry.before)) {
         return 'the record has no shot';
@@ -117,7 +125,6 @@ export class RecordReplay {
             shots: record.entries.filter(entry => entry.shot).length,
             paused: options.paused ?? false,
             commentary,
-            otherPhysics: record.physics !== undefined && record.physics !== PHYSICS_VERSION,
             // the old records do not say it
             seats: this.entries[0]?.before.seats ?? [HUMAN, HUMAN],
         });
@@ -204,7 +211,11 @@ export class RecordReplay {
                 }
             }
         }
-        host.placeCueBall(Point.create(shot.cueBall.x, shot.cueBall.y));
+        const struckAt = Point.create(shot.cueBall.x, shot.cueBall.y);
+        if (!host.placeCueBall(struckAt)) {
+            // the lines of the table may be others now: the cue ball was there all the same
+            game.getCueBall().setPosition(struckAt);
+        }
         if (shot.call?.safety) {
             host.setCall({ safety: true });
         } else if (shot.call?.pushOut) {

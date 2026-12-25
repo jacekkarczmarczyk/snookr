@@ -13,9 +13,9 @@ export interface ReplayTexts {
         /** The commentary for the replay is being written: so many shots, about so long still (s; null: not known yet) */
         writing: string;
         written(shots: number, of: number, left: number | null): string;
-        /** The record was made with another physics */
-        otherPhysics: string;
         failed(error: string): string;
+        /** Why a match cannot be played again, said by failed: recorded by an older game or a newer one (SNKR-195) */
+        troubles: Record<'older' | 'newer', string>;
     };
     /** The last shot of the match played again in the middle of it (SNKR-163) */
     shotReplay: { last: string; title: string; slow: string; normal: string; keys: string };
@@ -32,8 +32,8 @@ export const pl: ReplayTexts = {
         commentaries: { live: 'komentarz z meczu', replay: 'komentarz do powtórki', none: 'bez komentarza' },
         writing: 'Komentator się przygotowuje',
         written: (shots, of, left) => `uderzenia: ${shots}/${of}${left === null ? '' : ` · jeszcze ok. ${left < 60 ? `${Math.max(5, Math.ceil(left / 5) * 5)} s` : `${Math.round(left / 60)} min`}`}`,
-        otherPhysics: 'Nagranie z inną fizyką: bile mogą iść inaczej niż w meczu.',
         failed: error => `Nie da się odtworzyć: ${error}`,
+        troubles: { older: 'mecz nagrany w starszej, niezgodnej wersji gry', newer: 'mecz nagrany w nowszej wersji gry, zaktualizuj ją' },
     },
     shotReplay: { last: 'Powtórz uderzenie', title: 'Powtórka uderzenia', slow: 'Zwolnione tempo', normal: 'Normalne tempo', keys: 'Esc: koniec' },
 };
@@ -49,8 +49,8 @@ export const en: ReplayTexts = {
         commentaries: { live: 'commentary of the match', replay: 'commentary for the replay', none: 'no commentary' },
         writing: 'The commentator is getting ready',
         written: (shots, of, left) => `shots: ${shots}/${of}${left === null ? '' : ` · about ${left < 60 ? `${Math.max(5, Math.ceil(left / 5) * 5)} s` : `${Math.round(left / 60)} min`} more`}`,
-        otherPhysics: 'Recorded with another physics: the balls may go elsewhere than in the match.',
         failed: error => `Cannot replay: ${error}`,
+        troubles: { older: 'the match was recorded by an older version of the game, not compatible', newer: 'the match was recorded by a newer version of the game, update it' },
     },
     shotReplay: { last: 'Replay the shot', title: 'Replay of the shot', slow: 'Slow motion', normal: 'Normal speed', keys: 'Esc: end' },
 };

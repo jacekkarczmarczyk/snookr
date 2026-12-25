@@ -125,7 +125,6 @@ export const ReplayBar = defineComponent({
                                     </div>
                                 )}
                                 {replay && !writing.now && <p class="snookr-ui-replay__keys">{words.keys}</p>}
-                                {replay?.otherPhysics && <p class="snookr-ui-replay__warning">{words.otherPhysics}</p>}
                                 {replayTrouble.words && <p class="snookr-ui-replay__warning">{replayTrouble.words}</p>}
                             </Bar>
                         </aside>

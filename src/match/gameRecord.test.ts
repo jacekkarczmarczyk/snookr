@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { GameRecorder, snapshotOrder, tuningOf } from './gameRecord';
+import { GameRecorder, RECORD_FORMAT, recordTrouble, snapshotOrder, tuningOf } from './gameRecord';
+import { PHYSICS_VERSION } from '../physics/flatPhysics';
 import { DEFAULT_TUNING, tunePhysics } from '../physics/realPhysics';
 import { Point } from '../math/Point';
 import { TableBall } from '../physics/TableBall';
 import { TableBallSet } from '../physics/TableBallSet';
 import type { FiredShot, GameSnapshot, RecordedGame, RecordStorage, ShotResult } from './gameRecord';
+import type { TableShape } from '../table/tableShape';
+
+const TABLE: TableShape = { width: 100, length: 200, boundary: [[5, 5, 0]], pockets: [[5, 5, 3]], cushionNose: 0.3, balls: { cue: 1, object: 1 } };
 
 function setup(storage: RecordStorage = memoryStorage(), start = Date.UTC(2026, 11, 23, 10, 0, 0)) {
     const listeners = {
@@ -14,6 +18,7 @@ function setup(storage: RecordStorage = memoryStorage(), start = Date.UTC(2026, 
         match: [] as (() => void)[],
     };
     const game: RecordedGame = {
+        tableShape: () => TABLE,
         onPosition: listener => listeners.position.push(listener),
         onShotFired: listener => listeners.fired.push(listener),
         onShotResult: listener => listeners.result.push(listener),
@@ -49,7 +54,7 @@ function memoryStorage(limit = Infinity): RecordStorage & { data: Map<string, st
 
 function snapshot(player: number, x = 50, game = '10ball'): GameSnapshot {
     return {
-        version: 1, game: 'pool', rules: game, table: '9ft', reds: 15, raceTo: 1, names: ['Ann', 'Claude'],
+        game: 'pool', rules: game, table: '9ft', reds: 15, raceTo: 1, names: ['Ann', 'Claude'],
         seats: [{ kind: 'human' }, { kind: 'claude', level: 'club' }] as GameSnapshot['seats'], frames: [0, 0], breaker: 0,
         score: [0, 0], breakScore: [0, 0], state: { player }, inHand: false,
         balls: [{ x, y: 160, potted: false }, { x: 50, y: 40, potted: false }], extended: [false, false], frameElapsed: 0,
@@ -82,6 +87,16 @@ describe('GameRecorder', () => {
         });
         expect(record.entries[1]).toMatchObject({ n: 2, before: { balls: [{ x: 55 }, { x: 50 }] } });
         expect(record.entries[1].shot).toBeUndefined();
+    });
+
+    it('keeps the versions of the format and of the physics and the table, the versions also in the list (SNKR-195)', () => {
+        const { recorder, position, fire } = setup();
+        position(snapshot(0));
+        fire(fired(0));
+
+        const [info] = recorder.list();
+        expect(info).toMatchObject({ format: RECORD_FORMAT, physics: PHYSICS_VERSION });
+        expect(recorder.load(info.id)).toMatchObject({ format: RECORD_FORMAT, physics: PHYSICS_VERSION, tableShape: TABLE });
     });
 
     it('keeps a shot of a human without asked and executed; a change of the position before a shot replaces it', () => {
@@ -166,6 +181,26 @@ describe('GameRecorder', () => {
         expect(kept.length).toBeGreaterThan(0);
         expect(kept.length).toBeLessThan(5);
         expect(small.recorder.load(kept.at(-1)!.id)?.entries[0].before.balls[0].x).toBe(4);
+    });
+});
+
+describe('a record of another version (SNKR-195)', () => {
+    const [format, physics] = [RECORD_FORMAT, PHYSICS_VERSION].map(version => version.split('.').map(Number));
+    const of = ([major, minor]: number[], [majorStep, minorStep]: [number, number]): string => `${major + majorStep}.${minor + minorStep}`;
+    const trouble = (formatStep: [number, number], physicsStep: [number, number]) => recordTrouble({ format: of(format, formatStep), physics: of(physics, physicsStep) });
+
+    it('is played with the same MAJOR and no newer MINOR, both of the format and of the physics', () => {
+        expect(trouble([0, 0], [0, 0])).toBeNull();
+        expect([trouble([0, 1], [0, 0]), trouble([0, 0], [0, 1]), trouble([1, 0], [0, 0]), trouble([0, 0], [1, 0])]).toEqual(['newer', 'newer', 'newer', 'newer']);
+        expect([trouble([-1, 5], [0, 0]), trouble([0, 0], [-1, 5])]).toEqual(['older', 'older']);
+        // an update helps against the newer one only
+        expect(trouble([1, 0], [-1, 0])).toBe('newer');
+    });
+
+    it('is older when it says no version, as the records before the format 1.0', () => {
+        expect(recordTrouble({})).toBe('older');
+        expect(recordTrouble({ physics: 2 as unknown as string })).toBe('older');
+        expect(recordTrouble({ format: 'x', physics: PHYSICS_VERSION })).toBe('older');
     });
 });
 
