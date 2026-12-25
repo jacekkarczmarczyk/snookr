@@ -15,7 +15,7 @@ import { initFullScreen } from './vue/fullScreen';
 import { disciplineOf } from './vue/lastGame';
 import { gameLocation } from './vue/gameChoices';
 import { App } from './vue/App';
-import './snookr.css';
+import './vue/styles/index.css';
 
 initFullScreen();
 if (isTauri()) {

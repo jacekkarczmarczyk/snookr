@@ -1,0 +1,52 @@
+/** The matches played again. */
+export interface ReplayTexts {
+    /** The list of the replays (SNKR-184) */
+    replays: { title: string; none: string; shots(count: number): string; commentary: string; newCommentaries: Record<'asLive' | 'knowing' | 'guessing', string>; anew: string; save: string; play: string };
+    /** A record played again (SNKR-61): Ctrl+O opens the file */
+    replay: {
+        title(shot: number, shots: number): string;
+        pause: string;
+        resume: string;
+        stop: string;
+        keys: string;
+        commentaries: Record<'live' | 'replay' | 'none', string>;
+        /** The commentary for the replay is being written: so many shots, about so long still (s; null: not known yet) */
+        writing: string;
+        written(shots: number, of: number, left: number | null): string;
+        /** The record was made with another physics */
+        otherPhysics: string;
+        failed(error: string): string;
+    };
+}
+
+export const pl: ReplayTexts = {
+    replays: { title: 'Powtórki', none: 'Nie ma jeszcze żadnego meczu do obejrzenia.', shots: count => `uderzenia: ${count}`, commentary: 'Komentarz', newCommentaries: { asLive: 'nowy, jak na żywo', knowing: 'nowy: powtórka, zna wynik', guessing: 'nowy: powtórka, nie zna wyniku' }, anew: 'Napisz go od nowa', save: 'Zapisz do pliku', play: 'Odtwórz' },
+    replay: {
+        title: (shot, shots) => `Powtórka · uderzenie ${shot}/${shots}`,
+        pause: 'Pauza',
+        resume: 'Dalej',
+        stop: 'Koniec',
+        keys: 'Spacja: pauza · Esc: koniec',
+        commentaries: { live: 'komentarz z meczu', replay: 'komentarz do powtórki', none: 'bez komentarza' },
+        writing: 'Komentator się przygotowuje',
+        written: (shots, of, left) => `uderzenia: ${shots}/${of}${left === null ? '' : ` · jeszcze ok. ${left < 60 ? `${Math.max(5, Math.ceil(left / 5) * 5)} s` : `${Math.round(left / 60)} min`}`}`,
+        otherPhysics: 'Nagranie z inną fizyką: bile mogą iść inaczej niż w meczu.',
+        failed: error => `Nie da się odtworzyć: ${error}`,
+    },
+};
+
+export const en: ReplayTexts = {
+    replays: { title: 'Replays', none: 'There is no match to watch yet.', shots: count => `shots: ${count}`, commentary: 'Commentary', newCommentaries: { asLive: 'new, as if live', knowing: 'new: a replay, knows the result', guessing: 'new: a replay, does not know the result' }, anew: 'Write it anew', save: 'Save to a file', play: 'Play' },
+    replay: {
+        title: (shot, shots) => `Replay · shot ${shot}/${shots}`,
+        pause: 'Pause',
+        resume: 'Play',
+        stop: 'End',
+        keys: 'Space: pause · Esc: end',
+        commentaries: { live: 'commentary of the match', replay: 'commentary for the replay', none: 'no commentary' },
+        writing: 'The commentator is getting ready',
+        written: (shots, of, left) => `shots: ${shots}/${of}${left === null ? '' : ` · about ${left < 60 ? `${Math.max(5, Math.ceil(left / 5) * 5)} s` : `${Math.round(left / 60)} min`} more`}`,
+        otherPhysics: 'Recorded with another physics: the balls may go elsewhere than in the match.',
+        failed: error => `Cannot replay: ${error}`,
+    },
+};

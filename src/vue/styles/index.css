@@ -1,0 +1,14 @@
+/* The styles of the interface; the order counts: the later ones win */
+@import "./base.css";
+@import "./menus.css";
+@import "./appSettings.css";
+@import "./updateNotice.css";
+@import "./replays.css";
+@import "./table.css";
+@import "./scoreBoard.css";
+@import "./results.css";
+@import "./dialogs.css";
+@import "./claudeConnect.css";
+@import "./startDialog.css";
+@import "./traits.css";
+@import "./welcome.css";

@@ -1,6 +1,12 @@
 import { ref } from 'vue';
-import { en } from './en';
-import { pl } from './pl';
+import * as claude from './claude';
+import * as common from './common';
+import * as desktop from './desktop';
+import * as match from './match';
+import * as physics from './physics';
+import * as replay from './replay';
+import * as rules from './rules';
+import * as welcome from './welcome';
 import type { Texts } from './Texts';
 
 /*
@@ -13,7 +19,11 @@ export type Locale = typeof LOCALES[number];
 /** Each language in its own words */
 export const LOCALE_NAMES: Record<Locale, string> = { pl: 'Polski', en: 'English' };
 
-const TEXTS: Record<Locale, Texts> = { pl, en };
+const textsIn = (of: Locale): Texts => ({
+    ui: { ...common[of], ...welcome[of], ...match[of], ...physics[of], ...claude[of], ...desktop[of], ...replay[of] },
+    rules: rules[of],
+});
+const TEXTS: Record<Locale, Texts> = { pl: textsIn('pl'), en: textsIn('en') };
 const STORAGE_KEY = 'snookr.locale';
 
 function isLocale(value: unknown): value is Locale {

@@ -1,0 +1,38 @@
+/* Table */
+
+.snookr-ui-table {
+    /* the table in the middle of the place left by the board */
+    display: grid;
+    place-content: center;
+    flex: 1;
+    /* the size of the table comes from this one, never the other way round */
+    min-height: 0;
+    -moz-user-select: none;
+    -webkit-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -o-user-select: none;
+}
+
+/* as big as the canvas; the background and the cue lie in it from its corner */
+.snookr-ui-table__stage {
+    position: relative;
+}
+
+.snookr-ui-table .snookr-table-background {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+}
+
+.snookr-ui-table .snookr-table-canvas {
+    position: relative;
+    display: block;
+    z-index: 1001;
+}
+
+.snookr-ui-table .snookr-table-cue {
+    position: absolute;
+    z-index: 1002;
+}

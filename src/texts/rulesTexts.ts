@@ -1,7 +1,7 @@
 import type { PoolBallSkin } from '../drawing';
 import type { Ball, BallOn, BoardNote, ChoiceOption, CueBallZone, Foul, FrameState, PoolGroup, RulesMessage, ShotChoice } from '../rules';
 import { texts } from './i18n';
-import type { RulesWords } from './Texts';
+import type { RulesWords } from './rules';
 
 /**
  * The texts of the rules: what the rules tell the players (fouls, messages, choices, notes), worded for the game in

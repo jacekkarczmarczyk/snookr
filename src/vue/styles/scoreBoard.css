@@ -1,0 +1,241 @@
+/* Score board - classic TV bar (mock S1) */
+
+.snookr-ui-board {
+    /* constant height, so that the table does not change its size when the break tab appears */
+    height: 84px;
+    box-sizing: border-box;
+    padding-top: 6px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 14px;
+    user-select: none;
+}
+
+.snookr-ui-board__wrap {
+    position: relative;
+}
+
+.snookr-ui-board__bar {
+    display: flex;
+    height: 46px;
+    color: #fff;
+    font: 600 19px/1 var(--snookr-font);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    position: relative;
+    z-index: 1;
+}
+
+.snookr-ui-player-panel {
+    display: flex;
+    align-items: center;
+    width: 300px;
+}
+
+.snookr-ui-player-panel__arrow {
+    width: 26px;
+    text-align: center;
+    color: transparent;
+    font-size: 13px;
+}
+
+.snookr-ui-player-panel.current .snookr-ui-player-panel__arrow {
+    color: var(--snookr-gold-text);
+    text-shadow: 0 0 6px rgba(242, 201, 76, .8);
+}
+
+.snookr-ui-player-panel__name {
+    flex: 1;
+    padding: 0 8px;
+    white-space: nowrap;
+}
+
+.snookr-ui-player-panel.right .snookr-ui-player-panel__name {
+    text-align: right;
+}
+
+/* The level of the player next to the name (mock SNKR-42, badge 3; of a human too, SNKR-121) */
+.snookr-ui-player-panel__level {
+    margin-left: 8px;
+    color: #9a9aa2;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.snookr-ui-player-panel.right .snookr-ui-player-panel__level {
+    margin: 0 8px 0 0;
+}
+
+/* No session of Claude plays for the player yet (SNKR-102): a red dot before the level */
+.snookr-ui-player-panel__level--away::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: #e0574a;
+    vertical-align: middle;
+}
+
+.snookr-ui-player-panel__score {
+    width: 62px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--snookr-gold);
+    color: #111;
+    font-size: 23px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25);
+}
+
+.snookr-ui-board__frames {
+    width: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+    color: var(--snookr-gold-text);
+    background: var(--snookr-panel);
+}
+
+.snookr-ui-board__frames small {
+    font-size: 14px;
+    color: #bbb;
+}
+
+.snookr-ui-board__tab {
+    position: absolute;
+    top: 100%;
+    margin-top: -1px;
+    padding: 5px 14px 4px;
+    display: flex;
+    gap: 14px;
+    background: var(--snookr-tab);
+    border: 1px solid var(--snookr-frame);
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+    color: #eee;
+    font: 600 13px/1 var(--snookr-font);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+}
+
+.snookr-ui-board__tab b {
+    color: var(--snookr-gold-text);
+    font-size: 15px;
+}
+
+.snookr-ui-board__tab--left {
+    left: 40px;
+}
+
+.snookr-ui-board__tab--right {
+    right: 40px;
+}
+
+.snookr-ui-board__free-ball {
+    color: #7cf29a;
+}
+
+/* A declaration before the shot (push out): pressed while declared */
+.snookr-ui-board__declare {
+    margin: -3px 0 -2px;
+    padding: 2px 8px;
+    border: 1px solid var(--snookr-frame);
+    border-radius: 4px;
+    background: transparent;
+    color: #eee;
+    font: inherit;
+    cursor: pointer;
+}
+
+.snookr-ui-board__declare:hover:enabled {
+    border-color: var(--snookr-gold-text);
+}
+
+/* In the turn of Claude: its declaration is only seen */
+.snookr-ui-board__declare:disabled {
+    cursor: default;
+}
+
+.snookr-ui-board__declare.is-active {
+    background: var(--snookr-gold-text);
+    border-color: var(--snookr-gold-text);
+    color: #111;
+}
+
+.snookr-ui-board__warning {
+    color: #ff9a7a;
+}
+
+.snookr-ui-board__frame-ball {
+    color: var(--snookr-gold-text);
+}
+
+/* Spin selector */
+
+.snookr-ui-spinner-ball {
+    padding: 4px;
+    border-radius: 50%;
+    background: var(--snookr-round);
+    border: 1px solid var(--snookr-frame);
+    box-shadow: var(--snookr-shadow);
+}
+
+.snookr-ui-spinner-ball__ball {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff 0%, #e8e8e8 40%, #b9b9b9 100%);
+    cursor: pointer;
+}
+
+.snookr-ui-spinner-ball__ball::before,
+.snookr-ui-spinner-ball__ball::after {
+    content: '';
+    position: absolute;
+    background: rgba(0, 0, 0, .15);
+    pointer-events: none;
+}
+
+.snookr-ui-spinner-ball__ball::before {
+    left: 50%;
+    top: 6px;
+    bottom: 6px;
+    width: 1px;
+}
+
+.snookr-ui-spinner-ball__ball::after {
+    top: 50%;
+    left: 6px;
+    right: 6px;
+    height: 1px;
+}
+
+.snookr-ui-spinner-ball__indicator {
+    position: absolute;
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #c8102e;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, .7);
+    top: 0;
+    left: 0;
+    transform: translate(27px, 27px);
+
+    @media (prefers-reduced-motion: no-preference) {
+        &.is-played {
+            transition: top .35s ease-out, left .35s ease-out, filter .35s ease-out;
+        }
+    }
+}

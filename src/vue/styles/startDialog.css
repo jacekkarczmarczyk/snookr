@@ -1,0 +1,93 @@
+/* The dialog after Play (SNKR-75): the options of the game, the words for Claude, Play */
+
+.snookr-ui-start-dialog__panel {
+    width: min(600px, calc(100vw - 32px));
+}
+
+.snookr-ui-start-dialog__body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-height: calc(100vh - 140px);
+    padding: 16px 22px 22px;
+    overflow-y: auto;
+}
+
+.snookr-ui-start-dialog__panel--wide {
+    width: min(1080px, calc(100vw - 32px));
+}
+
+/* the choices of the rules beside the ones of the table, each under its gold title; under each other when narrow */
+.snookr-ui-start-dialog__groups {
+    display: grid;
+    gap: 14px 44px;
+
+    .snookr-ui-start-dialog__panel--wide & {
+        @media (min-width: 900px) {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+}
+
+.snookr-ui-start-dialog__group {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 12px;
+
+    & + &::before {
+        content: "";
+        position: absolute;
+        inset: -7px 0 auto;
+        border-top: 1px solid rgba(201, 164, 58, .25);
+
+        @media (min-width: 900px) {
+            inset: 0 auto 0 -22px;
+            border-top: 0;
+            border-left: 1px solid rgba(201, 164, 58, .25);
+        }
+    }
+}
+
+.snookr-ui-start-dialog__group-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--snookr-gold-text);
+}
+
+.snookr-ui-start-dialog__choice {
+    display: grid;
+    gap: 6px;
+}
+
+.snookr-ui-start-dialog__label {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: #9a9aa2;
+}
+
+.snookr-ui-start-dialog__tabs {
+    width: 100%;
+
+    & button {
+        padding-inline: 6px;
+        font-size: 13px;
+        letter-spacing: .08em;
+    }
+}
+
+.snookr-ui-start-dialog__claude {
+    display: grid;
+    gap: 10px;
+}
+
+.snookr-ui-start-dialog__play {
+    justify-content: center;
+    min-width: 120px;
+    font-weight: 800;
+}
