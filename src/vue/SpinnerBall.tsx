@@ -2,11 +2,9 @@ import { defineComponent } from 'vue';
 import type { PropType } from 'vue';
 import type { SpinPower } from '../match/SpinPower';
 
-interface PointerData {
-    layerX: number;
-    layerY: number;
-    target: HTMLElement;
-}
+/** The full spin, in px from the middle of the ball 64 px wide */
+const FULL_SPIN = 24;
+const BALL_SIZE = 64;
 
 export const SpinnerBall = defineComponent({
     name: 'SpinnerBall',
@@ -20,68 +18,40 @@ export const SpinnerBall = defineComponent({
     setup(props) {
         let drag = false;
 
-        const mouseDownOnBall = ({ layerX, layerY, target }: PointerData) => {
-            props.spinPower.setPower(-(layerY - target.offsetHeight / 2) / 24, (layerX - target.offsetWidth / 2) / 24);
-            drag = true;
-            return false;
+        /** From the middle of the ball, whatever is under the pointer: the ball or the dot itself */
+        const point = (event: PointerEvent): void => {
+            const { left, top, width, height } = (event.currentTarget as HTMLElement).getBoundingClientRect();
+            const full = width * FULL_SPIN / BALL_SIZE;
+            props.spinPower.setPower((top + height / 2 - event.clientY) / full, (event.clientX - left - width / 2) / full);
         };
 
-        const mouseDownOnIndicator = ({ layerX, layerY, target }: PointerData) => {
-            return mouseDownOnBall({
-                layerX: layerX + target.offsetLeft,
-                layerY: layerY + target.offsetTop,
-                target: target.parentNode as HTMLElement
-            });
-        };
-
-        const toPointerData = (event: MouseEvent): PointerData => ({
-            layerX: event.layerX,
-            layerY: event.layerY,
-            target: event.target as HTMLElement,
-        });
-
-        const mouseEnter = () => {
-            drag = false;
-        };
-
-        const mouseMove = (event: MouseEvent) => {
-            if (drag) {
-                const target = event.target as HTMLElement;
-                if (target.classList.contains('snookr-ui-spinner-ball__ball')) {
-                    return mouseDownOnBall(toPointerData(event));
-                } else if (target.classList.contains('snookr-ui-spinner-ball__indicator')) {
-                    return mouseDownOnIndicator(toPointerData(event));
-                }
+        const start = (event: PointerEvent): void => {
+            if (event.button === 0) {
+                drag = true;
+                // dragged on outside of the ball too: the spin stays at its edge
+                (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+                point(event);
             }
         };
 
-        const endDrag = () => {
+        const end = (): void => {
             drag = false;
-            return false;
-        };
-
-        const onBallMouseDown = (event: MouseEvent) => {
-            if (event.target === event.currentTarget) {
-                mouseDownOnBall(toPointerData(event));
-            }
         };
 
         return () => (
             <div class="snookr-ui-spinner-ball">
                 <div
                     class="snookr-ui-spinner-ball__ball"
-                    onMouseenter={mouseEnter}
-                    onMousemove={mouseMove}
-                    onMousedown={onBallMouseDown}
-                    onMouseup={endDrag}
+                    onPointerdown={start}
+                    onPointermove={(event: PointerEvent) => drag && point(event)}
+                    onPointerup={end}
+                    onPointercancel={end}
                 >
                     <div
                         class={['snookr-ui-spinner-ball__indicator', { 'is-played': props.played }]}
-                        onMousedown={(event: MouseEvent) => mouseDownOnIndicator(toPointerData(event))}
-                        onMouseup={endDrag}
                         style={{
-                            top: (-props.spinPower.getForwardSpinPower() * 24) + 'px',
-                            left: (props.spinPower.getSideSpinPower() * 24) + 'px',
+                            top: (-props.spinPower.getForwardSpinPower() * FULL_SPIN) + 'px',
+                            left: (props.spinPower.getSideSpinPower() * FULL_SPIN) + 'px',
                             ...(props.blur > 0 ? { filter: `blur(${props.played ? 0 : props.blur}px)` } : {}),
                         }}
                     ></div>

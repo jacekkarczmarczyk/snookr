@@ -197,6 +197,8 @@
     border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #fff 0%, #e8e8e8 40%, #b9b9b9 100%);
     cursor: pointer;
+    /* a finger drags the dot, not the page */
+    touch-action: none;
 }
 
 .snookr-ui-spinner-ball__ball::before,
