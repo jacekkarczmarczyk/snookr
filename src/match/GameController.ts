@@ -42,7 +42,7 @@ import { Vector } from '../math/Vector';
 import { texts } from '../texts/i18n';
 import { describeChoices, describeMessage } from '../texts/rulesTexts';
 import type { RulesTextContext } from '../texts/rulesTexts';
-import { getCallMarks, isCallMissing, pickCall } from './calling';
+import { areCallMarksLit, CALL_BLINK_TIME, getCallMarks, isCallMissing, pickCall } from './calling';
 import { GameClocks } from './GameClocks';
 import { TableCrowd } from './TableCrowd';
 
@@ -111,6 +111,8 @@ export class GameController {
     private thought: ThoughtOnTable | null = null;
     /** What the commentator draws, see showPen */
     private pen: readonly PenMark[] = [];
+    /** When a human has declared the shot (performance.now()) */
+    private calledAt = -Infinity;
     /** A repaint waits for the next frame */
     private repaintAsked = false;
     /** The place of the table on the page changes its size; one that has left the page has none */
@@ -842,10 +844,17 @@ export class GameController {
             const aimed = this.showMouseAim();
             this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), { ...this.gameState.currentGameState, settingCueBall: byMouse }, blur, this.gameState.spinPower.getSideSpinPower(), held, aimed?.ghost && this.tableRenderer.getScreenPosition(aimed.ghost), this.isDeclaring());
             const { call, calling } = this.gameState;
-            if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
-                this.tableRenderer.paintCall(getCallMarks(this.getGame(), this.gameState));
-            }
             const now = performance.now();
+            if (call?.ball || call?.pocket !== undefined || call?.rails?.length || calling) {
+                // a human who has declared aims on a table without marks: they blink and are gone (SNKR-230)
+                const sinceCall = this.isHumanAtTable() && !this.isDeclaring() ? now - this.calledAt : 0;
+                if (areCallMarksLit(sinceCall)) {
+                    this.tableRenderer.paintCall(getCallMarks(this.getGame(), this.gameState));
+                }
+                if (sinceCall > 0 && sinceCall < CALL_BLINK_TIME) {
+                    this.askRepaint();
+                }
+            }
             const pen = playing ? [] : penLeft(this.pen, now);
             const hidden = thinkingHidden(displaySettings.commentary, this.isCommentatorHeard(), pen.length > 0);
             if (this.plan && displaySettings.plan && !hidden && !playing) {
@@ -889,6 +898,7 @@ export class GameController {
         if (picked) {
             this.gameState.call = picked.call;
             this.gameState.calling = !picked.complete;
+            this.calledAt = performance.now();
         }
     }
 

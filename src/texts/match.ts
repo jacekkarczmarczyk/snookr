@@ -12,6 +12,7 @@ export interface MatchTexts {
     called(ball: string): string;
     calledRails(count: number): string;
     calledPocket: string;
+    changeCall: string;
     callShot: string;
     nominateBall: string;
     callHintRails: string;
@@ -82,6 +83,7 @@ export const pl: MatchTexts = {
     called: ball => `Zapowiedź: ${ball}`,
     calledRails: count => ` · bandy: ${count}`,
     calledPocket: ' · łuza',
+    changeCall: ' · zmień',
     callShot: 'Zapowiedz',
     nominateBall: 'Nominuj bilę',
     callHintRails: 'Kliknij bilę, bandy po kolei, potem łuzę',
@@ -143,6 +145,7 @@ export const en: MatchTexts = {
     called: ball => `Called: ${ball}`,
     calledRails: count => ` · rails: ${count}`,
     calledPocket: ' · pocket',
+    changeCall: ' · change',
     callShot: 'Call shot',
     nominateBall: 'Nominate ball',
     callHintRails: 'Click the ball, the rails in order, then the pocket',

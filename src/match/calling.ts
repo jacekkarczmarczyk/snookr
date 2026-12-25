@@ -4,7 +4,6 @@ import type { TableBall } from '../physics/TableBall';
 import type { Game } from '../table/Game';
 import { railAt, railLines } from '../table/poolTable';
 import type { CallMarks } from '../table/GameRenderer';
-import { isClaudeSeat } from '../players/seats';
 import { displaySettings } from './displaySettings';
 import type { GameState } from './gameState';
 import type { CallOptions, FrameState, ShotCall } from '../rules';
@@ -12,6 +11,15 @@ import type { CallOptions, FrameState, ShotCall } from '../rules';
 /*
  * The call of the next shot by the clicks on the table: the ball, the pocket, the rails.
  */
+
+/** The marks of what a human has called blink so long and are gone (ms, SNKR-230); so long they are seen, then not */
+export const CALL_BLINK_TIME = 1500;
+const BLINK = 250;
+
+/** Whether the marks are seen so long after the call (ms) */
+export function areCallMarksLit(sinceCall: number): boolean {
+    return sinceCall < CALL_BLINK_TIME && Math.floor(sinceCall / BLINK) % 2 === 0;
+}
 
 /** Everything the rules ask for is called */
 function isComplete(options: CallOptions, call: ShotCall<TableBall>): boolean {
@@ -33,6 +41,7 @@ export function isCallMissing({ callOptions, call, trial }: Pick<GameState, 'cal
  * Calling: a click on an object ball calls it, a click on a pocket calls the pocket, a click on a rail (bank pool)
  * adds it to the called rails (on the last one again: takes it back); with everything called the clicks aim again.
  * When the rules ask for a pocket alone (the one-pocket breaker), a click on one of the pockets chooses it.
+ * A call that was complete is changed (SNKR-230): another ball begins it anew, another pocket is for the same ball.
  *
  * @param called what is called already
  * @param position where on the table the click was
@@ -52,7 +61,7 @@ export function pickCall(game: Game, state: FrameState, options: CallOptions, ca
     const layout = game.getTable().getPoolLayout();
     const rail = options.rails && layout ? railAt(layout, position, game.getCueBall().getBallRadius() * 3) : null;
     // a ball called instead of a safety or a push out
-    const call: ShotCall<TableBall> = called?.safety || called?.pushOut ? {} : { ...called };
+    const call: ShotCall<TableBall> = called?.safety || called?.pushOut || ball && called && isComplete(options, called) ? {} : { ...called };
     if (ball) {
         call.ball = markRaw(ball);
         // the rails of another ball are called again
@@ -68,19 +77,15 @@ export function pickCall(game: Game, state: FrameState, options: CallOptions, ca
     return { call, complete: isComplete(options, call) };
 }
 
-/**
- * What is called, and while calling: the pockets and the rails (bank pool) to pick from. Once a human has called the
- * pocket the ball is marked no more: its ring would lie under the ghost ball they aim with (SNKR-226).
- */
-export function getCallMarks(game: Game, { call, calling, callOptions, seats, currentPlayer }: Pick<GameState, 'call' | 'calling' | 'callOptions' | 'seats' | 'currentPlayer'>): CallMarks {
+/** What is called, and while calling: the pockets and the rails (bank pool) to pick from */
+export function getCallMarks(game: Game, { call, calling, callOptions }: Pick<GameState, 'call' | 'calling' | 'callOptions'>): CallMarks {
     const table = game.getTable();
     const layout = table.getPoolLayout();
     const lines = layout ? railLines(layout) : {};
     const allPockets = table.getTablePots().getPots().map((_, index) => index);
     const pocketHints = callOptions?.pocketChoice ?? (callOptions?.pocket ? allPockets : []);
-    const aims = !calling && call?.pocket !== undefined && !isClaudeSeat(seats[currentPlayer]);
     return {
-        ball: call?.ball && !aims ? toRaw(call.ball) : null,
+        ball: call?.ball ? toRaw(call.ball) : null,
         pocket: call?.pocket ?? null,
         pocketHints: calling ? pocketHints : [],
         rails: (call?.rails ?? []).map(rail => lines[rail]).filter(line => !!line),

@@ -150,6 +150,10 @@ export const ScoreBoard = defineComponent({
                         : missing ? ui.callFirst(ask) : ask;
                     hint = callOptions.rails ? ui.callHintRails : callOptions.pocket ? ui.callHintPocket : ui.callHintBall;
                 }
+                // the marks are gone from the table (SNKR-230)
+                if (human && !calling && !missing && (call?.ball || call?.pocket !== undefined)) {
+                    label += ui.changeCall;
+                }
                 items.push(
                     <button
                         type="button"

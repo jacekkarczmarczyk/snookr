@@ -89,6 +89,18 @@ describe('the declarations on the board', () => {
         expect(gameState.calling).toBe(false);
     });
 
+    it('a human sees what is called and that it can be changed (SNKR-230)', async () => {
+        const { ui } = texts();
+        const call = { pocket: 2 } as GameState['call'];
+        const callOptions = { pocket: false, safety: false, pocketChoice: [2, 3] };
+        const { gameState, button } = board([HUMAN, CLAUDE], 0, { call, callOptions });
+        await button(ui.pocketChosen + ui.changeCall).trigger('click');
+        expect(gameState.calling).toBe(true);
+        expect(button(ui.pocketChosen)).toBeDefined();
+        // nothing to change for a human in the turn of Claude
+        expect(board([HUMAN, CLAUDE], 1, { call, callOptions }).button(ui.pocketChosen)).toBeDefined();
+    });
+
     it.each([
         ['against Claude', [HUMAN, CLAUDE], 0],
         ['of two humans, the first player', [HUMAN, HUMAN], 0],

@@ -3,10 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Point } from '../math/Point';
 import type { TableBall } from '../physics/TableBall';
 import { HUMAN } from '../players/seats';
-import type { Seat } from '../players/seats';
 import type { CallOptions, ShotCall } from '../rules';
 import { snookerGame } from '../table/testing';
-import { getCallMarks, isCallMissing } from './calling';
+import { areCallMarksLit, CALL_BLINK_TIME, isCallMissing, pickCall } from './calling';
 import { displaySettings } from './displaySettings';
 import { GameController } from './GameController';
 
@@ -16,25 +15,37 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-describe('the marks of the declaration on the table (SNKR-226)', () => {
+describe('the marks of the declaration on the table (SNKR-230)', () => {
+    it('blink and are gone', () => {
+        const seen = Array.from({ length: 80 }, (_, i) => areCallMarksLit(25 * i));
+        expect(seen[0]).toBe(true);
+        expect(seen.filter((lit, i) => lit !== seen[i - 1])).toHaveLength(6);
+        expect(seen.slice(CALL_BLINK_TIME / 25)).not.toContain(true);
+    });
+});
+
+describe('a declaration changed before the shot (SNKR-230)', () => {
     const game = snookerGame();
-    const ball = game.getBallSet().unpotted().not(game.getCueBall()).first()!;
-    const callOptions = { pocket: true, safety: true };
-    const marked = (call: ShotCall<TableBall>, calling: boolean, seat: Seat = HUMAN) => {
-        const marks = getCallMarks(game, { call, calling, callOptions, seats: [seat, HUMAN], currentPlayer: 0 });
-        return [marks.ball !== null, marks.pocket];
+    const state = game.getRuleset().startFrame(0, []);
+    const [one, other] = game.getBallSet().unpotted().not(game.getCueBall()).map(ball => ball);
+    const pots = game.getTable().getTablePots().getPots();
+    const picked = (options: CallOptions, call: ShotCall<TableBall>, position: Point, from = state) => {
+        const { call: { ball, pocket }, complete } = pickCall(game, from, options, call, position)!;
+        return [ball, pocket, complete];
     };
 
-    it('a human aims with the pocket marked alone; the ball is marked while calling and where no pocket is called', () => {
-        expect(marked({ ball }, true)).toEqual([true, null]);
-        expect(marked({ ball, pocket: 2 }, true)).toEqual([true, 2]);
-        expect(marked({ ball, pocket: 2 }, false)).toEqual([false, 2]);
-        // snooker: the nominated colour
-        expect(marked({ ball }, false)).toEqual([true, null]);
+    it('pool: another ball waits for its pocket, another pocket is for the same ball', () => {
+        const options = { pocket: true, safety: true };
+        expect(picked(options, { ball: one, pocket: 2 }, other.getPosition())).toEqual([other, undefined, false]);
+        expect(picked(options, { ball: one, pocket: 2 }, pots[3].getCenter())).toEqual([one, 3, true]);
+        // not complete yet: the pocket was picked first
+        expect(picked(options, { pocket: 2 }, other.getPosition())).toEqual([other, 2, true]);
     });
 
-    it('both are marked for the shot of Claude', () => {
-        expect(marked({ ball, pocket: 2 }, false, { kind: 'claude', level: 'pro' })).toEqual([true, 2]);
+    // WPBSA S2 R12
+    it('snooker: another colour takes the place of the nominated one', () => {
+        const [blue, yellow] = ['blue', 'yellow'].map(color => game.getBallSet().filter(ball => ball.getBallType() === color).first()!);
+        expect(picked({ pocket: false, safety: false }, { ball: blue }, yellow.getPosition(), { ...state, ballOn: { kind: 'anyColor' } } as typeof state)).toEqual([yellow, undefined, true]);
     });
 });
 
