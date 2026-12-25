@@ -36,8 +36,8 @@ function setup(claude = true) {
     const onTrain = vi.fn();
     // the preview draws a table on a canvas
     const wrapper = mount(WelcomeScreen, { props: { gameState, onStart, onTrain }, global: { stubs: { WelcomePreview: true }, provide: claude ? { [CLAUDE_API as symbol]: {} } : {} } });
-    // a click on the game opens its dialog, its Play starts the match (SNKR-75)
-    const open = () => wrapper.find('.snookr-ui-game-list__row.is-selected').trigger('click');
+    // Play beside the game opens its dialog, the Play there starts the match (SNKR-75)
+    const open = () => wrapper.find('.snookr-ui-welcome__start .snookr-ui-gold-button').trigger('click');
     const play = async () => {
         await open();
         await wrapper.find('.snookr-ui-start-dialog__play').trigger('click');
@@ -170,11 +170,29 @@ describe('the dialog after Play (SNKR-75)', () => {
         expect(onStart).toHaveBeenCalledWith('snooker', 'regular', ['A', 'B'], 3, 15, '12', '', false, [HUMAN, HUMAN], 'winner');
     });
 
-    it('Training opens the table with the choices of the dialog, without a match (SNKR-225)', async () => {
+    it('a click on a game shows it, nothing starts before Play', async () => {
+        saveLastGame('9ball', ['A', 'B'], 5, 15, '9', '', false, [HUMAN, HUMAN]);
+        const { wrapper, onStart, play } = setup();
+        const shown = () => wrapper.find('.snookr-ui-welcome__preview-name').text();
+        const row = wrapper.findAll('.snookr-ui-game-list__row').find(each => each.text().includes(texts().ui.games['10ball'].name))!;
+        await row.trigger('mouseenter');
+        expect(shown()).toBe(texts().ui.games['9ball'].name);
+        await row.trigger('click');
+        expect(shown()).toBe(texts().ui.games['10ball'].name);
+        expect(wrapper.find('.snookr-ui-start-dialog').exists()).toBe(false);
+        await play();
+        expect(onStart).toHaveBeenCalledWith('pool', '10ball', ...Array(8).fill(expect.anything()));
+    });
+
+    it('Train opens the table with its choices, without a match (SNKR-225)', async () => {
         saveLastGame('9ball', ['A', 'Claude'], 5, 15, '7', 'kitchen', false, [HUMAN, CLUB]);
-        const { wrapper, onStart, onTrain, open } = setup();
-        await open();
-        await wrapper.find('.snookr-ui-start-dialog__train').trigger('click');
+        const { wrapper, onStart, onTrain } = setup();
+        await wrapper.find('.snookr-ui-welcome__train').trigger('click');
+        const labels = wrapper.findAll('.snookr-ui-start-dialog__label').map(label => label.text());
+        expect(labels).toContain(texts().ui.start.table);
+        expect(labels).not.toContain(texts().ui.start.breaks);
+        expect(labels).not.toContain(texts().ui.start.threeBalls);
+        await wrapper.find('.snookr-ui-start-dialog__play').trigger('click');
 
         expect(onTrain).toHaveBeenCalledWith('pool', '9ball', 15, '7', 'kitchen');
         expect(onStart).not.toHaveBeenCalled();

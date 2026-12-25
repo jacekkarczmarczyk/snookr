@@ -19,10 +19,8 @@ export const GameList = defineComponent({
         games: { type: Array as PropType<GameRow[]>, required: true },
         selected: { type: String as PropType<string | null>, default: null },
         available: Boolean,
-        /** Game under the mouse, null when the mouse leaves the list */
-        onHover: { type: Function as PropType<(gameId: string | null) => void>, required: true },
-        /** A click (or Enter): the game chosen, its start dialog opens */
-        onStart: { type: Function as PropType<(gameId: string) => void>, required: true },
+        /** A click (or Enter): the game is shown beside the list, with the buttons that start it */
+        onSelect: { type: Function as PropType<(gameId: string) => void>, required: true },
     },
     setup(props) {
         const renderRow = (game: GameRow) => (
@@ -32,12 +30,11 @@ export const GameList = defineComponent({
                     'is-disabled': !props.available || game.soon,
                 }]}
                 tabindex={0}
-                onMouseenter={() => props.onHover(game.id)}
-                onClick={() => props.onStart(game.id)}
+                onClick={() => props.onSelect(game.id)}
                 onKeydown={(event: KeyboardEvent) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
-                        props.onStart(game.id);
+                        props.onSelect(game.id);
                     }
                 }}
             >
@@ -50,7 +47,7 @@ export const GameList = defineComponent({
         );
 
         return () => (
-            <div class="snookr-ui-game-list" onMouseleave={() => props.onHover(null)}>
+            <div class="snookr-ui-game-list">
                 {props.games.map(renderRow)}
             </div>
         );

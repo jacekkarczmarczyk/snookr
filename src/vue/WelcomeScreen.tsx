@@ -38,12 +38,6 @@ const DISCIPLINES: Discipline[] = ['snooker', 'pool'];
 const POOL_DEFAULT_RACE_TO = 5;
 const PLAYER_NAME_MAX_LENGTH = 18;
 
-/**
- * Hovering over the list shows the game in the preview after a short delay, so that moving the mouse across the list
- * does not render every table on the way.
- */
-const HOVER_DELAY = 120;
-
 /** The levels of the hand of a human on the list (SNKR-36): exact first, the default */
 const HUMAN_LEVELS = ['exact', ...HUMAN_ACCURACIES] as const;
 
@@ -78,7 +72,7 @@ export const WelcomeScreen = defineComponent({
         const last = loadLastGame();
         const ofLast = <T,>(value: T | null | undefined): Partial<Record<Discipline, T>> => last && value !== null && value !== undefined ? { [last.discipline]: value } : {};
         const discipline = ref<Discipline>(last?.discipline ?? 'snooker');
-        const selected = reactive<Record<Discipline, string | null>>({ snooker: GAMES.snooker[0].id, pool: null, ...ofLast(last?.game) });
+        const selected = reactive<Record<Discipline, string | null>>({ snooker: GAMES.snooker[0].id, pool: GAMES.pool[0].id, ...ofLast(last?.game) });
         const raceTo = reactive<Record<Discipline, number>>({ snooker: props.gameState.raceTo, pool: POOL_DEFAULT_RACE_TO, ...ofLast(last?.raceTo) });
         // the options of each game as last played (the start dialog, SNKR-75); the last match as it was
         const options = reactive<Record<string, GameOptions>>(last ? { [last.game]: { ...loadGameOptions(last.game), reds: last.reds, table: last.table, rules: last.rules, clock: last.clock, breaks: last.breaks } } : {});
@@ -96,9 +90,7 @@ export const WelcomeScreen = defineComponent({
         const levelMenu = ref<0 | 1 | null>(null);
         /** The player whose traits are being set (SNKR-142) */
         const traitsOf = ref<0 | 1 | null>(null);
-        const hovered = ref<string | null>(null);
         const starting = ref(false);
-        let hoverTimer = 0;
 
         const closeLevelMenu = (event: Event): void => {
             const target = event.target as Element | null;
@@ -111,7 +103,6 @@ export const WelcomeScreen = defineComponent({
             window.addEventListener('keydown', closeLevelMenu);
         });
         onBeforeUnmount(() => {
-            window.clearTimeout(hoverTimer);
             window.removeEventListener('mousedown', closeLevelMenu);
             window.removeEventListener('keydown', closeLevelMenu);
         });
@@ -145,15 +136,6 @@ export const WelcomeScreen = defineComponent({
             });
         });
 
-        const hover = (gameId: string | null): void => {
-            window.clearTimeout(hoverTimer);
-            if (gameId === null) {
-                hovered.value = null;
-            } else {
-                hoverTimer = window.setTimeout(() => hovered.value = gameId, HOVER_DELAY);
-            }
-        };
-
         const select = (gameId: string): void => {
             if (AVAILABLE[discipline.value] && !GAMES[discipline.value].find(game => game.id === gameId)?.soon) {
                 selected[discipline.value] = gameId;
@@ -166,12 +148,12 @@ export const WelcomeScreen = defineComponent({
 
         /** The players of Claude no session of Claude Code plays for yet (SNKR-102) */
         const away = (): AwayClaude[] => claudeAvailable ? awayClaudes({ seats, claudeConnection: props.gameState.claudeConnection }, playerNames()) : [];
-        /** The dialog after Play is open (SNKR-75) */
-        const dialogOpen = ref(false);
+        /** The dialog after Play (SNKR-75) or after Train (SNKR-225) is open */
+        const dialogOpen = ref<'play' | 'train' | null>(null);
 
-        const start = (): void => {
-            if (canStart() && selected[discipline.value]) {
-                dialogOpen.value = true;
+        const start = (what: 'play' | 'train'): void => {
+            if (canStart()) {
+                dialogOpen.value = what;
             }
         };
 
@@ -192,6 +174,9 @@ export const WelcomeScreen = defineComponent({
             saveGameOptions(gameId, { reds, table, rules, look, cloth });
             props.onTrain(discipline.value, gameId, reds, table, rules);
         };
+
+        /** The choices of the game for a training: the balls and the table, nothing of the match */
+        const trainingChoicesOf = (gameId: string): StartChoice[] => choicesOf(gameId).filter(({ group, key }) => group === 'table' || key === 'rules' || key === 'reds');
 
         /** The choices of the game in the dialog: only the ones it has */
         const choicesOf = (gameId: string): StartChoice[] => {
@@ -307,7 +292,7 @@ export const WelcomeScreen = defineComponent({
                             spellcheck={false}
                             aria-label={ui.playerName}
                             onInput={(event: Event) => names[index] = (event.target as HTMLInputElement).value}
-                            onKeydown={(event: KeyboardEvent) => event.key === 'Enter' && start()}
+                            onKeydown={(event: KeyboardEvent) => event.key === 'Enter' && start('play')}
                         />
                         <button
                             type="button"
@@ -330,9 +315,9 @@ export const WelcomeScreen = defineComponent({
             const { ui } = texts();
             const games = gameList(discipline.value);
             const available = AVAILABLE[discipline.value];
-            const previewId = hovered.value ?? selected[discipline.value] ?? games[0].id;
-            const preview = games.find(game => game.id === previewId) ?? games[0];
+            const preview = games.find(game => game.id === selected[discipline.value]) ?? games[0];
             const selectedGame = available ? selected[discipline.value] : null;
+            const training = dialogOpen.value === 'train';
 
             return (
                 <div class="snookr-ui-welcome">
@@ -373,32 +358,30 @@ export const WelcomeScreen = defineComponent({
                             class="snookr-ui-welcome__tabs"
                             tabs={DISCIPLINES.map(value => ({ value, label: ui.disciplines[value] }))}
                             value={discipline.value}
-                            onSelect={value => {
-                                hover(null);
-                                discipline.value = value as Discipline;
-                            }}
+                            onSelect={value => discipline.value = value as Discipline}
                         />
                         <GameList
                             class="snookr-ui-welcome__list"
                             games={games}
                             selected={selected[discipline.value]}
                             available={available}
-                            onHover={hover}
-                            onStart={gameId => {
-                                select(gameId);
-                                start();
-                            }}
+                            onSelect={select}
                         />
                         {dialogOpen.value && selectedGame && (
                             <StartDialog
-                                title={games.find(game => game.id === selectedGame)?.name ?? ''}
-                                choices={choicesOf(selectedGame)}
-                                away={away()}
-                                onCancel={() => dialogOpen.value = false}
-                                onTrain={() => train(selectedGame)}
+                                key={dialogOpen.value}
+                                title={training ? `${preview.name}: ${ui.training.title}` : preview.name}
+                                choices={training ? trainingChoicesOf(selectedGame) : choicesOf(selectedGame)}
+                                playLabel={training ? ui.training.train : ui.start.play}
+                                away={training ? [] : away()}
+                                onCancel={() => dialogOpen.value = null}
                                 onPlay={() => {
-                                    dialogOpen.value = false;
-                                    launch();
+                                    dialogOpen.value = null;
+                                    if (training) {
+                                        train(selectedGame);
+                                    } else {
+                                        launch();
+                                    }
                                 }}
                             />
                         )}
@@ -408,11 +391,19 @@ export const WelcomeScreen = defineComponent({
                     <main class="snookr-ui-welcome__preview">
                         <WelcomePreview game={preview.id} reds={optionsOf(preview.id).reds} rules={optionsOf(preview.id).rules} />
                         <div class="snookr-ui-welcome__preview-text">
-                            <div class="snookr-ui-welcome__preview-name">
-                                <span>{preview.name}</span>
-                                {(!available || preview.soon) && <span class="snookr-ui-soon">{ui.soon}</span>}
+                            <div>
+                                <div class="snookr-ui-welcome__preview-name">
+                                    <span>{preview.name}</span>
+                                    {(!available || preview.soon) && <span class="snookr-ui-soon">{ui.soon}</span>}
+                                </div>
+                                <div class="snookr-ui-welcome__preview-description">{preview.description}</div>
                             </div>
-                            <div class="snookr-ui-welcome__preview-description">{preview.description}</div>
+                            {selectedGame && (
+                                <div class="snookr-ui-welcome__start">
+                                    <button type="button" class="snookr-ui-welcome__train" disabled={!canStart()} onClick={() => start('train')}>{ui.training.train}</button>
+                                    <button type="button" class="snookr-ui-gold-button" disabled={!canStart()} onClick={() => start('play')}>{ui.start.play}</button>
+                                </div>
+                            )}
                         </div>
                     </main>
                 </div>

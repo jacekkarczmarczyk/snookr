@@ -520,6 +520,10 @@
 
 .snookr-ui-welcome__preview-text {
     flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(2 * var(--u));
     padding: calc(1 * var(--u)) calc(1.5 * var(--u)) calc(1.15 * var(--u));
     border-top: 1px solid rgba(201, 164, 58, .6);
 }
@@ -545,4 +549,42 @@
     font-size: calc(1.05 * var(--u));
     line-height: 1.35;
     color: #a9a9b2;
+}
+
+/* a training or a match of the game shown */
+.snookr-ui-welcome__start {
+    flex: none;
+    display: flex;
+    gap: calc(1 * var(--u));
+
+    & button {
+        --snookr-gold-button-radius: calc(.45 * var(--u));
+        --snookr-gold-button-shadow: 0 calc(.3 * var(--u)) calc(.8 * var(--u)) rgb(0 0 0 / .5);
+        min-width: calc(11 * var(--u));
+        height: calc(3.6 * var(--u));
+        padding: 0 calc(1.6 * var(--u));
+        font-size: calc(1.3 * var(--u));
+        letter-spacing: .08em;
+    }
+}
+
+.snookr-ui-welcome__train {
+    border: 1px solid var(--snookr-frame);
+    border-radius: calc(.45 * var(--u));
+    background: var(--snookr-round);
+    color: var(--snookr-gold-text);
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+
+    &:hover:enabled,
+    &:focus-visible {
+        outline: 0;
+        background: linear-gradient(#55555e, #15151a);
+    }
+
+    &:disabled {
+        opacity: .55;
+        cursor: default;
+    }
 }

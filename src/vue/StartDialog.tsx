@@ -22,7 +22,7 @@ export interface StartChoice {
 }
 
 /**
- * After Play (SNKR-75): the options of the game as last played, the rules (the variant, the clock, the reds, who breaks
+ * After Play or Train (SNKR-75, SNKR-225): the options of the game as last played, the rules (the variant, the clock, the reds, who breaks
  * the next frame) beside the table. When Claude plays and no session of Claude Code plays for it yet (SNKR-102), Play
  * leads to the second step (SNKR-133): the words to paste; the match starts by itself once Claude is connected, or
  * without waiting.
@@ -32,12 +32,12 @@ export const StartDialog = defineComponent({
     props: {
         title: { type: String, required: true },
         choices: { type: Array as PropType<StartChoice[]>, required: true },
+        /** The words of the button that starts */
+        playLabel: { type: String, required: true },
         /** The players of Claude no session plays for yet */
         away: { type: Array as PropType<AwayClaude[]>, required: true },
         onCancel: { type: Function as PropType<() => void>, required: true },
         onPlay: { type: Function as PropType<() => void>, required: true },
-        /** The same table for a training, without a match (SNKR-225) */
-        onTrain: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
         const dialog = ref<HTMLDialogElement | null>(null);
@@ -100,7 +100,7 @@ export const StartDialog = defineComponent({
         };
 
         return () => {
-            const { claude, start, training } = texts().ui;
+            const { claude, start } = texts().ui;
             const title = connecting.value ? claude.connectTitle : props.title;
             const grouped = !connecting.value && START_GROUPS.every(group => props.choices.some(choice => choice.group === group));
             return (
@@ -119,9 +119,8 @@ export const StartDialog = defineComponent({
                             {connecting.value ? renderConnect() : renderChoices()}
                             <div class="snookr-ui-claude-connect-dialog__buttons">
                                 <button type="button" class="snookr-ui-choice__option" onClick={back}>{connecting.value ? start.back : claude.cancel}</button>
-                                {!connecting.value && <button type="button" class="snookr-ui-choice__option snookr-ui-start-dialog__train" onClick={props.onTrain}>{training.title}</button>}
                                 <button type="button" class="snookr-ui-choice__option snookr-ui-start-dialog__play" onClick={connecting.value ? () => props.onPlay() : play}>
-                                    {connecting.value ? claude.playNow : start.play}
+                                    {connecting.value ? claude.playNow : props.playLabel}
                                 </button>
                             </div>
                         </div>
