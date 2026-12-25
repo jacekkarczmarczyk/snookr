@@ -4,6 +4,7 @@ import type { Thinking } from '../classes/displaySettings';
 import { texts } from '../texts/i18n';
 import { SnookrUiBar } from './SnookrUiBar';
 import { SnookrUiRoundButton } from './SnookrUiRoundButton';
+import { SnookrUiThoughtPreview } from './SnookrUiThoughtPreview';
 
 /**
  * The button of the settings of the game with their dialog over the table (SNKR-164): how Claude shows the shots it
@@ -50,7 +51,13 @@ export const SnookrUiSettingsMenu = defineComponent({
                                     <label class="snookr-ui-sound-menu__voice">
                                         <span>{settings.thinking}</span>
                                         <select value={displaySettings.thinking} onChange={(event: Event) => displaySettings.thinking = (event.target as HTMLSelectElement).value as Thinking}>
-                                            {THINKING.map(each => <option key={each} value={each}>{settings.thinkingLooks[each]}</option>)}
+                                            {/* the previews in the open list only: the closed select, and a browser without the customizable one, show the text */}
+                                            {THINKING.map(each => (
+                                                <option key={each} value={each}>
+                                                    <SnookrUiThoughtPreview thinking={each} />
+                                                    {settings.thinkingLooks[each]}
+                                                </option>
+                                            ))}
                                         </select>
                                     </label>
                                     <div class="snookr-ui-sound-menu__row">

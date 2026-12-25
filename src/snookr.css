@@ -205,6 +205,18 @@ html, body {
     }
 }
 
+/* SnookrUiThoughtPreview: a corner of the table with one shot */
+.snookr-ui-thought-preview {
+    flex: none;
+    border-radius: 4px;
+    background: linear-gradient(#1c7a45, #14633a);
+}
+
+.snookr-ui-sound-menu__voice option:has(.snookr-ui-thought-preview) {
+    gap: 12px;
+    padding-block: 5px;
+}
+
 .snookr-ui-sound-menu__close {
     justify-content: center;
 }
