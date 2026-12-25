@@ -684,8 +684,13 @@ html, body {
     cursor: pointer;
 }
 
-.snookr-ui-board__declare:hover {
+.snookr-ui-board__declare:hover:enabled {
     border-color: var(--snookr-gold-text);
+}
+
+/* In the turn of Claude: its declaration is only seen */
+.snookr-ui-board__declare:disabled {
+    cursor: default;
 }
 
 .snookr-ui-board__declare.is-active {

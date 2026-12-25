@@ -88,8 +88,9 @@ export const SnookrUiBoard = defineComponent({
             });
 
             const { pushOutAllowed, currentGameState, call, shotClock } = props.gameState;
+            // Claude declares through its API: its declaration is seen, a human does not change it (SNKR-169)
+            const human = !isClaudeSeat(props.gameState.seats[player]);
             if (player === currentPlayer && shotClock && currentGameState.shooting) {
-                const human = !isClaudeSeat(props.gameState.seats[player]);
                 // WEPF 6j: the last five seconds are counted aloud
                 const seconds = Math.ceil(shotClock.remaining);
                 items.push(<span class={{ [NOTE_CLASSES.warning]: seconds <= 5 }}>{ui.shotTime} <b>{seconds}</b></span>);
@@ -115,6 +116,7 @@ export const SnookrUiBoard = defineComponent({
                         type="button"
                         class={['snookr-ui-board__declare', { 'is-active': declared }]}
                         aria-pressed={declared}
+                        disabled={!human}
                         onClick={() => {
                             props.gameState.call = declared ? null : { pushOut: true };
                             props.gameState.calling = false;
@@ -147,7 +149,8 @@ export const SnookrUiBoard = defineComponent({
                         type="button"
                         class={['snookr-ui-board__declare', { 'is-active': calling }]}
                         aria-pressed={calling}
-                        title={hint}
+                        disabled={!human}
+                        title={human ? hint : undefined}
                         onClick={() => props.gameState.calling = !calling}
                     >
                         {label}
@@ -159,6 +162,7 @@ export const SnookrUiBoard = defineComponent({
                             type="button"
                             class={['snookr-ui-board__declare', { 'is-active': safety }]}
                             aria-pressed={safety}
+                            disabled={!human}
                             onClick={() => {
                                 props.gameState.call = safety ? null : { safety: true };
                                 props.gameState.calling = false;
