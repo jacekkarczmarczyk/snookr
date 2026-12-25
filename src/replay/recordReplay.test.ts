@@ -96,11 +96,15 @@ describe('the replay of a record', () => {
 
     it('waits while paused before the next shot, and stops', async () => {
         const game = fakeGame();
-        const replay = new RecordReplay(game.host, game.say, record([entry(1), entry(2)]), {}, game.clock);
+        const seats: GameSnapshot['seats'] = [{ kind: 'human' }, { kind: 'claude', level: 'club' }];
+        const replay = new RecordReplay(game.host, game.say, record([entry(1, { before: { ...snapshot(1), seats } }), entry(2)]), {}, game.clock);
         replay.pause();
         const playing = replay.play();
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(game.log).toEqual([]);
+        // who played is known while it waits (SNKR-204)
+        expect(game.gameState.players.map(player => player.name)).toEqual(['Ann', 'Bob']);
+        expect(replay.state.seats).toEqual(seats);
 
         replay.resume();
         replay.stop();

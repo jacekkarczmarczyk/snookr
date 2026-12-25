@@ -8,6 +8,7 @@ import { PHYSICS_VERSION } from '../physics/flatPhysics';
 import { DEFAULT_TUNING, tunePhysics } from '../physics/realPhysics';
 import { withoutTags } from '../commentary/commentaryDrawing';
 import type { PlayerApiHost } from '../match/PlayerApiHost';
+import { HUMAN } from '../players/seats';
 import type { ApiPlanStep, ApiSay } from '../api/types';
 
 /**
@@ -117,6 +118,8 @@ export class RecordReplay {
             paused: options.paused ?? false,
             commentary,
             otherPhysics: record.physics !== undefined && record.physics !== PHYSICS_VERSION,
+            // the old records do not say it
+            seats: this.entries[0]?.before.seats ?? [HUMAN, HUMAN],
         });
     }
 
@@ -144,6 +147,10 @@ export class RecordReplay {
     /** Plays the shots one after another; the error that stopped it, null at the end or when stopped */
     async play(): Promise<string | null> {
         try {
+            // at once: the replay may wait long before the first shot (SNKR-204)
+            if (this.entries.length) {
+                this.showPlayers(this.entries[0]);
+            }
             for (const entry of this.entries) {
                 await this.unpaused();
                 if (this.stopped) {
@@ -160,15 +167,20 @@ export class RecordReplay {
         }
     }
 
+    private showPlayers({ before }: RecordEntry): void {
+        const gameState = this.host.getGameState();
+        gameState.players[0].name = before.names[0];
+        gameState.players[1].name = before.names[1];
+        gameState.raceTo = before.raceTo;
+    }
+
     private async playShot(entry: RecordEntry): Promise<string | null> {
         const { host, options } = this;
         const shot = entry.shot!;
         const pause = options.pause ?? 1500;
         this.state.shot = entry.n;
         const gameState = host.getGameState();
-        gameState.players[0].name = entry.before.names[0];
-        gameState.players[1].name = entry.before.names[1];
-        gameState.raceTo = entry.before.raceTo;
+        this.showPlayers(entry);
         // the table as it was; the one of the player comes back after the replay (PhysicsPanel)
         tunePhysics(tuningOf(this.record, entry.n) ?? DEFAULT_TUNING);
         const error = host.restore(entry.before);

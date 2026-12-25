@@ -7,6 +7,7 @@ import type { Seat } from '../players/seats';
 import type { GameState } from '../match/gameState';
 import { SpinPower } from '../match/SpinPower';
 import { texts } from '../texts/i18n';
+import { PlayerPanel } from './PlayerPanel';
 import { ScoreBoard } from './ScoreBoard';
 
 const CLAUDE: Seat = { kind: 'claude', level: 'pro' };
@@ -39,10 +40,19 @@ function board(seats: [Seat, Seat], currentPlayer: number, state: Partial<GameSt
     const wrapper = mount(ScoreBoard, {
         props: { gameState, onMenu: nothing, onConcede: nothing, onExtendShotClock: nothing, onHoldClaude: nothing },
         shallow: true,
+        // the panels of the players are inside
+        global: { stubs: { Bar: false } },
     });
     const button = (label: string) => wrapper.findAll<HTMLButtonElement>('.snookr-ui-board__declare').find(found => found.text() === label)!;
-    return { gameState, button };
+    return { gameState, button, wrapper };
 }
+
+// SNKR-204
+it('shows in a replay who played in the match', () => {
+    const { wrapper } = board([HUMAN, HUMAN], 0, { replay: { shot: 1, shots: 2, paused: true, commentary: 'none', otherPhysics: false, seats: [CLAUDE, HUMAN] } });
+
+    expect(wrapper.findAllComponents(PlayerPanel).map(panel => panel.props('seat'))).toEqual([CLAUDE, HUMAN]);
+});
 
 describe('the declarations on the board', () => {
     // SNKR-169

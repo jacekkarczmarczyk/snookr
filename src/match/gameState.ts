@@ -26,6 +26,8 @@ export interface ReplayState {
     commentary: ReplayCommentary;
     /** The record was made with another physics: the balls may go elsewhere than in the match */
     otherPhysics: boolean;
+    /** Who played in the match; in the replay both seats are of humans, so that nobody plays */
+    seats: [Seat, Seat];
 }
 
 export interface PlayerState {

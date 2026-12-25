@@ -180,6 +180,7 @@ export const ScoreBoard = defineComponent({
 
         return () => {
             const { players, currentPlayer, raceTo, spinPower, currentGameState, winner, frameClock, seats, claudeHeld, replay } = props.gameState;
+            const played = replay?.seats ?? seats;
             const canHold = winner === null && !replay;
             const frameSeconds = frameClock === null ? 0 : Math.ceil(frameClock);
             // Claude concedes through its API
@@ -190,7 +191,7 @@ export const ScoreBoard = defineComponent({
                 <div class="snookr-ui-board">
                     <div class="snookr-ui-board__wrap">
                         <Bar class="snookr-ui-board__bar">
-                            <PlayerPanel player={players[0]} seat={seats[0]} away={claudeAway(props.gameState, 0)} current={currentPlayer === 0} />
+                            <PlayerPanel player={players[0]} seat={played[0]} away={claudeAway(props.gameState, 0)} current={currentPlayer === 0} />
                             <div class="snookr-ui-board__frames">
                                 <span>{players[0].framesWon}</span>
                                 {/* best of: the number of frames that decides the match */}
@@ -200,7 +201,7 @@ export const ScoreBoard = defineComponent({
                                     : <small class={{ [NOTE_CLASSES.warning]: frameSeconds <= 60 }}>{Math.floor(frameSeconds / 60)}:{String(frameSeconds % 60).padStart(2, '0')}</small>}
                                 <span>{players[1].framesWon}</span>
                             </div>
-                            <PlayerPanel player={players[1]} seat={seats[1]} away={claudeAway(props.gameState, 1)} current={currentPlayer === 1} right />
+                            <PlayerPanel player={players[1]} seat={played[1]} away={claudeAway(props.gameState, 1)} current={currentPlayer === 1} right />
                         </Bar>
                         {[0, 1].map(player => {
                             const items = tabItems(player);
