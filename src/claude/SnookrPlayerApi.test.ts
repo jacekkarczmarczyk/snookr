@@ -226,6 +226,28 @@ describe('the API of the player: a record played again (SNKR-61)', () => {
         expect(api.replayControl('status')).toEqual({ ok: true, replay: null });
     });
 
+    it('tells no turn while the game of the record is being opened: nobody comes to a match that is none (SNKR-185)', async () => {
+        const { host, gameState } = setup();
+        gameState.game = null;
+        const before = { balls: [], names: ['A', 'B'], raceTo: 4, state: { player: 0 } } as unknown as GameSnapshot;
+        const record = { id: 'r1', game: 'regular', rules: '', names: ['A', 'B'], entries: [{ n: 1, before, shot: { player: 0, cueBall: { x: 1, y: 1 }, speed: { x: 0, y: 1 }, forward: 0, side: 0, call: null } }] };
+        let loaded = false;
+        const api = new SnookrPlayerApi({ ...host, restore: () => loaded ? null : 'no game is open' });
+        api.setGameOpener(async () => {
+            gameState.game = 'regular';
+            await nextTick();
+            setTimeout(() => loaded = true, 50);
+        });
+        const told: [string, boolean][] = [];
+        api.on(({ type }) => told.push([type, gameState.replay !== null]));
+
+        expect(await api.openReplay({ record }, { paused: true })).toMatchObject({ ok: true, replay: { paused: true } });
+        await nextTick();
+
+        expect(told).toEqual([['turn', true]]);
+        api.replayControl('stop');
+    });
+
     it('refuses what is not a record, and a record kept that is not there', () => {
         const { api } = setup();
         expect(api.replay({ record: { hello: 1 } })).toMatchObject({ ok: false, error: expect.stringContaining('not a record') });

@@ -166,6 +166,8 @@ export class SnookrPlayerApi {
     private playedMessage = 0;
     /** The record played again now (SNKR-61) */
     private replaying: RecordReplay | null = null;
+    /** The game of a record is being opened: it is no match, its turns are nobody's (SNKR-185) */
+    private openingReplay = false;
     private gameOpener: ((position: GameSnapshot) => Promise<void>) | null = null;
     /** The cue shows what Claude tries while it thinks (SNKR-140) */
     private readonly thoughts: CueThoughts;
@@ -1022,16 +1024,25 @@ export class SnookrPlayerApi {
         if (typeof record === 'string') {
             return fail(record);
         }
+        if (!this.host.restore) {
+            return fail('the game cannot be set up here');
+        }
         this.replaying?.stop();
-        await this.gameOpener?.(firstPosition(record));
-        const deadline = Date.now() + REPLAY_OPEN_TIME;
-        for (;;) {
-            const result = this.replay({ record }, options);
-            // the game of the record is still being loaded
-            if (result.ok || Date.now() > deadline || !/no game is open|open the game|the balls are rolling|the snapshot has/.test(result.error)) {
-                return result;
+        this.openingReplay = true;
+        try {
+            await this.gameOpener?.(firstPosition(record));
+            const deadline = Date.now() + REPLAY_OPEN_TIME;
+            for (;;) {
+                const result = this.replay({ record }, options);
+                // the record is a good one, so an error means that its game is not ready yet
+                if (result.ok || Date.now() > deadline) {
+                    return result;
+                }
+                await new Promise(resolve => setTimeout(resolve, 100));
             }
-            await new Promise(resolve => setTimeout(resolve, 100));
+        } finally {
+            this.openingReplay = false;
+            this.observe();
         }
     }
 
@@ -1236,6 +1247,11 @@ export class SnookrPlayerApi {
         }
         const phase = this.phase();
         if (phase === 'aiming' || phase === 'inHand') {
+            if (this.openingReplay) {
+                // told once the replay is there: the commentator of a match would come and talk to the waiting table
+                this.lastTurnKey = '';
+                return;
+            }
             const key = `${gameState.currentPlayer}:${phase}`;
             if (key !== this.lastTurnKey) {
                 this.lastTurnKey = key;
