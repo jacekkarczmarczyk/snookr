@@ -3,7 +3,7 @@ import { Point } from '../math/Point';
 import { TableBall } from '../physics/TableBall';
 import { TableBallSet } from '../physics/TableBallSet';
 import type { Game } from '../table/Game';
-import { eyeError, turnShot } from './eyeError';
+import { eyeError, nearCutErrorOf, turnShot } from './eyeError';
 import { seededRandom } from '../players/levels';
 import { playShot } from '../shots/simulateShot';
 import { snookerGame } from '../table/testing';
@@ -96,5 +96,46 @@ describe('the error of the eye (SNKR-139)', () => {
         const turn = deviation(errors(game, asked, 1, 400));
         expect(turn).toBeGreaterThan(0.5 * expected);
         expect(turn).toBeLessThan(1.6 * expected);
+    });
+});
+
+describe('the error of the eye at a near cut (SNKR-146)', () => {
+    /** The usual turn of the aim (degrees) and the usual error of the direction of the ball it makes, for the gap (diameters) and the cut */
+    function near(gap: number, cut: number, sigma = 1): { turn: number; ball: number } {
+        const angle = cut * Math.PI / 180;
+        // the cue ball comes up the table (down in y) to the ghost ball, the ball goes off to the side by the cut
+        const way = -2 * Math.cos(angle) + 2 * Math.sqrt((gap + 1) ** 2 - Math.sin(angle) ** 2);
+        const ghost = { x: CUE.x, y: CUE.y - way };
+        const ball = { x: ghost.x + 2 * Math.sin(angle), y: ghost.y - 2 * Math.cos(angle) };
+        const game = table(CUE, ball);
+        const random = seededRandom(7);
+        const turns = Array.from({ length: 400 }, () => nearCutErrorOf(game, shot(CUE.x, CUE.y - 30), sigma, random));
+        const directions = turns.map(turn => {
+            const { aimAt } = turnShot(CUE, shot(CUE.x, CUE.y - 30), turn);
+            const [dx, dy] = [(aimAt.x - CUE.x) / 30, (aimAt.y - CUE.y) / 30];
+            const [x, y] = [ball.x - CUE.x, ball.y - CUE.y];
+            const off = dx * y - dy * x;
+            return (Math.asin(off / 2) + Math.atan2(dy, dx) + Math.PI / 2 - angle) * 180 / Math.PI;
+        });
+        return { turn: deviation(turns), ball: deviation(directions) };
+    }
+
+    it('leaves the straight pots and the shots from farther away alone, without a throw of the dice', () => {
+        const random = () => {
+            throw new Error('no dice');
+        };
+        expect(nearCutErrorOf(table(CUE, { x: CUE.x, y: CUE.y - 2.5 }), shot(CUE.x, CUE.y - 30), 2, random)).toBe(0);
+        expect(nearCutErrorOf(table(CUE, { x: CUE.x + 1.4, y: CUE.y - 6 }), shot(CUE.x, CUE.y - 30), 2, random)).toBe(0);
+        // no ball on the way
+        expect(nearCutErrorOf(table(CUE, { x: CUE.x + 3, y: CUE.y }), shot(CUE.x, CUE.y - 30), 2, random)).toBe(0);
+    });
+
+    it('sends the ball off by more the nearer the cue ball, the bigger the cut and the weaker the eye', () => {
+        expect(near(0.5, 45).ball).toBeCloseTo(3 * (1 - 0.5 / 1.5) * Math.SQRT1_2, 0);
+        expect(near(0.25, 45).ball).toBeGreaterThan(1.1 * near(0.5, 45).ball);
+        expect(near(0.5, 45).ball).toBeGreaterThan(1.8 * near(1, 45).ball);
+        expect(near(0.5, 45).ball).toBeGreaterThan(1.8 * near(0.5, 20).ball);
+        expect(near(0.5, 30, 2).ball / near(0.5, 30, 1).ball).toBeCloseTo(2, 1);
+        expect(near(0.5, 45, 0).turn).toBe(0);
     });
 });

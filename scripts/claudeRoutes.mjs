@@ -4,6 +4,8 @@
 // way that works for a wide range of directions is worth a try. The budget of simulations of the level is not used.
 // Used by scripts/claude.mjs (pots, routes, the answer of shoot).
 
+import { nearCutTurn } from './claudeNearCut.mjs';
+
 const DEG = Math.PI / 180;
 // The values of src/physics/realPhysics.ts (DEFAULT_TUNING), real units
 /** Metres in a unit of the table, the speed of the cue ball (m/s) for 1 of the shot power (12 m/s for 8.5) */
@@ -522,6 +524,11 @@ export function randomOf(seed) {
     };
 }
 
+/** A normal number (mean 0, deviation 1) */
+export function normalOf(random) {
+    return Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+}
+
 /** How awkward the bridge of the shot is, 0 … 1, as src/shots/cueBridge.ts has it (a test compares them, SNKR-127) */
 export function bridgeTrouble(cueBall, direction, radius, rails, balls) {
     const { x: dx, y: dy } = direction;
@@ -540,7 +547,7 @@ export function bridgeTrouble(cueBall, direction, radius, rails, balls) {
  * src/claude/eyeError.ts those of the eye
  */
 export function handOf(level, power, random, awkward, asked = 0) {
-    const normal = () => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+    const normal = () => normalOf(random);
     const raised = 1 + level.bridge * awkward;
     const sigma = level.aim * (1 + level.aimPerPower * power / 100) * raised;
     const sign = random() < 0.5 ? -1 : 1;
@@ -720,11 +727,16 @@ export function findRoutes(state, player, level = state.players?.[player]?.level
         }
         const middle = (low + high) / 2;
         const random = randomOf(1);
-        const awkward = bridgeTrouble(from, { x: Math.cos(middle * DEG), y: Math.sin(middle * DEG) }, scene.cue.radius, scene.pool, scene.balls.filter(ball => ball !== scene.cue));
+        // its own dice: the chances of the other shots stay as they are
+        const eyes = randomOf(2);
+        const direction = { x: Math.cos(middle * DEG), y: Math.sin(middle * DEG) };
+        const others = scene.balls.filter(ball => ball !== scene.cue);
+        const awkward = bridgeTrouble(from, direction, scene.cue.radius, scene.pool, others);
         let made = 0;
         for (let shots = 0; shots < HANDS; shots++) {
             const hand = handOf(most, power, random, awkward, forward);
-            made += done(middle + hand.turn, hand.power, hand.spin, hand.eye) ? 1 : 0;
+            const misjudged = most.eye ? nearCutTurn(from, direction, scene.cue.radius, others, () => normalOf(eyes) * most.eye) : 0;
+            made += done(middle + misjudged + hand.turn, hand.power, hand.spin, hand.eye) ? 1 : 0;
         }
         return { middle, window: high - low + FINE, chance: made / HANDS };
     };

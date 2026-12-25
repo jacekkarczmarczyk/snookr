@@ -79,6 +79,23 @@ describe('the routes of Claude (SNKR-108, SNKR-123)', () => {
         expect(chance([...free, [9, 29.6, 29.6]])).toBeLessThan(chance(free));
     }, 30000);
 
+    it('gives a cut a smaller chance with the cue ball very near the ball, not a straight pot (SNKR-146)', () => {
+        // the 1 on the line of the corner, the cue ball so many diameters from it, off the line by the cut
+        const chance = (gap, cut, eye) => {
+            const back = (45 + cut) * Math.PI / 180;
+            const along = Math.cos(cut * Math.PI / 180);
+            const way = 2 * R * (Math.sqrt(along ** 2 - 1 + (gap + 1) ** 2) - along);
+            const ghost = 22 + 2 * R * Math.SQRT1_2;
+            const table = state([[0, ghost + way * Math.cos(back), ghost + way * Math.sin(back)], [1, 22, 22], [9, 28, 90]]);
+            const errors = { ...LEVELS.club, eye };
+            const { routes } = findRoutes({ ...table, players: [{ level: 'club', claude: { sees: 'club', errors } }, { level: null }] }, 0);
+            return routes.find(route => route.kind === 'pot' && route.number === 1 && route.pocket === 3).chance;
+        };
+        expect(chance(0.3, 45, 1)).toBeLessThan(chance(0.3, 45, 0) - 0.05);
+        expect(chance(0.3, 0, 1)).toBe(chance(0.3, 0, 0));
+        expect(chance(4, 45, 1)).toBe(chance(4, 45, 0));
+    }, 30000);
+
     // WPA 5.5: the 9 potted off the lowest ball wins the frame
     it('chooses the combination on the 9 by the pocket, not the straight pot of the ball on', () => {
         // the 1 on the way to the 9 in the jaws of the corner; the 1 also has a pot of its own

@@ -179,6 +179,8 @@ Kolejność w turze: `state` → (`place`) → (`call` / `safety`) → `say plan
 3. combo, karambol, dubel albo kick z szansą powyżej tego samego progu;
 4. `choice: null` = nic pewnego: odstawna, a gdy nie ma jak, `hit`. Bila obok łuzy rywala i pusty stół za nią to powód, żeby
    nie ryzykować dubla z szansą 0,4; ostatnia bila rywala przy łuzie to powód, żeby ryzykować.
+Cięcie z białą bliżej niż ok. 1,5 średnicy od bili jest trudne (oko źle ocenia kąt, SNKR-146), wbicie na wprost stamtąd nie;
+`chance` już to liczy. Nie zostawiaj sobie białej tuż przy następnej bili, chyba że na wprost łuzy.
 `choice` nie widzi pozycji po uderzeniu: gdy dwa wbicia mają podobną szansę, bierz to z lepszą następną bilą.
 Zasięg według poziomu daje już polecenie: amator jedna banda i combo dwóch bil, klub kick od 2 band, pro i lepsi także
 dubel od 2 band.

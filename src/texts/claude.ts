@@ -88,7 +88,7 @@ export const pl: ClaudeTexts = {
             hints: {
                 accuracy: 'czy bila leci tam, gdzie celował',
                 touch: 'siła i rotacja: czy biała staje, gdzie miała; słabe psuje też celność mocnych uderzeń',
-                eye: 'ocena odbić od band: duble i kicki',
+                eye: 'ocena odbić od band (duble i kicki) i cięć z bardzo bliska',
                 head: 'ile bil planuje i jakie zagrania widzi',
                 courage: 'mało: częściej odstawna, dużo: atakuje także trudne bile',
             },
@@ -167,7 +167,7 @@ export const en: ClaudeTexts = {
             hints: {
                 accuracy: 'whether the ball goes where it was aimed',
                 touch: 'power and spin: whether the cue ball stops where it should; a weak one spoils the aim of hard shots too',
-                eye: 'judging the cushions: banks and kicks',
+                eye: 'judging the cushions (banks and kicks) and cuts from very near',
                 head: 'how many balls it plans and which shots it sees',
                 courage: 'low: a safety more often, high: goes for hard pots too',
             },

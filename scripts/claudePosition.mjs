@@ -2,7 +2,8 @@
 // pot is sure and the cue ball stops with an easy pot of the next ball. The cue ball is followed as in claudeRoutes.mjs,
 // with the errors of the level; no simulation of the game is used.
 
-import { bridgeTrouble, follow, handOf, LEVELS, randomOf, sceneOf, wins } from './claudeRoutes.mjs';
+import { nearCutTurn } from './claudeNearCut.mjs';
+import { bridgeTrouble, follow, handOf, LEVELS, normalOf, randomOf, sceneOf, wins } from './claudeRoutes.mjs';
 import { findAllPots, lanesOf, potPower, segmentDistance, targetsOf } from './claudeShots.mjs';
 
 const DEG = Math.PI / 180;
@@ -156,13 +157,16 @@ export function findPositions(state, player) {
             }
             shot.angle += (good[0] + good.at(-1)) / 2;
             const dir = { x: Math.cos(shot.angle * DEG), y: Math.sin(shot.angle * DEG) };
-            const awkward = bridgeTrouble(shot.from, dir, scene.cue.radius, scene.pool, scene.balls.filter(ball => ball !== scene.cue));
+            const others = scene.balls.filter(ball => ball !== scene.cue);
+            const awkward = bridgeTrouble(shot.from, dir, scene.cue.radius, scene.pool, others);
             const random = randomOf(1);
+            const eyes = randomOf(2);
             let made = 0;
             let value = 0;
             for (let i = 0; i < HANDS; i++) {
                 const hand = handOf(level, shot.power, random, awkward, shot.forward);
-                const tried = play(shot, hand.turn, hand.power, hand.spin.forward);
+                const misjudged = level.eye ? nearCutTurn(shot.from, dir, scene.cue.radius, others, () => normalOf(eyes) * level.eye) : 0;
+                const tried = play(shot, misjudged + hand.turn, hand.power, hand.spin.forward);
                 made += tried.made ? 1 : 0;
                 value += tried.made ? tried.ease : 0;
             }

@@ -25,7 +25,8 @@ export interface ClaudeLevel {
     aimPerPower: number;
     /**
      * The error of the eye (SNKR-139): how wrong the player judges the angle a ball leaves a cushion at (standard
-     * deviation, degrees at 45°, each cushion by itself); nothing on straight shots (eyeError)
+     * deviation, degrees at 45°, each cushion by itself), and the direction of the ball at a cut with the cue ball very
+     * near (SNKR-146); nothing on other shots without a cushion (eyeError)
      */
     eyeSigma: number;
     /** The error of the power (standard deviation, a part of the power) */

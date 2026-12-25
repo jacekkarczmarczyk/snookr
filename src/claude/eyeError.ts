@@ -4,6 +4,7 @@ import type { Game } from '../table/Game';
 import { cueLaunch } from '../physics/cueLaunch';
 import { FLAT_BALLS, FLAT_CUSHION, FLAT_EVENT_SIZE, FLAT_POT, FlatPhysics } from '../physics/flatPhysics';
 import { gaussian } from '../players/levels';
+import { nearCutTurn } from '../../scripts/claudeNearCut.mjs';
 import type { ApiExecutedShot, XY } from '../api/types';
 
 /** The most physics steps looked at */
@@ -76,6 +77,18 @@ export function eyeError(game: Game, shot: ApiExecutedShot, sigma: number, rando
         }
     }
     return 0;
+}
+
+/**
+ * The error of the eye at a cut with the cue ball very near the ball (SNKR-146): the degrees the aim is off, 0 (without a
+ * throw of the dice) for any other shot.
+ */
+export function nearCutErrorOf(game: Game, shot: ApiExecutedShot, sigma: number, random: () => number): number {
+    const cue = game.getCueBall();
+    const xy = (ball: TableBall): XY => ({ x: ball.getPosition().getX(), y: ball.getPosition().getY() });
+    const at = xy(cue);
+    const others = game.getBallSet().map(ball => ball).filter(ball => ball !== cue && !ball.isPotted()).map(xy);
+    return nearCutTurn(at, { x: shot.aimAt.x - at.x, y: shot.aimAt.y - at.y }, cue.getBallRadius(), others, () => gaussian(random) * sigma);
 }
 
 /** The angle at b between the ways to a and to c (0 … π) */
