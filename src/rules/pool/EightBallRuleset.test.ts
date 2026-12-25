@@ -101,6 +101,21 @@ describe('8-ball WPA', () => {
         expect(outcome.choices[0].state).toMatchObject({ player: 0, groups: { 0: 'high', 1: 'low' } });
     });
 
+    // WPA 4.4: without the called ball pocketed legally the table remains open and the turn passes; WPA 4.6: so it does
+    // after a safety
+    it('a ball potted on a safety or in an uncalled pocket leaves the table open', () => {
+        const { cue, n, ruleset, context } = table(WPA_EIGHT_BALL);
+        const state = open(ruleset.startFrame(0));
+
+        [{ safety: true }, { ball: n(12), pocket: 5 }].forEach((call) => {
+            const outcome = ruleset.evaluate(state, play(cue, { first: n(12), potted: [n(12)], pocket: 3, call }), context);
+            expect(outcome.message).toBeNull();
+            expect(outcome.choices[0].state).toMatchObject({ player: 1, groups: null, inHand: null });
+        });
+        // no call: the pot counts as obvious (WPA 1.7)
+        expect(ruleset.evaluate(state, play(cue, { first: n(12), potted: [n(12)] }), context).choices[0].state).toMatchObject({ player: 0, groups: { 0: 'high', 1: 'low' } });
+    });
+
     // WPA 4.4: the 8 is not a ball on of the open table
     it('hitting the 8 first on an open table is a foul', () => {
         const { cue, n, ruleset, context } = table(WPA_EIGHT_BALL);
@@ -161,6 +176,16 @@ describe('8-ball WPA', () => {
 
         const legal = table(WPA_EIGHT_BALL);
         expect(legal.ruleset.evaluate(onEight(legal), play(legal.cue, { first: legal.n(8), potted: [legal.n(8)], pocket: 5, call: { ball: legal.n(8), pocket: 5 } }), legal.context).winner).toBe(0);
+    });
+
+    // WPA 1.7: "safety" is called instead of a ball and a pocket, so the 8 falls in an uncalled pocket (WPA 4.8(c));
+    // without a call the pot counts as obvious (WPA 1.7: indicated "if they are not obvious")
+    it('the 8 potted on a called safety loses, without a call it wins', () => {
+        const { cue, n, ruleset, context } = table(WPA_EIGHT_BALL);
+        const state: EightBallState = { ...withGroups(ruleset.startFrame(0), 'low'), cleared: [true, false] };
+
+        expect(ruleset.evaluate(state, play(cue, { first: n(8), potted: [n(8)], call: { safety: true } }), context).winner).toBe(1);
+        expect(ruleset.evaluate(state, play(cue, { first: n(8), potted: [n(8)] }), context).winner).toBe(0);
     });
 
     // WPA 4.8: when the group is cleared the 8 is the ball on

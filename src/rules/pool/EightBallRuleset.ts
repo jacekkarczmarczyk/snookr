@@ -452,7 +452,7 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
             // the first legal pot decides the groups (WPA 4.4 the called ball, WEPF 6a, Old EPA 4(E), IHPA 12.1)
             const firstGroup = groupOf(shot.firstNumber ?? 0);
             const deciding = this.options.groupOfFirstHitOnly ? shot.potted.filter(ballNumber => groupOf(ballNumber) === firstGroup) : shot.potted;
-            const assigning = this.options.callShot && call?.ball ? (shot.potted.includes(numberOf(call.ball)) && !call.safety) : deciding.length > 0;
+            const assigning = this.options.callShot && call ? this.continues(state, shot, shotData) : deciding.length > 0;
             if (!assigning) {
                 return this.endOfVisit(state);
             }
@@ -507,6 +507,10 @@ export class EightBallRuleset<B extends Ball = Ball> implements Ruleset<EightBal
         }
         const call = shotData.getCall();
         const eight = this.eightBall(context)[0];
+        // WPA 1.7, 4.8(c): a safety is called instead of a pocket, so the 8 falls in an uncalled one
+        if (this.options.callShot && call?.safety) {
+            return lost();
+        }
         if (this.options.callShot && call?.pocket !== undefined && eight && shotData.getLog().getPocketOf(eight) !== call.pocket) {
             return lost();
         }
