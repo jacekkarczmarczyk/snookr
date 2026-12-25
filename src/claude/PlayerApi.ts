@@ -828,6 +828,11 @@ export class PlayerApi {
         }
     }
 
+    /** The commentator has been turned off: its drawing goes with the voice (SNKR-210) */
+    commentarySilenced(): void {
+        this.pen.clear();
+    }
+
     /** Not what was said about the balls before the last shot */
     private isDrawn(message: Readonly<ApiMessage>): boolean {
         return !!message.drawings && message.id > this.playedMessage && displaySettings.commentary !== 'thinking' && this.whyNotDrawn() === null;

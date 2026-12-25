@@ -47,7 +47,7 @@ export function commentatorVoice<V extends { name: string; lang: string }>(voice
 export interface WordsHeard {
     /** The voice has come to the character */
     at(character: number): void;
-    /** The words are over, or silenced */
+    /** The words are over; not told when they are silenced */
     ended(): void;
 }
 
@@ -182,11 +182,9 @@ export function speakCommentary(text: string, locale: Locale, chosen: string | n
 
 /** Stops the commentator in the middle of a word (the sound muted) */
 export function silenceCommentary(): void {
-    const silenced = speaking?.words;
     waiting = null;
     speaking = null;
     current = null;
-    silenced?.heard?.ended();
     if (typeof speechSynthesis !== 'undefined') {
         speechSynthesis.cancel();
     }

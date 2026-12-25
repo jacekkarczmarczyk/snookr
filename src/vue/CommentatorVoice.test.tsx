@@ -12,14 +12,15 @@ import { CommentatorVoice } from './CommentatorVoice';
 
 function setup() {
     const messages = new ClaudeMessages();
-    const api = { commentary: () => messages.state.commentary } as unknown as PlayerApi;
+    const silenced = vi.fn();
+    const api = { commentary: () => messages.state.commentary, commentarySilenced: silenced } as unknown as PlayerApi;
     const gameState = reactive({ muted: false }) as unknown as GameState;
     const wrapper = mount(CommentatorVoice, { props: { gameState }, global: { provide: { [CLAUDE_API as symbol]: api } } });
     const say = async (text: string): Promise<void> => {
         messages.add({ kind: 'commentary', text }, null, 1000);
         await nextTick();
     };
-    return { gameState, wrapper, say, messages };
+    return { gameState, wrapper, say, messages, silenced };
 }
 
 describe('the commentator of the match', () => {
@@ -48,10 +49,12 @@ describe('the commentator of the match', () => {
     });
 
     it('is turned off and on in the menu of the sound', async () => {
-        const { gameState, wrapper, say } = setup();
+        const { gameState, wrapper, say, silenced } = setup();
         soundSettings.commentator = false;
         await nextTick();
         expect(silence).toHaveBeenCalledTimes(1);
+        // its drawing goes too (SNKR-210)
+        expect(silenced).toHaveBeenCalledTimes(1);
         await say('one');
         soundSettings.commentator = true;
         gameState.muted = true;

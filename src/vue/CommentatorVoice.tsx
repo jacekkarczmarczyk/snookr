@@ -27,7 +27,12 @@ export const CommentatorVoice = defineComponent({
                 });
             }
         });
-        watch(silent, now => now && silenceCommentary());
+        watch(silent, now => {
+            if (now) {
+                silenceCommentary();
+                api?.commentarySilenced();
+            }
+        });
         onBeforeUnmount(silenceCommentary);
 
         return () => null;

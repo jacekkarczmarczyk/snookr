@@ -123,12 +123,13 @@ describe('the commentator speaking (SNKR-84)', () => {
         spoken[0].onend?.();
         expect(heard.at(-1)).toBe('ended');
 
-        // silenced: over too, once
+        // silenced: not over, the rest would be drawn (SNKR-210)
         speakCommentary('The pink next.', 'en', null, 1, listener);
         spoken[1].onstart?.();
         silenceCommentary();
+        spoken[1].onend?.();
         vi.advanceTimersByTime(1000);
-        expect(heard.slice(-2)).toEqual([0, 'ended']);
+        expect(heard.slice(-2)).toEqual(['ended', 0]);
     });
 
     it('goes on with the end of the words it is told late (the newer words do not wait for ever)', () => {

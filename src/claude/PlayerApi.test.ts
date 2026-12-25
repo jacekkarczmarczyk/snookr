@@ -912,6 +912,16 @@ describe('the API of the player: what Claude says', () => {
         }
     });
 
+    it('takes the drawing off the table when the commentator is turned off (SNKR-210)', () => {
+        const { api, gameState, pens } = setup();
+        gameState.seats = [{ kind: 'claude', level: 'pro' }, HUMAN];
+        api.say({ kind: 'commentary', text: 'Here [r1] the red, [x 20,20] and there' });
+        api.commentaryHeard(api.commentary()!, 5);
+        expect(pens.at(-1)).toHaveLength(1);
+        api.commentarySilenced();
+        expect(pens.at(-1)).toEqual([]);
+    });
+
     it('draws nothing in the turn of a human nor while the balls roll: the words are said and the reason told', () => {
         const { api, gameState } = setup();
         const why = () => api.say({ kind: 'commentary', text: 'Here [r1] the red' });
