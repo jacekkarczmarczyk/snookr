@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { snookerGame } from '../claude/testing';
+import { wayLength } from '../drawing/geometry';
 import { AimPreview } from './AimPreview';
 import { Point } from './Point';
+import { createPoolTable } from './snookrPoolTable';
 
 const NO_SPIN = { forward: 0, side: 0 };
 /** The blue at (50, 100), straight ahead of the cue ball at (50, 165) */
@@ -30,11 +32,22 @@ describe('the shot a human aims (SNKR-170)', () => {
         expect(game.getCueBall().getPosition()).toEqual(Point.create(50, 165));
     });
 
-    it('in the opening break only the cue ball till it hits a ball', () => {
-        const { thought, ghost } = new AimPreview().show(snookerGame(), BLUE, NO_SPIN, 'streaks', 1000);
+    it('in the opening break only the cue ball, to the ball and after that', () => {
+        const { thought, ghost } = new AimPreview(() => 0).show(snookerGame(), BLUE, { forward: 1, side: 0 }, 'streaks', 1000);
         expect(ghost!.getDistance(Point.create(50, 102))).toBeCloseTo(0);
         expect(thought.cue.at(-1)!.y).toBeCloseTo(102);
-        expect([thought.balls, thought.after]).toEqual([[], []]);
+        expect(thought.balls).toEqual([]);
+        // the topspin takes it on
+        expect(thought.after.at(-1)!.y).toBeLessThan(95);
+    });
+
+    it('a pool break is shown as the hardest shot', () => {
+        const rolled = (pool: boolean) => {
+            const game = snookerGame();
+            game.getTable().setPoolLayout(pool ? createPoolTable('9').layout : null);
+            return wayLength(new AimPreview(() => 0).show(game, BLUE, { forward: 1, side: 0 }, 'streaks', 1000).thought.after);
+        };
+        expect(rolled(true)).toBeGreaterThan(2 * rolled(false));
     });
 
     it('comes up once and stays as the aim changes; the picture stands when all of it is seen', () => {

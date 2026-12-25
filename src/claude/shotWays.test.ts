@@ -80,14 +80,16 @@ describe('the ways of the balls in a shot (SNKR-164)', () => {
         expect(wayLength(miss.cue)).toBeGreaterThan(5);
     });
 
-    it('to the contact only: the cue ball till it hits a ball, the same as in the whole shot (SNKR-170)', () => {
+    it('only the cue ball: its way to the ball and after that, the same as in the whole shot (SNKR-170)', () => {
         const table = game([50, 150], [50, 100], [50, 97.9]);
         const shot = { aimAt: { x: 50.5, y: 100 }, power: 60 };
-        const { cue, after, balls, pace } = shotWays(table, shot, LENGTH, true);
-        expect(cue).toEqual(shotWays(table, shot, LENGTH).cue);
-        expect([after, balls]).toEqual([[], []]);
-        expect(pace.at(-1)!.t).toBe(cue.at(-1)!.t);
-        // no ball hit: the whole way of the cue ball
+        const { cue, after, balls } = shotWays(table, shot, LENGTH, true);
+        const all = shotWays(table, shot, LENGTH);
+        expect(balls).toEqual([]);
+        expect(cue).toEqual(all.cue);
+        expect(after).toEqual(all.after);
+        expect(wayLength(after)).toBeGreaterThan(5);
+        // no ball hit: nothing but the cue ball anyway
         const miss = { aimAt: { x: 90, y: 150 }, power: 10 };
         expect(shotWays(table, miss, LENGTH, true)).toEqual(shotWays(table, miss, LENGTH));
     });

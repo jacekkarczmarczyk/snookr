@@ -1,4 +1,4 @@
-import { ghostOf, THOUGHT_POWER, thoughtWays } from '../claude/thoughtWays';
+import { ghostOf, thoughtWays } from '../claude/thoughtWays';
 import type { ThoughtWays } from '../claude/thoughtWays';
 import type { XY } from '../drawing';
 import { thoughtDrawn, thoughtTime } from '../drawing/thoughtPainter';
@@ -26,7 +26,8 @@ export interface AimShown {
 
 /**
  * Where the balls would go in the shot a human aims (SNKR-170), as Claude shows the shots it thinks about. How hard the
- * shot will be is known only when the cue strikes, so the balls go as in a shot of THOUGHT_POWER.
+ * shot will be is known only when the cue strikes, so the balls go as in a shot of THOUGHT_POWER, in a pool break as in the
+ * hardest one.
  */
 export class AimPreview {
     private ways: ThoughtWays | null = null;
@@ -62,12 +63,12 @@ export class AimPreview {
         const key = [aimAt.x, aimAt.y, spin.forward, spin.side, ...balls].join(';');
         if (!this.ways || key !== this.key) {
             const start = this.clock();
-            this.ways = thoughtWays(game, { aimAt, power: THOUGHT_POWER, spin }, () => this.clock() - start > TIME);
+            this.ways = thoughtWays(game, { aimAt, spin }, () => this.clock() - start > TIME);
             this.ghost = ghostOf(game, aimAt);
             this.changedAt = now;
             this.key = key;
         } else if (!this.ways.whole && now - this.changedAt >= REST) {
-            this.ways = thoughtWays(game, { aimAt, power: THOUGHT_POWER, spin });
+            this.ways = thoughtWays(game, { aimAt, spin });
         }
 
         const { rolls } = this.ways;

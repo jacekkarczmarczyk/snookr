@@ -13,6 +13,9 @@ import type { ApiCushion, ApiPocket, ApiTable, XY } from './types';
 /** % of the strongest shot: a shot not known yet how hard it will be played (Claude thinks about it, a human aims it) */
 export const THOUGHT_POWER = 30;
 
+/** The same in the opening break of a pool game, played as hard as it goes: at THOUGHT_POWER the cue ball stays at the rack */
+const BREAK_POWER = 100;
+
 /** The ways of the balls as they are drawn on the table, without the look */
 export type ThoughtWays = Omit<ThoughtOnTable, 'look' | 'since'> & {
     /** Followed to the end, not only as far as there was time */
@@ -20,16 +23,19 @@ export type ThoughtWays = Omit<ThoughtOnTable, 'look' | 'since'> & {
 };
 
 /**
- * Where the balls would go in the shot, by the physics of the game (SNKR-164); in the opening break only the cue ball
- * till it hits a ball (SNKR-170)
+ * Where the balls would go in the shot, by the physics of the game (SNKR-164); in the opening break only the cue ball,
+ * to the ball it hits and after that (SNKR-170)
  *
+ * @param shot without the power: not known yet
  * @param outOfTime see shotWays
  */
-export function thoughtWays(game: SnookrGame, shot: SimulatedShot, outOfTime?: () => boolean): ThoughtWays {
+export function thoughtWays(game: SnookrGame, shot: Omit<SimulatedShot, 'power'> & { power?: number }, outOfTime?: () => boolean): ThoughtWays {
     const balls = game.getBallSet().map(ball => ball);
     const scene = lineScene(game, shot.cueBallAt);
     const length = scene.bounds.y1 - scene.bounds.y0;
-    const ways = shotWays(game, shot, length, isOpening(game), outOfTime);
+    const opening = isOpening(game);
+    const power = shot.power ?? (opening && game.getTable().getPoolLayout() ? BREAK_POWER : THOUGHT_POWER);
+    const ways = shotWays(game, { ...shot, power }, length, opening, outOfTime);
     const contact = firstContact(shot.aimAt, scene);
     return {
         ...ways,

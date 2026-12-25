@@ -45,10 +45,10 @@ const LONGEST = 3;
  * (when none is: the ball hit first) through those that sent it.
  *
  * @param length the length of the playing area
- * @param toContact only the cue ball till it hits a ball
+ * @param cueOnly only the way of the cue ball: to the first ball it hits and after that
  * @param outOfTime asked after the cue ball has hit a ball: the ways only as far as they are known by then (SNKR-170)
  */
-export function shotWays(game: SnookrGame, shot: SimulatedShot, length: number, toContact = false, outOfTime: () => boolean = () => false): ShotWays {
+export function shotWays(game: SnookrGame, shot: SimulatedShot, length: number, cueOnly = false, outOfTime: () => boolean = () => false): ShotWays {
     const cueBall = game.getBallSet().map(ball => ball).indexOf(game.getCueBall());
     const tracks: Moment[][] = game.getBallSet().map(() => []);
     const hits: Hit[] = [];
@@ -75,15 +75,13 @@ export function shotWays(game: SnookrGame, shot: SimulatedShot, length: number, 
             tracks.forEach((track, id) => !flat.potted[id] && track.push(before[id]));
             whole = flat.allStopped() || !hits.length || !outOfTime();
         }
-        return whole && !(toContact && hits.length);
+        return whole;
     });
 
-    const pot = pots.length ? pots[0] : null;
-    const { contact, links } = chainOf(hits, cueBall, pot && pot.ball);
-    if (toContact && contact) {
-        const cue = tracks[cueBall].slice(0, contact.places[contact.balls.indexOf(cueBall)] + 1);
-        return { cue, after: [], balls: [], pace: paceOf([cue], contact.t, Infinity), whole: true };
-    }
+    const pot = pots.length && !cueOnly ? pots[0] : null;
+    const chain = chainOf(hits, cueBall, pot && pot.ball);
+    const { contact } = chain;
+    const links = cueOnly ? [] : chain.links;
     const pace = paceOf([cueBall, ...links.filter(({ aside }) => !aside).map(({ id }) => id)].map(id => tracks[id]), pot?.t ?? stopped, pot ? Infinity : LONGEST * length);
     const end = pace[pace.length - 1].t;
     const place = contact && contact.places[contact.balls.indexOf(cueBall)];

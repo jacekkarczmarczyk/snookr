@@ -260,7 +260,7 @@ export class SnookrPlayerApi {
     private waysOf(thought: CueThought): ThoughtWays {
         let ways = this.thoughtWays.get(thought);
         if (!ways) {
-            ways = thoughtWays(this.host.findGame()!, { ...thought, power: thought.power ?? THOUGHT_POWER });
+            ways = thoughtWays(this.host.findGame()!, thought);
             this.thoughtWays.set(thought, ways);
         }
         return ways;
