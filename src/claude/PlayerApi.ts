@@ -6,7 +6,6 @@ import type { ClaudeConnection } from '../players/seats';
 import { railLines } from '../table/poolTable';
 import { isCallMissing } from '../match/calling';
 import { displaySettings } from '../match/displaySettings';
-import { thoughtTime } from '../drawing/thoughtPainter';
 import { claudeWaits, isClaudeSeat, seatParam } from '../players/seats';
 import { ClaudeMessages } from './ClaudeMessages';
 import type { ClaudeMessagesState } from './ClaudeMessages';
@@ -16,6 +15,7 @@ import { commentatorStatus } from '../commentary/commentatorVoice';
 import { CommentatorPen } from '../commentary/CommentatorPen';
 import { CueThoughts } from './CueThoughts';
 import type { CueThought } from './CueThoughts';
+import { shownThoughts } from './shownThoughts';
 import { bridgeTroubleOf } from '../shots/cueBridge';
 import { eyeError, nearCutErrorOf, turnShot } from './eyeError';
 import { CLAUDE_LEVEL_IDS, executeShot, isClaudeLevelId, rehearsals, seededRandom } from '../players/levels';
@@ -25,8 +25,7 @@ import type { ClaudeTraits } from '../players/traits';
 import type { GameRecord, GameRecorder, GameSnapshot, RecordInfo } from '../match/gameRecord';
 import type { ReplayOptions } from '../replay/recordReplay';
 import { firstContact, stepLines } from '../shots/shotLines';
-import { ghostOf, lineScene, serializeTable, THOUGHT_POWER, thoughtWays } from '../shots/thoughtWays';
-import type { ThoughtWays } from '../shots/thoughtWays';
+import { ghostOf, lineScene, serializeTable, THOUGHT_POWER } from '../shots/thoughtWays';
 import { simulateShot } from '../shots/simulateShot';
 import type { ScriptShot } from '../replay/matchScript';
 import { describeMatch } from '../match/matchFacts';
@@ -114,8 +113,6 @@ export class PlayerApi {
     private readonly recordsApi: RecordsApi;
     /** The cue shows what Claude tries while it thinks (SNKR-140) */
     private readonly thoughts: CueThoughts;
-    /** Where the balls go in the shots it thinks about */
-    private readonly thoughtWays = new WeakMap<CueThought, ThoughtWays>();
 
     /**
      * @param recorder records the games (SNKR-61): told what the players say and shoot
@@ -129,19 +126,8 @@ export class PlayerApi {
         });
         this.thoughts = new CueThoughts({
             cueBall: () => this.checkTurn(undefined) ? null : xy(host.findGame()!.getCueBall().getPosition()),
-            show: (thought, pull, since) => {
-                const { aimAt, spin, cueBallAt } = thought;
-                const { thinking } = displaySettings;
-                this.setSpin(spin);
-                const shown = since === null || thinking === 'off' ? undefined : { ...this.waysOf(thought), look: thinking, since };
-                // the ghost would jump over the balls and the cushions the cue swings past; the one that rolls is enough
-                host.showAim(Point.create(aimAt.x, aimAt.y), pull, since === null || thinking === 'ghosts' ? null : this.ghostOf(aimAt, cueBallAt), shown);
-            },
-            lasts: thought => displaySettings.thinking === 'off' ? 0 : thoughtTime(displaySettings.thinking, this.waysOf(thought).rolls),
-            hide: () => host.showAim(null),
+            ...shownThoughts(host, () => displaySettings.thinking),
             carry: ball => host.showCueBall(ball && { at: Point.create(ball.at.x, ball.at.y), under: Point.create(ball.under.x, ball.under.y), height: ball.height }),
-            // not the dice of the errors: the same seed keeps giving the same shots
-            random: Math.random,
         });
         this.pen = new CommentatorPen(marks => host.showPen(marks));
         host.onShotCompleted((shot, outcome, player) => {
@@ -229,19 +215,9 @@ export class PlayerApi {
         });
     }
 
-    /** Where the balls would go in the shot Claude thinks about (SNKR-164), by the physics of the game */
-    private waysOf(thought: CueThought): ThoughtWays {
-        let ways = this.thoughtWays.get(thought);
-        if (!ways) {
-            ways = thoughtWays(this.host.findGame()!, thought);
-            this.thoughtWays.set(thought, ways);
-        }
-        return ways;
-    }
-
-    private ghostOf(aimAt: XY, cueBallAt?: XY): Point | null {
+    private ghostOf(aimAt: XY): Point | null {
         const game = this.host.findGame();
-        return game && ghostOf(game, aimAt, cueBallAt);
+        return game && ghostOf(game, aimAt);
     }
 
     /**

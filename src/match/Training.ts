@@ -4,6 +4,7 @@ import { Point } from '../math/Point';
 import { Vector } from '../math/Vector';
 import type { PhysicsTuning } from '../physics/realPhysics';
 import type { TableBall } from '../physics/TableBall';
+import { serializeTable } from '../shots/thoughtWays';
 import type { Game } from '../table/Game';
 import { snapshotOrder } from './gameRecord';
 import type { BallPlace } from './gameRecord';
@@ -15,8 +16,13 @@ import type { TrainingStep as Step } from './trainingStore';
 const OFF_TABLE = 3;
 /** Balls put as close as they go do not overlap by the rounding of the numbers (units of the table) */
 const GAP = 1e-6;
+/** How far from the centre of a ball or a pocket a click still points at it (its radii) */
+const POINTED_BALL = 1.3;
+const POINTED_POCKET = 1.5;
 /** How many times a ball is moved out of the way of another one before its place is given up */
 const TRIES = 40;
+
+type PocketOfTable = ReturnType<typeof serializeTable>['pockets'][number];
 
 /** A shot as it was struck: what plays it again exactly */
 export interface StruckShot {
@@ -36,6 +42,8 @@ export interface TrainingTable {
     /** The balls that roll stop at once, no aim is shown, a shot may be played */
     rest(): void;
     repaint(): void;
+    /** What Claude has drawn goes out: the balls lie another way */
+    wipe(): void;
 }
 
 /**
@@ -111,7 +119,7 @@ export class Training {
         this.held = null;
         this.over = false;
         this.savedAs = table;
-        this.gameState.training = { off: [], canRestore: false, canUndo: false, canRedo: false, canReplay: false, replay: null };
+        this.gameState.training = { off: [], canRestore: false, canUndo: false, canRedo: false, canReplay: false, replay: null, asked: null, said: null, claudeListens: false };
         if (!this.goOn()) {
             this.clear();
             this.beginHere();
@@ -167,13 +175,121 @@ export class Training {
         this.setSteps([]);
     }
 
-    /** The hand shown at the pointer instead of the cue: it may take the ball there, or it carries one */
-    hand(): 'over' | 'holds' | null {
-        return this.held ? 'holds' : this.over ? 'over' : null;
+    /** The hand shown at the pointer instead of the cue: it may take the ball there, it carries one, or it points at a shot */
+    hand(): 'over' | 'holds' | 'points' | null {
+        return this.isPointing() ? 'points' : this.held ? 'holds' : this.over ? 'over' : null;
     }
 
-    /** The mouse takes the ball there */
+    /** Begins to point at a shot for Claude (SNKR-233), or gives it up */
+    ask(on: boolean): void {
+        this.release();
+        this.over = false;
+        if (on) {
+            this.state!.said = null;
+        }
+        this.state!.asked = on ? { ball: null, pocket: null, through: [], note: '', stage: 'pointing' } : null;
+        this.table.repaint();
+    }
+
+    /** The table is Claude's till it has played the shot asked for, or the user gives it up */
+    isClaudes(): boolean {
+        const asked = this.state?.asked;
+        return !!asked && asked.stage !== 'pointing';
+    }
+
+    /** Claude has the shot asked for, or is just about to take it */
+    isClaudeThinking(): boolean {
+        const { asked, claudeListens } = this.state ?? {};
+        return asked?.stage === 'taken' || (asked?.stage === 'sent' && !!claudeListens);
+    }
+
+    /** Words for the user, in the place of those before; empty: none */
+    tell(text: string, refused = false): void {
+        if (this.state) {
+            this.state.said = text ? { text, refused } : null;
+        }
+    }
+
+    /**
+     * Claude thinks about the shot sent; false: there is none
+     *
+     * @param byGame the game itself looks for it
+     */
+    takeAsked(byGame = false): boolean {
+        const asked = this.state?.asked;
+        if (asked?.stage !== 'sent') {
+            return false;
+        }
+        asked.byGame = byGame;
+        asked.stage = 'taken';
+        this.table.repaint();
+        return true;
+    }
+
+    /** Claude is to play the shot pointed at; nothing pointed at: the one it picks */
+    sendAsked(): void {
+        const asked = this.state?.asked;
+        if (asked) {
+            asked.stage = 'sent';
+            this.table.repaint();
+        }
+    }
+
+    /** What is pointed at for Claude, for the words and the pictures of it */
+    askedLook(): { ball: BallLook | null; pocket: Pick<PocketOfTable, 'along' | 'across'> | null; through: BallLook[] } | null {
+        const asked = this.state?.asked;
+        if (!asked) {
+            return null;
+        }
+        const looks = this.table.game().getBallSet().map(ball => ball);
+        return {
+            ball: asked.ball === null ? null : this.lookOf(looks[asked.ball]),
+            pocket: serializeTable(this.table.game()).pockets.find(({ id }) => id === asked.pocket) ?? null,
+            through: asked.through.map(id => this.lookOf(looks[id])),
+        };
+    }
+
+    private isPointing(): boolean {
+        return this.state?.asked?.stage === 'pointing';
+    }
+
+    /**
+     * Points at the ball or the pocket there: the first ball is to be potted, the next ones are hit on the way; the same one
+     * again: not that
+     */
+    private point(at: Point): void {
+        const asked = this.state!.asked!;
+        const game = this.table.game();
+        const ball = this.ballAt(at, POINTED_BALL);
+        if (ball) {
+            const id = game.getBallSet().map(each => each).indexOf(ball);
+            if (ball === game.getCueBall()) {
+                return;
+            }
+            if (asked.ball === id) {
+                asked.ball = asked.through.shift() ?? null;
+            } else if (asked.through.includes(id)) {
+                asked.through = asked.through.filter(each => each !== id);
+            } else if (asked.ball === null) {
+                asked.ball = id;
+            } else {
+                asked.through.push(id);
+            }
+        } else {
+            const pocket = game.getTablePots().getPots().findIndex(pot => pot.getCenter().getDistance(at) <= POINTED_POCKET * pot.getRadius());
+            if (pocket >= 0) {
+                asked.pocket = asked.pocket === pocket ? null : pocket;
+            }
+        }
+        this.table.repaint();
+    }
+
+    /** The mouse takes the ball there, or points at what is there for Claude */
     grab(at: Point): void {
+        if (this.isPointing()) {
+            this.point(at);
+            return;
+        }
         const ball = this.ballAt(at);
         this.held = ball ? { ball, grip: at.createVectorTo(ball.getPosition()), before: this.now() } : null;
     }
@@ -187,7 +303,7 @@ export class Training {
     /** The mouse is there now, with the ball it holds; one carried beyond the cushions is off the table */
     drag(at: Point): void {
         if (!this.held) {
-            this.over = this.ballAt(at) !== undefined;
+            this.over = !this.isPointing() && this.ballAt(at) !== undefined;
             return;
         }
         const { ball, grip } = this.held;
@@ -312,6 +428,9 @@ export class Training {
         this.state!.canUndo = steps.length > 0;
         this.state!.canRedo = undone.length > 0;
         this.state!.canReplay = steps.some(({ shot }) => shot);
+        // both were about the balls as they lay before
+        this.state!.asked = null;
+        this.table.wipe();
         this.save();
     }
 
@@ -415,8 +534,9 @@ export class Training {
         return this.table.game().getBallSet().map(ball => ball)[id];
     }
 
-    private ballAt(at: Point): TableBall | undefined {
-        return this.table.game().getBallSet().unpotted().filter(ball => ball.getPosition().getDistance(at) <= ball.getBallRadius()).map(ball => ball)
+    /** @param reach how far from its centre (its radii) */
+    private ballAt(at: Point, reach = 1): TableBall | undefined {
+        return this.table.game().getBallSet().unpotted().filter(ball => ball.getPosition().getDistance(at) <= reach * ball.getBallRadius()).map(ball => ball)
             .sort((one, other) => one.getPosition().getDistance(at) - other.getPosition().getDistance(at)).at(0);
     }
 

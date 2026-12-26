@@ -7,6 +7,7 @@ mod claude;
 mod job;
 mod replays;
 mod settings;
+mod training;
 mod update;
 mod window;
 
@@ -15,6 +16,7 @@ use std::sync::Arc;
 fn main() {
     tauri::Builder::default()
         .manage(Arc::new(claude::Claude::default()))
+        .manage(Arc::new(training::Training::default()))
         .invoke_handler(tauri::generate_handler![
             claude::claude_find,
             claude::claude_models,
@@ -32,6 +34,9 @@ fn main() {
             settings::settings_read,
             settings::settings_write,
             settings::program_choose,
+            training::training_connect,
+            training::training_disconnect,
+            training::training_answer,
             update::app_info,
             update::update_latest,
             update::update_install,

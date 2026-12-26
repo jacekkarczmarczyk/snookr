@@ -1,11 +1,14 @@
-import { defineComponent, onBeforeUnmount, onMounted } from 'vue';
+import { defineComponent, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { PropType } from 'vue';
-import type { GameState } from '../match/gameState';
+import { TRAINING_CLAUDE } from '../claude/trainingConnection';
+import type { AskedShot, GameState } from '../match/gameState';
 import type { Training } from '../match/Training';
 import { texts } from '../texts/i18n';
+import { AskDialog } from './AskDialog';
 import { BallPicture } from './BallPicture';
 import { Bar } from './Bar';
 import { FullScreenButton } from './FullScreenButton';
+import { robotIcon } from './robotIcon';
 import { RoundButton } from './RoundButton';
 import { SettingsMenu } from './SettingsMenu';
 import { replayIcon } from './ShotReplayBar';
@@ -28,8 +31,21 @@ export const TrainingBoard = defineComponent({
         onMenu: { type: Function as PropType<() => void>, required: true },
     },
     setup(props) {
+        /** Claude may see the table and play on it (SNKR-233); null: it cannot be connected here */
+        const claude = inject(TRAINING_CLAUDE, null);
+
+        /** The dialog with the words for Claude is open (SNKR-237) */
+        const writing = ref(false);
+        const send = (): void => {
+            writing.value = false;
+            props.training.sendAsked();
+        };
+
         /** The shots are played again: the table is only watched */
-        const isWatched = (): boolean => !!props.gameState.training?.replay;
+        const replayed = (): boolean => !!props.gameState.training?.replay;
+
+        /** The table is not the user's: the shots are played again, or Claude is to play the one asked for */
+        const isWatched = (): boolean => replayed() || (props.gameState.training?.asked?.stage ?? 'pointing') !== 'pointing';
 
         const keydown = (event: KeyboardEvent): void => {
             const { ctrlKey, shiftKey, altKey, metaKey, target, code, key } = event;
@@ -67,11 +83,33 @@ export const TrainingBoard = defineComponent({
             return [...groups.values()];
         };
 
+        const turnClaude = (on: boolean): void => {
+            props.training.ask(false);
+            claude!.turn(on);
+        };
+
+        /** In the place of the balls beside the table: the shot pointed at for Claude (SNKR-233) */
+        const askedShot = (stage: AskedShot['stage']) => {
+            const { training } = texts().ui;
+            const { ball = null, pocket = null, through = [] } = props.training.askedLook() ?? {};
+            return (
+                <div class="snookr-ui-board__tab snookr-ui-training__off snookr-ui-training__asked">
+                    {ball ? <BallPicture look={ball} size={BALL_SIZE} /> : <span>{stage === 'pointing' && !pocket ? training.askPoint : training.askAny}</span>}
+                    {pocket && <span>→ {training.askTo(pocket)}</span>}
+                    {ball && through.length > 0 && [<span>{training.askThrough}</span>, ...through.map(look => <BallPicture look={look} size={BALL_SIZE} />)]}
+                    <button type="button" class="is-main" title={training.askSendHint} disabled={stage !== 'pointing'} onClick={() => writing.value = true}>{training.askSend}</button>
+                    <button type="button" onClick={() => props.training.ask(false)}>{training.askCancel}</button>
+                    {stage !== 'pointing' && <span role="status">{stage === 'taken' ? (props.gameState.training?.asked?.byGame ? training.askSearched : training.askTaken) : props.gameState.training?.claudeListens ? training.askSent : training.askNobody}</span>}
+                </div>
+            );
+        };
+
         return () => {
             const { training, menu } = texts().ui;
             const { muted, currentGameState } = props.gameState;
             const balls = off();
             const watched = isWatched();
+            const asked = replayed() ? null : props.gameState.training?.asked;
             const canReplay = !watched && !currentGameState.playing && !!props.gameState.training?.canReplay;
             return (
                 <div class="snookr-ui-board">
@@ -82,8 +120,11 @@ export const TrainingBoard = defineComponent({
                             <button type="button" title={training.restoreHint} disabled={watched || !props.gameState.training?.canRestore} onClick={() => props.training.restore()}>{training.restore}</button>
                             <button type="button" title={training.clearHint} disabled={watched} onClick={() => props.training.clear()}>{training.clear}</button>
                             <button type="button" title={training.rackHint} disabled={watched} onClick={() => props.training.rack()}>{training.rack}</button>
+                            {claude && (
+                                <button type="button" title={claude.state.on ? training.askHint : training.askOff} aria-pressed={!!asked} disabled={!claude.state.on || !!asked || watched || currentGameState.playing} onClick={() => props.training.ask(true)}>{training.ask}</button>
+                            )}
                         </Bar>
-                        <div class="snookr-ui-board__tab snookr-ui-training__off">
+                        {asked ? askedShot(asked.stage) : <div class="snookr-ui-board__tab snookr-ui-training__off">
                             <span>{balls.length ? training.off : training.noneOff}</span>
                             {balls.map(({ id, look, count }) => (
                                 <button
@@ -101,9 +142,15 @@ export const TrainingBoard = defineComponent({
                                     {count > 1 && <b>×{count}</b>}
                                 </button>
                             ))}
-                        </div>
+                        </div>}
                     </div>
+                    {writing.value && asked?.stage === 'pointing' && <AskDialog asked={asked} onSend={send} onClose={() => writing.value = false} />}
                     <SpinnerBall spinPower={props.gameState.spinPower} played={props.gameState.currentGameState.playing} />
+                    {claude && (
+                        <RoundButton title={claude.state.on ? training.claudeOn : training.claudeOff} dimmed={!claude.state.on} onClick={() => turnClaude(!claude.state.on)}>
+                            {robotIcon(24)}
+                        </RoundButton>
+                    )}
                     {/* nothing but the balls is heard here: no crowd, no commentator */}
                     <RoundButton title={muted ? training.soundOn : training.soundOff} dimmed={muted} onClick={() => props.gameState.muted = !props.gameState.muted}>
                         {soundIcon(muted)}

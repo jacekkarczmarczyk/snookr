@@ -14,6 +14,8 @@ export type BallLookProvider = (ball: TableBall) => BallLook | null;
 /** What is called for the shot and what can be picked (GameRenderer.paintCall) */
 export interface CallMarks {
     ball: TableBall | null;
+    /** The balls to be hit on the way */
+    through?: TableBall[];
     pocket: number | null;
     /** The pockets to pick from */
     pocketHints: number[];
@@ -152,10 +154,10 @@ export class GameRenderer {
         this.canvasElement!.style.cursor = (settingCueBall && mouseOnCueBall) ? 'move' : 'default';
     }
 
-    /** The hand that arranges the balls: over one it may take, or with one; after paintCanvas, which shows the usual pointer */
-    showHand(hand: 'over' | 'holds'): void {
+    /** The hand that arranges the balls: over one it may take, with one, or pointing; after paintCanvas, which shows the usual pointer */
+    showHand(hand: 'over' | 'holds' | 'points'): void {
         if (this.isMounted()) {
-            this.canvasElement!.style.cursor = hand === 'holds' ? 'grabbing' : 'grab';
+            this.canvasElement!.style.cursor = hand === 'holds' ? 'grabbing' : hand === 'points' ? 'pointer' : 'grab';
         }
     }
 
@@ -168,15 +170,22 @@ export class GameRenderer {
         this.renderer.paintCue(shown ? { ball: { ...toXY(held?.at ?? cueBall.getPosition()), radius: cueBall.getBallRadius() }, aim: toXY(ghostScreenPosition), distance: cueScreenDistance, side: sideSpin * getPhysicsTuning().maxTipOffset } : null);
     }
 
-    paintCall({ ball, pocket, pocketHints, rails, railHints }: CallMarks): void {
+    paintCall({ ball, through = [], pocket, pocketHints, rails, railHints }: CallMarks): void {
+        const place = (each: TableBall): XY & { radius: number } => ({ ...toXY(each.getPosition()), radius: each.getBallRadius() });
         const marks: DrawnCallMarks = {
-            ball: ball && !ball.isPotted() ? { ...toXY(ball.getPosition()), radius: ball.getBallRadius() } : null,
+            ball: ball && !ball.isPotted() ? place(ball) : null,
+            through: through.filter(each => !each.isPotted()).map(place),
             pocket,
             pocketHints,
             rails: rails.map(([from, to]) => [toXY(from), toXY(to)]),
             railHints: railHints.map(([from, to]) => [toXY(from), toXY(to)]),
         };
         this.renderer.paintCall(marks);
+    }
+
+    /** @param time performance.now(): the clock of the progress */
+    paintWait(cueBall: TableBall, time: number): void {
+        this.renderer.paintWait({ ...toXY(cueBall.getPosition()), radius: cueBall.getBallRadius() }, time);
     }
 
     /**

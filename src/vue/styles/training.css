@@ -106,3 +106,147 @@
         display: block;
     }
 }
+
+/* TrainingToast: over the lower side of the table, just above the board (its height: .snookr-ui-board) */
+.snookr-ui-training-toast {
+    position: fixed;
+    z-index: 1100;
+    inset: auto 0 88px;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+
+    & p {
+        margin: 0;
+        text-wrap: pretty;
+        user-select: text;
+    }
+
+    & .snookr-ui-close {
+        color: #b9b9c2;
+
+        &:hover,
+        &:focus-visible {
+            color: #fff;
+            background: rgb(255 255 255 / .12);
+        }
+    }
+}
+
+.snookr-ui-training-toast__card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: min(680px, 80vw);
+    padding: 10px 10px 13px 14px;
+    overflow: hidden;
+    border: 1px solid var(--snookr-frame);
+    border-radius: 8px;
+    background: rgb(14 14 16 / .94);
+    box-shadow: 0 8px 28px rgb(0 0 0 / .6);
+    color: #fff;
+    font: 600 14px/1.4 var(--snookr-font);
+    pointer-events: auto;
+    transition: opacity .25s, translate .25s;
+    --toast-color: var(--snookr-frame-light);
+
+    @starting-style {
+        opacity: 0;
+        translate: 0 12px;
+    }
+
+    &.is-refused {
+        border-color: #c8553d;
+        --toast-color: #e0755d;
+    }
+
+    & > svg {
+        flex: none;
+        color: var(--toast-color);
+    }
+
+    &:hover .snookr-ui-training-toast__time {
+        animation-play-state: paused;
+    }
+}
+
+/* the time left: the words go when it has run out */
+.snookr-ui-training-toast__time {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--toast-color);
+    transform-origin: left;
+    animation: snookr-ui-toast-time 10s linear forwards;
+}
+
+@keyframes snookr-ui-toast-time {
+    to {
+        transform: scaleX(0);
+    }
+}
+
+/* AskDialog: the words for Claude */
+.snookr-ui-ask {
+    display: grid;
+    gap: 10px;
+    padding: 18px 22px 22px;
+
+    & textarea {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 460px;
+        padding: 10px 12px;
+        border: 1px solid rgb(201 164 58 / .3);
+        border-radius: 6px;
+        background: #0e0e10;
+        color: #fff;
+        font: 500 16px/1.4 var(--snookr-font);
+        resize: vertical;
+        user-select: text;
+
+        &:focus {
+            outline: 0;
+            border-color: var(--snookr-frame);
+        }
+
+        &::placeholder {
+            color: #8a8a94;
+        }
+    }
+
+    & small {
+        color: #a9a9b3;
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    & .snookr-ui-choice__option {
+        justify-content: center;
+        padding: 10px 16px;
+    }
+}
+
+.snookr-ui-training__asked {
+    & button {
+        height: 100%;
+        padding: 0 10px;
+        background: rgb(255 255 255 / .12);
+        font: inherit;
+        letter-spacing: inherit;
+        text-transform: inherit;
+        cursor: pointer;
+
+        &.is-main {
+            background: #c9a43a;
+            color: #17130a;
+        }
+
+        &:disabled {
+            filter: none;
+            opacity: .45;
+            cursor: default;
+        }
+    }
+}

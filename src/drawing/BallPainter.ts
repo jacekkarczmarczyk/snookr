@@ -1,3 +1,4 @@
+import { roll } from './orientation';
 import type { Mat3 } from './orientation';
 
 const TAU = 2 * Math.PI;
@@ -64,6 +65,8 @@ type Rgb = [number, number, number];
  * The orientation showing a number disc to the viewer with the stripe horizontal (for still pictures).
  */
 export const FRONT_ORIENTATION: Mat3 = [0, 1, 0, 0, 0, 1, 1, 0, 0];
+/** The same turned a little up and to the left: the light of the lamps falls on the print */
+const LIT_ORIENTATION = roll(FRONT_ORIENTATION, -0.08, -0.27, 1);
 
 /**
  * Paints pool balls: the surface pixel by pixel from the orientation of the ball (so the stripe and the numbers
@@ -75,6 +78,8 @@ export class BallPainter {
     /** The pixels of the last ball painted, used again for the next one of the same size */
     private image: ImageData | null = null;
     private readonly masks = new Map<number, Float32Array>();
+    /** The picture of paintPrinted: there is one */
+    private printed: Float32Array | null = null;
     private readonly rgbCache = new Map<string, Rgb>();
 
     /**
@@ -84,6 +89,28 @@ export class BallPainter {
     }
 
     paint(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, orientation: Mat3, look: BallLook): void {
+        const base = this.rgb(look.base);
+        this.paintBall(ctx, cx, cy, r, orientation, {
+            base,
+            stripe: look.stripe ? this.rgb(look.stripe) : null,
+            mask: look.number !== null ? this.mask(look.number) : null,
+            // light print on dark balls, dark on light ones (as the snooker balls)
+            print: look.print ? (luminance(base) > 140 ? PRINT_DARK_RGB : PRINT_LIGHT_RGB) : null,
+        });
+    }
+
+    /**
+     * A white ball with a picture printed on it as the numbers are, turned to the viewer and the lamps
+     *
+     * @param draw draws the picture in black in a square of the size
+     * @param ink how strong it is, 0 – 1
+     */
+    paintPrinted(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, draw: (c: CanvasRenderingContext2D, size: number) => void, ink: number): void {
+        this.printed ??= renderMask(draw);
+        this.paintBall(ctx, cx, cy, r, LIT_ORIENTATION, { base: DISC_RGB, stripe: null, mask: this.printed.map(each => each * ink), print: null });
+    }
+
+    private paintBall(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, orientation: Mat3, look: SurfaceLook): void {
         const pad = 2;
         const ix = Math.floor(cx - r) - pad;
         const iy = Math.floor(cy - r) - pad;
@@ -108,18 +135,11 @@ export class BallPainter {
     }
 
     /** The colours of the surface (see paintSurface), into an image of the size kept for the next ball */
-    private surface(c: CanvasRenderingContext2D, size: number, x: number, y: number, r: number, m: Mat3, look: BallLook): ImageData {
+    private surface(c: CanvasRenderingContext2D, size: number, x: number, y: number, r: number, m: Mat3, look: SurfaceLook): ImageData {
         if (this.image?.width !== size) {
             this.image = c.createImageData(size, size);
         }
-        const base = this.rgb(look.base);
-        paintSurface(this.image.data, size, x, y, r, m, {
-            base,
-            stripe: look.stripe ? this.rgb(look.stripe) : null,
-            mask: look.number !== null ? this.mask(look.number) : null,
-            // light print on dark balls, dark on light ones (as the snooker balls)
-            print: look.print ? (luminance(base) > 140 ? PRINT_DARK_RGB : PRINT_LIGHT_RGB) : null,
-        });
+        paintSurface(this.image.data, size, x, y, r, m, look);
         return this.image;
     }
 
@@ -156,6 +176,18 @@ export class BallPainter {
  * The digits of the number in a MASK_SIZE square (1 = ink), the disc filling the square.
  */
 function renderDigitMask(ballNumber: number): Float32Array {
+    return renderMask(c => {
+        const text = String(ballNumber);
+        c.fillStyle = '#000';
+        c.font = `800 ${(text.length > 1 ? 0.56 : 0.72) * MASK_SIZE}px "Segoe UI", Arial, sans-serif`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(text, MASK_SIZE / 2, MASK_SIZE * 0.54);
+    });
+}
+
+/** What is drawn in a MASK_SIZE square (1 = ink) */
+function renderMask(draw: (c: CanvasRenderingContext2D, size: number) => void): Float32Array {
     const canvas = document.createElement('canvas');
     canvas.width = MASK_SIZE;
     canvas.height = MASK_SIZE;
@@ -164,12 +196,7 @@ function renderDigitMask(ballNumber: number): Float32Array {
     if (!c) {
         return mask;
     }
-    const text = String(ballNumber);
-    c.fillStyle = '#000';
-    c.font = `800 ${(text.length > 1 ? 0.56 : 0.72) * MASK_SIZE}px "Segoe UI", Arial, sans-serif`;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText(text, MASK_SIZE / 2, MASK_SIZE * 0.54);
+    draw(c, MASK_SIZE);
     const data = c.getImageData(0, 0, MASK_SIZE, MASK_SIZE).data;
     for (let i = 0; i < mask.length; i++) {
         mask[i] = data[4 * i + 3] / 255;

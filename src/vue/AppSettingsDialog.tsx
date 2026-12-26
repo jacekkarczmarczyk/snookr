@@ -91,7 +91,7 @@ export const AppSettingsDialog = defineComponent({
             return !possible ? words.never : state === 'installing' ? words.installing : error ? updateError(error) : release ? words.newer(release.version) : state === 'checking' ? words.checking : state === 'current' ? words.current : '';
         };
 
-        const renderModels = (label: string, which: 'player1Model' | 'player2Model' | 'commentatorModel') => {
+        const renderModels = (label: string, which: 'player1Model' | 'player2Model' | 'commentatorModel' | 'trainingModel') => {
             const { olderModels } = texts().ui.appSettings;
             const chosen = appSettings[which];
             const option = ({ value, name }: Pick<ClaudeModel, 'value' | 'name'>) => <option key={value} value={value}>{name}</option>;
@@ -139,6 +139,7 @@ export const AppSettingsDialog = defineComponent({
                             {renderModels(words.playerModel(1), 'player1Model')}
                             {renderModels(words.playerModel(2), 'player2Model')}
                             {renderModels(claude.commentator, 'commentatorModel')}
+                            {renderModels(ui.training.title, 'trainingModel')}
                             <div class="snookr-ui-sound-menu__row">
                                 <label>
                                     <input type="checkbox" checked={appSettings.saveTokens} onChange={(event: Event) => appSettings.saveTokens = (event.target as HTMLInputElement).checked} />

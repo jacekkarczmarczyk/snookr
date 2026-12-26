@@ -9,6 +9,7 @@ import { PhysicsPanel } from './PhysicsPanel';
 import { ShotReplayBar } from './ShotReplayBar';
 import { TableView } from './TableView';
 import { TrainingBoard } from './TrainingBoard';
+import { TrainingToast } from './TrainingToast';
 
 /** The training on the table of the game in the address (/training/pool/8ball), SNKR-225; a refresh opens it anew. */
 export const TrainingView = defineComponent({
@@ -49,6 +50,7 @@ export const TrainingView = defineComponent({
         return () => isLoaded() && [
             <TableView gameId={props.gameId} />,
             <TrainingBoard gameState={props.gameState} training={props.training} onReplay={props.onReplay} onMenu={menu} />,
+            <TrainingToast said={props.gameState.training?.said ?? null} onGone={() => props.training.tell('')} />,
             props.gameState.training?.replay && <ShotReplayBar title={texts().ui.training.replayed(props.gameState.training.replay)} onReplay={props.onReplay} onStop={props.onEndReplay} />,
             <PhysicsPanel gameState={props.gameState} onStartTrial={nothing} onEndTrial={nothing} />,
             props.gameState.choice && <ChoiceDialog choice={props.gameState.choice} onSelect={props.onChoose} />,

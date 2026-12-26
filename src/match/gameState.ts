@@ -132,6 +132,28 @@ export interface TrainingState {
     canReplay: boolean;
     /** Which of the shots is played again now, from 1; null: none */
     replay: { shot: number; of: number } | null;
+    /** The shot the user asks Claude for (SNKR-233), null: none */
+    asked: AskedShot | null;
+    /** What was played for the user, or why it was not, in words (SNKR-237) */
+    said: { text: string; refused: boolean } | null;
+    /** Claude waits for such a shot now */
+    claudeListens: boolean;
+}
+
+/** A shot asked of Claude, shown by clicks on the table if the user wants: what to pot and where, over which balls */
+export interface AskedShot {
+    /** The id of the ball to be potted; null: Claude picks the shot */
+    ball: number | null;
+    /** Index of the pocket */
+    pocket: number | null;
+    /** The balls to be hit on the way, in the order of the clicks */
+    through: number[];
+    /** What else Claude is to know, in the words of the user; empty: nothing (SNKR-237) */
+    note: string;
+    /** The clicks on the table point at it; the user waits for Claude; Claude has it and is about to play */
+    stage: 'pointing' | 'sent' | 'taken';
+    /** The game itself looks for the shot, not Claude (SNKR-237) */
+    byGame?: boolean;
 }
 
 /** Who breaks the next frame (SNKR-75): alternate breaks, or winner breaks */

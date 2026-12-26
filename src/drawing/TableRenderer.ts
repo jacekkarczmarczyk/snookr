@@ -13,6 +13,7 @@ import type { TableAppearance } from './tableAppearance';
 import { renderTableLook } from './tableLooks';
 import { paintThought } from './thoughtPainter';
 import type { ThoughtMarks } from './thoughtPainter';
+import { paintWait } from './waitPainter';
 
 const BALL_STROKE_WIDTH = 0.3;
 const BALL_STROKE_OFFSET = 0;
@@ -91,6 +92,8 @@ export interface Ghost {
  */
 export interface CallMarks {
     ball: (XY & { radius: number }) | null;
+    /** The balls to be hit on the way */
+    through: (XY & { radius: number })[];
     /** Index in TableGeometry.pockets */
     pocket: number | null;
     /** The pockets to pick from */
@@ -842,10 +845,10 @@ export class TableRenderer {
     }
 
     /**
-     * The called pocket: a green ring, the called ball: a golden one; the called rails (bank pool): golden lines with their order; the
+     * The called pocket: a green ring, the called ball: a golden one, the balls on the way: broken golden ones; the called rails (bank pool): golden lines with their order; the
      * pockets and the rails to pick from (while calling) are marked faintly.
      */
-    paintCall({ ball, pocket, pocketHints, rails, railHints }: CallMarks): void {
+    paintCall({ ball, through, pocket, pocketHints, rails, railHints }: CallMarks): void {
         if (!this.isMounted()) {
             return;
         }
@@ -871,6 +874,12 @@ export class TableRenderer {
         if (ball) {
             ring(ball, ball.radius * 1.35, CALL_COLOR, 2.5);
         }
+        through.forEach(each => {
+            const dash = this.getScreenSize(each.radius) * 0.55;
+            context.setLineDash([dash, dash * 0.7]);
+            ring(each, each.radius * 1.35, CALL_COLOR, 2.5);
+            context.setLineDash([]);
+        });
 
         const line = ([from, to]: [XY, XY], color: string, width: number): void => {
             const start = this.getScreenPosition(from);
@@ -901,6 +910,13 @@ export class TableRenderer {
             context.textBaseline = 'middle';
             context.fillText(String(index + 1), at.x, at.y + 1);
         });
+    }
+
+    /** Claude thinks about its shot: a robot on the cue ball, the progress around it; painted again in every frame */
+    paintWait(cueBall: XY & { radius: number }, time: number): void {
+        if (this.isMounted()) {
+            paintWait(this.getContext(), this.ballPainter, this.getScreenPosition(cueBall), this.getScreenSize(cueBall.radius), CALL_COLOR, time);
+        }
     }
 
     /**

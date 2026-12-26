@@ -4,7 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PenShape } from '../drawing';
 import { texts } from '../texts/i18n';
-import { displaySettings } from './displaySettings';
+import { TrainingApi } from '../claude/TrainingApi';
+import type { PlacedBall, PlayedShot, RolledShot } from '../claude/TrainingApi';
+import { displaySettings, trainingDisplay } from './displaySettings';
 import type { GameSnapshot, ShotResult } from './gameRecord';
 import { GameController } from './GameController';
 import type { PlanOnTable } from '../table/GameRenderer';
@@ -467,7 +469,7 @@ describe('the training (SNKR-225)', () => {
         training.rack();
         const racked = places();
         expect(racked.filter(Boolean)).toHaveLength(16);
-        expect(state()).toEqual({ off: [], canUndo: false, canRedo: false, canRestore: false, canReplay: false, replay: null });
+        expect(state()).toEqual({ off: [], canUndo: false, canRedo: false, canRestore: false, canReplay: false, replay: null, asked: null, said: null, claudeListens: false });
         shoot();
         roll();
         training.restore();
@@ -508,6 +510,155 @@ describe('the training (SNKR-225)', () => {
         nextFrame();
         training.undo();
         expect(state().canRedo).toBe(false);
+    });
+
+    it('Claude sets the balls exactly, tries the shots and plays them (SNKR-233)', async () => {
+        const { controller, places, shoot, roll, training, state } = await train();
+        /** The cue strikes at once, the balls stop at once */
+        const strike = async ({ aimAt, power, spin }: Parameters<ConstructorParameters<typeof TrainingApi>[1]>[0]) => {
+            controller.getGameState().trial = 'shown';
+            controller.getGameState().spinPower.setPower(spin.forward, spin.side);
+            const speed = controller.getGame().getCueBall().getPosition().createVectorTo(Point.create(aimAt.x, aimAt.y));
+            controller.shotFired({ speed: speed.normalize(power() / 100 * controller.getGame().getPhysics().getSetting('maxShotPower')) });
+            roll();
+            return true;
+        };
+        const opened: unknown[] = [];
+        const api = new TrainingApi(controller, strike, async asked => {
+            opened.push(asked);
+            await controller.startTraining(asked.game, 15, '9', asked.rules);
+            return true;
+        });
+        const balls = [{ ball: 'white', x: 28, y: 60 }, { ball: '15', x: 28.7, y: 40 }];
+        const placedNow = () => (api.getState() as unknown as { state: { balls: PlacedBall[] } }).state.balls;
+        expect(await api.set({ balls })).toMatchObject({ ok: true, state: { game: '8ball', rolling: false, balls } });
+        const layout = places();
+        expect(layout.filter(Boolean)).toHaveLength(2);
+
+        const shot = { aimAt: { x: 28.4, y: 40 }, power: 30, spin: { forward: 0.3, side: 0 } };
+        const tried = api.simulate([shot]);
+        expect(places()).toEqual(layout);
+        training.ask(true);
+        controller.getGameState().training!.asked!.note = 'softly';
+        training.sendAsked();
+        api.takeAsked();
+        const played = await api.shoot(shot);
+        expect(tried).toMatchObject({ ok: true, truncated: false });
+        expect(played).toEqual({ ok: true, ...(tried as { results: object[] }).results[0] });
+        expect(api.getState()).toMatchObject({ state: { balls: (played as { balls: object[] }).balls } });
+        api.restore();
+        expect(places()).toEqual(layout);
+
+        // what was played is told, also a shot of the user taken back later; other shots are tried from the same balls
+        const start = controller.getGame().getCueBall().getPosition();
+        controller.getGameState().spinPower.setPower(-0.5, 0.25);
+        controller.shotFired({ speed: start.createVectorTo(Point.create(28.6, 40)).normalize(0.2 * controller.getGame().getPhysics().getSetting('maxShotPower')) });
+        roll();
+        const after = placedNow();
+        training.undo();
+        const { shots } = api.shots() as { shots: PlayedShot[] };
+        expect(shots).toMatchObject([
+            { number: 1, by: 'claude', asked: { ball: null, pocket: null, through: [], note: 'softly' }, before: balls, ...(tried as { results: object[] }).results[0] },
+            { number: 2, by: 'user', game: '8ball', before: balls, spin: { forward: -0.5, side: 0.25 }, balls: after },
+        ]);
+        expect(shots[1].asked).toBeUndefined();
+        expect(shots[1].power).toBeCloseTo(20);
+        await api.set({ balls: [balls[0]] });
+        const alone = places();
+        const again = api.simulate([shots[1]], 2) as { results: RolledShot[] };
+        expect(again.results[0].course).toEqual(shots[1].course);
+        again.results[0].balls.forEach(({ x, y }, i) => {
+            expect(x).toBeCloseTo(after[i].x, 6);
+            expect(y).toBeCloseTo(after[i].y, 6);
+        });
+        expect(places()).toEqual(alone);
+        expect(api.shots({ last: 1 })).toEqual({ ok: true, shots: [shots[1]] });
+        expect(api.simulate([shot], 9)).toMatchObject({ ok: false });
+        training.undo();
+
+        // one change of the layout, to be taken back as any other
+        await api.set({ balls: [balls[0]] });
+        training.undo();
+        expect(places()).toEqual(layout);
+        expect(state().canUndo).toBe(false);
+
+        // nothing changes when it is wrong
+        for (const [wrong, why] of [
+            [[balls[1]], 'cue ball'], [[balls[0], balls[0]], 'twice'], [[...balls, { ball: 3, x: 28, y: 41 }], 'lie on each other'],
+            [[{ ...balls[0], x: 4.5 }], 'cushions'], [[balls[0], { ball: 16, x: 20, y: 20 }], 'no ball 16'],
+        ] as const) {
+            expect(await api.set({ balls: [...wrong] })).toEqual({ ok: false, error: expect.stringContaining(why) });
+        }
+        shoot();
+        expect(await api.shoot(shot)).toMatchObject({ ok: false });
+        roll();
+
+        expect(opened).toEqual([]);
+        expect(await api.set({ game: '9ball', balls: [balls[0], { ball: 9, x: 20, y: 20 }] })).toMatchObject({ ok: true, state: { game: '9ball' } });
+        expect(opened).toEqual([{ game: '9ball' }]);
+        controller.showWelcome();
+        expect(api.getState()).toMatchObject({ ok: false });
+    });
+
+    it('all of a shot is told in its order: the kick, the bank, the pocket (SNKR-233)', async () => {
+        const { controller, places, id } = await train();
+        const api = new TrainingApi(controller, async () => true, async () => true);
+        await api.set({ balls: [{ ball: 'white', x: 27.158146, y: 63.690335 }, { ball: 15, x: 20.373513, y: 49.200036 }, { ball: 11, x: 7.812861, y: 14.835178 }] });
+        const before = places();
+        const { results } = api.simulate([{ aimAt: { x: 20.590725, y: 103.147465 }, power: 45, spin: { forward: 0.4, side: 0 } }]) as { results: RolledShot[] };
+        expect(results[0].events).toEqual([
+            { type: 'cushion', ball: 'white', side: 'y1' },
+            { type: 'hit', balls: ['white', '11'] },
+            { type: 'cushion', ball: 'white', side: 'x0' },
+            { type: 'cushion', ball: 'white', side: 'y0' },
+            { type: 'hit', balls: ['white', '11'] },
+            { type: 'cushion', ball: '11', side: 'y0' },
+            { type: 'pot', ball: '11', pocket: 'lt' },
+        ]);
+        expect(places()[id(11)]).toEqual(before[id(11)]);
+    });
+
+    it('the shots tried for the one the user has asked for are shown on the table, as in a match (SNKR-233)', async () => {
+        const { controller, training, lie } = await train();
+        lie(3, 28, 40);
+        const { spinPower } = controller.getGameState();
+        spinPower.setPower(0.5, 0);
+        const api = new TrainingApi(controller, async () => true, async () => true);
+        const cue = controller.getGame().getCueBall().getPosition();
+        const shots = [{ aimAt: { x: 28, y: 40 }, power: 30, spin: { forward: -0.4, side: 0 } }];
+        const later = () => new Promise(resolve => setTimeout(resolve, 60));
+        const isShown = async (what: string): Promise<boolean> => {
+            await later();
+            painted.length = 0;
+            await later();
+            nextFrame();
+            return painted.includes(what);
+        };
+
+        // the user plays: nothing moves on the table
+        expect(api.simulate(shots)).toMatchObject({ ok: true });
+        expect(await isShown('paintThought')).toBe(false);
+
+        training.ask(true);
+        training.sendAsked();
+        api.takeAsked();
+        await later();
+        api.simulate(shots);
+        expect(await isShown('paintThought')).toBe(true);
+        expect(spinPower.getForwardSpinPower()).toBeCloseTo(-0.4);
+        expect(controller.getGame().getCueBall().getPosition()).toEqual(cue);
+
+        // only the cue, without the ways of the balls
+        trainingDisplay.thinking = 'off';
+        expect(await isShown('paintThought')).toBe(false);
+        expect(await isShown('paintCanvas') || await isShown('invalidateCanvasSize') || await isShown('paintWait')).toBe(true);
+        trainingDisplay.thinking = 'lines';
+        expect(await isShown('paintThought')).toBe(true);
+
+        // given up: as it was
+        training.ask(false);
+        expect(await isShown('paintThought')).toBe(false);
+        expect(spinPower.getForwardSpinPower()).toBeCloseTo(0.5);
     });
 
     it('goes on after the page is loaded again: the balls, the history, the shots to be replayed (SNKR-231)', async () => {
@@ -559,6 +710,68 @@ describe('the training (SNKR-225)', () => {
         expect((await train('regular', 15, 'full')).places()).toEqual(first.places());
     });
 
+    it('the user points at a shot for Claude with clicks, Claude takes it once; it draws on the table till the balls lie another way (SNKR-233)', async () => {
+        const { controller, id, lie, shoot, roll, training, state } = await train();
+        const api = new TrainingApi(controller, async () => true, async () => true);
+        lie(5, 28, 40);
+        lie(3, 30.6, 40);
+        lie(8, 10, 70);
+        const at = (number: number) => controller.getGame().getBallSet().map(ball => ball)[id(number)].getPosition();
+        const pocket = controller.getGame().getTablePots().getPots()[2].getCenter();
+        expect(api.takeAsked()).toEqual({ ok: true, asked: null });
+        expect(state().claudeListens).toBe(true);
+
+        training.ask(true);
+        expect(training.hand()).toBe('points');
+        // nothing pointed at: Claude picks the shot; the table is not the user's till it is played or given up
+        expect(controller.isHumanAtTable()).toBe(true);
+        state().claudeListens = false;
+        training.sendAsked();
+        expect(controller.isHumanAtTable()).toBe(false);
+        // nobody has it yet
+        expect(training.isClaudeThinking()).toBe(false);
+        expect(api.takeAsked()).toEqual({ ok: true, asked: { ball: null, pocket: null, through: [], note: null } });
+        expect(training.isClaudeThinking()).toBe(true);
+        expect(controller.isHumanAtTable()).toBe(false);
+        training.ask(false);
+        expect(controller.isHumanAtTable()).toBe(true);
+        training.ask(true);
+        // the nearer one of two balls next to each other; the cue ball is not picked
+        const lay = JSON.stringify(at(5));
+        [at(0), at(5), at(3), at(8), pocket].forEach(point => training.grab(point));
+        training.drag(Point.create(20, 20));
+        training.release();
+        expect(JSON.stringify(at(5))).toBe(lay);
+        expect(state().asked).toMatchObject({ ball: id(5), through: [id(3), id(8)], pocket: 2 });
+        training.grab(at(8));
+        // what is pointed at is seen before it is sent, but it is not to be played yet
+        expect(api.getState()).toMatchObject({ state: { asked: { ball: '5', through: ['3'], pocket: { id: 2 } } } });
+        expect(api.takeAsked()).toEqual({ ok: true, asked: null });
+        state().asked!.note = ' off two cushions\n';
+        training.sendAsked();
+        expect(training.hand()).toBeNull();
+        expect(api.takeAsked()).toMatchObject({ ok: true, asked: { ball: '5', through: ['3'], note: 'off two cushions' } });
+        expect(api.takeAsked()).toEqual({ ok: true, asked: null });
+        expect(state().asked!.stage).toBe('taken');
+        // the first ball taken back: the next one is to be potted
+        training.ask(true);
+        [at(5), at(3), at(5)].forEach(point => training.grab(point));
+        expect(state().asked).toMatchObject({ ball: id(3), through: [] });
+        shoot();
+        roll();
+        expect(state().asked).toBeNull();
+
+        const pen = vi.spyOn(controller, 'showPen');
+        const { x, y } = { x: at(8).getX(), y: at(8).getY() };
+        expect(api.draw({ tags: ['8', `x ${x},${y}`, '77'] })).toEqual({ ok: true, problems: [expect.stringContaining('77')] });
+        const [ring, cross] = pen.mock.lastCall![0].map(({ shape }) => shape);
+        expect(ring).toMatchObject({ kind: 'ball', ball: { x, y } });
+        expect(cross).toMatchObject({ kind: 'spot', at: { x: expect.closeTo(x, 2), y: expect.closeTo(y, 2) } });
+        expect(api.draw({ tags: ['8] [6'] })).toMatchObject({ ok: false });
+        lie(8, 12, 60);
+        expect(pen).toHaveBeenLastCalledWith([]);
+    });
+
     it('the shots since the beginning are played again one after another, then the table is as it was', async () => {
         const { controller, places, lie, shoot, roll, training, state } = await train();
         lie(1, 28.7, 40);
@@ -587,6 +800,8 @@ describe('the training (SNKR-225)', () => {
         expect(places()).toEqual(last);
         lie(8, 40, 20);
         const now = places();
+        const history = vi.fn();
+        controller.onTrainingShot(history);
         controller.getGameState().spinPower.setPower(0.5, 0);
 
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -625,6 +840,7 @@ describe('the training (SNKR-225)', () => {
             nextFrame();
             expect(places()).toEqual(now);
             expect(controller.getGameState()).toMatchObject({ trial: 'free', currentGameState: { playing: false, shooting: true } });
+            expect(history).not.toHaveBeenCalled();
             training.undo();
             expect(places()).toEqual(last);
         } finally {

@@ -16,7 +16,7 @@ import { ThoughtPreview } from './ThoughtPreview';
  * declared (SNKR-155),
  * and what is seen while a commentator draws (SNKR-158); the language too; from here the panel
  * of the physics opens (SNKR-190). They count at once. Escape, the backdrop or the × close it. The training has its own: only
- * how the shot aimed is shown (SNKR-231).
+ * how the shot aimed and the shots Claude thinks about are shown (SNKR-231, SNKR-233).
  */
 export const SettingsMenu = defineComponent({
     name: 'SettingsMenu',
@@ -61,6 +61,11 @@ export const SettingsMenu = defineComponent({
                     </label>
                 </div>
             </fieldset>,
+        ];
+
+        const ofTraining = () => [
+            ...aimed(trainingDisplay),
+            looks(texts().ui.settings.thinking, trainingDisplay.thinking, thinking => trainingDisplay.thinking = thinking),
         ];
 
         const ofMatches = () => {
@@ -118,7 +123,7 @@ export const SettingsMenu = defineComponent({
                             <Bar class="snookr-ui-choice__panel">
                                 <DialogTitle title={title} onClose={close} />
                                 <div class="snookr-ui-sound-menu__body">
-                                    {props.training ? aimed(trainingDisplay) : ofMatches()}
+                                    {props.training ? ofTraining() : ofMatches()}
                                 </div>
                                 <div class="snookr-ui-choice__options">
                                     <button

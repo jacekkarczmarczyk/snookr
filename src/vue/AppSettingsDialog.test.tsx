@@ -51,7 +51,7 @@ afterEach(() => app.unmount());
 it('says where Claude Code is and lets the models of the account be chosen (SNKR-183)', () => {
     expect(document.body.textContent).toContain('Claude Code 2.1.352');
     expect(document.body.textContent).toContain('C:\\bin\\claude.exe');
-    const [player, second, commentator] = document.querySelectorAll('select');
+    const [player, second, commentator, training] = document.querySelectorAll('select');
     expect([...player.querySelectorAll('option')].map(each => each.textContent)).toEqual(['Sonnet 5.5', 'Haiku 5.5', 'Opus 4.8']);
     expect([...player.querySelectorAll('optgroup option')].map(each => each.textContent)).toEqual(['Opus 4.8']);
     player.value = 'haiku';
@@ -60,7 +60,9 @@ it('says where Claude Code is and lets the models of the account be chosen (SNKR
     second.dispatchEvent(new Event('change'));
     commentator.value = 'claude-opus-4-8';
     commentator.dispatchEvent(new Event('change'));
-    expect(appSettings).toMatchObject({ player1Model: 'haiku', player2Model: 'sonnet', commentatorModel: 'claude-opus-4-8' });
+    training.value = 'haiku';
+    training.dispatchEvent(new Event('change'));
+    expect(appSettings).toMatchObject({ player1Model: 'haiku', player2Model: 'sonnet', commentatorModel: 'claude-opus-4-8', trainingModel: 'haiku' });
 });
 
 it('lets the commentator save tokens or speak all the time (SNKR-125)', () => {
@@ -95,7 +97,7 @@ it('says what is wrong with the file shown, and finds Claude by itself again', a
     expect(appSettings.program).toBe('C:\\wrong.exe');
     expect(document.body.textContent).toContain('There is no file C:\\wrong.exe');
     // the models chosen stay, there are only none to choose from
-    expect([...document.querySelectorAll('select')].map(each => [each.disabled, each.value])).toEqual([[true, 'sonnet'], [true, 'sonnet'], [true, 'sonnet']]);
+    expect([...document.querySelectorAll('select')].map(each => [each.disabled, each.value])).toEqual(Array.from({ length: 4 }, () => [true, 'sonnet']));
 
     button('Find it yourself')!.click();
     await settle();

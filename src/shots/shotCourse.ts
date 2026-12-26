@@ -98,6 +98,35 @@ export function shotCourse<B extends Ball>({ events, idOf, balls, names, table, 
     ].filter(Boolean);
 }
 
+/** What happened in a shot, one after another; the pockets: lt mt rt lb mb rb, the cushions by their sides: x1 at the top, y0 on the left */
+export type CourseEvent =
+    | { type: 'hit'; balls: [string, string] }
+    | { type: 'cushion'; ball: string; side: 'x0' | 'x1' | 'y0' | 'y1' }
+    | { type: 'jaw'; ball: string; pocket: string }
+    | { type: 'pot'; ball: string; pocket: string };
+
+/** All of the shot in its order: a kick, a bank, a combination, a kiss, the pocket of each ball (SNKR-233) */
+export function shotEvents<B extends Ball>({ events, idOf, balls, names, table }: Omit<CourseShot<B>, 'call'>): CourseEvent[] {
+    const { x0, x1, y0, y1 } = boundsOf(table);
+    return events.map((event): CourseEvent => {
+        if (event.type === 'balls') {
+            return { type: 'hit', balls: [names[idOf(event.ball1)], names[idOf(event.ball2)]] };
+        }
+        const id = idOf(event.ball);
+        const ball = names[id];
+        if (event.type === 'pot') {
+            return { type: 'pot', ball, pocket: pocketName(table.pockets[event.pot]) };
+        }
+        const at = { x: event.position.getX(), y: event.position.getY() };
+        const { jaw, pocket } = hitAt(at, table, balls[id].radius);
+        if (jaw) {
+            return { type: 'jaw', ball, pocket: pocketName(pocket) };
+        }
+        const [side] = ([['x0', at.x - x0], ['x1', x1 - at.x], ['y0', at.y - y0], ['y1', y1 - at.y]] as const).reduce((best, each) => each[1] < best[1] ? each : best);
+        return { type: 'cushion', ball, side };
+    });
+}
+
 /** Empty: nothing to tell, without a called pocket it may have been no attempt at all */
 function missWords(name: string, ball: ApiBall, hits: readonly CushionHit[], { pockets }: ApiTable, call: ApiCall | null): string {
     const called = call?.pocket === undefined ? null : pockets[call.pocket];

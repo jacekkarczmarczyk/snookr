@@ -35,30 +35,33 @@ export const DISPLAY_STORAGE_KEY = 'snookr.display';
 /** How the shot aimed is shown */
 export type AimSettings = Pick<DisplaySettings, 'aiming' | 'aimingHeld'>;
 
-/** The training has its own (SNKR-231) */
+/** What is seen in the training: not as in the matches (SNKR-231) */
+export type TrainingDisplay = AimSettings & Pick<DisplaySettings, 'thinking'>;
+
 export const TRAINING_DISPLAY_STORAGE_KEY = 'snookr.trainingDisplay';
 
 const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both', slowReplay: false, mustCall: false };
+const TRAINING_DEFAULTS: DisplaySettings = { ...DEFAULTS, thinking: 'lines' };
 
 /**
  * The settings remembered, the defaults for what is missing or not valid.
  *
  * @param storage the storage to read (localStorage when omitted)
  */
-export function loadDisplaySettings(storage?: Pick<Storage, 'getItem'>, storageKey = DISPLAY_STORAGE_KEY): DisplaySettings {
+export function loadDisplaySettings(storage?: Pick<Storage, 'getItem'>, storageKey = DISPLAY_STORAGE_KEY, defaults = DEFAULTS): DisplaySettings {
     try {
         const saved = JSON.parse((storage ?? localStorage).getItem(storageKey) ?? '{}') as Partial<Record<keyof DisplaySettings, unknown>> | null;
         return {
-            thinking: THINKING.find(each => each === saved?.thinking) ?? DEFAULTS.thinking,
-            plan: typeof saved?.plan === 'boolean' ? saved.plan : DEFAULTS.plan,
-            aiming: THINKING.find(each => each === saved?.aiming) ?? DEFAULTS.aiming,
-            aimingHeld: typeof saved?.aimingHeld === 'boolean' ? saved.aimingHeld : DEFAULTS.aimingHeld,
-            commentary: COMMENTARY_VIEWS.find(each => each === saved?.commentary) ?? DEFAULTS.commentary,
-            slowReplay: typeof saved?.slowReplay === 'boolean' ? saved.slowReplay : DEFAULTS.slowReplay,
-            mustCall: typeof saved?.mustCall === 'boolean' ? saved.mustCall : DEFAULTS.mustCall,
+            thinking: THINKING.find(each => each === saved?.thinking) ?? defaults.thinking,
+            plan: typeof saved?.plan === 'boolean' ? saved.plan : defaults.plan,
+            aiming: THINKING.find(each => each === saved?.aiming) ?? defaults.aiming,
+            aimingHeld: typeof saved?.aimingHeld === 'boolean' ? saved.aimingHeld : defaults.aimingHeld,
+            commentary: COMMENTARY_VIEWS.find(each => each === saved?.commentary) ?? defaults.commentary,
+            slowReplay: typeof saved?.slowReplay === 'boolean' ? saved.slowReplay : defaults.slowReplay,
+            mustCall: typeof saved?.mustCall === 'boolean' ? saved.mustCall : defaults.mustCall,
         };
     } catch {
-        return { ...DEFAULTS };
+        return { ...defaults };
     }
 }
 
@@ -72,13 +75,13 @@ export function thinkingHidden(view: CommentaryView, heard: boolean, drawing: bo
     return view === 'both' ? drawing : view === 'commentator' && (heard || drawing);
 }
 
-function loadTrainingDisplay(): AimSettings {
-    const { aiming, aimingHeld } = loadDisplaySettings(undefined, TRAINING_DISPLAY_STORAGE_KEY);
-    return { aiming, aimingHeld };
+function loadTrainingDisplay(): TrainingDisplay {
+    const { thinking, aiming, aimingHeld } = loadDisplaySettings(undefined, TRAINING_DISPLAY_STORAGE_KEY, TRAINING_DEFAULTS);
+    return { thinking, aiming, aimingHeld };
 }
 
 export const displaySettings: DisplaySettings = reactive(loadDisplaySettings());
-export const trainingDisplay: AimSettings = reactive(loadTrainingDisplay());
+export const trainingDisplay: TrainingDisplay = reactive(loadTrainingDisplay());
 
 function remember(settings: object, storageKey: string): void {
     watch(settings, value => {

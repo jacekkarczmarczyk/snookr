@@ -10,6 +10,8 @@ export default defineConfig({
     plugins: [
         vueJsx(),
         claudeBridge({ name: 'snookr', page: 'the game', slowCommands: { shoot: 30000, replay: 20000 } }),
+        // the training of the user, when they let Claude in (SNKR-233): src/claude/trainingConnection.ts
+        claudeBridge({ name: 'snookr-training', path: '/__training', page: 'the training', slowCommands: { shoot: 60000 } }),
         {
             // a change of a mock would reload every open page, the game too: the mock is reloaded by hand (F5)
             name: 'snookr-local-files',

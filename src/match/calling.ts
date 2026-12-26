@@ -5,7 +5,7 @@ import type { Game } from '../table/Game';
 import { railAt, railLines } from '../table/poolTable';
 import type { CallMarks } from '../table/GameRenderer';
 import { displaySettings } from './displaySettings';
-import type { GameState } from './gameState';
+import type { AskedShot, GameState } from './gameState';
 import type { CallOptions, FrameState, ShotCall } from '../rules';
 
 /*
@@ -75,6 +75,19 @@ export function pickCall(game: Game, state: FrameState, options: CallOptions, ca
         return null;
     }
     return { call, complete: isComplete(options, call) };
+}
+
+/** The shot of a training pointed at for Claude (SNKR-233), and while pointing: the pockets to pick from */
+export function getAskedMarks(game: Game, { ball, pocket, through, stage }: AskedShot): CallMarks {
+    const balls = game.getBallSet().map(each => each);
+    return {
+        ball: ball === null ? null : balls[ball],
+        through: through.map(id => balls[id]),
+        pocket,
+        pocketHints: stage === 'pointing' ? game.getTable().getTablePots().getPots().map((_, index) => index) : [],
+        rails: [],
+        railHints: [],
+    };
 }
 
 /** What is called, and while calling: the pockets and the rails (bank pool) to pick from */

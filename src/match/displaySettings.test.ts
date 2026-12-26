@@ -33,14 +33,14 @@ describe('what the players see on the table (SNKR-164)', () => {
         expect(load(setItem.mock.calls[0][1] as string)).toEqual({ thinking: 'off', plan: false, aiming: 'lines', aimingHeld: true, commentary: 'thinking', slowReplay: true, mustCall: true });
     });
 
-    it('the training has its own settings (SNKR-231)', async () => {
+    it('the training has its own settings, the thinking of Claude in lines at first (SNKR-231, SNKR-233)', async () => {
         const setItem = vi.fn();
         vi.stubGlobal('localStorage', { setItem });
         const ofMatches = { ...displaySettings };
         trainingDisplay.aiming = 'streaks';
         await nextTick();
         vi.unstubAllGlobals();
-        expect(setItem.mock.calls).toEqual([[TRAINING_DISPLAY_STORAGE_KEY, JSON.stringify({ aiming: 'streaks', aimingHeld: false })]]);
+        expect(setItem.mock.calls).toEqual([[TRAINING_DISPLAY_STORAGE_KEY, JSON.stringify({ thinking: 'lines', aiming: 'streaks', aimingHeld: false })]]);
         expect(displaySettings).toEqual(ofMatches);
     });
 

@@ -43,7 +43,7 @@ import { Vector } from '../math/Vector';
 import { texts } from '../texts/i18n';
 import { describeChoices, describeMessage } from '../texts/rulesTexts';
 import type { RulesTextContext } from '../texts/rulesTexts';
-import { areCallMarksLit, CALL_BLINK_TIME, getCallMarks, isCallMissing, pickCall } from './calling';
+import { areCallMarksLit, CALL_BLINK_TIME, getAskedMarks, getCallMarks, isCallMissing, pickCall } from './calling';
 import { GameClocks } from './GameClocks';
 import { TableCrowd } from './TableCrowd';
 import { Training } from './Training';
@@ -60,6 +60,14 @@ const REPLAY_REST_TIME = 1200;
 const REPLAY_AIM_DISTANCE = 20;
 /** How much slower the balls roll in slow motion */
 const SLOW_MOTION = 1 / 3;
+
+/** A shot of a training when the balls have stopped (SNKR-233), whoever played it */
+export interface TrainingShot extends Omit<StruckShot, 'tuning'> {
+    /** Played by Claude, not with the mouse */
+    shown: boolean;
+    /** What happened */
+    shot: Shot<TableBall>;
+}
 
 /** The match as it stood when it was left for a while, see startTrial and replayLastShot */
 interface MatchStanding {
@@ -107,6 +115,8 @@ export class GameController {
     private plan: PlanOnTable | null = null;
     /** The shot this player thinks about now, see showAim */
     private thought: ThoughtOnTable | null = null;
+    /** The cue is shown at a shot without the mouse (showAim) */
+    private aimShown = false;
     /** What the commentator draws, see showPen */
     private pen: readonly PenMark[] = [];
     /** When a human has declared the shot (performance.now()) */
@@ -124,6 +134,9 @@ export class GameController {
     private readonly shotFiredListeners: ((shot: FiredShot) => void)[] = [];
     private readonly shotResultListeners: ((result: ShotResult) => void)[] = [];
     private readonly matchStartedListeners: (() => void)[] = [];
+    private readonly trainingShotListeners: ((shot: TrainingShot) => void)[] = [];
+    /** The shot of the training that rolls now */
+    private trainingShot: Omit<TrainingShot, 'shot'> | null = null;
     /** The match is being set up: the game in the state is not the new one yet */
     private startingMatch = false;
     /** The match as it stood before the table was tried, see startTrial */
@@ -207,6 +220,7 @@ export class GameController {
             place: places => this.placeBalls(places),
             rest: () => this.restBalls(),
             repaint: () => this.askRepaint(),
+            wipe: () => this.showPen([]),
         });
 
         this.initListeners();
@@ -302,6 +316,11 @@ export class GameController {
 
     onPosition(listener: (snapshot: GameSnapshot) => void): void {
         this.positionListeners.push(listener);
+    }
+
+    /** Told before the cue ball potted is put back; not told of a shot taken back while the balls rolled */
+    onTrainingShot(listener: (shot: TrainingShot) => void): void {
+        this.trainingShotListeners.push(listener);
     }
 
     onShotFired(listener: (shot: FiredShot) => void): void {
@@ -644,11 +663,12 @@ export class GameController {
     /**
      * A human plays for the player at the table: the mouse and the keys of the spin play only then (in the turn of
      * Claude it plays through its API). Ctrl+Z works in every turn: it takes back the last shot of either player. Nobody
-     * plays while a record is played again. Whoever's turn it is, a human tries the table.
+     * plays while a record is played again. Whoever's turn it is, a human tries the table; in a training not while they wait
+     * for the shot asked of Claude (SNKR-233).
      */
     isHumanAtTable(): boolean {
         if (this.gameState.trial) {
-            return this.gameState.trial === 'free';
+            return this.gameState.trial === 'free' && !this.training.isClaudes();
         }
         return !this.gameState.replay && !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
     }
@@ -694,7 +714,11 @@ export class GameController {
             }
         });
 
-        window.addEventListener('keydown', ({ which, ctrlKey }) => {
+        window.addEventListener('keydown', ({ which, ctrlKey, target }) => {
+            if ((target as Element | null)?.tagName === 'TEXTAREA') {
+                // the arrows and Ctrl+Z are for the words being written
+                return;
+            }
             const spin = !this.gameState.currentGameState.playing && this.isHumanAtTable();
             switch (which) {
                 case 37:
@@ -797,6 +821,7 @@ export class GameController {
             return;
         }
         this.thought = thought ?? null;
+        this.aimShown = target !== null;
         this.tableController.aimAt(target && this.tableRenderer.getScreenPosition(target), this.tableRenderer, this.snookr.getCueBall(), pull, ghost && this.tableRenderer.getScreenPosition(ghost));
         if (thought) {
             this.askRepaint();
@@ -862,7 +887,7 @@ export class GameController {
         this.repaint();
     }
 
-    /** What the commentator draws at its words (SNKR-158), by the clock of performance.now(); not while the balls roll */
+    /** What the commentator draws at its words (SNKR-158), or Claude in a training (SNKR-233), by the clock of performance.now(); not while the balls roll */
     showPen(marks: readonly PenMark[]): void {
         this.pen = marks;
         this.askRepaint();
@@ -994,7 +1019,9 @@ export class GameController {
             // the arrows on the cue ball in hand are for the mouse of a human
             const byMouse = settingCueBall && !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
             const aimed = this.showMouseAim();
-            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), { playing, shooting: shooting && !hand, settingCueBall: byMouse }, blur, this.gameState.spinPower.getSideSpinPower(), held, aimed?.ghost && this.tableRenderer.getScreenPosition(aimed.ghost), this.isDeclaring());
+            // the shot asked for: no cue but the one Claude shows
+            const claudes = this.gameState.trial === 'free' && this.training.isClaudes();
+            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), { playing, shooting: shooting && !hand && (!claudes || this.aimShown), settingCueBall: byMouse }, blur, this.gameState.spinPower.getSideSpinPower(), held, aimed?.ghost && this.tableRenderer.getScreenPosition(aimed.ghost), this.isDeclaring());
             if (hand) {
                 this.tableRenderer.showHand(hand);
             }
@@ -1009,6 +1036,14 @@ export class GameController {
                 if (sinceCall > 0 && sinceCall < CALL_BLINK_TIME) {
                     this.askRepaint();
                 }
+            }
+            const asked = this.gameState.training?.asked;
+            if (asked && !playing) {
+                this.tableRenderer.paintCall(getAskedMarks(this.getGame(), asked));
+            }
+            if (claudes && !playing && this.training.isClaudeThinking()) {
+                this.tableRenderer.paintWait(this.snookr.getCueBall(), now);
+                this.askRepaint();
             }
             const pen = playing ? [] : penLeft(this.pen, now);
             const hidden = thinkingHidden(displaySettings.commentary, this.isCommentatorHeard(), pen.length > 0);
@@ -1236,6 +1271,7 @@ export class GameController {
         }
         if (this.gameState.training && trial !== 'again') {
             this.training.shotFired(struck);
+            this.trainingShot = { ...struck, shown: trial === 'shown' };
         }
         const touchingBalls = getTouchingBalls(cueBall, this.getGame().getBallSet());
         const shotData = new ShotRecorder<TableBall>(touchingBalls, getPushedBall(cueBall, touchingBalls, launch.shot));
@@ -1264,7 +1300,7 @@ export class GameController {
     }
 
     /** The balls of a trial stay where they stopped; without the cue ball there is nothing to try: all as before */
-    private trialCompleted({ balls }: { balls: BallPlace[] }): void {
+    private trialCompleted({ balls }: { balls: BallPlace[] }, shot: Shot<TableBall>): void {
         if (this.gameState.trial === 'again') {
             this.gameState.currentGameState = { playing: false, shooting: false, settingCueBall: false };
             const replay = this.trainingReplay;
@@ -1279,6 +1315,10 @@ export class GameController {
             return;
         }
         if (this.gameState.training) {
+            const struck = this.trainingShot;
+            if (struck) {
+                this.trainingShotListeners.forEach(listener => listener({ ...struck, shot }));
+            }
             this.training.shotCompleted();
         } else if (this.getGame().getCueBall().isPotted()) {
             this.placeBalls(balls);
@@ -1290,7 +1330,7 @@ export class GameController {
 
     shotCompleted(shotData: Shot<TableBall>): void {
         if (this.beforeTrial) {
-            this.trialCompleted(this.beforeTrial);
+            this.trialCompleted(this.beforeTrial, shotData);
             return;
         }
         const player = this.stateManager.getPlayer();
