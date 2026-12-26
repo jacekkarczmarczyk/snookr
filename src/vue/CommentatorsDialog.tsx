@@ -5,6 +5,7 @@ import { castNow, commentatorChoices } from '../commentary/commentatorSettings';
 import { commentatorVoice, voiceLabel, voicesOf } from '../commentary/commentatorVoice';
 import { getLocale, LOCALES, texts } from '../texts/i18n';
 import { Bar } from './Bar';
+import { closeOnBackdrop } from './closeOnBackdrop';
 import { DialogTitle } from './DialogTitle';
 
 /**
@@ -93,8 +94,7 @@ export const CommentatorsDialog = defineComponent({
                     class="snookr-ui-choice"
                     aria-label={commentators.title}
                     onClose={() => emit('close')}
-                    // a click on the backdrop (the dialog itself, outside of its panel) closes it
-                    onClick={(event: MouseEvent) => event.target === dialog.value && dialog.value?.close()}
+                    {...closeOnBackdrop(() => dialog.value?.close())}
                 >
                     <Bar class="snookr-ui-choice__panel">
                         <DialogTitle title={commentators.title} onClose={() => dialog.value?.close()} />

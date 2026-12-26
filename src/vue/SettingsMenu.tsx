@@ -5,6 +5,7 @@ import { getLocale, LOCALE_NAMES, LOCALES, setLocale, texts } from '../texts/i18
 import type { Locale } from '../texts/i18n';
 import { physicsPanel } from './physicsPanelState';
 import { Bar } from './Bar';
+import { closeOnBackdrop } from './closeOnBackdrop';
 import { DialogTitle } from './DialogTitle';
 import { RoundButton } from './RoundButton';
 import { ThoughtPreview } from './ThoughtPreview';
@@ -112,8 +113,7 @@ export const SettingsMenu = defineComponent({
                             class="snookr-ui-choice"
                             aria-label={title}
                             onClose={() => open.value = false}
-                            // a click on the backdrop (the dialog itself, outside of its panel) closes it
-                            onClick={(event: MouseEvent) => event.target === dialog.value && close()}
+                            {...closeOnBackdrop(close)}
                         >
                             <Bar class="snookr-ui-choice__panel">
                                 <DialogTitle title={title} onClose={close} />

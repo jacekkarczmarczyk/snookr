@@ -8,6 +8,7 @@ import type { NewCommentary, ReplayFile, StoredReplay } from '../replay/replayFi
 import { CLAUDE_API } from '../claude/claudeView';
 import { getLocale, texts } from '../texts/i18n';
 import { Bar } from './Bar';
+import { closeOnBackdrop } from './closeOnBackdrop';
 import { DialogTitle } from './DialogTitle';
 import { replayTrouble } from './ReplayBar';
 import { RoundButton } from './RoundButton';
@@ -177,8 +178,7 @@ export const ReplaysDialog = defineComponent({
                             class="snookr-ui-choice"
                             aria-label={ui.replays.title}
                             onClose={() => open.value = false}
-                            // a click on the backdrop (the dialog itself, outside of its panel) closes it
-                            onClick={(event: MouseEvent) => event.target === dialog.value && close()}
+                            {...closeOnBackdrop(close)}
                         >
                             <Bar class="snookr-ui-choice__panel snookr-ui-replays">
                                 <DialogTitle title={ui.replays.title} onClose={close} />

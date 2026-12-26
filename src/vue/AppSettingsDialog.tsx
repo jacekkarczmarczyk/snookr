@@ -6,6 +6,7 @@ import { chooseReplayFolder, replaysFolder, showReplays } from '../replay/replay
 import { checkUpdates, installUpdate, updates } from '../desktop/updates';
 import { texts } from '../texts/i18n';
 import { Bar } from './Bar';
+import { closeOnBackdrop } from './closeOnBackdrop';
 import { DialogTitle } from './DialogTitle';
 import { RoundButton } from './RoundButton';
 import { updateError } from './UpdateNotice';
@@ -118,8 +119,7 @@ export const AppSettingsDialog = defineComponent({
                     class="snookr-ui-choice"
                     aria-label={words.title}
                     onClose={() => appSettingsDialog.open = false}
-                    // a click on the backdrop (the dialog itself, outside of its panel) closes it
-                    onClick={(event: MouseEvent) => event.target === dialog.value && close()}
+                    {...closeOnBackdrop(close)}
                 >
                     <Bar class="snookr-ui-choice__panel snookr-ui-app-settings">
                         <DialogTitle title={words.title} onClose={close} />

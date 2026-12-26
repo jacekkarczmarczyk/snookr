@@ -6,6 +6,7 @@ import { castNow } from '../commentary/commentatorSettings';
 import { texts } from '../texts/i18n';
 import { Bar } from './Bar';
 import { CommentatorsDialog } from './CommentatorsDialog';
+import { closeOnBackdrop } from './closeOnBackdrop';
 import { DialogTitle } from './DialogTitle';
 import { RoundButton } from './RoundButton';
 
@@ -75,8 +76,7 @@ export const SoundMenu = defineComponent({
                             class="snookr-ui-choice"
                             aria-label={ui.sound.title}
                             onClose={() => open.value = false}
-                            // a click on the backdrop (the dialog itself, outside of its panel) closes it
-                            onClick={(event: MouseEvent) => event.target === dialog.value && close()}
+                            {...closeOnBackdrop(close)}
                         >
                             <Bar class="snookr-ui-choice__panel">
                                 <DialogTitle title={ui.sound.title} onClose={close} />
