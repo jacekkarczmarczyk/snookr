@@ -136,6 +136,45 @@
     gap: 12px;
 }
 
+/* ShotReplayBar: the rows in the middle, the × in the corner */
+.snookr-ui-replay__panel.is-shots {
+    gap: 14px;
+    padding: 14px 20px 16px;
+
+    & .snookr-ui-replay__row {
+        justify-content: center;
+    }
+
+    & .snookr-ui-close {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+    }
+}
+
+.snookr-ui-replay__icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid rgb(201 164 58 / .4);
+    border-radius: 6px;
+    background: transparent;
+    color: #fff;
+
+    &:hover:enabled,
+    &:focus-visible {
+        outline: 0;
+        background: rgb(255 255 255 / .12);
+    }
+
+    &:disabled {
+        color: #77777f;
+        cursor: default;
+    }
+}
+
 .snookr-ui-replay__title {
     padding: 4px 10px;
     border-radius: 4px;
@@ -143,6 +182,59 @@
     letter-spacing: .04em;
     text-transform: uppercase;
     font-variant-numeric: tabular-nums;
+}
+
+/* ShotReplayBar: how many times slower; the one chosen pulses while it is played */
+.snookr-ui-replay__speeds {
+    display: flex;
+    overflow: hidden;
+    border: 1px solid rgb(201 164 58 / .4);
+    border-radius: 6px;
+
+    & button {
+        min-width: 38px;
+        padding: 6px 8px;
+        border: 0;
+        background: transparent;
+        color: #fff;
+        font: inherit;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+
+        & + button {
+            border-left: 1px solid rgb(201 164 58 / .4);
+        }
+
+        &:hover,
+        &:focus-visible {
+            outline: 0;
+            background: rgb(255 255 255 / .12);
+        }
+
+        &[aria-pressed="true"] {
+            background: var(--snookr-gold);
+            color: #111;
+        }
+    }
+
+    &.is-playing [aria-pressed="true"] {
+        animation: snookr-ui-replay-playing .9s ease-in-out infinite alternate;
+    }
+}
+
+@keyframes snookr-ui-replay-playing {
+    to {
+        opacity: .6;
+    }
+}
+
+.snookr-ui-replay .snookr-ui-close {
+    color: #fff;
+
+    &:hover,
+    &:focus-visible {
+        background: rgb(255 255 255 / .14);
+    }
 }
 
 .snookr-ui-replay__note,

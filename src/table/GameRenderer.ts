@@ -136,6 +136,26 @@ export class GameRenderer {
     }
 
     /**
+     * Slow motion (SNKR-239)
+     *
+     * @param part how much of the last step of the physics is seen, 0 … 1
+     * @param slowdown how many times slower the balls fall into the pockets
+     */
+    showMotion(part: number, slowdown: number): void {
+        this.renderer.showMotion(part, slowdown);
+    }
+
+    /** A ball falls into a pocket */
+    isFalling(): boolean {
+        return this.renderer.isFalling();
+    }
+
+    /** No ball falls any more: they lie on the table again */
+    endFalling(): void {
+        this.renderer.endFalling();
+    }
+
+    /**
      * @param ghostFaint the ghost ball of a player without the mouse (SNKR-159)
      * @param held the cue ball is seen there, not where it is
      */

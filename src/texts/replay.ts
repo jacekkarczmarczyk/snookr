@@ -18,7 +18,7 @@ export interface ReplayTexts {
         troubles: Record<'older' | 'newer', string>;
     };
     /** The last shot of the match played again in the middle of it (SNKR-163) */
-    shotReplay: { last: string; title: string; slow: string; normal: string; keys: string };
+    shotReplay: { last: string; title: string; play: string; slowdown(times: number): string; previous: string; next: string };
 }
 
 export const pl: ReplayTexts = {
@@ -35,7 +35,7 @@ export const pl: ReplayTexts = {
         failed: error => `Nie da się odtworzyć: ${error}`,
         troubles: { older: 'mecz nagrany w starszej, niezgodnej wersji gry', newer: 'mecz nagrany w nowszej wersji gry, zaktualizuj ją' },
     },
-    shotReplay: { last: 'Powtórz uderzenie', title: 'Powtórka uderzenia', slow: 'Zwolnione tempo', normal: 'Normalne tempo', keys: 'Esc: koniec' },
+    shotReplay: { last: 'Powtórz uderzenie', title: 'Powtórka uderzenia', play: 'Odtwórz w zwolnieniu:', slowdown: times => times === 1 ? 'Od początku, normalne tempo' : `Od początku, ${times} razy wolniej`, previous: 'Poprzednie uderzenie', next: 'Następne uderzenie' },
 };
 
 export const en: ReplayTexts = {
@@ -52,5 +52,5 @@ export const en: ReplayTexts = {
         failed: error => `Cannot replay: ${error}`,
         troubles: { older: 'the match was recorded by an older version of the game, not compatible', newer: 'the match was recorded by a newer version of the game, update it' },
     },
-    shotReplay: { last: 'Replay the shot', title: 'Replay of the shot', slow: 'Slow motion', normal: 'Normal speed', keys: 'Esc: end' },
+    shotReplay: { last: 'Replay the shot', title: 'Replay of the shot', play: 'Play in slow motion:', slowdown: times => times === 1 ? 'From the start, normal speed' : `From the start, ${times} times slower`, previous: 'The shot before', next: 'The next shot' },
 };

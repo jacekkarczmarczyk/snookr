@@ -26,6 +26,35 @@ function toTheRight(style: string, aim: XY): number {
     return (shift.x * -shot.y + shift.y * shot.x) / Math.hypot(shot.x, shot.y);
 }
 
+describe('the balls in slow motion (SNKR-239)', () => {
+    it('are painted on their way between two steps; one moved by hand, and at the normal speed, where it lies', () => {
+        const renderer = new TableRenderer();
+        const seen: number[] = [];
+        Object.assign(renderer, {
+            containerElement: {},
+            geometry: { pockets: [] },
+            getScreenSize: (size: number) => size,
+            getScreenVector: (vector: XY) => vector,
+            getScreenPosition: (at: XY) => at,
+            getCanvas: () => ({ width: 1, height: 1 }),
+            getContext: () => ({ clearRect: () => undefined }),
+            paintBallShadow: () => undefined,
+            drawBall: (_ball: unknown, x: number) => seen.push(x),
+        });
+        const ball = (x: number) => ({ id: 'ball', x, y: 5, radius: 1, look: 'red' as const, potted: false, velocity: { x: 4, y: 0 } });
+        const paint = (x: number, part: number) => {
+            renderer.showMotion(part, 16);
+            renderer.paintCanvas([ball(x)]);
+        };
+        renderer.startShot([ball(10)]);
+        paint(10, 0.5);
+        renderer.advanceFrame([ball(14)]);
+        [0, 0.25, 0.5, 1].forEach(part => paint(14, part));
+        paint(30, 0.5);
+        expect(seen).toEqual([10, 10, 11, 12, 14, 30]);
+    });
+});
+
 describe('the cue on the table', () => {
     const aims = [{ x: 900, y: 300 }, { x: 100, y: 300 }, { x: 500, y: 100 }, { x: 500, y: 500 }, { x: 640, y: 170 }];
 

@@ -164,6 +164,8 @@ interface BallRenderState {
     lastPosition: XY;
     lastVelocity: XY;
     lastPotted: boolean;
+    /** The last step of the motion: how the ball was before it, how far its surface went (px) and how it spun in it */
+    step: { from: XY; orientation: Mat3; surface: XY; spin: number } | null;
 }
 
 interface PottingAnimation {
@@ -171,7 +173,9 @@ interface PottingAnimation {
     from: XY;
     pocket: Pocket;
     velocity: XY;
-    startTime: number;
+    /** 0 … 1, as it was painted last */
+    progress: number;
+    paintedAt: number;
     lastScreenPosition?: XY;
 }
 
@@ -184,6 +188,8 @@ const ZERO: XY = { x: 0, y: 0 };
 export class TableRenderer {
     private readonly ballStates = new Map<unknown, BallRenderState>();
     private readonly pottingAnimations = new Map<unknown, PottingAnimation>();
+    /** See showMotion */
+    private motion = { part: 1, slowdown: 1 };
     private animationFrameRequested = false;
     private repaintCallback: () => void = () => undefined;
     private geometry: TableGeometry | null = null;
@@ -221,6 +227,7 @@ export class TableRenderer {
                 lastPosition: { x: ball.x, y: ball.y },
                 lastVelocity: { ...(ball.velocity ?? ZERO) },
                 lastPotted: ball.potted,
+                step: null,
             };
             this.ballStates.set(ball.id, state);
         }
@@ -237,7 +244,28 @@ export class TableRenderer {
             state.lastPosition = { x: ball.x, y: ball.y };
             state.lastVelocity = { ...ball.velocity };
             state.lastPotted = ball.potted;
+            state.step = null;
         });
+    }
+
+    /**
+     * How the motion is painted from now on (slow motion, SNKR-239: the steps are so rare there that the balls would jump).
+     *
+     * @param part how much of the last step is seen, 0 … 1: the balls are painted between the place before it and after it
+     * @param slowdown how many times slower the balls fall into the pockets
+     */
+    showMotion(part: number, slowdown: number): void {
+        this.motion = { part, slowdown };
+    }
+
+    /** A ball falls into a pocket */
+    isFalling(): boolean {
+        return this.pottingAnimations.size > 0;
+    }
+
+    /** No ball falls any more: they lie on the table again */
+    endFalling(): void {
+        this.pottingAnimations.clear();
     }
 
     /**
@@ -253,6 +281,7 @@ export class TableRenderer {
             const state = this.getBallState(ball);
 
             if (ball.potted) {
+                state.step = null;
                 if (!state.lastPotted) {
                     this.startPottingAnimation(ball, state);
                 }
@@ -260,14 +289,29 @@ export class TableRenderer {
                 const radius = this.getScreenSize(ball.radius);
                 const displacement = this.getScreenVector({ x: ball.x - state.lastPosition.x, y: ball.y - state.lastPosition.y });
                 const slip = this.getScreenVector(ball.slip ?? ZERO);
-                state.orientation = roll(state.orientation, displacement.x + slip.x, displacement.y + slip.y, radius);
-                state.orientation = spin(state.orientation, ball.spin ?? 0);
+                state.step = { from: state.lastPosition, orientation: state.orientation, surface: { x: displacement.x + slip.x, y: displacement.y + slip.y }, spin: ball.spin ?? 0 };
+                state.orientation = TableRenderer.turned(state.step, 1, radius);
             }
 
             state.lastPosition = { x: ball.x, y: ball.y };
             state.lastVelocity = { ...ball.velocity };
             state.lastPotted = ball.potted;
         });
+    }
+
+    /** The orientation after the part of the step (0 … 1) */
+    private static turned({ orientation, surface, spin: turn }: NonNullable<BallRenderState['step']>, part: number, radius: number): Mat3 {
+        return spin(roll(orientation, part * surface.x, part * surface.y, radius), part * turn);
+    }
+
+    /** The ball as the motion is painted now: on its way to where the last step took it; one moved by hand is where it is */
+    private onItsWay<Ball extends DrawnBall>(ball: Ball): Ball {
+        const { step, lastPosition } = this.getBallState(ball);
+        if (!step || ball.x !== lastPosition.x || ball.y !== lastPosition.y) {
+            return ball;
+        }
+        const { part } = this.motion;
+        return { ...ball, x: step.from.x + part * (ball.x - step.from.x), y: step.from.y + part * (ball.y - step.from.y) };
     }
 
     private startPottingAnimation(ball: MovingBall, state: BallRenderState): void {
@@ -283,7 +327,8 @@ export class TableRenderer {
             from: position,
             pocket,
             velocity: { ...state.lastVelocity },
-            startTime: performance.now(),
+            progress: 0,
+            paintedAt: performance.now(),
         });
         this.requestAnimationRepaint();
     }
@@ -469,10 +514,11 @@ export class TableRenderer {
      * The balls (the potted ones are skipped) with their shadows, the balls falling into the pockets and the ghost
      * ball.
      */
-    paintCanvas(balls: DrawnBall[], ghost: Ghost | null = null): void {
+    paintCanvas(placed: DrawnBall[], ghost: Ghost | null = null): void {
         if (!this.isMounted()) {
             return;
         }
+        const balls = this.motion.part < 1 ? placed.map(ball => this.onItsWay(ball)) : placed;
 
         const canvas = this.getCanvas();
         this.getContext().clearRect(0, 0, canvas.width, canvas.height);
@@ -559,7 +605,8 @@ export class TableRenderer {
     private drawBall(ball: DrawnBall, cx: number, cy: number, r: number): void {
         const context = this.getContext();
         const look = ball.look;
-        const orientation = this.getBallState(ball).orientation;
+        const { step, orientation: turned } = this.getBallState(ball);
+        const orientation = step && this.motion.part < 1 ? TableRenderer.turned(step, this.motion.part, this.getScreenSize(ball.radius)) : turned;
         if (typeof look !== 'string') {
             this.ballPainter.paint(context, cx, cy, r, orientation, look);
             return;
@@ -721,7 +768,9 @@ export class TableRenderer {
         this.pottingAnimations.forEach((animation, id) => {
             // The animation is finished even if the ball was already re-spotted (e.g. the cue ball is put back
             // as soon as all the balls stop)
-            const progress = (now - animation.startTime) / POTTING_ANIMATION_DURATION;
+            animation.progress += (now - animation.paintedAt) / (POTTING_ANIMATION_DURATION * this.motion.slowdown);
+            animation.paintedAt = now;
+            const { progress } = animation;
             if (progress >= 1) {
                 this.pottingAnimations.delete(id);
                 return;

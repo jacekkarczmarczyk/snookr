@@ -812,7 +812,7 @@ describe('the training (SNKR-225)', () => {
             expect(places()).toEqual(seen[0]);
             vi.advanceTimersByTime(1000);
             nextFrame();
-            // the same shot anew
+            // from the first one again
             controller.replayTraining();
             expect(places()).toEqual(seen[0]);
             expect(state().replay).toEqual({ shot: 1, of: 2 });
@@ -826,7 +826,45 @@ describe('the training (SNKR-225)', () => {
             roll();
             // the cue ball potted is put back only when the shot is really played
             expect(places().slice(1)).toEqual(last.slice(1));
-            vi.advanceTimersByTime(1200);
+            // the balls stay till the replay is closed (SNKR-239)
+            vi.advanceTimersByTime(60_000);
+            expect(places().slice(1)).toEqual(last.slice(1));
+            expect(state().replay).toEqual({ shot: 2, of: 2 });
+            controller.replayTraining();
+            expect(places()).toEqual(seen[0]);
+            // to the next shot and back, there is none before the first one
+            controller.stepReplay(1);
+            expect(state().replay).toEqual({ shot: 2, of: 2 });
+            expect(places()).toEqual(seen[2]);
+            controller.stepReplay(1);
+            controller.stepReplay(-1);
+            controller.stepReplay(-1);
+            expect(state().replay).toEqual({ shot: 1, of: 2 });
+            // paused: neither the cue, nor the balls, nor the next shot goes on
+            controller.pauseReplay(true);
+            vi.advanceTimersByTime(5000);
+            expect(controller.getGameState().currentGameState.playing).toBe(false);
+            controller.pauseReplay(false);
+            vi.advanceTimersByTime(100);
+            nextFrame();
+            controller.pauseReplay(true);
+            const middle = places();
+            nextFrame();
+            nextFrame();
+            expect(places()).toEqual(middle);
+            controller.pauseReplay(false);
+            roll();
+            expect(places()).toEqual(seen[1]);
+            controller.pauseReplay(true);
+            vi.advanceTimersByTime(5000);
+            expect(state().replay).toEqual({ shot: 1, of: 2 });
+            controller.pauseReplay(false);
+            vi.advanceTimersByTime(100);
+            expect(state().replay).toEqual({ shot: 2, of: 2 });
+            controller.pauseReplay(true);
+            controller.endTrial();
+            controller.pauseReplay(true);
+            expect(controller.getGameState().shotReplayPaused).toBe(false);
             expect(controller.getGameState()).toMatchObject({ trial: 'free', training: { replay: null, canUndo: true, canReplay: true } });
             expect(places()).toEqual(now);
             expect(controller.getGameState().spinPower.getForwardSpinPower()).toBe(0.5);
@@ -940,18 +978,18 @@ describe('the table of a record (SNKR-195)', () => {
 describe('the last shot played again in the match (SNKR-163)', () => {
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-        displaySettings.slowReplay = false;
+        displaySettings.replaySlowdown = 1;
     });
     afterEach(() => {
         vi.useRealTimers();
-        displaySettings.slowReplay = false;
+        displaySettings.replaySlowdown = 1;
     });
 
     const places = (controller: GameController): GameSnapshot['balls'] => controller.snapshot()!.balls;
     /** The balls each frame till they stop */
     const watchBalls = (controller: GameController): string[] => {
         const seen: string[] = [];
-        while (controller.getGameState().currentGameState.playing && seen.length < 5000) {
+        while (controller.getGameState().currentGameState.playing && seen.length < 50_000) {
             nextFrame();
             seen.push(JSON.stringify(controller.getGame().getBallSet().map(ball => [ball.getPosition().getX(), ball.getPosition().getY(), ball.isPotted()])));
         }
@@ -978,7 +1016,10 @@ describe('the last shot played again in the match (SNKR-163)', () => {
         vi.advanceTimersByTime(1000);
         expect(watchBalls(controller)).toEqual(live);
         expect(controller.getGameState().trial).toBe('again');
-        vi.advanceTimersByTime(1200);
+        // the balls stay till the replay is closed (SNKR-239)
+        vi.advanceTimersByTime(60_000);
+        expect(controller.getGameState().trial).toBe('again');
+        controller.endTrial();
 
         expect(controller.getGameState().trial).toBeNull();
         expect(controller.snapshot()).toEqual(before);
@@ -990,7 +1031,7 @@ describe('the last shot played again in the match (SNKR-163)', () => {
         expect(controller.getGameState().canReplayShot).toBe(true);
     });
 
-    it('in slow motion the same way three times longer; asked again it begins anew', async () => {
+    it.each([2, 4, 8, 12, 16] as const)('%i times slower the same way as many times longer; asked again it begins anew (SNKR-239)', async (slowdown) => {
         const { controller, place, shoot } = await setup();
         place(1);
         shoot();
@@ -999,14 +1040,14 @@ describe('the last shot played again in the match (SNKR-163)', () => {
         controller.replayLastShot();
         vi.advanceTimersByTime(1000);
         nextFrame();
-        displaySettings.slowReplay = true;
+        displaySettings.replaySlowdown = slowdown;
         controller.replayLastShot();
         expect(controller.getGameState().currentGameState.playing).toBe(false);
         vi.advanceTimersByTime(1000);
         const slow = watchBalls(controller);
-        expect(slow.length / live.length).toBeCloseTo(3, 1);
+        expect(slow.length / live.length / slowdown).toBeCloseTo(1, 1);
         expect(slow.at(-1)).toBe(live.at(-1));
-        vi.advanceTimersByTime(1200);
+        controller.endTrial();
         expect(places(controller)).toEqual(before);
     });
 
@@ -1063,7 +1104,7 @@ describe('the last shot played again in the match (SNKR-163)', () => {
         expect(controller.getGameState().currentGameState.playing).toBe(true);
         expect(controller.getGameState().frameOver).not.toBeNull();
         roll();
-        vi.advanceTimersByTime(1200);
+        controller.endTrial();
         expect(controller.getGameState()).toMatchObject({ trial: null, currentGameState: { playing: false, shooting: false } });
         expect(controller.getGameState().frameOver).not.toBeNull();
         vi.advanceTimersByTime(8000);

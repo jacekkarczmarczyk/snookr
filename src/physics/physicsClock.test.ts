@@ -37,6 +37,17 @@ describe('physics clock', () => {
         expect(clock.stepsDue(1010)).toBe(0);
         expect(clock.stepsDue(1017)).toBe(1);
     });
+
+    it('in slow motion makes the steps as many times less often; the pace changed on the way counts from then on (SNKR-239)', () => {
+        const clock = new PhysicsClock(100);
+        clock.start(0);
+        expect(clock.stepsDue(80, 1 / 16)).toBe(0);
+        expect(clock.getPart()).toBeCloseTo(0.5);
+        expect(clock.stepsDue(160, 1 / 16)).toBe(1);
+        expect(clock.stepsDue(200, 1 / 2)).toBe(2);
+        expect(clock.stepsDue(230)).toBe(3);
+        expect(clock.getPart()).toBeCloseTo(0);
+    });
 });
 
 describe('steps per second setting', () => {

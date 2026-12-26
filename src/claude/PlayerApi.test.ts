@@ -57,6 +57,7 @@ function setup() {
         trial: null,
         training: null,
         canReplayShot: false,
+        shotReplayPaused: false,
     }) as GameState;
     const frameState: FrameState = game.getRuleset().startFrame(0, game.getBallSet().map(ball => ball));
     const fired: Vector[] = [];

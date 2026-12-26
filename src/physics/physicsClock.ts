@@ -43,12 +43,19 @@ export class PhysicsClock {
 
     /**
      * The whole steps due since the last call; the rest of a step is kept for the next one.
+     *
+     * @param pace below 1: slow motion since the last call
      */
-    stepsDue(now: number): number {
-        this.due += Math.max(0, now - this.last) * this.stepsPerSecond / 1000;
+    stepsDue(now: number, pace = 1): number {
+        this.due += Math.max(0, now - this.last) * pace * this.stepsPerSecond / 1000;
         this.last = now;
         const steps = Math.min(MAX_STEPS_PER_FRAME, Math.floor(this.due));
         this.due = steps === MAX_STEPS_PER_FRAME ? 0 : this.due - steps;
         return steps;
+    }
+
+    /** How much of the next step is due already, 0 … 1 */
+    getPart(): number {
+        return this.due;
     }
 }

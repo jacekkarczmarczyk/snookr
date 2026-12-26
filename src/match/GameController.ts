@@ -58,8 +58,8 @@ const REPLAY_AIM_TIME = 1000;
 const REPLAY_REST_TIME = 1200;
 /** How far from the cue ball the cue points then (units of the table) */
 const REPLAY_AIM_DISTANCE = 20;
-/** How much slower the balls roll in slow motion */
-const SLOW_MOTION = 1 / 3;
+/** How often it is looked whether it may go on: not while it is paused or a ball still falls into its pocket (ms) */
+const REPLAY_CHECK = 100;
 
 /** A shot of a training when the balls have stopped (SNKR-233), whoever played it */
 export interface TrainingShot extends Omit<StruckShot, 'tuning'> {
@@ -148,8 +148,6 @@ export class GameController {
     /** The last shot of the frame, see replayLastShot */
     private lastShot: StruckShot | null = null;
     private replayTimer: ReturnType<typeof setTimeout> | undefined;
-    /** How fast the balls roll in the shot: 1, or less in slow motion */
-    private pace = 1;
     /** The statistics of the match, shot by shot (SNKR-91) */
     private matchStats = new MatchStats();
 
@@ -201,6 +199,7 @@ export class GameController {
             trial: null,
             training: null,
             canReplayShot: false,
+            shotReplayPaused: false,
         }) as GameState;
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
         // the cue moves aside with the side spin (SNKR-138), whoever sets it
@@ -484,9 +483,9 @@ export class GameController {
     }
 
     /**
-     * Plays the last shot of the frame again (SNKR-163), in slow motion as set (displaySettings.slowReplay), then the
-     * match goes on from where it stood; asked again meanwhile, from its start. Like a trial it counts for nothing. Also
-     * after the end of the frame; not while the balls roll or a question waits.
+     * Plays the last shot of the frame again (SNKR-163), as slow as set (displaySettings.replaySlowdown); asked again, from
+     * its start. The match goes on from where it stood after endTrial. Like a trial it counts for nothing. Also after the end
+     * of the frame; not while the balls roll or a question waits.
      */
     replayLastShot(): void {
         if (this.gameState.trial === 'again') {
@@ -504,22 +503,47 @@ export class GameController {
     /** The balls as they were before the shot, the cue shown at it, then the shot */
     private strikeAgain(shot: StruckShot): void {
         tunePhysics(shot.tuning);
+        this.tableRenderer.endFalling();
+        this.gameState.shotReplayPaused = false;
         this.placeBalls(shot.balls);
         this.gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
         this.gameState.spinPower.setPower(shot.forward, shot.side);
         const speed = Vector.create(shot.speed.x, shot.speed.y);
         this.showAim(this.getGame().getCueBall().getPosition().translate(speed.clone().normalize(REPLAY_AIM_DISTANCE)), 2);
-        this.replayTimer = setTimeout(() => {
+        this.replayAfter(REPLAY_AIM_TIME, () => {
             this.showAim(null);
             this.gameState.spinPower.setPower(shot.forward, shot.side);
             this.shotFired({ speed });
-        }, REPLAY_AIM_TIME);
+        });
+    }
+
+    private replayAfter(time: number, next: () => void): void {
+        this.replayTimer = setTimeout(() => {
+            if (this.gameState.shotReplayPaused || this.tableRenderer.isFalling()) {
+                this.replayAfter(REPLAY_CHECK, next);
+            } else {
+                next();
+            }
+        }, time);
+    }
+
+    /** The shot played again stands still, or goes on */
+    pauseReplay(paused: boolean): void {
+        this.gameState.shotReplayPaused = paused && this.gameState.trial === 'again';
+    }
+
+    /** Plays the shot of the training before this one (−1) or the next one (1), and those after it */
+    stepReplay(by: -1 | 1): void {
+        const replay = this.trainingReplay;
+        if (replay?.shots[replay.index + by]) {
+            replay.index += by;
+            this.playReplayedShot(replay);
+        }
     }
 
     /**
      * Plays all the shots of the training since its beginning (restore, rack) again, one after another, each from the balls
-     * as they were before it; then the table is as it was. Asked again meanwhile, the shot played now begins anew. Ended by
-     * endTrial.
+     * as they were before it. Asked again, from the first one. Ended by endTrial: then the table is as it was.
      */
     replayTraining(): void {
         const { training, trial, choice, currentGameState, spinPower } = this.gameState;
@@ -537,7 +561,14 @@ export class GameController {
             };
             this.gameState.trial = 'again';
         }
+        this.trainingReplay.index = 0;
         this.playReplayedShot(this.trainingReplay);
+    }
+
+    /** How many times slower than the shots are played the balls roll now */
+    private slowdown(): number {
+        const { trial, shotReplayPaused } = this.gameState;
+        return trial !== 'again' ? 1 : shotReplayPaused ? Infinity : displaySettings.replaySlowdown;
     }
 
     private playReplayedShot({ shots, index }: TrainingReplay): void {
@@ -1014,6 +1045,8 @@ export class GameController {
             // the ghost ball of a less exact hand is blurred (SNKR-85)
             const blur = ghostBlur(seatAccuracy(this.gameState.seats[this.gameState.currentPlayer]));
             const { settingCueBall, playing, shooting } = this.gameState.currentGameState;
+            const isSlow = this.gameState.trial === 'again' && displaySettings.replaySlowdown > 1;
+            this.tableRenderer.showMotion(playing && isSlow ? this.physicsClock.getPart() : 1, this.slowdown());
             const hand = this.arrangingHand();
             const held = settingCueBall && !playing ? this.heldCueBall : null;
             // the arrows on the cue ball in hand are for the mouse of a human
@@ -1180,7 +1213,7 @@ export class GameController {
             return;
         }
 
-        const steps = this.physicsClock.stepsDue(performance.now() * this.pace);
+        const steps = this.physicsClock.stepsDue(performance.now(), 1 / this.slowdown());
         for (let step = 0; step < steps && this.gameState.currentGameState.playing; step++) {
             this.physicsStep(shotData);
         }
@@ -1293,8 +1326,7 @@ export class GameController {
         if (!trial) {
             this.updateNotes();
         }
-        this.pace = trial === 'again' && displaySettings.slowReplay ? SLOW_MOTION : 1;
-        this.physicsClock.start(performance.now() * this.pace);
+        this.physicsClock.start(performance.now());
         this.rollingShot = shotData;
         this.nextTimeFrame(shotData);
     }
@@ -1304,14 +1336,10 @@ export class GameController {
         if (this.gameState.trial === 'again') {
             this.gameState.currentGameState = { playing: false, shooting: false, settingCueBall: false };
             const replay = this.trainingReplay;
-            this.replayTimer = setTimeout(() => {
-                if (replay && replay.index < replay.shots.length - 1) {
-                    replay.index++;
-                    this.playReplayedShot(replay);
-                } else {
-                    this.endTrial();
-                }
-            }, REPLAY_REST_TIME);
+            // after the last one the balls stay for the player to look at, till endTrial
+            if (replay && replay.index < replay.shots.length - 1) {
+                this.replayAfter(REPLAY_REST_TIME, () => this.stepReplay(1));
+            }
             return;
         }
         if (this.gameState.training) {

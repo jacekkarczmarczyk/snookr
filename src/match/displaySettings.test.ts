@@ -6,13 +6,13 @@ const load = (saved: string | null) => loadDisplaySettings({ getItem: () => save
 
 describe('what the players see on the table (SNKR-164)', () => {
     it('by default the balls of the thought roll, the plan is drawn, a human aims with the ghost ball alone; so too with a setting that is not valid', () => {
-        const defaults = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both', slowReplay: false, mustCall: false };
-        [null, '{}', 'null', '[1', JSON.stringify({ thinking: 'dreams', plan: 'no', aiming: 1, aimingHeld: 'yes', commentary: 'loud', slowReplay: 3, mustCall: 1 })].forEach(saved => expect(load(saved)).toEqual(defaults));
+        const defaults = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both', replaySlowdown: 1, mustCall: false };
+        [null, '{}', 'null', '[1', JSON.stringify({ thinking: 'dreams', plan: 'no', aiming: 1, aimingHeld: 'yes', commentary: 'loud', replaySlowdown: 3, mustCall: 1 })].forEach(saved => expect(load(saved)).toEqual(defaults));
     });
 
     it('is as it was set', () => {
         THINKING.forEach(each => {
-            const settings = { thinking: each, plan: false, aiming: each, aimingHeld: true, commentary: COMMENTARY_VIEWS[1], slowReplay: true, mustCall: true };
+            const settings = { thinking: each, plan: false, aiming: each, aimingHeld: true, commentary: COMMENTARY_VIEWS[1], replaySlowdown: 16, mustCall: true };
             expect(load(JSON.stringify(settings))).toEqual(settings);
         });
     });
@@ -25,12 +25,12 @@ describe('what the players see on the table (SNKR-164)', () => {
         displaySettings.aiming = 'lines';
         displaySettings.aimingHeld = true;
         displaySettings.commentary = 'thinking';
-        displaySettings.slowReplay = true;
+        displaySettings.replaySlowdown = 4;
         displaySettings.mustCall = true;
         await nextTick();
         vi.unstubAllGlobals();
         expect(setItem).toHaveBeenCalledWith(DISPLAY_STORAGE_KEY, expect.any(String));
-        expect(load(setItem.mock.calls[0][1] as string)).toEqual({ thinking: 'off', plan: false, aiming: 'lines', aimingHeld: true, commentary: 'thinking', slowReplay: true, mustCall: true });
+        expect(load(setItem.mock.calls[0][1] as string)).toEqual({ thinking: 'off', plan: false, aiming: 'lines', aimingHeld: true, commentary: 'thinking', replaySlowdown: 4, mustCall: true });
     });
 
     it('the training has its own settings, the thinking of Claude in lines at first (SNKR-231, SNKR-233)', async () => {

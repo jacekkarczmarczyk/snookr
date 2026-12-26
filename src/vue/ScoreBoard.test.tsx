@@ -39,6 +39,7 @@ function board(seats: [Seat, Seat], currentPlayer: number, state: Partial<GameSt
         trial: null,
         training: null,
         canReplayShot: false,
+        shotReplayPaused: false,
         ...state,
     }) as unknown as GameState;
     const nothing = () => undefined;

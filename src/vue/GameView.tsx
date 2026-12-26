@@ -50,6 +50,7 @@ export const GameView = defineComponent({
         onEndTrial: { type: Function as PropType<() => void>, required: true },
         /** The last shot played again (SNKR-163), ended by onEndTrial */
         onReplayShot: { type: Function as PropType<() => void>, required: true },
+        onPauseReplay: { type: Function as PropType<(paused: boolean) => void>, required: true },
         /** Asks in the dialog whether to end the match */
         onConfirmLeave: { type: Function as PropType<() => Promise<boolean>>, required: true },
         /** The players go on from the end of a frame to the next one */
@@ -93,7 +94,7 @@ export const GameView = defineComponent({
             <TableView gameId={props.gameId} />,
             <ScoreBoard gameState={props.gameState} onMenu={menu} onConcede={props.onConcede} onExtendShotClock={props.onExtendShotClock} onHoldClaude={props.onHoldClaude} onReplayShot={props.onReplayShot} />,
             shotAgain()
-                ? <ShotReplayBar onReplay={props.onReplayShot} onStop={props.onEndTrial} />
+                ? <ShotReplayBar playing={props.gameState.currentGameState.playing || props.gameState.currentGameState.shooting} paused={props.gameState.shotReplayPaused} onPause={props.onPauseReplay} onReplay={props.onReplayShot} onStop={props.onEndTrial} />
                 : <ClaudeHeld gameState={props.gameState} onRelease={() => props.onHoldClaude(false)} />,
             <CommentatorVoice gameState={props.gameState} />,
             <ClaudeConnect gameState={props.gameState} />,

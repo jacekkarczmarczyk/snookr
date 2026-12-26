@@ -14,6 +14,10 @@ export const THINKING: readonly Thinking[] = [...THOUGHT_LOOKS, 'off'];
 export const COMMENTARY_VIEWS = ['both', 'commentator', 'thinking'] as const;
 export type CommentaryView = typeof COMMENTARY_VIEWS[number];
 
+/** How many times slower the shots are played again (SNKR-239); 1: as they were played */
+export const REPLAY_SLOWDOWNS = [1, 2, 4, 8, 12, 16] as const;
+export type ReplaySlowdown = typeof REPLAY_SLOWDOWNS[number];
+
 /** What the players see on the table (SNKR-164) and how they play in every game. Remembered in localStorage. */
 export interface DisplaySettings {
     thinking: Thinking;
@@ -24,8 +28,8 @@ export interface DisplaySettings {
     /** It is shown only while the button of the mouse is held (the cue is drawn), else all the time */
     aimingHeld: boolean;
     commentary: CommentaryView;
-    /** The last shot is played again in slow motion (SNKR-163) */
-    slowReplay: boolean;
+    /** Of the last shot (SNKR-163) and of the shots of a training */
+    replaySlowdown: ReplaySlowdown;
     /** Where a shot is to be declared (the ball and the pocket, a colour in snooker), it is not played before (SNKR-155) */
     mustCall: boolean;
 }
@@ -40,7 +44,7 @@ export type TrainingDisplay = AimSettings & Pick<DisplaySettings, 'thinking'>;
 
 export const TRAINING_DISPLAY_STORAGE_KEY = 'snookr.trainingDisplay';
 
-const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both', slowReplay: false, mustCall: false };
+const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both', replaySlowdown: 1, mustCall: false };
 const TRAINING_DEFAULTS: DisplaySettings = { ...DEFAULTS, thinking: 'lines' };
 
 /**
@@ -57,7 +61,7 @@ export function loadDisplaySettings(storage?: Pick<Storage, 'getItem'>, storageK
             aiming: THINKING.find(each => each === saved?.aiming) ?? defaults.aiming,
             aimingHeld: typeof saved?.aimingHeld === 'boolean' ? saved.aimingHeld : defaults.aimingHeld,
             commentary: COMMENTARY_VIEWS.find(each => each === saved?.commentary) ?? defaults.commentary,
-            slowReplay: typeof saved?.slowReplay === 'boolean' ? saved.slowReplay : defaults.slowReplay,
+            replaySlowdown: REPLAY_SLOWDOWNS.find(each => each === saved?.replaySlowdown) ?? defaults.replaySlowdown,
             mustCall: typeof saved?.mustCall === 'boolean' ? saved.mustCall : defaults.mustCall,
         };
     } catch {

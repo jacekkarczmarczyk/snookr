@@ -117,6 +117,8 @@ export interface GameState {
     training: TrainingState | null;
     /** There is a last shot to be played again */
     canReplayShot: boolean;
+    /** The shot played again (trial: again) stands still (SNKR-239) */
+    shotReplayPaused: boolean;
 }
 
 export interface TrainingState {
