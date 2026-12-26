@@ -3,7 +3,10 @@ import type { PropType } from 'vue';
 import { useRouter } from 'vue-router';
 import type { GameState } from '../match/gameState';
 import type { Training } from '../match/Training';
+import { texts } from '../texts/i18n';
+import { ChoiceDialog } from './ChoiceDialog';
 import { PhysicsPanel } from './PhysicsPanel';
+import { ShotReplayBar } from './ShotReplayBar';
 import { TableView } from './TableView';
 import { TrainingBoard } from './TrainingBoard';
 
@@ -20,6 +23,12 @@ export const TrainingView = defineComponent({
         /** The variant of the rules: only for the look of the balls and their rack */
         rules: { type: String, required: true },
         onTrain: { type: Function as PropType<(game: string, reds: number, table: string, rules: string) => Promise<void>>, required: true },
+        /** The shots since the beginning played again, one after another */
+        onReplay: { type: Function as PropType<() => void>, required: true },
+        onEndReplay: { type: Function as PropType<() => void>, required: true },
+        onChoose: { type: Function as PropType<(index: number) => void>, required: true },
+        /** Asks in the dialog whether to end the training */
+        onConfirmLeave: { type: Function as PropType<() => Promise<boolean>>, required: true },
     },
     setup(props) {
         const router = useRouter();
@@ -32,13 +41,17 @@ export const TrainingView = defineComponent({
             }
         }, { immediate: true });
 
+        const toMenu = (): void => void router.push({ name: 'welcome' });
+        const menu = (): void => void props.onConfirmLeave().then(leave => leave && toMenu());
         // the test shots of the panel of the physics are trials already here
         const nothing = (): void => undefined;
 
         return () => isLoaded() && [
             <TableView gameId={props.gameId} />,
-            <TrainingBoard gameState={props.gameState} training={props.training} onMenu={() => void router.push({ name: 'welcome' })} />,
+            <TrainingBoard gameState={props.gameState} training={props.training} onReplay={props.onReplay} onMenu={menu} />,
+            props.gameState.training?.replay && <ShotReplayBar title={texts().ui.training.replayed(props.gameState.training.replay)} onReplay={props.onReplay} onStop={props.onEndReplay} />,
             <PhysicsPanel gameState={props.gameState} onStartTrial={nothing} onEndTrial={nothing} />,
+            props.gameState.choice && <ChoiceDialog choice={props.gameState.choice} onSelect={props.onChoose} />,
         ];
     },
 });

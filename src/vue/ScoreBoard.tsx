@@ -12,6 +12,7 @@ import { FullScreenButton } from './FullScreenButton';
 import { PlayerPanel } from './PlayerPanel';
 import { RoundButton } from './RoundButton';
 import { SettingsMenu } from './SettingsMenu';
+import { replayIcon } from './ShotReplayBar';
 import { SoundMenu } from './SoundMenu';
 import { SpinnerBall } from './SpinnerBall';
 
@@ -231,11 +232,7 @@ export const ScoreBoard = defineComponent({
                         dimmed={!canReplay}
                         onClick={() => canReplay && props.onReplayShot()}
                     >
-                        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                            <path d="M5 12a7 7 0 1 0 2.4-5.3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
-                            <path d="M4.5 3.5v5h5z" fill="currentColor" />
-                            <path d="M10 9v6l5-3z" fill="currentColor" />
-                        </svg>
+                        {replayIcon()}
                     </RoundButton>
                     {seats.some(isClaudeSeat) && (
                         <RoundButton

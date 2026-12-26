@@ -5,7 +5,8 @@ import { AimPreview } from '../shots/AimPreview';
 import type { AimShown } from '../shots/AimPreview';
 import { Point } from '../math/Point';
 import { AudioPlayer } from '../sound/AudioPlayer';
-import { displaySettings, thinkingHidden } from './displaySettings';
+import { displaySettings, thinkingHidden, trainingDisplay } from './displaySettings';
+import type { AimSettings } from './displaySettings';
 import { commentatorLevel, crowdLevel, murmurLevel } from '../sound/soundSettings';
 import { penLeft, penMoves } from '../drawing';
 import type { PenMark, TableAppearance } from '../drawing';
@@ -46,6 +47,7 @@ import { areCallMarksLit, CALL_BLINK_TIME, getCallMarks, isCallMissing, pickCall
 import { GameClocks } from './GameClocks';
 import { TableCrowd } from './TableCrowd';
 import { Training } from './Training';
+import type { StruckShot } from './Training';
 
 /** Claude against Claude: how long a message with one option stays (ms) */
 const CLAUDE_MESSAGE_TIME = 3000;
@@ -59,16 +61,6 @@ const REPLAY_AIM_DISTANCE = 20;
 /** How much slower the balls roll in slow motion */
 const SLOW_MOTION = 1 / 3;
 
-/** A shot of the match as it was struck: what plays it again exactly */
-interface StruckShot {
-    /** All the balls just before it, in the order of the ball set */
-    balls: BallPlace[];
-    speed: { x: number; y: number };
-    forward: number;
-    side: number;
-    tuning: PhysicsTuning;
-}
-
 /** The match as it stood when it was left for a while, see startTrial and replayLastShot */
 interface MatchStanding {
     balls: BallPlace[];
@@ -77,6 +69,14 @@ interface MatchStanding {
     spin: { forward: number; side: number };
     /** The physics of the table to come back; null: as it is */
     tuning: PhysicsTuning | null;
+}
+
+/** The shots of a training played again (SNKR-231), and the table to come back after them */
+interface TrainingReplay extends Pick<MatchStanding, 'balls' | 'spin'> {
+    shots: StruckShot[];
+    /** The one played now */
+    index: number;
+    tuning: PhysicsTuning;
 }
 
 export class GameController {
@@ -130,6 +130,8 @@ export class GameController {
     private beforeTrial: MatchStanding | null = null;
     /** The table without a match (SNKR-225), see startTraining */
     readonly training: Training;
+    /** See replayTraining */
+    private trainingReplay: TrainingReplay | null = null;
     /** The last shot of the frame, see replayLastShot */
     private lastShot: StruckShot | null = null;
     private replayTimer: ReturnType<typeof setTimeout> | undefined;
@@ -190,9 +192,9 @@ export class GameController {
         watch(() => this.gameState.muted, muted => this.audioPlayer.setMuted(muted));
         // the cue moves aside with the side spin (SNKR-138), whoever sets it
         watch(() => this.gameState.spinPower.getSideSpinPower(), () => this.repaint());
-        watch(() => [displaySettings.plan, displaySettings.aiming, displaySettings.aimingHeld, displaySettings.commentary, this.isCommentatorHeard()], () => this.repaint());
+        watch(() => [displaySettings.plan, this.aimSettings().aiming, this.aimSettings().aimingHeld, displaySettings.commentary, this.isCommentatorHeard()], () => this.repaint());
         // the ways of the balls in the shot a human aims change with it
-        watch(() => this.gameState.spinPower.getForwardSpinPower(), () => displaySettings.aiming !== 'off' && this.repaint());
+        watch(() => this.gameState.spinPower.getForwardSpinPower(), () => this.aimSettings().aiming !== 'off' && this.repaint());
         // the hall is empty while the table is tried
         watch(() => this.gameState.trial ? 0 : crowdLevel(), volume => this.audioPlayer.setCrowdVolume(volume), { immediate: true });
         watch(() => murmurLevel(this.gameState.game !== null && !this.gameState.trial), volume => this.audioPlayer.setMurmurVolume(volume), { immediate: true });
@@ -204,7 +206,6 @@ export class GameController {
             places: () => this.ballPlaces(),
             place: places => this.placeBalls(places),
             rest: () => this.restBalls(),
-            dropCue: () => this.dropCue(),
             repaint: () => this.askRepaint(),
         });
 
@@ -256,7 +257,7 @@ export class GameController {
         this.gameState.rules = rules;
         this.gameState.clock = false;
         this.leaveMatch('free');
-        this.training.start();
+        this.training.start(JSON.stringify([gameName, rules, table, reds]));
         this.gameState.game = gameName;
     }
 
@@ -276,24 +277,27 @@ export class GameController {
         }
     }
 
-    /** The mouse moves the balls of a training, it does not play; true: it has done so (SNKR-225) */
+    /** The mouse on a ball of a training moves it, it does not aim nor play; true: it does so now (SNKR-225) */
     private arrangeBalls(event: MouseEvent): boolean {
         const { training, currentGameState } = this.gameState;
-        if (!training?.arranging || !this.snookr) {
+        // the cue drawn back passes over the balls
+        if (!training || !this.snookr || currentGameState.playing || !this.tableRenderer.isMounted() || this.tableController.isDraggingCue(currentGameState.shooting)) {
             return false;
         }
-        if (!currentGameState.playing && this.tableRenderer.isMounted()) {
-            const at = this.tableRenderer.getTablePosition(this.tableRenderer.getPointer(event));
-            if (event.type === 'mousemove') {
-                this.training.drag(at);
-            } else if (event.type === 'mouseup') {
-                this.training.release();
-            } else if (event.button === 0 && event.target === this.tableRenderer.canvasElement) {
-                this.training.grab(at);
-            }
+        const at = this.tableRenderer.getTablePosition(this.tableRenderer.getPointer(event));
+        const before = this.training.hand();
+        if (event.type === 'mousemove') {
+            this.training.drag(at);
+        } else if (event.type === 'mouseup') {
+            this.training.release();
+        } else if (event.button === 0 && event.target === this.tableRenderer.canvasElement) {
+            this.training.grab(at);
+        }
+        const arranges = before === 'holds' || this.training.hand() !== null;
+        if (arranges) {
             this.askRepaint();
         }
-        return true;
+        return arranges;
     }
 
     onPosition(listener: (snapshot: GameSnapshot) => void): void {
@@ -469,22 +473,80 @@ export class GameController {
         if (this.gameState.trial === 'again') {
             this.endTrial();
         }
-        const { currentGameState, choice, replay, trial, spinPower } = this.gameState;
+        const { currentGameState, choice, replay, trial } = this.gameState;
         const shot = this.lastShot;
         if (!this.snookr || !shot || trial || choice || replay || currentGameState.playing) {
             return;
         }
         this.leaveMatch('again');
+        this.strikeAgain(shot);
+    }
+
+    /** The balls as they were before the shot, the cue shown at it, then the shot */
+    private strikeAgain(shot: StruckShot): void {
         tunePhysics(shot.tuning);
         this.placeBalls(shot.balls);
         this.gameState.currentGameState = { playing: false, shooting: true, settingCueBall: false };
-        spinPower.setPower(shot.forward, shot.side);
+        this.gameState.spinPower.setPower(shot.forward, shot.side);
         const speed = Vector.create(shot.speed.x, shot.speed.y);
-        this.showAim(this.snookr.getCueBall().getPosition().translate(speed.clone().normalize(REPLAY_AIM_DISTANCE)), 2);
+        this.showAim(this.getGame().getCueBall().getPosition().translate(speed.clone().normalize(REPLAY_AIM_DISTANCE)), 2);
         this.replayTimer = setTimeout(() => {
             this.showAim(null);
+            this.gameState.spinPower.setPower(shot.forward, shot.side);
             this.shotFired({ speed });
         }, REPLAY_AIM_TIME);
+    }
+
+    /**
+     * Plays all the shots of the training since its beginning (restore, rack) again, one after another, each from the balls
+     * as they were before it; then the table is as it was. Asked again meanwhile, the shot played now begins anew. Ended by
+     * endTrial.
+     */
+    replayTraining(): void {
+        const { training, trial, choice, currentGameState, spinPower } = this.gameState;
+        if (!this.trainingReplay) {
+            const shots = this.training.shots();
+            if (!training || trial !== 'free' || choice || currentGameState.playing || !shots.length) {
+                return;
+            }
+            this.trainingReplay = {
+                shots,
+                index: 0,
+                balls: this.ballPlaces(),
+                spin: { forward: spinPower.getForwardSpinPower(), side: spinPower.getSideSpinPower() },
+                tuning: { ...getPhysicsTuning() },
+            };
+            this.gameState.trial = 'again';
+        }
+        this.playReplayedShot(this.trainingReplay);
+    }
+
+    private playReplayedShot({ shots, index }: TrainingReplay): void {
+        clearTimeout(this.replayTimer);
+        this.rollingShot = null;
+        this.gameState.training!.replay = { shot: index + 1, of: shots.length };
+        this.strikeAgain(shots[index]);
+    }
+
+    private endTrainingReplay(): void {
+        const replay = this.trainingReplay;
+        if (!replay) {
+            return;
+        }
+        this.dropTrainingReplay();
+        this.placeBalls(replay.balls);
+        this.restBalls();
+        this.gameState.spinPower.setPower(replay.spin.forward, replay.spin.side);
+        this.repaint();
+    }
+
+    private dropTrainingReplay(): void {
+        if (this.trainingReplay) {
+            clearTimeout(this.replayTimer);
+            tunePhysics(this.trainingReplay.tuning);
+            this.trainingReplay = null;
+            this.gameState.training!.replay = null;
+        }
     }
 
     private rememberShot(shot: StruckShot | null): void {
@@ -506,8 +568,9 @@ export class GameController {
         this.repaint();
     }
 
-    /** The match goes on from where it stood; a training has none */
+    /** The match goes on from where it stood; a training has none, only the replay of its shots ends */
     endTrial(): void {
+        this.endTrainingReplay();
         const before = this.beforeTrial;
         if (!before || !this.snookr || this.gameState.training) {
             return;
@@ -523,6 +586,7 @@ export class GameController {
 
     /** The balls of a trial stop at once; where they were before is forgotten */
     private dropTrial(): void {
+        this.dropTrainingReplay();
         if (this.beforeTrial) {
             clearTimeout(this.replayTimer);
             if (this.beforeTrial.tuning) {
@@ -551,6 +615,9 @@ export class GameController {
     showWelcome(): void {
         this.clocks.stop();
         this.cancelChoice();
+        if (this.gameState.training) {
+            this.training.forget();
+        }
         this.dropTrial();
         this.snookr = null;
         this.gameState.currentGameState = {
@@ -738,17 +805,26 @@ export class GameController {
         }
     }
 
+    private aimSettings(): AimSettings {
+        return this.gameState.training ? trainingDisplay : displaySettings;
+    }
+
     /** What is shown of the shot a human aims, null: nothing more than the ghost ball under the mouse */
     private showMouseAim(): AimShown | null {
-        const { aiming, aimingHeld } = displaySettings;
-        const { currentGameState, spinPower, training } = this.gameState;
-        const aim = aiming !== 'off' && !currentGameState.playing && !training?.arranging && this.isHumanAtTable() && !this.isDeclaring() ? this.tableController.getMouseAim(currentGameState) : null;
+        const { aiming, aimingHeld } = this.aimSettings();
+        const { currentGameState, spinPower } = this.gameState;
+        const aim = aiming !== 'off' && !currentGameState.playing && !this.arrangingHand() && this.isHumanAtTable() && !this.isDeclaring() ? this.tableController.getMouseAim(currentGameState) : null;
         if (aiming === 'off' || !aim || (aimingHeld && !aim.held) || !this.tableRenderer.isMounted()) {
             this.aimPreview.clear();
             return null;
         }
         const at = this.tableRenderer.getTablePosition(aim.at);
         return this.aimPreview.show(this.getGame(), { x: at.getX(), y: at.getY() }, { forward: spinPower.getForwardSpinPower(), side: spinPower.getSideSpinPower() }, aiming, performance.now());
+    }
+
+    /** The hand of a human over the balls of a training: then there is no cue */
+    private arrangingHand(): ReturnType<Training['hand']> {
+        return this.gameState.training && !this.gameState.currentGameState.playing && this.isHumanAtTable() ? this.training.hand() : null;
     }
 
     /** The mouse of a human picks what to declare, it does not aim: they asked for it or have to (SNKR-155, SNKR-226) */
@@ -913,14 +989,14 @@ export class GameController {
             // the ghost ball of a less exact hand is blurred (SNKR-85)
             const blur = ghostBlur(seatAccuracy(this.gameState.seats[this.gameState.currentPlayer]));
             const { settingCueBall, playing, shooting } = this.gameState.currentGameState;
-            const arranging = !!this.gameState.training?.arranging;
+            const hand = this.arrangingHand();
             const held = settingCueBall && !playing ? this.heldCueBall : null;
             // the arrows on the cue ball in hand are for the mouse of a human
             const byMouse = settingCueBall && !isClaudeSeat(this.gameState.seats[this.gameState.currentPlayer]);
             const aimed = this.showMouseAim();
-            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), { playing, shooting: shooting && !(arranging && this.isHumanAtTable()), settingCueBall: byMouse }, blur, this.gameState.spinPower.getSideSpinPower(), held, aimed?.ghost && this.tableRenderer.getScreenPosition(aimed.ghost), this.isDeclaring());
-            if (arranging) {
-                this.tableRenderer.showHand(this.training.hand());
+            this.tableController.repaint(this.tableRenderer, this.snookr.getBallSet(), this.snookr.getCueBall(), { playing, shooting: shooting && !hand, settingCueBall: byMouse }, blur, this.gameState.spinPower.getSideSpinPower(), held, aimed?.ghost && this.tableRenderer.getScreenPosition(aimed.ghost), this.isDeclaring());
+            if (hand) {
+                this.tableRenderer.showHand(hand);
             }
             const { call, calling } = this.gameState;
             const now = performance.now();
@@ -1108,7 +1184,6 @@ export class GameController {
 
     shotFired({ speed: aimed, deviation }: MouseShot): void {
         const { trial } = this.gameState;
-        this.training.shotFired();
         if (trial === 'shown') {
             this.gameState.trial = 'free';
         }
@@ -1149,14 +1224,18 @@ export class GameController {
             };
             this.shotFiredListeners.forEach(listener => listener(fired));
         }
+        const struck: StruckShot = {
+            balls: this.ballPlaces(),
+            speed: { x: speed.getX(), y: speed.getY() },
+            forward: this.gameState.spinPower.getForwardSpinPower(),
+            side: this.gameState.spinPower.getSideSpinPower(),
+            tuning: { ...getPhysicsTuning() },
+        };
         if (!trial) {
-            this.rememberShot({
-                balls: this.ballPlaces(),
-                speed: { x: speed.getX(), y: speed.getY() },
-                forward: this.gameState.spinPower.getForwardSpinPower(),
-                side: this.gameState.spinPower.getSideSpinPower(),
-                tuning: { ...getPhysicsTuning() },
-            });
+            this.rememberShot(struck);
+        }
+        if (this.gameState.training && trial !== 'again') {
+            this.training.shotFired(struck);
         }
         const touchingBalls = getTouchingBalls(cueBall, this.getGame().getBallSet());
         const shotData = new ShotRecorder<TableBall>(touchingBalls, getPushedBall(cueBall, touchingBalls, launch.shot));
@@ -1188,7 +1267,15 @@ export class GameController {
     private trialCompleted({ balls }: { balls: BallPlace[] }): void {
         if (this.gameState.trial === 'again') {
             this.gameState.currentGameState = { playing: false, shooting: false, settingCueBall: false };
-            this.replayTimer = setTimeout(() => this.endTrial(), REPLAY_REST_TIME);
+            const replay = this.trainingReplay;
+            this.replayTimer = setTimeout(() => {
+                if (replay && replay.index < replay.shots.length - 1) {
+                    replay.index++;
+                    this.playReplayedShot(replay);
+                } else {
+                    this.endTrial();
+                }
+            }, REPLAY_REST_TIME);
             return;
         }
         if (this.gameState.training) {
@@ -1346,8 +1433,8 @@ export class GameController {
     }
 
     /**
-     * Asks whether to end the match and go back to the menu; resolves with true when the players agree (at once when
-     * the match is over).
+     * Asks whether to end the match (the training) and go back to the menu; resolves with true when the players agree (at
+     * once when the match is over).
      */
     confirmLeave(): Promise<boolean> {
         if (this.gameState.winner !== null) {
@@ -1371,9 +1458,9 @@ export class GameController {
         }
         const { ui } = texts();
         return this.ask({
-            title: ui.leaveTitle,
-            description: ui.leaveDescription,
-            options: [ui.backToMenu, ui.playOn],
+            title: this.gameState.training ? ui.training.leaveTitle : ui.leaveTitle,
+            description: this.gameState.training ? ui.training.leaveDescription : ui.leaveDescription,
+            options: [ui.backToMenu, this.gameState.training ? ui.training.stay : ui.playOn],
         }).then(index => {
             if (index !== 0 && !shotState.playing) {
                 this.gameState.currentGameState = shotState;

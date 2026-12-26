@@ -108,7 +108,8 @@ export interface GameState {
     claudeListens: boolean;
     /**
      * The match stands while the players try the table (SNKR-190), see startTrial: free, a human may shoot; shown, the
-     * cue is shown at a test shot; again: the last shot of the match is played again (SNKR-163), see replayLastShot;
+     * cue is shown at a test shot; again: the last shot of the match is played again (SNKR-163), see replayLastShot, or
+     * the shots of a training, see replayTraining;
      * null: the match goes on
      */
     trial: 'free' | 'shown' | 'again' | null;
@@ -119,12 +120,18 @@ export interface GameState {
 }
 
 export interface TrainingState {
-    /** The mouse moves the balls; otherwise it plays and no ball is moved by accident */
-    arranging: boolean;
     /** The balls beside the table: their ids and how they look */
     off: { id: number; look: BallLook }[];
     /** The layout set by hand is not what lies on the table: it can be brought back */
     canRestore: boolean;
+    /** There is something to be taken back: a shot or a change of the layout */
+    canUndo: boolean;
+    /** What was taken back last can be done again */
+    canRedo: boolean;
+    /** There are shots to be played again, see replayTraining */
+    canReplay: boolean;
+    /** Which of the shots is played again now, from 1; null: none */
+    replay: { shot: number; of: number } | null;
 }
 
 /** Who breaks the next frame (SNKR-75): alternate breaks, or winner breaks */

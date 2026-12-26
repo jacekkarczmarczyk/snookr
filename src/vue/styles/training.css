@@ -1,15 +1,18 @@
 /* TrainingBoard: in the place of the score board, with its bar and the tab under it */
 
 .snookr-ui-training {
-    display: flex;
-    gap: 14px;
     color: #fff;
     font: 600 15px/1 var(--snookr-font);
     text-transform: uppercase;
     letter-spacing: .06em;
+    /* room for all the balls beside the table, also with the short words of English */
+    min-width: 660px;
+
+    @media (max-width: 1220px) {
+        min-width: 490px;
+    }
 }
 
-.snookr-ui-training__modes,
 .snookr-ui-training__actions {
     position: relative;
     z-index: 1;
@@ -17,7 +20,7 @@
     height: 46px;
 
     & button {
-        min-width: 116px;
+        flex: auto;
         padding: 0 18px;
         border: 0;
         background: transparent;
@@ -25,6 +28,12 @@
         text-transform: inherit;
         white-space: nowrap;
         transition: background .15s, color .15s;
+
+        @media (max-width: 1220px) {
+            padding: 0 7px;
+            font-size: 13px;
+            letter-spacing: .02em;
+        }
 
         & + button {
             border-left: 1px solid rgb(201 164 58 / .5);
@@ -40,31 +49,42 @@
             color: #77777f;
             cursor: default;
         }
-    }
-}
 
-.snookr-ui-training__modes button {
-    color: #bdbdc4;
-
-    &.is-active,
-    &.is-active:hover:enabled {
-        background: var(--snookr-gold);
-        color: #111;
+        &[aria-pressed="true"] {
+            background: rgb(201 164 58 / .3);
+        }
     }
 }
 
 .snookr-ui-training__off {
-    left: 24px;
+    --side: 24px;
+    left: var(--side);
+    /* never under the ball of the spin, however long the words are */
+    box-sizing: border-box;
+    max-width: calc(100% - 2 * var(--side));
     align-items: center;
     gap: 6px;
-    height: 22px;
+    height: 27px;
+    /* the balls are higher than a line of text: still all of it above the bottom of the window */
+    padding-block: 2px;
     white-space: nowrap;
 
+    @media (max-width: 1220px) {
+        --side: 12px;
+        gap: 3px;
+        padding-inline: 8px;
+        font-size: 12px;
+        letter-spacing: .03em;
+    }
+
     & span {
+        overflow: hidden;
         margin-right: 4px;
+        text-overflow: ellipsis;
     }
 
     & button {
+        flex: none;
         display: flex;
         align-items: center;
         gap: 3px;

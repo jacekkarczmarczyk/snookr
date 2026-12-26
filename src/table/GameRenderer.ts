@@ -152,10 +152,10 @@ export class GameRenderer {
         this.canvasElement!.style.cursor = (settingCueBall && mouseOnCueBall) ? 'move' : 'default';
     }
 
-    /** The hand that arranges the balls: over one it may take, or with one; painted after paintCanvas */
-    showHand(hand: 'over' | 'holds' | null): void {
+    /** The hand that arranges the balls: over one it may take, or with one; after paintCanvas, which shows the usual pointer */
+    showHand(hand: 'over' | 'holds'): void {
         if (this.isMounted()) {
-            this.canvasElement!.style.cursor = hand === 'holds' ? 'grabbing' : hand === 'over' ? 'grab' : 'default';
+            this.canvasElement!.style.cursor = hand === 'holds' ? 'grabbing' : 'grab';
         }
     }
 

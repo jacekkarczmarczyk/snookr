@@ -32,6 +32,12 @@ export interface DisplaySettings {
 
 export const DISPLAY_STORAGE_KEY = 'snookr.display';
 
+/** How the shot aimed is shown */
+export type AimSettings = Pick<DisplaySettings, 'aiming' | 'aimingHeld'>;
+
+/** The training has its own (SNKR-231) */
+export const TRAINING_DISPLAY_STORAGE_KEY = 'snookr.trainingDisplay';
+
 const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off', aimingHeld: false, commentary: 'both', slowReplay: false, mustCall: false };
 
 /**
@@ -39,9 +45,9 @@ const DEFAULTS: DisplaySettings = { thinking: 'ghosts', plan: true, aiming: 'off
  *
  * @param storage the storage to read (localStorage when omitted)
  */
-export function loadDisplaySettings(storage?: Pick<Storage, 'getItem'>): DisplaySettings {
+export function loadDisplaySettings(storage?: Pick<Storage, 'getItem'>, storageKey = DISPLAY_STORAGE_KEY): DisplaySettings {
     try {
-        const saved = JSON.parse((storage ?? localStorage).getItem(DISPLAY_STORAGE_KEY) ?? '{}') as Partial<Record<keyof DisplaySettings, unknown>> | null;
+        const saved = JSON.parse((storage ?? localStorage).getItem(storageKey) ?? '{}') as Partial<Record<keyof DisplaySettings, unknown>> | null;
         return {
             thinking: THINKING.find(each => each === saved?.thinking) ?? DEFAULTS.thinking,
             plan: typeof saved?.plan === 'boolean' ? saved.plan : DEFAULTS.plan,
@@ -66,12 +72,23 @@ export function thinkingHidden(view: CommentaryView, heard: boolean, drawing: bo
     return view === 'both' ? drawing : view === 'commentator' && (heard || drawing);
 }
 
-export const displaySettings: DisplaySettings = reactive(loadDisplaySettings());
+function loadTrainingDisplay(): AimSettings {
+    const { aiming, aimingHeld } = loadDisplaySettings(undefined, TRAINING_DISPLAY_STORAGE_KEY);
+    return { aiming, aimingHeld };
+}
 
-watch(displaySettings, value => {
-    try {
-        localStorage.setItem(DISPLAY_STORAGE_KEY, JSON.stringify(value));
-    } catch {
-        // storage not available - the settings are kept only for this page load
-    }
-});
+export const displaySettings: DisplaySettings = reactive(loadDisplaySettings());
+export const trainingDisplay: AimSettings = reactive(loadTrainingDisplay());
+
+function remember(settings: object, storageKey: string): void {
+    watch(settings, value => {
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(value));
+        } catch {
+            // storage not available - the settings are kept only for this page load
+        }
+    });
+}
+
+remember(displaySettings, DISPLAY_STORAGE_KEY);
+remember(trainingDisplay, TRAINING_DISPLAY_STORAGE_KEY);

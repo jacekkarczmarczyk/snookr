@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PenShape } from '../drawing';
+import { texts } from '../texts/i18n';
 import { displaySettings } from './displaySettings';
 import type { GameSnapshot, ShotResult } from './gameRecord';
 import { GameController } from './GameController';
@@ -62,6 +63,7 @@ beforeEach(() => {
 afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    localStorage.clear();
 });
 
 async function setup() {
@@ -278,7 +280,7 @@ describe('the training (SNKR-225)', () => {
 
     it('begins with the cue ball alone; the balls are put on the table and taken off with the mouse', async () => {
         const { controller, balls, id, training, state } = await train();
-        expect(controller.getGameState()).toMatchObject({ game: '8ball', trial: 'free', training: { arranging: true, canRestore: false } });
+        expect(controller.getGameState()).toMatchObject({ game: '8ball', trial: 'free', training: { canUndo: false, canRestore: false } });
         expect(balls().filter(ball => !ball.isPotted()).map(ball => ball.getBallType())).toEqual(['white']);
         expect(state().off.map(({ look }) => look.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
 
@@ -325,7 +327,6 @@ describe('the training (SNKR-225)', () => {
         lie(0, 28, 60);
         lie(1, 28.7, 40);
         lie(5, 20, 20);
-        training.arrange(false);
         const layout = places();
         shoot();
         roll();
@@ -383,14 +384,293 @@ describe('the training (SNKR-225)', () => {
         expect(places()).toEqual(second);
     });
 
+    it('the shots and the changes are taken back one by one, also the shot that rolls, with the layout of that time', async () => {
+        const { controller, places, lie, shoot, roll, training, state } = await train();
+        lie(0, 28, 60);
+        lie(1, 28.7, 40);
+        const first = places();
+        shoot();
+        roll();
+        const afterFirst = places();
+        lie(5, 20, 70);
+        const second = places();
+        shoot();
+        roll();
+        shoot();
+        nextFrame();
+        nextFrame();
+
+        training.undo();
+        nextFrame();
+        expect(controller.getGameState().currentGameState).toEqual({ playing: false, shooting: true, settingCueBall: false });
+        training.undo();
+        expect(places()).toEqual(second);
+        training.undo();
+        expect(places()).toEqual(afterFirst);
+        training.redo();
+        expect(places()).toEqual(second);
+        // the ball put there after the first shot had been no layout yet
+        training.restore();
+        expect(places()).toEqual(first);
+        expect(state().canUndo).toBe(false);
+
+        shoot();
+        roll();
+        expect(places()).toEqual(afterFirst);
+        training.undo();
+        expect(places()).toEqual(first);
+        expect(state()).toMatchObject({ canUndo: false, canRestore: false });
+    });
+
+    it('the changes made by hand and the shots are one list: a ball carried is one of it', async () => {
+        const { balls, places, id, lie, shoot, roll, training, state } = await train();
+        const undoAll = () => {
+            const back = [];
+            while (state().canUndo) {
+                training.undo();
+                back.push(places());
+            }
+            return back;
+        };
+        const empty = places();
+        expect(state().canUndo).toBe(false);
+        training.take(id(8));
+        training.drag(Point.create(15, 45));
+        training.drag(Point.create(20, 50));
+        training.release();
+        const one = places();
+        // taken and let go where it lies: nothing to take back
+        training.grab(balls()[id(8)].getPosition());
+        training.release();
+        lie(1, 28.7, 40);
+        const two = places();
+        shoot();
+        roll();
+        const shot = places();
+        training.clear();
+        const cleared = places();
+        lie(0, 20, 70);
+        const moved = places();
+        // still held
+        training.take(id(1));
+        training.drag(Point.create(10, 80));
+        expect(undoAll()).toEqual([moved, cleared, shot, two, one, empty]);
+        expect(state().off).toHaveLength(15);
+    });
+
+    it('the rack is a new beginning: nothing before it is taken back or restored', async () => {
+        const { places, lie, shoot, roll, training, state } = await train();
+        lie(1, 28.7, 40);
+        shoot();
+        roll();
+        training.undo();
+        training.rack();
+        const racked = places();
+        expect(racked.filter(Boolean)).toHaveLength(16);
+        expect(state()).toEqual({ off: [], canUndo: false, canRedo: false, canRestore: false, canReplay: false, replay: null });
+        shoot();
+        roll();
+        training.restore();
+        expect(places()).toEqual(racked);
+        expect(state()).toMatchObject({ canUndo: false, canRedo: false });
+    });
+
+    it('what was taken back is done again until something new is done', async () => {
+        const { places, lie, shoot, roll, training, state } = await train();
+        lie(0, 28, 60);
+        const one = places();
+        lie(1, 28.7, 40);
+        const two = places();
+        training.undo();
+        training.undo();
+        training.redo();
+        expect(places()).toEqual(one);
+        training.redo();
+        expect(places()).toEqual(two);
+        expect(state()).toMatchObject({ canUndo: true, canRedo: false });
+
+        shoot();
+        roll();
+        const shot = places();
+        training.undo();
+        training.undo();
+        expect(places()).toEqual(one);
+        training.redo();
+        training.redo();
+        expect(places()).toEqual(shot);
+        training.undo();
+
+        // something new: the shot taken back is gone
+        lie(5, 20, 70);
+        expect(state().canRedo).toBe(false);
+        // a shot taken back while the balls roll has no end to go to
+        shoot();
+        nextFrame();
+        training.undo();
+        expect(state().canRedo).toBe(false);
+    });
+
+    it('goes on after the page is loaded again: the balls, the history, the shots to be replayed (SNKR-231)', async () => {
+        const first = await train();
+        first.lie(8, 28, 40);
+        first.lie(3, 12, 80);
+        const layout = first.places();
+        await Promise.resolve();
+        first.shoot();
+        // the page loaded again while the balls roll: as before the shot
+        await Promise.resolve();
+        const middle = await train();
+        expect(middle.places().filter(Boolean).sort()).toEqual(layout.filter(Boolean).sort());
+        expect(middle.state()).toMatchObject({ canUndo: true, canReplay: false });
+
+        first.roll();
+        await Promise.resolve();
+        const after = first.places();
+        const again = await train();
+        // the balls are racked in another order every time: the same numbers lie in the same places
+        [0, 3, 8].forEach(number => expect(again.places()[again.id(number)]).toEqual(after[first.id(number)]));
+        expect(again.state()).toMatchObject({ canUndo: true, canRestore: true, canReplay: true, canRedo: false });
+        expect(again.training.shots()).toEqual(first.training.shots());
+        again.training.undo();
+        [0, 3, 8].forEach(number => expect(again.places()[again.id(number)]).toEqual(layout[first.id(number)]));
+        again.training.redo();
+        again.training.restore();
+        [0, 3, 8].forEach(number => expect(again.places()[again.id(number)]).toEqual(layout[first.id(number)]));
+
+        // another table, a broken save and a training left begin anew
+        await Promise.resolve();
+        expect((await train('9ball')).state()).toMatchObject({ canUndo: false });
+        await Promise.resolve();
+        localStorage.setItem('snookr.training', localStorage.getItem('snookr.training')!.replace(/"places":\[\{/, '"places":[{"x":null},{'));
+        expect((await train('9ball')).state().canUndo).toBe(false);
+        const left = await train();
+        left.lie(5, 20, 20);
+        await Promise.resolve();
+        left.controller.showWelcome();
+        await Promise.resolve();
+        expect(localStorage.getItem('snookr.training')).toBeNull();
+    });
+
+    it('keeps the snooker balls too', async () => {
+        const first = await train('regular', 15, 'full');
+        const black = first.balls().findIndex(ball => ball.getBallType() === 'black');
+        expect(first.training.put(black, Point.create(20, 30))).toBe(true);
+        await Promise.resolve();
+        expect((await train('regular', 15, 'full')).places()).toEqual(first.places());
+    });
+
+    it('the shots since the beginning are played again one after another, then the table is as it was', async () => {
+        const { controller, places, lie, shoot, roll, training, state } = await train();
+        lie(1, 28.7, 40);
+        shoot();
+        roll();
+        training.restore();
+        expect(state().canReplay).toBe(false);
+        controller.replayTraining();
+        expect(controller.getGameState().trial).toBe('free');
+
+        const seen = [places()];
+        shoot();
+        roll();
+        seen.push(places());
+        lie(5, 20, 70);
+        seen.push(places());
+        // a shot taken back is not played again, unless it is done again
+        shoot();
+        roll();
+        const last = places();
+        training.undo();
+        shoot();
+        roll();
+        training.undo();
+        training.redo();
+        expect(places()).toEqual(last);
+        lie(8, 40, 20);
+        const now = places();
+        controller.getGameState().spinPower.setPower(0.5, 0);
+
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            controller.replayTraining();
+            expect(controller.getGameState()).toMatchObject({ trial: 'again', training: { replay: { shot: 1, of: 2 } } });
+            expect(controller.isHumanAtTable()).toBe(false);
+            expect(places()).toEqual(seen[0]);
+            vi.advanceTimersByTime(1000);
+            nextFrame();
+            // the same shot anew
+            controller.replayTraining();
+            expect(places()).toEqual(seen[0]);
+            expect(state().replay).toEqual({ shot: 1, of: 2 });
+            vi.advanceTimersByTime(1000);
+            roll();
+            expect(places()).toEqual(seen[1]);
+            vi.advanceTimersByTime(1200);
+            expect(state().replay).toEqual({ shot: 2, of: 2 });
+            expect(places()).toEqual(seen[2]);
+            vi.advanceTimersByTime(1000);
+            roll();
+            // the cue ball potted is put back only when the shot is really played
+            expect(places().slice(1)).toEqual(last.slice(1));
+            vi.advanceTimersByTime(1200);
+            expect(controller.getGameState()).toMatchObject({ trial: 'free', training: { replay: null, canUndo: true, canReplay: true } });
+            expect(places()).toEqual(now);
+            expect(controller.getGameState().spinPower.getForwardSpinPower()).toBe(0.5);
+
+            // ended in the middle of a shot
+            controller.replayTraining();
+            vi.advanceTimersByTime(1000);
+            nextFrame();
+            controller.endTrial();
+            vi.advanceTimersByTime(5000);
+            nextFrame();
+            expect(places()).toEqual(now);
+            expect(controller.getGameState()).toMatchObject({ trial: 'free', currentGameState: { playing: false, shooting: true } });
+            training.undo();
+            expect(places()).toEqual(last);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('is left after the question, as a match is', async () => {
+        const { controller, shoot, roll } = await train();
+        const { ui } = texts();
+        const left = controller.confirmLeave();
+        expect(controller.getGameState().choice).toMatchObject({ title: ui.training.leaveTitle, options: [ui.backToMenu, ui.training.stay] });
+        controller.choose(1);
+        expect(await left).toBe(false);
+        expect(controller.getGameState().currentGameState.shooting).toBe(true);
+        shoot();
+        roll();
+        const again = controller.confirmLeave();
+        controller.choose(0);
+        expect(await again).toBe(true);
+    });
+
+    it('the table cleared while the balls roll: the shot is taken back first; no ball is put among the rolling ones', async () => {
+        const { controller, places, id, lie, shoot, training, state } = await train();
+        lie(0, 28, 60);
+        lie(1, 28.7, 40);
+        const before = places();
+        shoot();
+        nextFrame();
+        nextFrame();
+        expect(training.put(id(5), Point.create(20, 20))).toBe(false);
+        training.clear();
+        expect(places().filter(Boolean)).toEqual([[28, 60]]);
+        expect(controller.getGameState().currentGameState.playing).toBe(false);
+        training.undo();
+        expect(places()).toEqual(before);
+        expect(state().canUndo).toBe(true);
+    });
+
     it('the cue ball comes back from a pocket to where it was struck', async () => {
-        const { controller, lie, roll, training } = await train();
+        const { controller, lie, roll } = await train();
         const cueBall = controller.getGame().getCueBall();
         // a corner (the side pockets go first), the ball straight in front of it
         const pocket = controller.getGame().getTablePots().getPots()[2].getCenter();
         const from = Point.create(pocket.getX() + (pocket.getX() < 28 ? 8 : -8), pocket.getY() + (pocket.getY() < 50 ? 8 : -8));
         lie(0, from.getX(), from.getY());
-        training.arrange(false);
         const potted = vi.spyOn(cueBall, 'setPotted');
         controller.shotFired({ speed: cueBall.getPosition().createVectorTo(pocket).normalize(1.5) });
         roll();

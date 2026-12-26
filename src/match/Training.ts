@@ -1,10 +1,15 @@
 import { SNOOKER_BALL_COLORS } from '../drawing';
+import type { BallLook } from '../drawing';
 import { Point } from '../math/Point';
 import { Vector } from '../math/Vector';
+import type { PhysicsTuning } from '../physics/realPhysics';
 import type { TableBall } from '../physics/TableBall';
 import type { Game } from '../table/Game';
+import { snapshotOrder } from './gameRecord';
 import type { BallPlace } from './gameRecord';
 import type { GameState, TrainingState } from './gameState';
+import { forgetTraining, loadTraining, saveTraining } from './trainingStore';
+import type { TrainingStep as Step } from './trainingStore';
 
 /** How far beyond the cushions a ball is taken off the table (its radii) */
 const OFF_TABLE = 3;
@@ -13,6 +18,16 @@ const GAP = 1e-6;
 /** How many times a ball is moved out of the way of another one before its place is given up */
 const TRIES = 40;
 
+/** A shot as it was struck: what plays it again exactly */
+export interface StruckShot {
+    /** All the balls just before it, in the order of the ball set */
+    balls: BallPlace[];
+    speed: { x: number; y: number };
+    forward: number;
+    side: number;
+    tuning: PhysicsTuning;
+}
+
 /** What the training needs of the table of the game */
 export interface TrainingTable {
     game(): Game;
@@ -20,8 +35,6 @@ export interface TrainingTable {
     place(places: readonly BallPlace[]): void;
     /** The balls that roll stop at once, no aim is shown, a shot may be played */
     rest(): void;
-    /** The mouse lets the cue go */
-    dropCue(): void;
     repaint(): void;
 }
 
@@ -61,20 +74,26 @@ function centerOf(game: Game): Point {
 }
 
 /**
- * The training (SNKR-225): a table without a match. The balls of the game are arranged with the mouse, taken off and put
- * back; the shots count for nothing and the balls stay where they stop; the layout set by hand comes back whenever it is
- * asked for.
+ * The training (SNKR-225): a table without a match. The mouse on a ball moves it, anywhere else it plays; the balls are taken
+ * off and put back; the shots count for nothing and the balls stay where they stop; the layout set by hand comes back
+ * whenever it is asked for.
  */
 export class Training {
     /** What restore brings back */
     private layout: BallPlace[] = [];
-    /** Before the shot that rolls: the cue ball comes back there from a pocket */
-    private beforeShot: BallPlace[] = [];
+    /** The shots and the changes made by hand to be taken back, in the order they were done */
+    private steps: readonly Step[] = [];
+    /** What was taken back, the last one at the end: the training before that */
+    private undone: readonly Step[] = [];
     /** The balls have been moved by hand since the layout: with the next shot they are the layout */
     private touched = false;
-    private held: { ball: TableBall; grip: Vector } | null = null;
+    /** The ball the mouse holds, and the table before it was taken */
+    private held: { ball: TableBall; grip: Vector; before: Step } | null = null;
     /** The mouse is over a ball that may be taken */
     private over = false;
+    /** The table of the training, as it is saved */
+    private savedAs = '';
+    private saveAsked = false;
 
     constructor(private readonly gameState: GameState, private readonly table: TrainingTable) {
     }
@@ -83,27 +102,72 @@ export class Training {
         return this.gameState.training;
     }
 
-    /** Begins with the cue ball alone on the table */
-    start(): void {
+    /**
+     * Begins with the cue ball alone on the table, or goes on from where it was before the page was loaded again
+     *
+     * @param table the game, its rules and the table: another training is not gone on with
+     */
+    start(table = ''): void {
         this.held = null;
-        this.gameState.training = { arranging: true, off: [], canRestore: false };
-        this.clear();
-        this.layout = this.table.places();
-        this.touched = false;
-        this.state!.canRestore = false;
-    }
-
-    /** The mouse arranges the balls, or it plays */
-    arrange(arranging: boolean): void {
-        if (this.state) {
-            this.release();
-            this.over = false;
-            this.state.arranging = arranging;
-            this.table.dropCue();
+        this.over = false;
+        this.savedAs = table;
+        this.gameState.training = { off: [], canRestore: false, canUndo: false, canRedo: false, canReplay: false, replay: null };
+        if (!this.goOn()) {
+            this.clear();
+            this.beginHere();
         }
     }
 
-    /** The hand shown at the pointer while the balls are arranged */
+    /** The user leaves it: nothing to go on with */
+    forget(): void {
+        forgetTraining();
+    }
+
+    private numbers(): (number | null)[] {
+        return this.table.game().getBallSet().map(ball => ball.getBallNumber());
+    }
+
+    /** The training saved on this table; false: there is none */
+    private goOn(): boolean {
+        const saved = loadTraining(this.savedAs);
+        if (!saved) {
+            return false;
+        }
+        const numbers = this.numbers();
+        if (JSON.stringify(numbers) !== JSON.stringify(saved.numbers)) {
+            const order = snapshotOrder(numbers, saved.numbers.map((number, index) => ({ ...saved.now.places[index], number })));
+            if (!order) {
+                return false;
+            }
+            this.table.game().getBallSet().reorder(order);
+        }
+        this.putBack(saved.now, saved.steps, saved.undone);
+        return true;
+    }
+
+    /** Saves it when all of the change under way is done; not while a ball is carried or the balls roll: then as it was before */
+    private save(): void {
+        if (this.saveAsked) {
+            return;
+        }
+        this.saveAsked = true;
+        queueMicrotask(() => {
+            this.saveAsked = false;
+            if (this.state && !this.held && !this.isRolling() && !this.state.replay) {
+                saveTraining({ table: this.savedAs, numbers: this.numbers(), now: this.now(), steps: this.steps, undone: this.undone });
+            }
+        });
+    }
+
+    /** The table as it is now is the layout, nothing is left of what was before */
+    private beginHere(): void {
+        this.layout = this.table.places();
+        this.touched = false;
+        this.state!.canRestore = false;
+        this.setSteps([]);
+    }
+
+    /** The hand shown at the pointer instead of the cue: it may take the ball there, or it carries one */
     hand(): 'over' | 'holds' | null {
         return this.held ? 'holds' : this.over ? 'over' : null;
     }
@@ -111,13 +175,13 @@ export class Training {
     /** The mouse takes the ball there */
     grab(at: Point): void {
         const ball = this.ballAt(at);
-        this.held = ball ? { ball, grip: at.createVectorTo(ball.getPosition()) } : null;
+        this.held = ball ? { ball, grip: at.createVectorTo(ball.getPosition()), before: this.now() } : null;
     }
 
     /** The mouse takes the ball from beside the table */
     take(id: number): void {
-        const ball = this.ballOf(id);
-        this.held = ball ? { ball, grip: Vector.create() } : null;
+        const ball = this.isRolling() ? undefined : this.ballOf(id);
+        this.held = ball ? { ball, grip: Vector.create(), before: this.now() } : null;
     }
 
     /** The mouse is there now, with the ball it holds; one carried beyond the cushions is off the table */
@@ -135,16 +199,30 @@ export class Training {
         }
     }
 
+    /** The mouse lets the ball go: the whole way it was carried is one step */
     release(): void {
+        const before = this.held?.before;
         this.held = null;
+        if (before && JSON.stringify(before.places) !== JSON.stringify(this.table.places())) {
+            this.setSteps([...this.steps, before]);
+        }
     }
 
     /** Puts the ball on the table as near the place as it goes, by default the middle; false: there is no place for it */
     put(id: number, at?: Point): boolean {
-        const ball = this.ballOf(id);
+        const ball = this.isRolling() ? undefined : this.ballOf(id);
         if (!ball) {
             return false;
         }
+        const before = this.now();
+        const done = this.findPlace(ball, at);
+        if (done) {
+            this.setSteps([...this.steps, before]);
+        }
+        return done;
+    }
+
+    private findPlace(ball: TableBall, at?: Point): boolean {
         if (at) {
             return this.move(ball, at);
         }
@@ -169,34 +247,99 @@ export class Training {
         this.changed();
     }
 
-    /** All the balls as for the break */
+    /** The balls there, in the order of the ball set; the places are checked by the caller */
+    set(places: readonly BallPlace[]): void {
+        this.keep();
+        this.table.place(places);
+        this.changed();
+    }
+
+    /** All the balls as for the break: a new beginning, nothing to be taken back */
     rack(): void {
         this.keep();
         this.table.game().resetGame();
         this.changed();
+        this.beginHere();
     }
 
-    /** The layout exactly as it was before the shots; the balls that roll stop */
+    /** The layout exactly as it was before the shots, nothing to be taken back; the balls that roll stop */
     restore(): void {
         if (!this.state?.canRestore) {
             return;
         }
         this.release();
+        this.putBack({ places: this.layout, layout: this.layout, touched: false, canRestore: false }, []);
+    }
+
+    /** Takes back what was done last: a shot (the balls that roll stop) or a change made by hand */
+    undo(): void {
+        if (!this.state) {
+            return;
+        }
+        this.release();
+        const before = this.steps.at(-1);
+        if (before) {
+            // the middle of a shot is nothing to go back to
+            this.putBack(before, this.steps.slice(0, -1), this.isRolling() ? [] : [...this.undone, { ...this.now(), shot: before.shot }]);
+        }
+    }
+
+    /** What was taken back last is done again; only while nothing else was done */
+    redo(): void {
+        if (!this.state) {
+            return;
+        }
+        this.release();
+        const after = this.undone.at(-1);
+        if (after) {
+            this.putBack(after, [...this.steps, { ...this.now(), shot: after.shot }], this.undone.slice(0, -1));
+        }
+    }
+
+    /** The shots since the beginning (restore, rack), the oldest first, without those taken back */
+    shots(): StruckShot[] {
+        return this.steps.flatMap(({ shot }) => shot ?? []);
+    }
+
+    private now(): Step {
+        return { places: this.table.places(), layout: this.layout, touched: this.touched, canRestore: this.state!.canRestore };
+    }
+
+    /** @param undone nothing is left of it after a new shot or change */
+    private setSteps(steps: readonly Step[], undone: readonly Step[] = []): void {
+        this.steps = steps;
+        this.undone = undone;
+        this.state!.canUndo = steps.length > 0;
+        this.state!.canRedo = undone.length > 0;
+        this.state!.canReplay = steps.some(({ shot }) => shot);
+        this.save();
+    }
+
+    private isRolling(): boolean {
+        return this.gameState.currentGameState.playing;
+    }
+
+    private putBack({ places, layout, touched, canRestore }: Step, steps: readonly Step[], undone: readonly Step[] = []): void {
         this.table.rest();
-        this.table.place(this.layout);
-        this.touched = false;
-        this.state.canRestore = false;
+        this.table.place(places);
+        this.layout = layout;
+        this.touched = touched;
+        this.over = false;
+        this.state!.canRestore = canRestore;
+        this.setSteps(steps, undone);
         this.showOff();
         this.table.repaint();
     }
 
-    shotFired(): void {
+    shotFired(shot: StruckShot): void {
         if (!this.state) {
             return;
         }
-        this.beforeShot = this.table.places();
+        this.release();
+        const before = this.now();
+        this.setSteps([...this.steps, { ...before, shot }]);
         if (this.touched) {
-            this.layout = this.beforeShot;
+            this.layout = before.places;
             this.touched = false;
         }
         this.state.canRestore = true;
@@ -207,16 +350,22 @@ export class Training {
         const game = this.table.game();
         const cueBall = game.getCueBall();
         if (cueBall.isPotted()) {
-            const { x, y } = this.beforeShot[game.getBallSet().map(ball => ball).indexOf(cueBall)];
+            const { x, y } = this.steps[this.steps.length - 1].places[game.getBallSet().map(ball => ball).indexOf(cueBall)];
             cueBall.setPotted(false).setPosition(placeNear(game, cueBall, Point.create(x, y)) ?? cueBall.getInitialPosition());
         }
         this.showOff();
+        this.save();
     }
 
     /** Before the whole table is changed: a layout not played yet is not lost, restore brings it back */
     private keep(): void {
         this.release();
+        if (this.isRolling()) {
+            // the table in the middle of a shot is nothing to go back to: the shot is taken back first
+            this.putBack(this.steps[this.steps.length - 1], this.steps.slice(0, -1));
+        }
         this.table.rest();
+        this.setSteps([...this.steps, this.now()]);
         if (!this.state!.canRestore) {
             this.layout = this.table.places();
             this.state!.canRestore = true;
@@ -244,6 +393,7 @@ export class Training {
         this.touched = true;
         this.showOff();
         this.table.repaint();
+        this.save();
     }
 
     /** The balls beside the table by their numbers (those of the set go as they were racked) */
@@ -252,11 +402,13 @@ export class Training {
         const off = game.getBallSet().map((ball, id) => ({ ball, id })).filter(({ ball }) => ball.isPotted())
             .sort((one, other) => (one.ball.getBallNumber() ?? 0) - (other.ball.getBallNumber() ?? 0));
         if (off.map(({ id }) => id).join() !== this.state!.off.map(({ id }) => id).join()) {
-            this.state!.off = off.map(({ ball, id }) => {
-                const type = ball.getBallType();
-                return { id, look: game.getBallLook()?.(ball) ?? { base: SNOOKER_BALL_COLORS[type === 'pool' ? 'white' : type], stripe: null, number: null } };
-            });
+            this.state!.off = off.map(({ ball, id }) => ({ id, look: this.lookOf(ball) }));
         }
+    }
+
+    private lookOf(ball: TableBall): BallLook {
+        const type = ball.getBallType();
+        return this.table.game().getBallLook()?.(ball) ?? { base: SNOOKER_BALL_COLORS[type === 'pool' ? 'white' : type], stripe: null, number: null };
     }
 
     private ballOf(id: number): TableBall | undefined {
@@ -264,7 +416,8 @@ export class Training {
     }
 
     private ballAt(at: Point): TableBall | undefined {
-        return this.table.game().getBallSet().unpotted().filter(ball => ball.getPosition().getDistance(at) <= ball.getBallRadius()).first();
+        return this.table.game().getBallSet().unpotted().filter(ball => ball.getPosition().getDistance(at) <= ball.getBallRadius()).map(ball => ball)
+            .sort((one, other) => one.getPosition().getDistance(at) - other.getPosition().getDistance(at)).at(0);
     }
 
     private isOffTable(at: Point, ball: TableBall): boolean {

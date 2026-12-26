@@ -2,40 +2,52 @@
 export interface TrainingTexts {
     training: {
         title: string;
-        play: string; playHint: string;
-        arrange: string; arrangeHint: string;
+        /** The button that opens it */
+        train: string;
+        undo: string; undoHint: string;
+        redo: string; redoHint: string;
         restore: string; restoreHint: string;
+        /** The shots since the last restore or rack played again; the title meanwhile */
+        replay: string; replayed(of: { shot: number; of: number }): string;
         clear: string; clearHint: string;
         rack: string; rackHint: string;
         /** Before the balls beside the table; what to do with one; when there are none */
         off: string; offHint: string; noneOff: string;
-        /** Under the board while the shots are played */
-        playing: string;
+        /** Its settings, not those of the matches; what a click on the loudspeaker does */
+        settings: string; soundOn: string; soundOff: string;
+        /** The question of the menu button */
+        leaveTitle: string; leaveDescription: string; stay: string;
     };
 }
 
 export const pl: TrainingTexts = {
     training: {
         title: 'Trening',
-        play: 'Graj', playHint: 'Mysz uderza, bil nie przesuwa (klawisz U przełącza)',
-        arrange: 'Ustawiaj', arrangeHint: 'Mysz przesuwa bile, nie uderza (klawisz U przełącza)',
-        restore: 'Od nowa', restoreHint: 'Bile wracają dokładnie tam, gdzie zostały ustawione (klawisz R)',
+        train: 'Trenuj',
+        undo: 'Cofnij', undoHint: 'Cofa ostatnie uderzenie albo przesunięcie bili (Ctrl+Z)',
+        redo: 'Ponów', redoHint: 'Przywraca to, co zostało cofnięte (Ctrl+Y)',
+        restore: 'Od nowa', restoreHint: 'Bile wracają dokładnie tam, gdzie zostały ustawione; historia zaczyna się od nowa (klawisz R)',
+        replay: 'Powtórka uderzeń od ostatniego „Od nowa” albo „Do rozbicia”', replayed: ({ shot, of }) => `Powtórka: uderzenie ${shot} z ${of}`,
         clear: 'Zdejmij bile', clearHint: 'Na stole zostaje tylko biała',
-        rack: 'Do rozbicia', rackHint: 'Wszystkie bile jak na początku partii',
-        off: 'Obok stołu', offHint: 'Przeciągnij na stół albo kliknij', noneOff: 'Bilę przeciągnij poza stół, żeby ją zdjąć',
-        playing: 'Bez reguł i wyniku: bile zostają tam, gdzie staną',
+        rack: 'Do rozbicia', rackHint: 'Wszystkie bile jak na początku partii; historia zaczyna się od nowa',
+        off: 'Obok stołu', offHint: 'Przeciągnij na stół albo kliknij', noneOff: 'Bile przesuwasz myszą, także poza stół',
+        settings: 'Ustawienia treningu', soundOn: 'Włącz dźwięk bil', soundOff: 'Wycisz dźwięk bil',
+        leaveTitle: 'Skończyć trening?', leaveDescription: 'Ustawienie bil przepadnie, wrócisz do menu.', stay: 'Trenuj dalej',
     },
 };
 
 export const en: TrainingTexts = {
     training: {
         title: 'Training',
-        play: 'Play', playHint: 'The mouse shoots, it moves no ball (the U key switches)',
-        arrange: 'Arrange', arrangeHint: 'The mouse moves the balls, it does not shoot (the U key switches)',
-        restore: 'Again', restoreHint: 'The balls go back exactly where they were set (the R key)',
+        train: 'Train',
+        undo: 'Undo', undoHint: 'Takes back the last shot or the last move of a ball (Ctrl+Z)',
+        redo: 'Redo', redoHint: 'Does again what was taken back (Ctrl+Y)',
+        restore: 'Again', restoreHint: 'The balls go back exactly where they were set; the history begins anew (the R key)',
+        replay: 'Replay the shots since the last Again or Rack', replayed: ({ shot, of }) => `Replay: shot ${shot} of ${of}`,
         clear: 'Clear', clearHint: 'Only the cue ball stays on the table',
-        rack: 'Rack', rackHint: 'All the balls as for the break',
-        off: 'Off the table', offHint: 'Drag it onto the table or click', noneOff: 'Drag a ball off the table to take it away',
-        playing: 'No rules and no score: the balls stay where they stop',
+        rack: 'Rack', rackHint: 'All the balls as for the break; the history begins anew',
+        off: 'Off the table', offHint: 'Drag it onto the table or click', noneOff: 'Drag the balls with the mouse, off the table too',
+        settings: 'Settings of the training', soundOn: 'Turn the sound of the balls on', soundOff: 'Turn the sound of the balls off',
+        leaveTitle: 'End the training?', leaveDescription: 'The layout of the balls is lost and you go back to the menu.', stay: 'Go on',
     },
 };

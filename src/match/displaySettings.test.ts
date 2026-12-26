@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { COMMENTARY_VIEWS, DISPLAY_STORAGE_KEY, displaySettings, loadDisplaySettings, THINKING, thinkingHidden } from './displaySettings';
+import { COMMENTARY_VIEWS, DISPLAY_STORAGE_KEY, displaySettings, loadDisplaySettings, THINKING, thinkingHidden, TRAINING_DISPLAY_STORAGE_KEY, trainingDisplay } from './displaySettings';
 
 const load = (saved: string | null) => loadDisplaySettings({ getItem: () => saved });
 
@@ -31,6 +31,17 @@ describe('what the players see on the table (SNKR-164)', () => {
         vi.unstubAllGlobals();
         expect(setItem).toHaveBeenCalledWith(DISPLAY_STORAGE_KEY, expect.any(String));
         expect(load(setItem.mock.calls[0][1] as string)).toEqual({ thinking: 'off', plan: false, aiming: 'lines', aimingHeld: true, commentary: 'thinking', slowReplay: true, mustCall: true });
+    });
+
+    it('the training has its own settings (SNKR-231)', async () => {
+        const setItem = vi.fn();
+        vi.stubGlobal('localStorage', { setItem });
+        const ofMatches = { ...displaySettings };
+        trainingDisplay.aiming = 'streaks';
+        await nextTick();
+        vi.unstubAllGlobals();
+        expect(setItem.mock.calls).toEqual([[TRAINING_DISPLAY_STORAGE_KEY, JSON.stringify({ aiming: 'streaks', aimingHeld: false })]]);
+        expect(displaySettings).toEqual(ofMatches);
     });
 
     it('the thinking and the plan of Claude give way to the commentator as it was chosen (SNKR-158)', () => {

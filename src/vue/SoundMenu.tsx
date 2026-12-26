@@ -9,6 +9,16 @@ import { CommentatorsDialog } from './CommentatorsDialog';
 import { DialogTitle } from './DialogTitle';
 import { RoundButton } from './RoundButton';
 
+/** The loudspeaker, crossed when nothing is heard */
+export const soundIcon = (muted: boolean) => (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+        <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+        {muted
+            ? <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
+            : <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />}
+    </svg>
+);
+
 /**
  * The button of the sound with its settings in a dialog over the table: the sound of the game on or off, and the
  * murmur of the hall (SNKR-131), the crowd (the applause, the groan) and the commentator, each on or off with its volume
@@ -57,12 +67,7 @@ export const SoundMenu = defineComponent({
             return (
                 <div class="snookr-ui-sound-menu">
                     <RoundButton title={ui.sound.title} dimmed={muted} onClick={() => void show()}>
-                        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
-                            {muted
-                                ? <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
-                                : <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />}
-                        </svg>
+                        {soundIcon(muted)}
                     </RoundButton>
                     {open.value && (
                         <dialog
